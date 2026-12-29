@@ -1,0 +1,11 @@
+{
+  "version":1,
+  "specs":["formal/b14-s4-refunds/contract.md"],
+  "tests":["packages/ledger/src/refunds.test.ts","apps/api/src/services/ledger/__tests__/refund-rule.test.ts"],
+  "links":[
+    {"criterion":"B14-HISTORY","controls":["B14-HISTORY","B14-MATCH","B14-SPACE"]},
+    {"criterion":"B14-LOCK","controls":["B14-LOCK","B14-SPLIT","B14-REPLAY"]},
+    {"criterion":"B14-RATE","controls":["B14-RATE","B14-RETRY","B14-SWITCH"]}
+  ],
+  "exemptions":[]
+}

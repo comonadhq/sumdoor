@@ -7,6 +7,7 @@ import {
   updateTransactionSnapshot,
 } from "@sumdoor/db/queries/transactions";
 import {
+  ABSENT_FX_SNAPSHOT,
   type DatedRate,
   effectiveDateOf,
   type FxSnapshot,
@@ -19,6 +20,7 @@ import { MoneyError } from "@sumdoor/ledger/money";
 
 import { baseCurrency } from "../access/read-contracts";
 import { lookupRate } from "../fx/rate-read";
+import { creditsAfter, purchasesFor } from "./refund-history";
 
 export type { FxSnapshot, PurchaseSnapshot } from "@sumdoor/ledger/fx";
 
@@ -149,7 +151,7 @@ export async function snapshotBase(db: Db, spaceId: string, row: SnapshotRow): P
   return snapshot;
 }
 
-function isSnapshotUnlocked({ lockedFields }: SnapshotInputs): boolean {
+function isSnapshotUnlocked({ lockedFields }: Pick<SnapshotInputs, "lockedFields">): boolean {
   return !TRANSACTION_FX_SNAPSHOT_COLUMNS.some((column) => lockedFields.includes(column));
 }
 
@@ -174,22 +176,72 @@ export async function resnapshotTransactions(
   spaceId: string,
   ids: readonly [string, ...string[]],
 ): Promise<readonly DomainEvent[]> {
-  await holdBaseCurrency(db, spaceId);
+  const base = await holdBaseCurrency(db, spaceId);
   const rows = await lockSnapshotInputs(db, spaceId, ids);
   const found = new Set(rows.map((row) => row.id));
   const missing = ids.filter((id) => !found.has(id));
   if (missing.length > 0) {
     throw new RangeError(`the Space has no Transaction ${missing.join(", ")}`);
   }
-  const unlocked = rows.filter(isSnapshotUnlocked);
-  const snapshots = await snapshotBaseOfRows(db, spaceId, unlocked);
-  const events: DomainEvent[] = [];
-  for (const [index, row] of unlocked.entries()) {
-    const snapshot = snapshots[index];
-    if (snapshot === undefined) throw new Error("each row has one snapshot");
-    events.push(...(await writeSnapshot(db, spaceId, row, snapshot)));
+  const result = await writeConverted(db, spaceId, base, rows.filter(isSnapshotUnlocked), "edit");
+  return result.events;
+}
+
+export async function refundDateAmounts(db: Db, base: MoneyCurrency, rows: readonly SnapshotRow[]) {
+  const outcomes = await snapshotOutcomes(db, base, rows);
+  return outcomes.map((outcome) =>
+    outcome.kind === "converted" ? outcome.snapshot.baseAmountMinor : null,
+  );
+}
+
+export function storedSnapshot({
+  baseAmountMinor,
+  baseCurrency,
+  fxRate,
+  fxRateDate,
+}: {
+  baseAmountMinor: number | null;
+  baseCurrency: string | null;
+  fxRate: string | null;
+  fxRateDate: string | null;
+}): FxSnapshot {
+  return baseAmountMinor === null || !baseCurrency || !fxRate || !fxRateDate
+    ? ABSENT_FX_SNAPSHOT
+    : { baseAmountMinor, baseCurrency, fxRate, fxRateDate };
+}
+
+type Operation = "edit" | "retry" | "switch";
+
+async function refundInputs(
+  db: Db,
+  spaceId: string,
+  base: MoneyCurrency | null,
+  rows: readonly SnapshotInputs[],
+  operation: Operation,
+) {
+  const matches = await purchasesFor(db, spaceId, rows);
+  const purchases = new Map([...matches.values()].map((row) => [row.id, row]));
+  const compute = [...purchases.values()].filter(
+    (row) => operation === "switch" && isSnapshotUnlocked(row),
+  );
+  const outcomes = await snapshotOutcomes(
+    db,
+    base,
+    compute.map((row) => ({ ...row, authorizedDate: row.effectiveDate })),
+  );
+  const snapshots = new Map<string, FxSnapshot>();
+  for (const [index, row] of compute.entries()) {
+    const result = outcomes[index];
+    snapshots.set(row.id, result?.kind === "converted" ? result.snapshot : ABSENT_FX_SNAPSHOT);
   }
-  return events;
+  return rows.map((row): SnapshotRow => {
+    const match = matches.get(row.id);
+    if (!match) return row;
+    const snapshot =
+      snapshots.get(match.id) ??
+      (match.baseCurrency === base?.code ? storedSnapshot(match) : ABSENT_FX_SNAPSHOT);
+    return { ...row, purchase: { currency: match.currency, ...snapshot } };
+  });
 }
 
 async function writeConverted(
@@ -197,19 +249,42 @@ async function writeConverted(
   spaceId: string,
   base: MoneyCurrency | null,
   rows: readonly SnapshotInputs[],
+  operation: Operation,
 ): Promise<FilledSnapshots> {
-  const outcomes = await snapshotOutcomes(db, base, rows);
   const events: DomainEvent[] = [];
   const unconvertibleIds: string[] = [];
-  for (const [index, row] of rows.entries()) {
-    const outcome = outcomes[index];
-    if (outcome === undefined) throw new Error("each row has one outcome");
-    if (outcome.kind === "unconvertible") {
-      unconvertibleIds.push(row.id);
-      continue;
+  const purchases: SnapshotInputs[] = [];
+  async function write(batch: readonly SnapshotInputs[], inputs: readonly SnapshotRow[]) {
+    const outcomes = await snapshotOutcomes(db, base, inputs);
+    for (const [index, row] of batch.entries()) {
+      const outcome = outcomes[index];
+      if (outcome === undefined) throw new Error("each row has one outcome");
+      if (outcome.kind === "unconvertible") {
+        if (operation === "edit") throw outcome.error;
+        unconvertibleIds.push(row.id);
+        continue;
+      }
+      const changes = await writeSnapshot(db, spaceId, row, outcome.snapshot);
+      if (changes.length && row.kind === "standard" && row.merchantId) purchases.push(row);
+      events.push(...changes);
     }
-    events.push(...(await writeSnapshot(db, spaceId, row, outcome.snapshot)));
   }
+  const credits = rows.filter((row) => row.kind === "refund");
+  const ordinary = rows.filter((row) => row.kind !== "refund");
+  await write(ordinary, ordinary);
+  if (operation !== "switch" && purchases.length) {
+    const candidates = await creditsAfter(db, spaceId, purchases, "match");
+    const matched = await purchasesFor(db, spaceId, candidates);
+    const changed = new Set(purchases.map((row) => row.id));
+    const existing = new Set(credits.map((row) => row.id));
+    const ids = [...matched].flatMap(([id, purchase]) =>
+      !existing.has(id) && changed.has(purchase.id) ? [id] : [],
+    );
+    if (ids.length)
+      credits.push(...(await lockSnapshotInputs(db, spaceId, ids)).filter(isSnapshotUnlocked));
+  }
+  if (credits.length)
+    await write(credits, await refundInputs(db, spaceId, base, credits, operation));
   return { events, unconvertibleIds };
 }
 
@@ -221,7 +296,7 @@ export async function fillAbsentSnapshots(
   const base = await holdBaseCurrency(db, spaceId);
   const rows = await lockSnapshotInputs(db, spaceId, ids);
   const absent = rows.filter((row) => row.baseAmountMinor === null && isSnapshotUnlocked(row));
-  return writeConverted(db, spaceId, base, absent);
+  return writeConverted(db, spaceId, base, absent, "retry");
 }
 
 /**
@@ -234,11 +309,12 @@ export async function recomputeSnapshots(
   baseCurrencyCode: string,
   ids: readonly string[],
 ): Promise<RecomputedSnapshots> {
+  await holdSpaceBaseCurrency(db, spaceId);
   const exponent = (await currencyExponents(db, new Set([baseCurrencyCode]))).get(baseCurrencyCode);
   if (exponent === undefined) throw new RangeError(`currencies holds no code ${baseCurrencyCode}`);
   const rows = (await lockSnapshotInputs(db, spaceId, ids)).filter(isSnapshotUnlocked);
   const base = { code: baseCurrencyCode, exponent };
-  const { events, unconvertibleIds } = await writeConverted(db, spaceId, base, rows);
+  const { events, unconvertibleIds } = await writeConverted(db, spaceId, base, rows, "switch");
   return {
     recomputed: rows.length - unconvertibleIds.length,
     changed: events.length,

@@ -173,6 +173,12 @@ function allocation(
 ): Allocation | null {
   let flow = part.flowType;
   if (!value || flow === "transfer") return null;
+  if (refund && flow === "refund" && !row.purchaseId) {
+    const amount = BigInt(value);
+    return part.categoryId === null
+      ? { band: "refunds", amount, ids }
+      : { band: "category_refund", category: dimension(part.categoryId), amount, ids };
+  }
   if (flow === "refund" || flow === "uncategorised" || (refund && flow === "income"))
     flow = "discretionary_irregular";
   return {

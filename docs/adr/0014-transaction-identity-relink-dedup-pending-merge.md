@@ -85,6 +85,10 @@ Erasure exception (DZ-81): "never deleted" here, in §D4 and in `domain/model.md
 
 ## Consequences
 
+| Decision | Landed in B14/S4 | Still to land |
+|---|---|---|
+| §D4, §D6, §D7 | Ledger checks refund history after a canonical change, Import undo or restore. The check respects Locked fields (DS-237). | B17 supplies Provider changes. B21 handles Duplicate candidates. |
+
 - Easier: a reconnect is a one-line summary, not a queue; the owner's CSV history and bank history become one ledger; undo is safe to offer on every import.
 - Harder: every provider adapter must return the identity tuple; the upsert path is built around the tiers from its first line (`packages/ledger` + `packages/db/queries/transactions`); fixtures for three relink shapes are mandatory before B17 ships.
 - Forbidden: `(connection_id, provider_txn_id)` as a key; hard-deleting a pending or merged row outside a whole-Space erasure (§D7, DZ-81); auto-merging an amount change; a synthetic row in a dedup tier; a hash that encodes a date window; a resync that resurrects a loser.

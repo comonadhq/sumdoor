@@ -495,3 +495,19 @@ test("[control:B11-STALE] project a stale run only in production and reject exce
     expect(await state(payload.importBatchId)).toMatchObject({ status: "failed", rows: 0 });
   });
 });
+
+test("I6_flow_type_precedence a CSV credit on a card starts as a refund", async () => {
+  const bytes = Buffer.from(header + "2026-10-30,Credit,,-2.50,EUR,,,\n");
+  await stores.withCommittedSpace("EUR", "EUR", async (account) => {
+    await db`update accounts set kind='credit_card',classification='liability' where id=${account.accountId}`;
+    const payload = await pending(account, bytes);
+    expect(await run(payload, context(ranges(bytes)))).toEqual({
+      imported: 1,
+      skipped: 0,
+      invalid: 0,
+    });
+    const [row] =
+      await db`select amount_minor::int,kind,flow_type from transactions where import_batch_id=${payload.importBatchId}`;
+    expect(row).toEqual({ amount_minor: 250, kind: "refund", flow_type: "refund" });
+  });
+});

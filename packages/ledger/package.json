@@ -11,6 +11,7 @@
     "./fingerprint": "./src/fingerprint.ts",
     "./fx": "./src/fx/index.ts",
     "./money": "./src/money/index.ts",
+    "./refunds": "./src/refunds.ts",
     "./sankey": "./src/sankey.ts",
     "./transfers": "./src/transfers.ts"
   },

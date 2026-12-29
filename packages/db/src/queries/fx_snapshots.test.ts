@@ -104,6 +104,9 @@ describe("packages/db/src/queries/fx_snapshots.ts", () => {
         { removedAt: "2026-04-02T00:00:00Z" },
       ]);
       const inputs = {
+        kind: "standard" as const,
+        merchantId: null,
+        effectiveDate: "2026-04-01",
         amountMinor: -500,
         currency: "EUR",
         authorizedDate: null,
@@ -115,6 +118,7 @@ describe("packages/db/src/queries/fx_snapshots.ts", () => {
           ...inputs,
           id: first,
           authorizedDate: "2026-03-31",
+          effectiveDate: "2026-03-31",
           baseAmountMinor: null,
         },
         { ...inputs, id: second, baseAmountMinor: -420, lockedFields: ["fx_rate"] },

@@ -6,6 +6,7 @@
 - **Implements:** D27 (essential = fixed commitments), D28 (card purchase is spend at purchase date; card payment is a transfer; cash view), D42 (allocation bands), D46 (`flow_type` precedence; refunds never income), D50 (I3b balancing; `effective_date` basis), D41 (Recharts fallback behind `SankeyProps`)
 - **Amended:** 2026-10-08 by DZ-72 — Context evidence restated without reference to another codebase or product; no decision changed
 - **Builds on:** 0003 (minor units), 0012 (`effective_date`, FX at effective date), 0015 (transfer kinds and the derived spread)
+- **Landed:** in part · B15 — B10/S3 defines the §D4 precedence and §D5 refund test. B14/S4 (DS-237) applies both on Ledger writes. Reports and budgets read the same purchase ID. The snapshot uses the purchase rate. B15 owns the report Doors and allocation view.
 - **Context:** Insights · Ledger · Enrichment
 
 ## Context

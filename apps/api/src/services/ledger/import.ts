@@ -19,6 +19,7 @@ import {
   serializeImport,
   storeImportMapping,
 } from "@sumdoor/db/queries/imports";
+import { holdSpaceBaseCurrency } from "@sumdoor/db/queries/space_base_currency";
 import { createServerTranslator, SOURCE_LOCALE } from "@sumdoor/i18n";
 import {
   batchMapping,
@@ -54,6 +55,7 @@ import {
 } from "./import-contract";
 import { matchesPreset, proposeMapping as propose } from "./import-mapping";
 import { downloadImport, importPath, uploadImport } from "./import-storage";
+import { refreshPurchaseCredits } from "./refunds";
 import { triggerSnapshot, type WriteHooks } from "./snapshot-trigger";
 
 export { importSpace } from "@sumdoor/db/queries/imports";
@@ -343,6 +345,7 @@ export async function undoImport(
   confirmEffect: (effect: string) => void,
   hooks: WriteHooks,
 ) {
+  await holdSpaceBaseCurrency(db, spaceId);
   const batch = await getImportBatchById(db, spaceId, id);
   if (!batch) throw forbidden();
   if (batch.undoneAt !== null) throw conflict("already_undone");
@@ -353,6 +356,7 @@ export async function undoImport(
 
   const rows = await markImportRows(db, spaceId, batch.id, undoneAt);
   const { softDeletedIds, keptForReview } = reviewImportRows(rows);
+  const derived = await refreshPurchaseCredits(db, spaceId, softDeletedIds);
   await triggerSnapshot(db, spaceId, hooks);
   const event: DomainEvent = {
     event: "import.undone",
@@ -371,6 +375,6 @@ export async function undoImport(
   };
   return {
     result: { id: batch.id, undone_at: undoneAt, softDeletedIds, keptForReview },
-    events: [event],
+    events: [event, ...derived],
   };
 }

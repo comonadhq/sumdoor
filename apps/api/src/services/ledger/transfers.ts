@@ -38,11 +38,11 @@ import {
 import { and, arrayOverlaps, asc, eq, inArray, or, sql } from "drizzle-orm";
 import { z } from "zod";
 
-import { categoriesByIds, systemCategoryBySlug } from "../enrichment/read-contracts";
+import { systemCategoryBySlug } from "../enrichment/read-contracts";
 import { lookupRate } from "../fx/rate-read";
-import { holdBaseCurrency, snapshotBase } from "./fx";
+import { holdBaseCurrency, resnapshotTransactions, snapshotBase } from "./fx";
+import { classifyTransactions, refreshPurchaseCredits } from "./refunds";
 import { triggerSnapshot, type WriteHooks } from "./snapshot-trigger";
-import { derivedFlow } from "./transactions";
 
 const evidenceSchema = z.record(z.string(), z.literal(true));
 type Legs = ReadonlyMap<string, Leg>;
@@ -230,17 +230,9 @@ async function writeLeg(
   remove = false,
 ) {
   if (!canWriteKind(row, kind)) throw new Error("Locked Transaction kind");
-  let flowType = row.flowType;
-  if (!row.lockedFields.includes("flow_type")) {
-    const [category] =
-      kind === "standard" && row.categoryId
-        ? await categoriesByIds(db, row.spaceId, [row.categoryId])
-        : [];
-    flowType = derivedFlow({ ...row, kind }, category?.flowTypeDefault ?? null);
-  }
   await db
     .update(t)
-    .set({ transferId, kind, flowType, ...(remove ? { removedAt: sql`now()` } : {}) })
+    .set({ transferId, kind, ...(remove ? { removedAt: sql`now()` } : {}) })
     .where(legWhere(row.spaceId, row.id));
 }
 
@@ -297,6 +289,8 @@ async function storePair(db: Db, spaceId: string, rows: Legs, input: Link) {
     .returning();
   if (!pair) throw new Error("Transfer insert failed");
   for (const leg of [out, incoming]) await writeLeg(db, leg, kind, pair.id);
+  await classifyTransactions(db, spaceId, [out.id, incoming.id]);
+  if (incoming.kind === "refund") await resnapshotTransactions(db, spaceId, [incoming.id]);
   await db
     .update(suggestions)
     .set({ status: "accepted" })
@@ -474,7 +468,10 @@ export async function moveCanonical(
       .update(p)
       .set({ outflowTxnId, inflowTxnId, feeTxnIds, fxRateDate: out.effectiveDate, ...values })
       .where(pairWhere(spaceId, pair.id));
-    if (prior.transferId) await writeLeg(db, next, pair.kind, pair.id);
+    if (prior.transferId) {
+      await writeLeg(db, next, pair.kind, pair.id);
+      if (next.kind === "refund") await resnapshotTransactions(db, spaceId, [next.id]);
+    }
   }
   await db
     .update(t)
@@ -483,6 +480,8 @@ export async function moveCanonical(
       ...(change === "supersession" ? { supersededById: to } : { mergedIntoId: to }),
     })
     .where(legWhere(spaceId, from));
+  await classifyTransactions(db, spaceId, [next.id]);
+  await refreshPurchaseCredits(db, spaceId, [from]);
   await moveRejections(db, spaceId, from, to);
   await db
     .update(suggestions)
@@ -546,6 +545,11 @@ async function competingPairs(rows: Leg[], rate: RateReader, usedFees: Set<strin
   const fees = available.filter((row) => !usedFees.has(row.id) && isProviderFee(row));
   const incoming = available
     .filter((row) => row.amountMinor > 0)
+    .map((row) =>
+      row.kind === "refund" && row.classification === "liability" && row.merchantId === null
+        ? { ...row, kind: "standard" as const }
+        : row,
+    )
     .sort((a, b) => a.effectiveDate.localeCompare(b.effectiveDate));
   const outgoing = available
     .filter((row) => row.amountMinor < 0 && row.mode !== "fee" && row.method !== "fee")
@@ -782,6 +786,7 @@ async function detach(
     if (leg.synthetic) mirrorId = leg.id;
   }
   await db.delete(p).where(pairWhere(spaceId, id));
+  await classifyTransactions(db, spaceId, [aId, bId]);
   const refusalId = reject ? await remember(db, spaceId, aId, bId, reason) : null;
   if (mirrorId) await triggerSnapshot(db, spaceId, hooks);
   return {

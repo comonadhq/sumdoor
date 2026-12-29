@@ -1,3 +1,4 @@
+import { allocate } from "./money";
 import { bigintToSafeNumber as safe } from "./money/errors";
 import { type Band, bands, type SankeyLink, type SankeyNode } from "./sankey-contract";
 
@@ -13,7 +14,12 @@ interface Categorised extends Amount {
   allocationClass?: boolean;
 }
 
-export type Allocation = Categorised | (Amount & { band: "refunds" });
+interface CategoryRefund extends Amount {
+  band: "category_refund";
+  category: string;
+}
+
+export type Allocation = Categorised | CategoryRefund | (Amount & { band: "refunds" });
 
 interface Part extends Amount {
   key: string;
@@ -88,12 +94,37 @@ function connect(sources: Part[], sinks: Part[]) {
   return links;
 }
 
+function netCategoryRefunds(spend: Categorised[], credits: CategoryRefund[], refunds: Amount[]) {
+  if (!credits.length) return spend;
+  const byCategory = group(spend, (row) => row.category);
+  for (const [category, rows] of group(credits, (row) => row.category)) {
+    const destinations = byCategory.get(category) ?? [];
+    const available = total(destinations);
+    const amount = total(rows);
+    if (amount > available) refunds.push({ amount: amount - available, ids: ids(rows) });
+    if (!destinations.length) continue;
+    const shares = allocate(
+      safe(amount > available ? available : amount),
+      destinations.map((row) => safe(row.amount)),
+    );
+    for (const [index, part] of destinations.entries()) {
+      const share = shares[index];
+      if (!share) continue;
+      part.amount -= BigInt(share);
+      part.ids = ids([part, ...rows]);
+    }
+  }
+  return spend.filter((row) => row.amount > 0n);
+}
+
 export function balancePeriod(
   entries: Allocation[],
   refundFxDelta: bigint,
   cap = Number.MAX_SAFE_INTEGER,
 ) {
-  const categorised = entries.filter((row) => row.band !== "refunds");
+  const categorised = entries.filter(
+    (row) => row.band !== "refunds" && row.band !== "category_refund",
+  );
   const income = categorised.filter((row) => row.band === "income");
   const sources: Part[] = [];
   const reversals: Amount[] = [];
@@ -105,7 +136,7 @@ export function balancePeriod(
   sources.sort(byKey);
   const refunds: Amount[] = entries.filter((row) => row.band === "refunds");
   const withdrawals: Amount[] = [];
-  const positive: Categorised[] = [];
+  const spend: Categorised[] = [];
   const groups = group(
     categorised.filter((r) => r.band !== "income"),
     (r) => JSON.stringify([r.band, r.category, r.merchant]),
@@ -118,9 +149,14 @@ export function balancePeriod(
       const target = first.allocationClass ? withdrawals : refunds;
       target.push({ amount: -amount, ids: ids(rows) });
     } else if (amount > 0n) {
-      positive.push({ ...first, amount, ids: ids(rows) });
+      spend.push({ ...first, amount, ids: ids(rows) });
     }
   }
+  const positive = netCategoryRefunds(
+    spend,
+    entries.filter((row) => row.band === "category_refund"),
+    refunds,
+  );
   if (refunds.length) sources.push(combine("refunds", refunds));
   const sinks: Part[] = [];
   const amounts: Record<Band, number> = {

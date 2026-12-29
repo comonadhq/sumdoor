@@ -116,6 +116,9 @@ For S0 (#440), `formal/s0-provider-webhooks/Callbacks.tla` and `formal/s0-provid
 For B14/S3 (#395), `formal/b14-s3-transfer-detection/Detection.tla` and `formal/b14-s3-transfer-detection/Detection.cfg` check `TypeOK`, `ExactLinks`, `Canonical`, `KeptLeg`, `BalanceDelivery`, `SpreadOwnership` and `ReplaySafe`.
 The criteria and tests are in `formal/b14-s3-transfer-detection/spec-drift.json`.
 
+For B14/S4 (#396), `formal/b14-s4-refunds/Refunds.tla` and `formal/b14-s4-refunds/Refunds.cfg` check `TypeOK`, `KindPolicy`, `SplitPolicy`, `RateOwnership`, `LockPreserved` and `ReplaySafe`.
+The criteria and tests are in `formal/b14-s4-refunds/spec-drift.json`.
+
 #### Category composition
 
 For Session bookkeeping, `checkSessionLog` maps parsed documents and readonly commit history to ordered diagnostics without effects.
@@ -804,6 +807,11 @@ They use structural equality and introduce no custom composition, functor, or mo
 > In `apps/api/src/services/ledger/read-contracts.ts`, `snapshotOf` maps a Ledger row to a complete or absent snapshot.
 > Equal snapshot fields give equal results. The typed projection defines no custom composition, functor or monad.
 
+> **B14/S4 Refunds (#396), 2026-12-29**
+> In `packages/ledger/src/refunds.ts`, `refundHistory` maps a credit and Merchant history to the age of the last outflow and a purchase.
+> Equal inputs in any order give the same age and purchase ID. The function defines no custom composition, functor or monad.
+> The typed witness is `packages/ledger/src/refunds.test.ts`.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
@@ -1372,6 +1380,11 @@ ADR 0026 remains Proposed. Its planned procedure is a checked candidate rather t
 > `Link` and `Detach` model both pointers. `Move` carries the pair or refusal to the canonical ID. `UndoImport` protects the linked leg.
 > `Deliver` represents the balance child after commit. `Rebuild` requires an active target and a changed spread.
 > Omitting the credit pointer violates `ExactLinks`. See `formal/b14-s3-transfer-detection/contract.md` for the bounds.
+
+> **B14/S4 Refunds (#396), 2026-12-29**
+> `Apply` models `classifyTransactions` after `writeMerchantPatches` or `writeLeg`, and the rate choice in `fillAbsentSnapshots` and `recomputeSnapshots`.
+> Applying the credit rate to a match violates `RateOwnership`. ADR 0012 D4 and ADR 0013 D4–D5 govern the rule.
+> See `formal/b14-s4-refunds/contract.md` for the bounds.
 
 #### Verification
 

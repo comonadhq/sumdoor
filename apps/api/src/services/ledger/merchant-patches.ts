@@ -1,6 +1,9 @@
 import type { Db } from "@sumdoor/db/queries/db";
+import { joinTransactionUpdatedEvents } from "@sumdoor/db/queries/events";
+import { holdSpaceBaseCurrency } from "@sumdoor/db/queries/space_base_currency";
 import {
   applyMerchantProposals,
+  ENRICHMENT_FIELDS,
   type EnrichmentRow,
   lockTransactionForRestore,
   lockVisibleTransactionsByIds,
@@ -9,19 +12,51 @@ import {
   restoreTransaction,
   updateTransactions,
 } from "@sumdoor/db/queries/transactions";
+import { transactions } from "@sumdoor/db/schema";
 import {
   FLOW_TYPES,
   TRANSACTION_COUNTRY_SOURCES,
   TRANSACTION_MERCHANT_SOURCES,
 } from "@sumdoor/db/vocabularies";
 import { USER_CONFIDENCE } from "@sumdoor/merchants";
+import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 
 import { refused, UNDO_STALE } from "./accounts";
-import type { MerchantWriter } from "./read-contracts";
+import { classifyTransactions } from "./refunds";
 
-export const writeMerchantPatches: MerchantWriter = (db, spaceId, proposals) =>
-  applyMerchantProposals(db, spaceId, proposals);
+export async function writeMerchantPatches(
+  db: Db,
+  spaceId: string,
+  proposals: readonly MerchantProposal[],
+  previous: readonly EnrichmentRow[] = [],
+) {
+  await holdSpaceBaseCurrency(db, spaceId);
+  const saved = await applyMerchantProposals(db, spaceId, proposals);
+  if (!saved.ok || saved.staleIds.length) return saved;
+  const inputs = proposals.map(({ expected }) => expected);
+  const derived = await classifyTransactions(
+    db,
+    spaceId,
+    inputs.map((row) => row.id),
+    [...inputs, ...previous],
+  );
+  if (!derived.length) return saved;
+  const changed = new Set([
+    ...saved.changed.map((row) => row.id),
+    ...derived.map((event) => event.keyParts[0]),
+  ]);
+  const final = await db
+    .select(ENRICHMENT_FIELDS)
+    .from(transactions)
+    .where(and(eq(transactions.spaceId, spaceId), inArray(transactions.id, [...changed])))
+    .orderBy(transactions.id);
+  const events = joinTransactionUpdatedEvents([...saved.events, ...derived]).map((event) => ({
+    ...event,
+    undo: null,
+  }));
+  return { ...saved, changed: final, events };
+}
 
 const snapshot = z.object({
   merchantId: z.guid().nullable(),
@@ -41,14 +76,22 @@ export const ASSIGNMENT_ROWS = z
 type AssignmentRows = z.output<typeof ASSIGNMENT_ROWS>;
 
 export async function checkAssignmentRows(db: Db, spaceId: string, rows: AssignmentRows) {
+  await holdSpaceBaseCurrency(db, spaceId);
   for (const row of rows)
     if (!(await lockTransactionForRestore(db, spaceId, row.id, row.after))) return UNDO_STALE;
   return { ok: true as const, prepared: null };
 }
 
 export async function restoreAssignmentRows(db: Db, spaceId: string, rows: AssignmentRows) {
+  await holdSpaceBaseCurrency(db, spaceId);
   for (const row of rows)
     if (!(await restoreTransaction(db, spaceId, row.id, row.after, row.before))) return UNDO_STALE;
+  await classifyTransactions(
+    db,
+    spaceId,
+    rows.map((row) => row.id),
+    rows.map(({ id, after }) => ({ id, merchantId: after.merchantId })),
+  );
   return { ok: true as const, events: [] };
 }
 
@@ -89,6 +132,7 @@ export async function assignRows(
   similar: readonly EnrichmentRow[],
   derive: (rows: EnrichmentRow[]) => Promise<MerchantProposal[]>,
 ) {
+  await holdSpaceBaseCurrency(db, spaceId);
   const lock = await lockVisibleTransactionsByIds(db, spaceId, [
     source.id,
     ...similar.map((r) => r.id),
@@ -116,7 +160,7 @@ export async function assignRows(
     if (!saved.ok) return refused({ code: "FORBIDDEN" });
     rows.push(saved.items[0].transaction);
   }
-  const result = await writeMerchantPatches(db, spaceId, await derive(rows));
+  const result = await writeMerchantPatches(db, spaceId, await derive(rows), [source]);
   if (!result.ok || result.staleIds.length)
     return refused({ code: "CONFLICT", reason: "assignment_changed" });
   const updated = new Map(result.changed.map((row) => [row.id, row]));
