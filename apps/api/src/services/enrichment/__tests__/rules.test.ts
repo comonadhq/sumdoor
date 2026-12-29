@@ -2,6 +2,7 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 
 import { type Db } from "@sumdoor/db/queries/db";
 import { findRun } from "@sumdoor/db/queries/rules";
+import { listSplitsByTransaction, replaceTransactionSplits } from "@sumdoor/db/queries/splits";
 import {
   getTransactionById,
   TRANSACTION_FX_SNAPSHOT_COLUMNS,
@@ -751,6 +752,77 @@ for (const [moved, flowType, edit] of [
       expect(await creditRow()).toMatchObject(original);
     }));
 }
+
+for (const scenario of [
+  "unchanged",
+  "edited",
+  "added",
+  "replaced",
+  "removed",
+  "prior refund",
+] as const)
+  test("Rule Undo with a nullable credit Split Flow type (" + scenario + ")", () =>
+    withOwner(async (db, spaceId) => {
+      const priorRefund = scenario === "prior refund";
+      const { purchase, credit, to, read } = await purchaseFixture(
+        db,
+        spaceId,
+        priorRefund ? "from" : "to",
+      );
+      const part = { id: crypto.randomUUID(), amountMinor: 6000 };
+      const other = { id: crypto.randomUUID(), amountMinor: 4000 };
+      const splits = () => listSplitsByTransaction(db, spaceId, credit);
+      await replaceTransactionSplits(db, spaceId, credit, [
+        { ...part, flowType: null },
+        { ...other, flowType: "discretionary_irregular" },
+      ]);
+      const original = await splits();
+      expect(original.find((split) => split.id === part.id)?.flowType).toBeNull();
+      const before = await read();
+      const { execute, undo, runId } = await requestRule(db, spaceId, {
+        draft: { ...draft, actions: { merchantId: to } },
+        transactionIds: [purchase],
+      });
+      expect(await execute()).toMatchObject({ affectedCount: 2 });
+      expect(await read()).toMatchObject({ kind: priorRefund ? "standard" : "refund" });
+      const flowType = priorRefund ? "income" : "refund";
+      expect(await splits()).toEqual(original.map((split) => ({ ...split, flowType })));
+      if (scenario === "unchanged") {
+        await undo();
+        expect(await splits()).toEqual(original);
+        expect(await read()).toEqual(before);
+        return;
+      }
+      if (!priorRefund) {
+        const edits = {
+          edited: [
+            { ...part, flowType: "essential_regular" },
+            { ...other, flowType },
+          ],
+          added: [
+            { ...part, amountMinor: 5000, flowType },
+            { ...other, flowType },
+            { amountMinor: 1000, flowType: "income" },
+          ],
+          replaced: [
+            { amountMinor: part.amountMinor, flowType },
+            { ...other, flowType },
+          ],
+          removed: [{ ...other, amountMinor: 10000, flowType }],
+        } as const;
+        await replaceTransactionSplits(db, spaceId, credit, edits[scenario]);
+      }
+      const current = await splits();
+      const after = await read();
+      const run = await findRun(db, spaceId, runId);
+      await expect(undo()).rejects.toMatchObject({
+        cause: { doorError: { code: "CONFLICT", reason: "undo_stale" } },
+      });
+      expect(await splits()).toEqual(current);
+      expect(await read()).toEqual(after);
+      expect(await findRun(db, spaceId, runId)).toEqual(run);
+    }),
+  );
 
 for (const direction of ["loses", "gains"] as const) {
   const loses = direction === "loses";

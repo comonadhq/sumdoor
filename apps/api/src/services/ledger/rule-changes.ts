@@ -221,6 +221,18 @@ function undoCredits(
   return ruleCredits(db, spaceId, rows, merchants);
 }
 
+function splitFlowsMatchUndo(
+  projected: ProjectedChange["splitFlows"],
+  saved: Values["splitFlows"],
+  restoreStandardFlow: boolean,
+) {
+  if (!restoreStandardFlow || !saved) return isDeepStrictEqual(projected, saved);
+  return (
+    projected?.length === saved.length &&
+    saved.every((part, index) => part.id === projected[index]?.id && part.flowType !== "transfer")
+  );
+}
+
 async function refundsMatchUndo(
   db: Db,
   spaceId: string,
@@ -263,7 +275,7 @@ async function refundsMatchUndo(
         change?.derived?.snapshot ?? storedSnapshot(row),
         saved.snapshot ?? storedSnapshot(row),
       ) ||
-      !isDeepStrictEqual(change?.splitFlows, saved.splitFlows)
+      !splitFlowsMatchUndo(change?.splitFlows, saved.splitFlows, restoreStandardFlow)
     )
       return false;
   }
@@ -304,14 +316,19 @@ export async function checkRuleChanges(db: Db, spaceId: string, data: unknown) {
       row.flowTypeOverride !== null ||
       row.lockedFields.includes("flow_type") ||
       row.lockedFields.includes("flow_type_override");
+    if (change.after.kind === "refund" && !flowProtected) {
+      const refundFlow = derivedFlow(row, null);
+      if (
+        row.flowType !== refundFlow ||
+        (!row.splitsStale && row.splits.some((part) => part.flowType !== refundFlow))
+      )
+        return UNDO_STALE;
+    }
     if (
       row.lockedFields.some(
         (key) => keys.includes(key) || (key === "tags" && change.after.tagIds),
       ) ||
       ((change.after.flowType || change.after.splitFlows) && flowProtected) ||
-      (change.after.kind === "refund" &&
-        !flowProtected &&
-        row.flowType !== derivedFlow(row, null)) ||
       (change.after.snapshot &&
         TRANSACTION_FX_SNAPSHOT_COLUMNS.some((key) => row.lockedFields.includes(key))) ||
       (change.after.splitFlows && row.splitsStale)
