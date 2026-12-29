@@ -223,7 +223,7 @@ async function expireStaleSuggestions(
   spaceId: string,
   items: DocumentRow[],
   search: Search,
-) {
+): Promise<DomainEvent[]> {
   const [item] = items;
   const scope =
     search.source ??
@@ -249,7 +249,7 @@ async function expireStaleSuggestions(
     .where(and(eq(suggestions.spaceId, spaceId), eq(suggestions.status, "open"), affected))
     .orderBy(inboxItems.id, suggestions.id)
     .for("update");
-  if (!open.length) return;
+  if (!open.length) return [];
   await lockInboxTransactions(
     db,
     spaceId,
@@ -262,16 +262,27 @@ async function expireStaleSuggestions(
     stale.push(suggestion.id);
     if (item.status === "suggested") changed.add(item.id);
   }
-  if (!stale.length) return;
-  await db
+  if (!stale.length) return [];
+  const expired = await db
     .update(suggestions)
     .set({
       status: "expired",
       decidedAt: sql`clock_timestamp()`,
       evidence: sql`${suggestions.evidence} || '{"staleFacts":true}'::jsonb`,
     })
-    .where(and(eq(suggestions.spaceId, spaceId), inArray(suggestions.id, stale)));
+    .where(and(eq(suggestions.spaceId, spaceId), inArray(suggestions.id, stale)))
+    .returning({
+      suggestionId: suggestions.id,
+      inboxItemId: suggestions.inboxItemId,
+      transactionId: suggestions.transactionId,
+    });
   for (const id of changed) await setMatchStatus(db, spaceId, id);
+  return expired.map((payload) => ({
+    event: "receipt.match_expired",
+    keyParts: [payload.suggestionId],
+    payload,
+    undo: null,
+  }));
 }
 
 function compareIds(a: string, b: string) {
@@ -280,9 +291,7 @@ function compareIds(a: string, b: string) {
 
 export async function match(db: Db, spaceId: string, search: Search) {
   await lockMatching(db, spaceId);
-  const events: DomainEvent[] = [];
-  if (search.restoreKey && (await appliedImportEvent(db, spaceId, search.restoreKey)))
-    return events;
+  if (search.restoreKey && (await appliedImportEvent(db, spaceId, search.restoreKey))) return [];
   let items: DocumentRow[];
   if (search.inboxItemId !== undefined) {
     const item = await lockInboxItem(db, spaceId, search.inboxItemId);
@@ -292,7 +301,7 @@ export async function match(db: Db, spaceId: string, search: Search) {
     const window = await inboxSourceWindow(db, spaceId, search.source);
     items = window ? await matchDocuments(db, spaceId, window, CANDIDATES) : [];
   }
-  await expireStaleSuggestions(db, spaceId, items, search);
+  const events = await expireStaleSuggestions(db, spaceId, items, search);
   if (!items.length) return events;
   const selections: Selection[] = [];
   for (const item of items) {

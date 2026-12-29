@@ -277,7 +277,7 @@ test.each(["forward", "reverse"])(
 test.each(["removed", "excluded", "attached", "merged"])(
   "[control:MATCH-EXPIRE] expire a proposal when its Transaction is %s",
   async (change) => {
-    const { spaceId, id, transactionId, add } = await proposedReceipt();
+    const { spaceId, id, transactionId, suggestionId, add } = await proposedReceipt();
     if (change === "attached") {
       await createAttachment(db, spaceId, {
         transactionId,
@@ -296,11 +296,25 @@ test.each(["removed", "excluded", "attached", "merged"])(
         )
         .where(eq(transactions.id, transactionId));
     }
-    if (change === "excluded")
-      await run({ spaceId, transactionId }, stores.jobContext(crypto.randomUUID()));
-    else dataOf(await doors.call("rest", start(id)));
+    const search = async () => {
+      if (change === "excluded")
+        await run({ spaceId, transactionId }, stores.jobContext(crypto.randomUUID()));
+      else dataOf(await doors.call("rest", start(id)));
+    };
+    await search();
     expect((await getInboxItem(db, spaceId, id))?.status).toBe("pending");
     expect(await openSuggestionsForItem(db, spaceId, id)).toEqual([]);
+    expect(await one(id, "receipt_match_expired")).toMatchObject({
+      priority: 4,
+      undo: null,
+      payload: { inboxItemId: id, transactionId, suggestionId },
+    });
+    expect(await audit(id, "receipt_match_expired", "notify")).toEqual([]);
+    const history = () =>
+      db.select().from(activities).where(eq(activities.spaceId, spaceId)).orderBy(activities.id);
+    const before = await history();
+    await search();
+    expect(await history()).toEqual(before);
   },
 );
 

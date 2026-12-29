@@ -1,6 +1,7 @@
 {
   "activity": {
     "declined": "You declined the suggestion.",
+    "expired": "The match suggestion expired.",
     "matched": "You confirmed the match.",
     "suggested": "Sumdoor suggested a match.",
     "unmatched": "You removed the link to the document."

@@ -12,6 +12,7 @@ import { matchUndo } from "./decisions";
 import { expireImport, match, withInboxWrite } from "./match";
 
 export const MATCH_ACTIVITY_COPY = {
+  receipt_match_expired: "inbox.activity.expired",
   receipt_match_suggested: "inbox.activity.suggested",
   receipt_matched: "inbox.activity.matched",
   receipt_match_declined: "inbox.activity.declined",
@@ -27,6 +28,10 @@ registerActivityEvents(LANE_C_ACTIVITY_TYPES, [
   {
     event: "receipt.extracted",
     activities: [{ type: "receipt_extracted", band: "audit", priority: 4 }],
+  },
+  {
+    event: "receipt.match_expired",
+    activities: [{ type: "receipt_match_expired", band: "audit", priority: 4 }],
   },
   {
     event: "receipt.match_suggested",
