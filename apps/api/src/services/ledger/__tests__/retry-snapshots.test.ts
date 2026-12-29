@@ -18,6 +18,7 @@ import {
   type ExplicitJobContext,
 } from "../../jobs/context";
 import { createJobDispatcher } from "../../jobs/dispatch";
+import { jobDispatcherOf } from "../../jobs/dispatcher-of";
 import { INLINE_BODIES } from "../../jobs/inline-bodies";
 import { resnapshotTransactions, snapshotBase, snapshotBaseOfRows } from "../fx";
 import { run as detect } from "../jobs/detect-transfers";
@@ -344,7 +345,11 @@ function jobContext(
 ): ExplicitJobContext {
   return createGuardedExplicitContext<Transaction>({
     correlationId,
-    runTransaction: createRecordedTransaction({ correlationId, transact }),
+    runTransaction: createRecordedTransaction({
+      correlationId,
+      transact,
+      triggerChildrenAndWait: jobDispatcherOf(api).triggerChildrenAndWait,
+    }),
     callApi: async () => null,
     log: { info: () => {}, error: () => {} },
     signal: new AbortController().signal,

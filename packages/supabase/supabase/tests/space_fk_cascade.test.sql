@@ -83,6 +83,7 @@ select set_eq(
     'inbox_blocklist.inbox_blocklist_space_id_fkey → spaces:cascade',
     'attachments.attachments_space_id_fkey → spaces:cascade',
     'exports.exports_space_id_fkey → spaces:cascade',
+    'rollups_monthly.rollups_monthly_space_id_fkey → spaces:cascade',
     'import_batches.import_batches_space_id_fkey → spaces:cascade',
     'base_currency_runs.base_currency_runs_space_id_fkey → spaces:cascade',
     'notification_settings.notification_settings_space_id_fkey → spaces:cascade',

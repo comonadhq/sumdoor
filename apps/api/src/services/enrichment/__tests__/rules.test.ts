@@ -183,7 +183,13 @@ test(
           signal: new AbortController().signal,
           log,
           triggerTask: noChildren,
-          triggerChildrenAndWait: noChildren,
+          triggerChildrenAndWait: async (children) => {
+            expect(children).toMatchObject([{ id: "analytics.rollup", payload: { spaceId } }]);
+            return {
+              outcomes: [{ entityId: spaceId, ok: true, runId: "child", output: { spaceId } }],
+              failedEntityIds: [],
+            };
+          },
           runTransaction: (work) =>
             inRole(db, { role: "sumdoor_service" }, (tx) => work(tx, noChildren)),
           async callApi(procedure, input) {

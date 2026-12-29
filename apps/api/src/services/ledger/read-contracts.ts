@@ -15,7 +15,7 @@ import {
 } from "@sumdoor/db/queries/report-rows";
 import { ENRICHMENT_FIELDS, visibleTransactionsWhere } from "@sumdoor/db/queries/transactions";
 import { type Leg, transferRows } from "@sumdoor/db/queries/transfers";
-import { accounts, transactions, transactionSplits } from "@sumdoor/db/schema";
+import { accounts, importBatches, transactions, transactionSplits } from "@sumdoor/db/schema";
 import { TRANSFER_KINDS } from "@sumdoor/db/vocabularies";
 import { type DatedRate } from "@sumdoor/ledger/fx";
 import {
@@ -462,6 +462,41 @@ export function estimateOf(
     return { state: "not_available", reason: "missing_rate" };
   return { state: "ready", data: { amount: { amountMinor: pair.fxSpreadMinor, currency: code } } };
 }
+
+export async function affectedReportMonths(
+  db: Db,
+  spaceId: string,
+  source: {
+    fromMonth?: string;
+    toMonth?: string;
+    importBatchId?: string;
+    transactionId?: string;
+    syncRunId?: string;
+  },
+) {
+  const { fromMonth, toMonth, importBatchId } = source;
+  if (importBatchId) {
+    const [batch] = await db
+      .select({ id: importBatches.id })
+      .from(importBatches)
+      .where(and(eq(importBatches.spaceId, spaceId), eq(importBatches.id, importBatchId)));
+    if (!batch) throw new Error("Unknown Import batch");
+  }
+  // A current ID cannot locate a previous month or a later card payment. Include hidden rows after Undo.
+  const month = sql<string>`to_char(${transactions.effectiveDate}, 'YYYY-MM-01')`;
+  const rows = await db
+    .selectDistinct({ month })
+    .from(transactions)
+    .where(
+      and(
+        eq(transactions.spaceId, spaceId),
+        fromMonth && toMonth ? between(month, fromMonth, toMonth) : undefined,
+      ),
+    );
+  return rows.map((row) => row.month);
+}
+
+export { holdSpaceBaseCurrency } from "@sumdoor/db/queries/space_base_currency";
 
 export async function reportRows(
   db: Db,

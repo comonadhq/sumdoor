@@ -9,9 +9,10 @@ import {
   run as retrySnapshotsSpace,
   UnconvertibleTransactionsError,
 } from "@sumdoor/api/jobs/retry-snapshots-space";
+import { run as rollup } from "@sumdoor/api/jobs/rollup";
 import { createDatabase } from "@sumdoor/db";
 import { createAccount } from "@sumdoor/db/queries/accounts";
-import type { TriggerBatchWaiter } from "@sumdoor/jobs";
+import { TASK_PAYLOADS, type TriggerBatchWaiter } from "@sumdoor/jobs";
 import { parseError } from "@trigger.dev/core/v3/errors";
 import { logger } from "@trigger.dev/sdk";
 import { DrizzleQueryError, type SQL, sql } from "drizzle-orm";
@@ -661,6 +662,25 @@ test("[control:B18-TRIGGER] Fly reads decisions by ID and the jobs role refreshe
       runTriggerExplicitBody(
         {
           ...RUN_DEPS,
+          batchWaiter: async (taskIdentifier, items) => {
+            expect(taskIdentifier).toBe("analytics.rollup");
+            const runs = await Promise.all(
+              items.map(async ({ payload }) => {
+                const input = TASK_PAYLOADS["analytics.rollup"].parse(payload);
+                expect(input).toEqual({ spaceId });
+                const output = await runTriggerAmbientBody(
+                  {
+                    ...RUN_DEPS,
+                    databaseUrl: databaseUrlAs("sumdoor_jobs", "sumdoor_jobs").toString(),
+                  },
+                  (ctx) => rollup(input, ctx),
+                );
+                expect(output).toEqual({ spaceId });
+                return { id: crypto.randomUUID(), ok: true as const, taskIdentifier, output };
+              }),
+            );
+            return { id: crypto.randomUUID(), runs };
+          },
           databaseUrl: databaseUrlAs("sumdoor_jobs", "sumdoor_jobs").toString(),
           fetch: async (url, init) => {
             const body: unknown = JSON.parse(String(init?.body));

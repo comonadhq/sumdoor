@@ -687,3 +687,15 @@ begin
   on conflict do nothing;
 end
 $rules$;
+
+-- Context: Insights · Block: B15/S2 · Band: 60–64
+insert into public.rollups_monthly (
+  space_id, month, basis, currency, category_id, flow_type, income_minor, expense_minor, count, source_revision
+)
+select s.id, date '2026-10-01', b.basis, s.base_currency, c.id, 'essential_regular', 0, 125000, 1, 'seed-before-snapshots'
+from public.spaces s
+cross join (values ('accrual'), ('cash')) b(basis)
+cross join public.categories c
+where s.owner_id = '00000000-0000-4000-8000-000000000001'
+  and c.space_id is null and c.slug = 'rent'
+on conflict do nothing;

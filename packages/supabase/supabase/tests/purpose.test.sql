@@ -9,7 +9,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = extensions, public;
 
-select plan(7);
+select plan(8);
 
 create function pg_temp.purpose_gaps() returns setof text language sql as $$
   select n.nspname || '.' || c.relname || '.' || a.attname
@@ -43,6 +43,11 @@ select is((select count(*) from pg_attribute
          or (attrelid = 'public.transactions'::regclass and attname = 'transfer_id'))
     and attnum > 0 and not attisdropped and col_description(attrelid, attnum) is not null),
   31::bigint, 'the pair, review, refusal and Transaction link columns have a purpose');
+
+select is((select count(*) from pg_attribute
+  where attrelid = 'public.rollups_monthly'::regclass and attnum > 0 and not attisdropped
+    and length(trim(col_description(attrelid, attnum))) > 0),
+  12::bigint, 'each monthly dimension, measure and source has a purpose');
 
 -- Planted controls.
 create table public.purpose_probe (id integer primary key, note text);

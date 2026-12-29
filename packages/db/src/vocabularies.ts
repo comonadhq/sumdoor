@@ -192,6 +192,9 @@ export const FLOW_TYPES = vocabulary(
 );
 export type FlowType = (typeof FLOW_TYPES)[number];
 
+export const ROLLUP_BASES = vocabulary(["accrual", "cash"], "public.rollups_monthly.basis");
+vocabulary(FLOW_TYPES, "public.rollups_monthly.flow_type");
+
 /** Normalised payment methods on a Transaction (ADR 0015). */
 export const TRANSACTION_METHODS = vocabulary(
   [
@@ -299,6 +302,7 @@ export const LANE_A_ACTIVITY_TYPES = [
   "rule_applied",
   "rule_deleted",
   "rule_restored",
+  "rollup_rebuilt",
 ] as const;
 export type LaneAActivityType = (typeof LANE_A_ACTIVITY_TYPES)[number];
 

@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "B19/S7 Confirm Inbox deletion and preserve linked documents",
-  "base": "8e4025747e90773ad7a120200c8b28fabe04c3ad",
+  "base": "4096dce98eb393e19970281f3d57fcd90025ec74",
   "scope": [
     {
       "path": ".astack/proof.json",

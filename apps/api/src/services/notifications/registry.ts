@@ -1,6 +1,6 @@
 import type { Db } from "@sumdoor/db/queries/db";
 
-import type { JobLogger } from "../jobs/context";
+import type { JobChildWaiter, JobLogger } from "../jobs/context";
 import type { ActivityEnvelope, DomainEvent, UndoHandler } from "./events";
 
 // Source: ADR 0005 D4. Each position belongs to its task, regardless of module load order.
@@ -22,6 +22,7 @@ export type ConsumerInput = {
 };
 
 export type ConsumerInlineRuntime = {
+  readonly triggerChildrenAndWait: JobChildWaiter;
   readonly transact: <R>(work: (db: Db) => Promise<R>) => Promise<R>;
   readonly log: JobLogger;
 };

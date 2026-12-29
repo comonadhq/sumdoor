@@ -161,6 +161,9 @@ The matrix in `formal/b15-s1-report-projections/spec-drift.json` links each crit
 For B19/S6 (#446), `formal/b19-s6-inbox-ui/InboxUI.tla` and `formal/b19-s6-inbox-ui/InboxUI.cfg` check `TypeOK`, `Authorised`, `Atomic`, `AfterCommit`, `OwnerOnly`, `PrivateRotation`, `SenderPrivacy` and `EmailOnly`.
 The matrix in `formal/b19-s6-inbox-ui/spec-drift.json` links each criterion to its tests.
 
+For B15/S2 (#402), `formal/b15-s2-rollups/Rollup.tla` and `formal/b15-s2-rollups/Rollup.cfg` check `TypeOK`, `OwnSpace`, `Fresh`, `Equivalent`, `Atomic` and `Retry`.
+The matrix in `formal/b15-s2-rollups/spec-drift.json` links each criterion to its tests.
+
 For B19/S7 (#447), `formal/b19-s7-retention/Retention.tla` and `formal/b19-s7-retention/Retention.cfg` check `TypeOK`, `ScopedRead`, `Confirmed`, `PreserveLink`, `FilesFirst`, `AuditOnce` and `OnlyPending`.
 The matrix in `formal/b19-s7-retention/spec-drift.json` links each criterion to its tests.
 
@@ -920,6 +923,11 @@ They use structural equality and introduce no custom composition, functor, or mo
 > Equal facts give equal steps in the same order. The function defines no custom composition, functor or monad.
 > The typed witness is `apps/api/src/__tests__/onboarding.test.ts`.
 
+> **Note 2026-12-29, B15/S2, monthly contributions (#402)**
+> In `apps/api/src/services/insights/monthly.ts`, `monthGroups` maps the ordered Ledger facts for one month and basis to signed groups.
+> Equal inputs give equal groups. The function defines no custom composition, functor or monad.
+> The typed witness is `apps/api/src/services/insights/__tests__/rollup.test.ts`.
+
 > **Note 2026-12-29, B19/S7, document paths (#447)**
 > In `apps/api/src/services/inbox/read-contracts.ts`, `ownsDocumentPath` maps `SpacePath` to `Ownership`.
 > The same Space and path give the same result. The function defines no custom composition, functor or monad.
@@ -1565,6 +1573,10 @@ ADR 0026 remains Proposed. Its planned procedure is a checked candidate rather t
 > `Insert` requires both write Scopes. `Link` precedes `ReadAndCommit`. Only a commit permits `Dispatch`.
 > `Rollback` leaves no visible rows. `Rotate` and `SetBlock` keep address data out of Activities. `Receive` completes the optional step.
 > An insert with one Scope violates `Authorised`. See `formal/b19-s6-inbox-ui/contract.md` for the bounds.
+
+> **Note 2026-12-29, B15/S2, monthly reads (#402)**
+> `Read` represents the checks in `cachedContributions`. `Replace` represents the write and audit in `run` under the Space lock.
+> Removing the source revision check violates `Fresh`. See `formal/b15-s2-rollups/contract.md` for the bounds.
 
 > **Note 2026-12-29, B19/S7, document retention (#447)**
 > `downloadDocument` implements `Download`. The function `deleteInboxItem` implements `BeginDelete`, `Interrupt` and `Commit`.

@@ -197,6 +197,23 @@ describe("every mutation leaves one audit-band Activity after commit (I13)", () 
 });
 
 describe("the inverse operations [control:B10-S5-UNDO]", () => {
+  test("[control:B15-CATEGORY] a stale rollup permits deletion and Undo of category.created", async () => {
+    const first = await create({ name: "Delete with rollup" });
+    const second = await create({ name: "Undo with rollup" });
+    for (const { made } of [first, second])
+      await asServiceRole(
+        database,
+        sql`insert into public.rollups_monthly
+        (space_id, month, basis, currency, category_id, flow_type, income_minor, expense_minor, count, source_revision)
+        values (${who.spaceId}, '2026-10-01', 'cash', 'GBP', ${made.id}, 'fees_interest', 0, 10, 1, 'stale')`,
+      );
+    expect((await run("delete", { id: first.made.id })).data).toEqual({ id: first.made.id });
+    expect(await asUser((db) => undoCategoryCreated(db, who.spaceId, second.undo))).toMatchObject({
+      ok: true,
+    });
+    for (const { made } of [first, second]) expect(await storedRow(made.id)).toBeUndefined();
+  });
+
   test("a create is undone by a delete, which a child refuses", async () => {
     const { made, undo } = await create({ name: "Undo create" });
     const child = await create({ name: "Child", parentId: made.id });

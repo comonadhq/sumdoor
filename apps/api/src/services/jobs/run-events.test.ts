@@ -264,6 +264,7 @@ describe("a job commits audit Activities with its changes and writes notices aft
         "ledger.enrich": { ...ambientTask, id: "ledger.enrich" },
         "ledger.detect_transfers": { ...ambientTask, id: "ledger.detect_transfers" },
         "inbox.match": { ...ambientTask, id: "inbox.match" },
+        "analytics.rollup": { ...ambientTask, id: "analytics.rollup" },
       },
       bodies: {
         "test.load": {
@@ -284,6 +285,12 @@ describe("a job commits audit Activities with its changes and writes notices aft
           transactionMode: "ambient",
           run: async () => {
             calls.push("enrich");
+          },
+        },
+        "analytics.rollup": {
+          transactionMode: "ambient",
+          run: async () => {
+            calls.push("rollup");
           },
         },
         "inbox.match": {
@@ -320,7 +327,7 @@ describe("a job commits audit Activities with its changes and writes notices aft
     expect(calls).toEqual(["enrich", "detect"]);
     expect((await attempt()).deduplicated).toBe(false);
     expect((await attempt()).deduplicated).toBe(true);
-    expect(calls).toEqual(["enrich", "detect", "detect", "match"]);
+    expect(calls).toEqual(["enrich", "detect", "detect", "match", "rollup"]);
     expect(await rowsOf("CHF")).toEqual(rows);
   });
 
@@ -337,6 +344,7 @@ describe("a job commits audit Activities with its changes and writes notices aft
           "ledger.enrich": { ...ambientTask, id: "ledger.enrich" },
           "ledger.detect_transfers": { ...ambientTask, id: "ledger.detect_transfers" },
           "inbox.match": { ...ambientTask, id: "inbox.match" },
+          "analytics.rollup": { ...ambientTask, id: "analytics.rollup" },
         },
         bodies: {
           "test.load": {
@@ -351,6 +359,12 @@ describe("a job commits audit Activities with its changes and writes notices aft
                   },
                 ]);
               }
+            },
+          },
+          "analytics.rollup": {
+            transactionMode: "ambient",
+            run: async (payload) => {
+              calls.push("rollup:" + PAYLOAD.parse(payload).spaceId);
             },
           },
           "inbox.match": {
@@ -379,9 +393,11 @@ describe("a job commits audit Activities with its changes and writes notices aft
         spaceId,
         "detect:" + spaceId,
         "match:" + spaceId,
+        "rollup:" + spaceId,
         secondSpace,
         "detect:" + secondSpace,
         "match:" + secondSpace,
+        "rollup:" + secondSpace,
       ]);
     } finally {
       await second.drop();
