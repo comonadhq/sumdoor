@@ -425,3 +425,46 @@ begin
   end loop;
 end
 $merchants$;
+
+-- Context: Inbox & Documents · Block: B19/S1 · Band: 65–69 · step 8 (seed)
+do $inbox$
+declare
+  owner_space uuid;
+  other_space uuid;
+  receipt constant uuid := 'b1900000-0000-4000-8000-000000000001';
+  invoice constant uuid := 'b1900000-0000-4000-8000-000000000002';
+begin
+  select id into strict owner_space from public.spaces where owner_id = '00000000-0000-4000-8000-000000000001';
+  select id into strict other_space from public.spaces where owner_id = '00000000-0000-4000-8000-000000000002';
+
+  insert into public.inbox_items
+    (id, space_id, source, message_id, sender, subject, auth_verdict, received_at, file_paths,
+     type, line_items, amount_minor, currency, date, merchant_guess, status)
+  values
+    (receipt, owner_space, 'email', 'november@example.test', 'receipts@example.test', 'November files',
+     '{"spf":"pass","dkim":"pass"}', '2025-11-05 09:00Z', array[owner_space || '/inbox/coffee.pdf'],
+     'receipt', '[{"name":"Coffee beans"}]', 1385, 'GBP', '2025-11-04', 'Harbour Coffee Rooms', 'suggested'),
+    (invoice, owner_space, 'email', 'november@example.test', 'receipts@example.test', 'November files',
+     '{"spf":"pass","dkim":"pass"}', '2025-11-05 09:00Z', array[owner_space || '/inbox/rent.pdf'],
+     'invoice', null, 125000, 'GBP', '2025-11-01', 'Riverside Lettings', 'suggested'),
+    ('b1900000-0000-4000-8000-000000000003', other_space, 'upload', null, null, null, null,
+     '2025-11-06 09:00Z', array[other_space || '/inbox/coffee.pdf'],
+     null, null, null, null, null, null, 'processing')
+  on conflict (id) do nothing;
+
+  insert into public.match_suggestions
+    (id, space_id, inbox_item_id, transaction_id, name_score, amount_score, date_score,
+     currency_score, confidence, match_type, evidence)
+  values
+    ('b1900000-0000-4000-8100-000000000001', owner_space, receipt, '00000000-0000-4000-8003-000000000901',
+     1000, 1000, 990, 1000, 998, 'high_confidence', '{"names":["harbour coffee rooms","harbour coffee rooms"]}'),
+    ('b1900000-0000-4000-8100-000000000002', owner_space, invoice, '00000000-0000-4000-8003-000000000101',
+     900, 1000, 990, 1000, 981, 'high_confidence', '{"names":["riverside lettings","riverside lettings rent"]}')
+  on conflict (id) do nothing;
+
+  insert into public.inbox_blocklist (id, space_id, sender_pattern, reason)
+  values ('b1900000-0000-4000-8200-000000000001', owner_space, 'offers@example.test', 'Unwanted mail'),
+         ('b1900000-0000-4000-8200-000000000002', other_space, 'news@example.test', 'Newsletters')
+  on conflict (id) do nothing;
+end
+$inbox$;
