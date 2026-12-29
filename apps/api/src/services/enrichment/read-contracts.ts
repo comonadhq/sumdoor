@@ -372,13 +372,9 @@ export async function searchMerchants(
   return ids.flatMap((id) => views.get(id) ?? []);
 }
 
-export async function merchantViews(
-  db: Db,
-  spaceId: string,
-  ids: readonly string[],
-): Promise<Map<string, MerchantView>> {
+async function visibleMerchants(db: Db, spaceId: string, ids: readonly string[]) {
   const approved = await approvedMerchantsByIds(db, [...new Set(ids)]);
-  if (!approved.length) return new Map();
+  if (!approved.length) return [];
   const overrides = await db
     .select()
     .from(spaceMerchantOverrides)
@@ -392,10 +388,29 @@ export async function merchantViews(
       ),
     );
   const byId = new Map(overrides.map((o) => [o.merchantId, o]));
-  const rows = approved.map((merchant) => {
+  return approved.map((merchant) => {
     const override = byId.get(merchant.id) ?? null;
     return { merchant, override, name: override?.displayName ?? merchant.canonicalName };
   });
+}
+
+export async function merchantDisplayNames(db: Db, spaceId: string, ids: readonly string[]) {
+  if (!ids.length) return new Map<string, string>();
+  const [access] = await db.execute(
+    sql`select has_table_privilege(current_user, 'public.merchants', 'select') as allowed`,
+  );
+  if (access?.allowed !== true) return new Map<string, string>();
+  const rows = await visibleMerchants(db, spaceId, ids);
+  return new Map(rows.map(({ merchant, name }) => [merchant.id, name]));
+}
+
+export async function merchantViews(
+  db: Db,
+  spaceId: string,
+  ids: readonly string[],
+): Promise<Map<string, MerchantView>> {
+  const rows = await visibleMerchants(db, spaceId, ids);
+  if (!rows.length) return new Map();
   const logos = await resolveLogos(merchantStorage(), spaceId, rows);
   return new Map(
     rows.map(({ merchant: { id, canonicalName, domain }, name, override }, i) => {

@@ -1,5 +1,6 @@
 import type { z } from "zod";
 
+import type { AccountClassification } from "./accounts";
 import { calendarDay, type CandidateRow } from "./candidates";
 import type { FxSnapshot } from "./fx";
 import { MAX_EXPONENT, MIN_EXPONENT } from "./money/errors";
@@ -14,7 +15,14 @@ export const bands = [
 ] as const;
 export type Band = (typeof bands)[number];
 const bases = ["accrual", "cash"] as const;
-const reasons = ["missing_rate", "history_shallow", "statement_gap", "split_unavailable"] as const;
+const reasons = [
+  "missing_rate",
+  "history_shallow",
+  "statement_gap",
+  "split_unavailable",
+  "needs_review",
+  "no_original_amount",
+] as const;
 export type Gap = (typeof reasons)[number];
 
 export function validCurrency(code: unknown): boolean {
@@ -142,9 +150,11 @@ export interface SankeySplit {
 export interface SankeyRow extends CandidateRow, SankeySplit {
   readonly amountMinor: number;
   readonly accountKind: string;
+  readonly classification?: AccountClassification;
   readonly exponent: number;
   readonly kind: TransferKind | "standard" | "adjustment" | "loan_interest" | "refund";
   readonly merchantId: string | null;
+  readonly merchantResolved?: boolean;
   readonly snapshot: FxSnapshot;
   readonly splits?: readonly SankeySplit[];
   readonly purchaseId?: string | null;
@@ -160,6 +170,11 @@ export type SankeyTransfer = Pick<
 export interface SankeyQuery extends z.infer<Schemas["query"]> {
   readonly rows: readonly SankeyRow[];
   readonly transfers?: readonly SankeyTransfer[];
+  readonly priorPaymentGaps?: readonly {
+    readonly paymentId: string;
+    readonly accountId: string;
+    readonly effectiveDate: string;
+  }[];
   readonly statements?: readonly {
     readonly paymentId: string;
     readonly purchaseIds: readonly string[];

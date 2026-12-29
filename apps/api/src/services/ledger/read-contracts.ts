@@ -7,20 +7,30 @@ import {
   listAccountFigures,
 } from "@sumdoor/db/queries/accounts";
 import { hasDailyBalance, listAccountBalances } from "@sumdoor/db/queries/balances";
-import { latestBaseCurrencyRun } from "@sumdoor/db/queries/base_currency_runs";
 import type { Db } from "@sumdoor/db/queries/db";
+import {
+  cardPaymentsForRefunds,
+  reportFacts,
+  reportMinorUnits,
+} from "@sumdoor/db/queries/report-rows";
 import { ENRICHMENT_FIELDS, visibleTransactionsWhere } from "@sumdoor/db/queries/transactions";
-import { type Leg, transferPairs, transferRows } from "@sumdoor/db/queries/transfers";
-import { accounts, transactions, transactionSplits, transfers } from "@sumdoor/db/schema";
+import { type Leg, transferRows } from "@sumdoor/db/queries/transfers";
+import { accounts, transactions, transactionSplits } from "@sumdoor/db/schema";
 import { TRANSFER_KINDS } from "@sumdoor/db/vocabularies";
 import { type DatedRate } from "@sumdoor/ledger/fx";
-import type { SankeyQuery, SankeyRow, SankeyTransfer } from "@sumdoor/ledger/sankey";
+import {
+  type SankeyQuery,
+  type SankeyRow,
+  type SankeyTransfer,
+  skipsSankeyRow,
+} from "@sumdoor/ledger/sankey";
 import type { Read, Reason } from "@sumdoor/permissions/read";
-import { and, asc, between, desc, eq, gt, inArray, isNull, lt, or, sql } from "drizzle-orm";
+import { and, asc, between, desc, eq, gt, inArray, isNull, or, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { baseCurrency as activeCurrency } from "../access/read-contracts";
 import { lookupRate } from "../fx/rate-read";
+import { type BaseCurrencyRun, baseCurrencyRun } from "../fx/read-contracts";
 import { NO_CURRENCY } from "./accounts";
 import { refundDateAmounts, storedSnapshot } from "./fx";
 import { creditsAfter, purchasesFor } from "./refund-history";
@@ -400,6 +410,7 @@ const reportingPeriod = z
 type Period = z.infer<typeof reportingPeriod>;
 type ReportRow = SankeyRow & {
   classification: Leg["classification"];
+  bookedDate: Leg["bookedDate"];
   transferId: string | null;
   inPeriod: boolean;
   spendOrIncome: boolean;
@@ -409,10 +420,12 @@ type ReportRow = SankeyRow & {
 };
 type ReportPair = SankeyTransfer & {
   id: string;
+  inPeriod: boolean;
   fxRateDate: string | null;
   estimate: Daily;
 };
-type ReportData = Omit<SankeyQuery, "rows" | "transfers"> & {
+export type ReportData = Omit<SankeyQuery, "rows" | "transfers" | "baseCurrencyRun"> & {
+  baseCurrencyRun: BaseCurrencyRun | null;
   rows: ReportRow[];
   transfers: ReportPair[];
   sourceRevision: string;
@@ -454,53 +467,29 @@ export async function reportRows(
   db: Db,
   spaceId: string,
   input: Period,
-): Promise<Read<ReportData>> {
+): Promise<Read<ReportData> & { coverage?: Omit<ReportData["coverage"], "heldIds"> }> {
   const { from, to, basis } = reportingPeriod.parse(input);
   const baseCurrency = await activeCurrency(db, spaceId);
   if (!baseCurrency) return { state: "not_available", reason: "onboarding_incomplete" };
   const guard = { baseCurrency: baseCurrency.code };
-  const period = await transferRows(
-    db,
-    spaceId,
-    between(transactions.effectiveDate, from, to),
-    guard,
-  );
-  const selected = period.filter((row) => row.status !== "excluded");
-  if (!selected.length) return { state: "empty" };
-  const selectedIds = new Set(selected.map((row) => row.id));
-  const pairIds = selected.flatMap((row) => (row.transferId ? [row.transferId] : []));
-  const pairs = await transferPairs(db, spaceId, inArray(transfers.id, pairIds));
-  const otherIds = pairs
-    .flatMap((pair) => [pair.outflowTxnId, pair.inflowTxnId, ...pair.feeTxnIds])
-    .filter((id) => !selectedIds.has(id));
-  const cardPayments = pairs
-    .filter((pair) => pair.kind === "cc_payment")
-    .map((pair) => pair.inflowTxnId);
-  const extra = await transferRows(
-    db,
-    spaceId,
-    or(
-      inArray(transactions.id, otherIds),
-      basis === "cash" && cardPayments.length
-        ? and(
-            inArray(
-              transactions.accountId,
-              db
-                .select({ id: transactions.accountId })
-                .from(transactions)
-                .where(
-                  and(eq(transactions.spaceId, spaceId), inArray(transactions.id, cardPayments)),
-                ),
-            ),
-            isNull(transactions.transferId),
-            lt(transactions.effectiveDate, from),
-          )
-        : undefined,
-    ) ?? sql`false`,
-    guard,
-  );
-  const all = new Map([...selected, ...extra].map((row) => [row.id, row]));
+  const facts = await reportFacts(db, spaceId, input, baseCurrency.code);
+  if (!facts) return { state: "empty" };
+  const { all, selectedIds, pairs, starts } = facts;
   const matches = await purchasesFor(db, spaceId, [...all.values()]);
+  const purchasedFrom = new Map<string, string>();
+  if (basis === "cash") {
+    for (const [id, purchase] of matches) {
+      const { accountId, accountKind, effectiveDate } = purchase;
+      if (
+        !selectedIds.has(id) ||
+        accountKind !== "credit_card" ||
+        all.get(id)?.accountId !== accountId
+      )
+        continue;
+      const earliest = purchasedFrom.get(accountId);
+      if (!earliest || effectiveDate < earliest) purchasedFrom.set(accountId, effectiveDate);
+    }
+  }
   const purchases = new Map([...matches.values()].map((row) => [row.id, row]));
   const prior = (await creditsAfter(db, spaceId, [...purchases.values()], "match")).filter(
     (row) => row.effectiveDate < from && !all.has(row.id),
@@ -508,7 +497,16 @@ export async function reportRows(
   for (const [id, purchase] of await purchasesFor(db, spaceId, prior)) {
     if (purchases.has(purchase.id)) matches.set(id, purchase);
   }
-  const lineage = [...purchases.keys(), ...matches.keys()].filter((id) => !all.has(id));
+  const related = [...purchases.keys(), ...matches.keys()];
+  if (purchasedFrom.size) {
+    const loaded = new Set(pairs.map((pair) => pair.id));
+    for (const payment of await cardPaymentsForRefunds(db, spaceId, purchasedFrom, to)) {
+      if (loaded.has(payment.id)) continue;
+      pairs.push(payment);
+      related.push(payment.outflowTxnId, payment.inflowTxnId);
+    }
+  }
+  const lineage = related.filter((id) => !all.has(id));
   if (lineage.length) {
     for (const row of await transferRows(db, spaceId, inArray(transactions.id, lineage), guard))
       all.set(row.id, row);
@@ -525,7 +523,7 @@ export async function reportRows(
     ? await (await import("../enrichment/read-contracts")).systemCategoryBySlug(db, "cash")
     : undefined;
   const rows: ReportRow[] = [];
-  const heldIds: string[] = [];
+  const held = new Set<string>();
   let missing = 0;
   const hidden: ReadonlySet<string> = new Set(TRANSFER_KINDS);
   for (const row of all.values()) {
@@ -533,6 +531,7 @@ export async function reportRows(
       id,
       accountId,
       accountKind,
+      bookedDate,
       classification,
       amountMinor,
       currency,
@@ -550,7 +549,7 @@ export async function reportRows(
     const inPeriod = selectedIds.has(id);
     if (status === "excluded") continue;
     if (status === "needs_review" || row.splitsStale || amountMinor === null) {
-      if (inPeriod) heldIds.push(id);
+      if (inPeriod && !transferId) held.add(id);
       continue;
     }
     const snapshot = storedSnapshot(row);
@@ -559,13 +558,13 @@ export async function reportRows(
     const refundFxDeltaMinor =
       atRefund === null || snapshot.baseAmountMinor === null || !row.countsInBase
         ? null
-        : atRefund - snapshot.baseAmountMinor;
-    if (inPeriod && (!row.countsInBase || (purchase && refundFxDeltaMinor === null))) missing++;
-    rows.push({
+        : reportMinorUnits(BigInt(atRefund) - BigInt(snapshot.baseAmountMinor));
+    const reportRow: ReportRow = {
       id,
       spaceId,
       accountId,
       accountKind,
+      bookedDate,
       classification,
       amountMinor,
       currency,
@@ -601,9 +600,17 @@ export async function reportRows(
         categoryId: part.categoryId,
         flowType: part.flowType ?? flowType,
       })),
-    });
+    };
+    if (
+      inPeriod &&
+      !skipsSankeyRow(reportRow, basis) &&
+      (!row.countsInBase || (purchase && refundFxDeltaMinor === null))
+    )
+      missing++;
+    rows.push(reportRow);
   }
   const projected: ReportPair[] = [];
+  const priorPaymentGaps = [];
   let unavailable: Reason | undefined;
   for (const {
     id,
@@ -618,12 +625,39 @@ export async function reportRows(
   } of pairs) {
     const out = all.get(outflowId),
       incoming = all.get(inflowId);
-    if (!out || !incoming || out.splitsStale || incoming.splitsStale) {
-      unavailable = "needs_review";
+    const inPeriod = selectedIds.has(outflowId);
+    if (
+      !out ||
+      !incoming ||
+      out.splitsStale ||
+      incoming.splitsStale ||
+      out.status === "needs_review" ||
+      incoming.status === "needs_review" ||
+      out.status === "excluded" ||
+      incoming.status === "excluded"
+    ) {
+      if (inPeriod || (!out && selectedIds.has(inflowId))) {
+        held.add(inPeriod ? outflowId : inflowId);
+        unavailable = "needs_review";
+      } else if (
+        kind === "cc_payment" &&
+        out &&
+        incoming &&
+        out.effectiveDate < from &&
+        purchasedFrom.has(incoming.accountId) &&
+        (out.splitsStale || incoming.splitsStale)
+      ) {
+        priorPaymentGaps.push({
+          paymentId: outflowId,
+          accountId: incoming.accountId,
+          effectiveDate: out.effectiveDate,
+        });
+      }
       continue;
     }
     const pair = {
       id,
+      inPeriod,
       outflowId,
       inflowId,
       feeTxnIds,
@@ -634,26 +668,23 @@ export async function reportRows(
       fxRateDate,
     };
     const estimate = estimateOf(pair, out, incoming, baseCurrency.code);
-    if (estimate.state === "not_available") unavailable = estimate.reason;
+    if (pair.inPeriod && estimate.state === "not_available") unavailable = estimate.reason;
     projected.push({ ...pair, estimate });
   }
-  const starts = await db
-    .select({ start: accounts.historyCompleteFrom })
-    .from(accounts)
-    .where(eq(accounts.spaceId, spaceId));
   const known = starts.flatMap(({ start }) => (start ? [start] : [])).sort();
   const history = {
     accounts: starts.length,
     coveredAccounts: known.filter((day) => day <= from).length,
     completeFrom: known.length === starts.length ? (known.at(-1) ?? null) : null,
   };
+  const heldIds = [...held].sort();
   const omittedRows = missing + heldIds.length;
-  const coverage = { ...history, countedRows: selected.length - omittedRows, omittedRows, heldIds };
-  const run = await latestBaseCurrencyRun(db, spaceId);
-  const baseCurrencyRun =
-    run && (run.status === "running" || run.status === "failed")
-      ? ({ status: run.status, to: run.to } as const)
-      : null;
+  const coverage = {
+    ...history,
+    countedRows: selectedIds.size - omittedRows,
+    omittedRows,
+    heldIds,
+  };
   const source = {
     period: { from, to },
     basis,
@@ -661,12 +692,13 @@ export async function reportRows(
     history,
     rows,
     transfers: projected,
+    ...(priorPaymentGaps.length ? { priorPaymentGaps } : {}),
     coverage,
-    baseCurrencyRun,
+    baseCurrencyRun: await baseCurrencyRun(db, spaceId),
   };
   const data = {
     ...source,
-    sourceRevision: createHash("sha256").update(JSON.stringify(source)).digest("hex"),
+    sourceRevision: createHash("sha256").update(JSON.stringify({ source, starts })).digest("hex"),
   };
   const reason = heldIds.length
     ? "needs_review"
@@ -674,7 +706,12 @@ export async function reportRows(
       ? "missing_rate"
       : (unavailable ?? (history.coveredAccounts < history.accounts ? "history_shallow" : null));
   if (!reason) return { state: "ready", data };
-  if (!coverage.countedRows && !projected.length) return { state: "not_available", reason };
+  if (!coverage.countedRows && !projected.length)
+    return {
+      state: "not_available",
+      reason,
+      coverage: { ...history, countedRows: 0, omittedRows },
+    };
   return {
     state: "partial",
     reason,

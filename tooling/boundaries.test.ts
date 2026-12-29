@@ -1639,6 +1639,7 @@ const QUERY_OWNERS: ReadonlyMap<string, DatabaseOwner> = new Map([
   ["queries/fx_snapshots", "Ledger"],
   ["queries/import-batches", "Ledger"],
   ["queries/imports", "Ledger"],
+  ["queries/report-rows", "Ledger"],
   ["queries/rules", "Enrichment"],
   ["queries/job-status", "Ledger"],
   ["queries/space_base_currency", "Ledger"],
@@ -3812,7 +3813,7 @@ export const run = (audit: Audit) => runFxDaily(audit);`,
     ]);
   });
 
-  test("[control:B08-S4-INSIGHTS-CONTRACTS] services/insights reads Ledger and Access through their read contracts only, and no context reads its service", () => {
+  test("[control:B08-S4-INSIGHTS-CONTRACTS] services/insights reads Ledger, Enrichment and Access through their read contracts only, and no context reads its service", () => {
     expect(
       crossContextReport(SERVICES_DIR).crossings.filter((crossing) =>
         crossing.startsWith("insights/"),
@@ -3820,6 +3821,10 @@ export const run = (audit: Audit) => runFxDaily(audit);`,
     ).toEqual([
       "insights/net-worth.ts -> access/read-contracts",
       "insights/net-worth.ts -> ledger/read-contracts",
+      "insights/reports.ts -> access/read-contracts",
+      "insights/reports.ts -> enrichment/read-contracts",
+      "insights/reports.ts -> fx/read-contracts",
+      "insights/reports.ts -> ledger/read-contracts",
     ]);
     const source = readFileSync(join(SERVICES_DIR, "insights/net-worth.ts"), "utf8");
     const planted = plantFiles("sumdoor-boundary-insights-", {
@@ -3842,6 +3847,19 @@ export { defaultActivityRegistry } from "../notifications/registry";`,
       breach("insights/net-worth.ts", "Insights", "../ledger/accounts", "Ledger"),
       breach("insights/rate.ts", "Insights", "../fx/rate-read", "Ledger"),
       breach("ledger/report.ts", "Ledger", "../insights/net-worth", "Insights"),
+    ]);
+  });
+
+  test("[control:B15-CONTRACTS] Insights cannot read the Ledger query or the producer tables", () => {
+    const planted = plantFiles("sumdoor-boundary-reports-", {
+      "insights/query.ts": 'import { reportFacts } from "@sumdoor/db/queries/report-rows";',
+      "insights/report.ts": 'import { transactions } from "@sumdoor/db/schema";',
+      "insights/names.ts": 'import { categories } from "@sumdoor/db/schema";',
+    });
+    expect(crossContextReport(planted).breaches).toEqual([
+      "insights/names.ts: Insights imports categories of Enrichment",
+      "insights/query.ts: Insights imports queries/report-rows of Ledger",
+      "insights/report.ts: Insights imports transactions of Ledger",
     ]);
   });
 

@@ -186,8 +186,13 @@ function allocation(
     band: flow,
     category: dimension(part.categoryId),
     merchant: row.merchantId === null ? null : dimension(row.merchantId),
+    unresolved: row.merchantResolved === false,
     ids,
   };
+}
+
+export function skipsSankeyRow(row: SankeyRow, basis: SankeyQuery["basis"]) {
+  return hidden(row) || row.flowType === "transfer" || (basis === "cash" && isCardSpend(row));
 }
 
 export function projectSankeyReport(query: SankeyQuery): SankeyReport {
@@ -256,14 +261,7 @@ export function projectSankeyReport(query: SankeyQuery): SankeyReport {
     omitted.add(id);
   }
   for (const row of rows.values()) {
-    if (
-      row.effectiveDate > period.to ||
-      hidden(row) ||
-      legs.has(row.id) ||
-      row.flowType === "transfer"
-    )
-      continue;
-    if (basis === "cash" && isCardSpend(row)) continue;
+    if (row.effectiveDate > period.to || legs.has(row.id) || skipsSankeyRow(row, basis)) continue;
     const refund = isRefund(row);
     const cardCredit = basis === "cash" && isCardRefund(row);
     if (refund && (row.purchaseId || cardCredit)) {
@@ -319,7 +317,7 @@ export function projectSankeyReport(query: SankeyQuery): SankeyReport {
         continue;
       }
       if (converted === null) {
-        missing(row);
+        if (current) missing(row);
         continue;
       }
       if (!current) continue;

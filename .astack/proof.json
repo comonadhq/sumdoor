@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "B19/S6 Show the same Inbox facts on each Door and in onboarding",
-  "base": "42c794fa66464a997ee787bd1076f5ff7258c12a",
+  "base": "e0ff3e42ea78c01062a042be6b3c6d9b213eb252",
   "scope": [
     {
       "path": ".astack/proof.json",

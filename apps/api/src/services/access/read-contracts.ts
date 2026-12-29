@@ -139,3 +139,13 @@ export async function spaceForInboxSlug(db: Db, slug: string) {
     .where(eq(spaces.inboxSlug, current.toLowerCase()));
   return space ?? null;
 }
+
+const SANKEY_BASIS = z.enum(["accrual", "cash"]);
+
+export async function sankeyBasis(db: Db, spaceId: string) {
+  const [row] = await db
+    .select({ basis: sql<unknown>`${spaces.settings} ->> 'sankey_basis'` })
+    .from(spaces)
+    .where(eq(spaces.id, spaceId));
+  return SANKEY_BASIS.parse(row?.basis ?? "accrual");
+}
