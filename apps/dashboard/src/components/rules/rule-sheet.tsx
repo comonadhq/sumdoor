@@ -3,6 +3,7 @@ import type { AppRouter } from "@sumdoor/api/trpc";
 import { Button } from "@sumdoor/ui/components/button";
 import { Input } from "@sumdoor/ui/components/input";
 import { SheetDescription, SheetHeader, SheetTitle } from "@sumdoor/ui/components/sheet";
+import { Skeleton } from "@sumdoor/ui/components/skeleton";
 import { StatusChip } from "@sumdoor/ui/components/status-chip";
 import { Switch } from "@sumdoor/ui/components/switch";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -15,41 +16,17 @@ import { useSheet } from "../../hooks/use-sheet";
 import { ruleSheetParams } from "../../lib/search-params/rules";
 import { useTRPC } from "../../trpc/client";
 import { Field, SelectField } from "../accounts/field";
-import { FLOW_TYPE_MESSAGE_KEYS, FLOW_TYPES } from "../categories/messages";
+import { LoadFailed } from "../accounts/load-failed";
+import { FLOW_TYPES } from "../categories/messages";
 import type { SheetProps } from "../sheets/registry";
 import { SheetLoading } from "../sheets/sheet-loading";
 import { Conditions, useChoices, Values } from "./rule-fields";
+import { digits, PreviewSummary, RunSummary } from "./rule-summary";
 
 type Outputs = inferRouterOutputs<AppRouter>["rules"];
 type Saved = Outputs["list"]["rules"][number];
 type Input = inferRouterInputs<AppRouter>["rules"]["applyRule"];
 type Review = { preview: Outputs["preview"]; request: Input };
-type Skips = Outputs["preview"]["skipped"];
-
-function Skipped({ rows }: { rows: Skips }) {
-  const t = useTranslations("rules");
-  return (
-    <section className="space-y-2">
-      <h3 className="font-mono text-sm tabular-nums">{t("skips", { count: rows.length })}</h3>
-      <ul className="space-y-2 text-xs text-muted-foreground">
-        {rows.map((row) => (
-          <li key={row.id} className="space-y-1">
-            {
-              {
-                earlier_rule: t("earlierRule"),
-                held: t("held"),
-                locked: t("locked"),
-                no_match: t("noMatch"),
-                unchanged: t("unchanged"),
-              }[row.reason]
-            }{" "}
-            <span className="block break-all font-mono">{row.id}</span>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
 function Run({ id, back }: { id: string; back: () => void }) {
   const t = useTranslations("rules");
   const trpc = useTRPC();
@@ -67,8 +44,11 @@ function Run({ id, back }: { id: string; back: () => void }) {
     ),
   );
   const row = answer.data?.run;
-  if (answer.isError) return <Button onClick={() => void answer.refetch()}>{t("retry")}</Button>;
-  if (!row) return <p role="status">{t("loading")}</p>;
+  if (answer.isError)
+    return (
+      <LoadFailed queries={[answer]} message={t("failure")} onRetry={() => void answer.refetch()} />
+    );
+  if (!row) return <Skeleton className="h-24" role="status" aria-label={t("loading")} />;
   return (
     <div className="space-y-4" aria-live="polite">
       <StatusChip
@@ -86,14 +66,9 @@ function Run({ id, back }: { id: string; back: () => void }) {
       />
       {row.status === "completed" && (
         <>
-          <p className="font-mono tabular-nums">{t("changed", { count: row.affectedCount })}</p>
-          <Skipped rows={row.skipped} />
+          <p>{t.rich("changed", { count: row.affectedCount, digits })}</p>
+          <RunSummary ids={row.appliedIds} skipped={row.skipped} />
           <Button onClick={() => void close()}>{t("done")}</Button>
-          <ul className="break-all font-mono text-xs text-muted-foreground">
-            {row.appliedIds.map((id) => (
-              <li key={id}>{id}</li>
-            ))}
-          </ul>
         </>
       )}
       {row.status === "failed" && (
@@ -115,7 +90,6 @@ function Run({ id, back }: { id: string; back: () => void }) {
 
 function Editor({ rule, priority }: { rule: Saved | undefined; priority: number }) {
   const t = useTranslations("rules");
-  const copy = useTranslations();
   const trpc = useTRPC();
   const client = useQueryClient();
   const { close } = useSheet();
@@ -134,10 +108,15 @@ function Editor({ rule, priority }: { rule: Saved | undefined; priority: number 
     Boolean(actions.addTagIds || actions.removeTagIds || actions.flowType || actions.merchantId),
   );
   const [search, setSearch] = useState("");
-  const choices = useChoices(search);
+  const choices = useChoices(search, [
+    ...all.flatMap((condition) => (condition.field === "merchantId" ? condition.values : [])),
+    ...(actions.merchantId ? [actions.merchantId] : []),
+  ]);
   const [review, setReview] = useState<Review | null>(null);
   const [run, setRun] = useState<string | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [failure, setFailure] = useState<{ error: unknown; retry: () => Promise<void> } | null>(
+    null,
+  );
   const [busy, setBusy] = useState(false);
   const definition = {
     name,
@@ -183,11 +162,11 @@ function Editor({ rule, priority }: { rule: Saved | undefined; priority: number 
   };
   const perform = async (work: () => Promise<void>) => {
     setBusy(true);
-    setFailed(false);
+    setFailure(null);
     try {
       await work();
-    } catch {
-      setFailed(true);
+    } catch (error) {
+      setFailure({ error, retry: work });
     } finally {
       setBusy(false);
     }
@@ -195,34 +174,32 @@ function Editor({ rule, priority }: { rule: Saved | undefined; priority: number 
   function reset() {
     setReview(null);
     setRun(null);
-    setFailed(false);
+    setFailure(null);
   }
   const title = run ? t("run") : review ? t("preview") : rule ? t("edit") : t("create");
   const unchanged = { value: "", label: t("none") };
-  const names = new Map(choices.categoryId.map((item) => [item.value, item.label]));
   return (
     <>
       <SheetHeader>
         <SheetTitle>{title}</SheetTitle>
-        <SheetDescription>{review && !run ? t("confirm") : t("sheetIntro")}</SheetDescription>
+        <SheetDescription>
+          {run ? t("runIntro") : review ? t("confirm") : t("sheetIntro")}
+        </SheetDescription>
       </SheetHeader>
       <div className="space-y-5 px-6 pb-6 text-sm">
-        {failed && (
-          <p role="alert" className="text-danger-ink">
-            {t("failure")}
-          </p>
+        {failure && (
+          <LoadFailed
+            message={t("failure")}
+            queries={[failure]}
+            onRetry={() => void perform(failure.retry)}
+          />
         )}
         {run ? (
           <Run id={run} back={reset} />
         ) : review ? (
           <div className="space-y-4">
             <p className="font-medium">{name}</p>
-            <p role="status" className="font-mono tabular-nums">
-              {review.preview.affectedCount
-                ? t("previewCount", { count: review.preview.affectedCount })
-                : t("nothing")}
-            </p>
-            <Skipped rows={review.preview.skipped} />
+            <PreviewSummary preview={review.preview} choices={choices} />
             <div className="flex flex-wrap gap-2">
               <Button variant="outline" disabled={busy} onClick={reset}>
                 {t("back")}
@@ -240,48 +217,6 @@ function Editor({ rule, priority }: { rule: Saved | undefined; priority: number 
                 {busy ? t("working") : rule ? t("apply") : t("saveApply")}
               </Button>
             </div>
-            <ul className="divide-y divide-border">
-              {review.preview.changes.map(({ id, actions, splitFlows }) => (
-                <li className="space-y-1 py-2" key={id}>
-                  <div className="break-all font-mono text-xs text-muted-foreground">{id}</div>
-                  {actions.categoryId && (
-                    <p>
-                      {t("categoryId")} · {names.get(actions.categoryId) ?? actions.categoryId}
-                    </p>
-                  )}
-                  {actions.displayName && (
-                    <p>
-                      {t("displayName")} · {actions.displayName}
-                    </p>
-                  )}
-                  {actions.flowType && (
-                    <p>
-                      {t("flowType")} · {copy(FLOW_TYPE_MESSAGE_KEYS[actions.flowType])}
-                    </p>
-                  )}
-                  {splitFlows?.map((part) => (
-                    <p key={part.id}>
-                      {t("splitFlows")} · {copy(FLOW_TYPE_MESSAGE_KEYS[part.flowType])}
-                    </p>
-                  ))}
-                  {actions.merchantId && (
-                    <p>
-                      {t("merchantId")} ·{" "}
-                      {choices.merchantId.find((m) => m.value === actions.merchantId)?.label ??
-                        actions.merchantId}
-                    </p>
-                  )}
-                  {(["addTagIds", "removeTagIds"] as const).map((field) =>
-                    actions[field]?.map((tag) => (
-                      <p key={tag}>
-                        {field === "addTagIds" ? t("addTagIds") : t("removeTagIds")} ·{" "}
-                        {choices.tagId.find((c) => c.value === tag)?.label ?? tag}
-                      </p>
-                    )),
-                  )}
-                </li>
-              ))}
-            </ul>
           </div>
         ) : (
           <>
@@ -393,6 +328,7 @@ function Editor({ rule, priority }: { rule: Saved | undefined; priority: number 
                 {t("save")}
               </Button>
               <Button
+                variant={dirty || !active ? "outline" : "default"}
                 disabled={!valid || busy || !!dirty || !active}
                 onClick={() => void perform(preview)}
               >
@@ -415,8 +351,8 @@ export default function RuleSheet({ id }: SheetProps) {
   if (!list.data || (id && !rule))
     return (
       <SheetHeader>
-        <SheetTitle>{t("failure")}</SheetTitle>
-        <Button onClick={() => void list.refetch()}>{t("retry")}</Button>
+        <SheetTitle>{t("heading")}</SheetTitle>
+        <LoadFailed queries={[list]} message={t("failure")} onRetry={() => void list.refetch()} />
       </SheetHeader>
     );
   return <Editor key={id} rule={rule} priority={list.data.rules.length + 1} />;

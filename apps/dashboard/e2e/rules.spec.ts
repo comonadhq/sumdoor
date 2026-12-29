@@ -18,6 +18,7 @@ async function capture(page: Page, prefix: string) {
       document.documentElement.classList.add(value);
       document.documentElement.style.colorScheme = value;
     }, theme);
+    if (prefix.startsWith("settings-rules")) await accessible(page);
     for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: 900 });
       const drawer = page.locator('[data-slot="drawer-content"]');
@@ -46,7 +47,6 @@ test.describe("Rules", { tag: "@lane:a" }, () => {
     await page.goto("/settings/rules");
     await expect(page.getByText("Local journeys")).toBeVisible();
     await expect(page.getByRole("listitem").filter({ hasText: "TFL to Transport" })).toBeVisible();
-    await accessible(page);
     await capture(page, "settings-rules");
     const edit = page.getByRole("button", { name: "Edit Rule" }).first();
     await edit.focus();
@@ -54,20 +54,33 @@ test.describe("Rules", { tag: "@lane:a" }, () => {
     const dialog = page.getByRole("dialog");
     await expect(dialog.getByLabel("Rule name")).toHaveValue("TFL to Transport");
     await expect(page).toHaveURL(/sheet=rule.*id=/);
-    await accessible(page);
+    const primary = dialog.locator('[data-slot="button"][data-variant="default"]');
+    await expect(primary).toHaveCount(1);
+    await dialog.getByLabel("Rule name").fill("Updated fare");
+    await expect.soft(primary).toHaveCount(1);
+    await expect.soft(primary.first()).toHaveText("Save Rule");
+    await dialog.getByLabel("Rule name").fill("TFL to Transport");
+    await expect(primary).toHaveText("Preview changes");
     await capture(page, "settings-rules--state-sheet");
     await dialog.getByRole("button", { name: "Preview changes" }).click();
     await expect(dialog.getByText("212 Transactions would change")).toBeVisible();
     await expect(dialog.getByText(/Locked/)).toBeVisible();
     await expect(dialog.getByText(/Held for review/)).toBeVisible();
-    await accessible(page);
+    const uuid = /[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}/i;
+    expect.soft(await dialog.innerText()).not.toMatch(uuid);
+    await expect(dialog.getByRole("button", { name: "Show Transaction IDs" })).toBeVisible();
     await capture(page, "settings-rules--state-preview");
     try {
       await dialog.getByRole("button", { name: "Confirm and apply" }).click();
       await expect(dialog.getByRole("button", { name: "Working…" })).toBeDisabled();
       await expect(dialog.getByText("212 Transactions changed")).toBeVisible({ timeout: 30000 });
-      await accessible(page);
+      expect(await dialog.innerText()).not.toMatch(uuid);
+      await expect(dialog.getByText(/Undo a completed run in Activity/)).toBeVisible();
       await capture(page, "settings-rules--state-result");
+      await dialog.getByRole("button", { name: "Show Transaction IDs" }).click();
+      await expect(dialog.locator("code")).toHaveCount(10);
+      await dialog.getByRole("button", { name: "Next IDs" }).click();
+      await expect(dialog.getByText(/11–20/)).toBeVisible();
       await dialog.getByRole("button", { name: "Done" }).click();
       await expect(dialog).toBeHidden();
       await expect(edit).toBeFocused();
@@ -82,7 +95,9 @@ test.describe("Rules", { tag: "@lane:a" }, () => {
   test("the other Space starts empty and can preview a draft", async ({ page }) => {
     await signInWithLink(stack, page, other);
     await page.goto("/settings/rules");
-    await expect(page.getByText(/Create a Rule to/)).toBeVisible();
+    await expect(
+      page.locator('[data-slot="empty-state"]').getByText(/Create a Rule to/),
+    ).toBeVisible();
     await expect(page.getByText("TFL to Transport")).toHaveCount(0);
     await capture(page, "settings-rules--as-other");
     await page.getByRole("button", { name: "New Rule" }).click();
@@ -104,6 +119,39 @@ test.describe("Rules", { tag: "@lane:a" }, () => {
     await page.goto("/settings/categories");
     await expect(page.locator('[data-slot="category-row"]').first()).toBeVisible();
     await capture(page, "settings-categories--as-other");
+  });
+  test("the saved Merchant stays named when search returns no results", async ({ page }) => {
+    const id = crypto.randomUUID();
+    runPsql(
+      stack.dbUrl,
+      `insert into public.rules(id,space_id,name,priority,effective_from,conditions,actions)
+      select '${id}',space_id,'Shop fares',0,effective_from,conditions,
+        '{"merchantId":"b1800000-0000-4000-8000-000000000001"}' from public.rules
+      where id='00000000-0000-4000-8147-000000000001' and space_id in
+      (select id from public.spaces where owner_id='00000000-0000-4000-8000-000000000001')`,
+    );
+    try {
+      await signInWithLink(stack, page, owner);
+      await page.goto("/settings/rules");
+      await page
+        .getByRole("listitem")
+        .filter({ hasText: "Shop fares" })
+        .getByRole("button", { name: "Edit Rule" })
+        .click();
+      const dialog = page.getByRole("dialog");
+      await expect(dialog.locator("#rule-merchant")).toHaveText(/Morning cafe/);
+      const searched = page.waitForResponse((res) => res.url().includes("merchants.search"));
+      await dialog.getByLabel("Find a Merchant").fill("No such shop");
+      await searched;
+      await expect(dialog.locator("#rule-merchant")).toHaveText(/Morning cafe/);
+      await dialog.getByRole("button", { name: "Preview changes" }).click();
+      await expect(dialog.getByText(/Set Merchant to Morning cafe/)).toBeVisible();
+    } finally {
+      runPsql(
+        stack.dbUrl,
+        `delete from public.rules where id='${id}' and space_id in (select id from public.spaces where owner_id='00000000-0000-4000-8000-000000000001')`,
+      );
+    }
   });
   test("shared Settings navigation includes Rules", async ({ page }) => {
     await signInWithLink(stack, page, owner);

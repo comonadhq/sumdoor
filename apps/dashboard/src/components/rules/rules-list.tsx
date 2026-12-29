@@ -1,5 +1,7 @@
 "use client";
 import { Button } from "@sumdoor/ui/components/button";
+import { EmptyState } from "@sumdoor/ui/components/empty-state";
+import { Skeleton } from "@sumdoor/ui/components/skeleton";
 import { StatusChip } from "@sumdoor/ui/components/status-chip";
 import { useQuery } from "@tanstack/react-query";
 import { useLocale, useTranslations } from "next-intl";
@@ -8,6 +10,7 @@ import { useQueryStates } from "nuqs";
 import { RULE_SHEET, ruleSheetParams } from "../../lib/search-params/rules";
 import { useTRPC } from "../../trpc/client";
 import { calendarDate } from "../accounts/history-start";
+import { LoadFailed } from "../accounts/load-failed";
 
 export function RulesList() {
   const t = useTranslations("rules");
@@ -17,6 +20,7 @@ export function RulesList() {
   const [, setParams] = useQueryStates(ruleSheetParams);
   const open = (id: string | null) =>
     void setParams({ sheet: RULE_SHEET, id }, { history: "push" });
+  const create = <Button onClick={() => open(null)}>{t("create")}</Button>;
   return (
     <section className="max-w-4xl space-y-5">
       <div className="flex items-start justify-between gap-4">
@@ -24,19 +28,14 @@ export function RulesList() {
           <h2 className="text-lg font-semibold">{t("heading")}</h2>
           <p className="text-sm text-muted-foreground">{t("intro")}</p>
         </div>
-        <Button onClick={() => open(null)}>{t("create")}</Button>
+        {list.data?.rules.length ? create : null}
       </div>
       {list.isError ? (
-        <div role="alert">
-          {t("failure")}{" "}
-          <Button variant="outline" onClick={() => void list.refetch()}>
-            {t("retry")}
-          </Button>
-        </div>
+        <LoadFailed queries={[list]} message={t("failure")} onRetry={() => void list.refetch()} />
       ) : list.isPending ? (
-        <p role="status">{t("loading")}</p>
+        <Skeleton role="status" aria-label={t("loading")} className="h-24" />
       ) : !list.data.rules.length ? (
-        <p className="rounded-md border border-border p-6 text-sm">{t("empty")}</p>
+        <EmptyState variant="none_yet" title={t("emptyTitle")} body={t("empty")} action={create} />
       ) : (
         <ol className="divide-y divide-border rounded-md border border-border bg-card">
           {list.data.rules.map((rule) => (
@@ -50,10 +49,10 @@ export function RulesList() {
               <div className="min-w-32 flex-1 space-y-1">
                 <h3 className="wrap-anywhere text-sm font-medium">{rule.name}</h3>
                 <p className="text-xs text-muted-foreground">
-                  {t("effectiveFrom")}{" "}
-                  <time dateTime={rule.effectiveFrom}>
-                    {calendarDate(rule.effectiveFrom, locale)}
-                  </time>
+                  {t.rich("availableFrom", {
+                    value: calendarDate(rule.effectiveFrom, locale),
+                    date: (chunks) => <time dateTime={rule.effectiveFrom}>{chunks}</time>,
+                  })}
                 </p>
               </div>
               <StatusChip

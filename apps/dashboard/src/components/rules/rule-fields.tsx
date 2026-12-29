@@ -2,7 +2,7 @@
 import type { AppRouter } from "@sumdoor/api/trpc";
 import { Button } from "@sumdoor/ui/components/button";
 import { Input } from "@sumdoor/ui/components/input";
-import { useQuery } from "@tanstack/react-query";
+import { useQueries, useQuery } from "@tanstack/react-query";
 import type { inferRouterOutputs } from "@trpc/server";
 import { useTranslations } from "next-intl";
 
@@ -17,19 +17,31 @@ type Condition =
 const textMatch = { field: "description", op: "contains", value: "" } as const;
 const items = (rows: readonly { id: string; name: string }[]) =>
   rows.map((row) => ({ value: row.id, label: row.name }));
-export function useChoices(query: string) {
+export function useChoices(query: string, selected: readonly string[]) {
   const trpc = useTRPC();
   const copy = useTranslations();
   const categories = useQuery(trpc.categories.list.queryOptions());
   const accounts = useQuery(trpc.accounts.list.queryOptions());
   const tags = useQuery(trpc.tags.list.queryOptions());
   const merchants = useQuery(trpc.merchants.search.queryOptions({ query }));
+  const matches = new Map(merchants.data?.map((m) => [m.id, m.displayName]));
+  const missing = [...new Set(selected)].filter((id) => !matches.has(id));
+  const saved = useQueries({
+    queries: missing.map((id) => trpc.merchants.get.queryOptions({ id })),
+  });
+  for (const [index, id] of missing.entries()) {
+    const result = saved[index];
+    matches.set(
+      id,
+      result?.data?.displayName ?? copy(result?.isPending ? "rules.loading" : "rules.unavailable"),
+    );
+  }
   const profile = useQuery(trpc.profile.options.queryOptions());
   return {
     categoryId: items(categories.data?.state === "ready" ? categories.data.data : []),
     accountId: items(accounts.data?.data ?? []),
     tagId: items(tags.data?.state === "ready" ? tags.data.data : []),
-    merchantId: merchants.data?.map((m) => ({ value: m.id, label: m.displayName })) ?? [],
+    merchantId: [...matches].map(([value, label]) => ({ value, label })),
     currency: profile.data?.currencies.map(({ code }) => ({ value: code, label: code })) ?? [],
     kind: TRANSACTION_KIND_VALUES.map((value) => ({
       value,
@@ -81,7 +93,10 @@ export function Values({
   return (
     <div className="space-y-2">
       {[...values, ""].map((value, i) => {
-        const current = items.find((item) => item.value === value) ?? { value, label: value };
+        const current = items.find((item) => item.value === value) ?? {
+          value,
+          label: t("unavailable"),
+        };
         return (
           <SelectField
             key={value}
