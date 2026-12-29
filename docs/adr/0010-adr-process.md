@@ -177,6 +177,9 @@ The matrix in `formal/b15-s4-flow/spec-drift.json` links each criterion to its t
 For B21/S1 (#726), `formal/b21-s1-pure-scorer/DuplicateScorer.tla` and `formal/b21-s1-pure-scorer/DuplicateScorer.cfg` check `Isolation`, `Precedence`, `ReviewFloor`, `Symmetry` and `Separation`.
 The matrix in `formal/b21-s1-pure-scorer/spec-drift.json` links each criterion to its tests.
 
+For B21/S2 (#727), `formal/b21-s2-dedup-goldens/DuplicateEvaluation.tla` and `formal/b21-s2-dedup-goldens/DuplicateEvaluation.cfg` check `RejectInvalid`, `IndependentFloors`, `OnlyIds` and `ExitStatus`.
+The matrix in `formal/b21-s2-dedup-goldens/spec-drift.json` links each criterion to its tests.
+
 For B15/S5 (#405), `formal/b15-s5-home/Home.tla` and `formal/b15-s5-home/Home.cfg` cover the first render, device privacy and report isolation.
 The matrix in `formal/b15-s5-home/spec-drift.json` links the criteria to tests.
 
@@ -961,6 +964,11 @@ They use structural equality and introduce no custom composition, functor, or mo
 > Swapping rows preserves each proposal and its evidence. The function defines no custom composition, functor or monad.
 > The typed witness is `packages/matching/src/dedup.test.ts`.
 
+> **Note 2026-12-29, B21/S2, duplicate evaluation (#727)**
+> In `tooling/eval/duplicates.ts`, `measureTier` maps predictions and floors to counts, precision, recall and a verdict for one tier.
+> The result is independent of pair order. The function has no effects and defines no custom composition, functor or monad.
+> The typed witness is `tooling/eval/duplicates.test.ts`.
+
 > **Note 2026-12-29, B15/S5, Home display choices (#405)**
 > In `apps/dashboard/src/lib/home-layout.ts`, `parseHomeLayout` maps device cookies and registered Widgets to display choices.
 > Equal inputs give the same order, widths, periods and visibility. The function defines no custom composition, functor or monad.
@@ -1632,6 +1640,10 @@ ADR 0026 remains Proposed. Its planned procedure is a checked candidate rather t
 > **Note 2026-12-29, B21/S1, pending and review pairs (#726)**
 > `Score` represents `scoreDuplicateCandidate` and `pendingLink`. `Assign` models how `assignPendingLinks` treats a tie or changed amount.
 > Lowering the similarity floor admits 599 thousandths and violates `ReviewFloor`. See `formal/b21-s1-pure-scorer/contract.md` for the bounds.
+
+> **Note 2026-12-29, B21/S2, duplicate evaluation (#727)**
+> `Validate` represents `validateLabels`. `Measure` represents `measureTier`. `Report` models the case IDs from `evaluateDuplicates`.
+> Accepting either ratio alone violates `IndependentFloors`. See `formal/b21-s2-dedup-goldens/contract.md` for the bounds.
 
 > **Note 2026-12-29, B15/S5, Home reports (#405)**
 > `Visit` uses `parseHomeLayout`. `Hydrate` covers expiry in `HomeGrid`. `Choose` uses `layoutCookie` and `Reset` uses `defaultLayout`.
