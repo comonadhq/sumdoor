@@ -1,4 +1,6 @@
-import { expect, test } from "bun:test";
+import { expect, expectTypeOf, test } from "bun:test";
+
+import type { Database } from "@sumdoor/db";
 
 import type { ApiKeyPrincipal } from "../api/resolve-principal";
 import { composeAccountArgumentMaps, withResolvedAccount } from "./resolvers";
@@ -41,6 +43,19 @@ for (const tool of [
     expect(result).toEqual({ id: savings.id });
   });
 }
+
+test("an undefined database uses the supplied Account reader", async () => {
+  const result = await withResolvedAccount(
+    { principal, tool: "accounts_get", database: undefined, accounts },
+    { id: "Savings" },
+  );
+  expect(result).toEqual({ id: savings.id });
+});
+
+test("an Account call cannot supply both a database and a reader", () => {
+  type AccountCall = Parameters<typeof withResolvedAccount>[0];
+  expectTypeOf<typeof call & { database: Database }>().not.toExtend<AccountCall>();
+});
 
 const laneMaps = {
   spine: new Map([["spine_tool", "source"]]),

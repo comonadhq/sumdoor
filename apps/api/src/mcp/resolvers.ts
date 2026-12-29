@@ -96,13 +96,16 @@ interface AccountReader {
 type AccountCall = {
   readonly principal: SpacePrincipal;
   readonly tool: string;
-} & ({ readonly database: Database } | { readonly accounts: AccountReader });
+} & (
+  | { readonly database: Database; readonly accounts?: never }
+  | { readonly accounts: AccountReader; readonly database?: never }
+);
 
 function withAccountReader(
   call: AccountCall,
   read: (accounts: AccountReader) => Promise<string>,
 ): Promise<string> {
-  if (!("database" in call)) return read(call.accounts);
+  if (call.database === undefined) return read(call.accounts);
   const { principal } = call;
   return call.database.transaction(
     async (tx) => {
