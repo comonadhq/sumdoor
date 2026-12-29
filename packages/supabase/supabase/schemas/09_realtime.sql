@@ -22,7 +22,7 @@ set search_path = ''
 as $$
 declare
   space_column text := coalesce(tg_argv[0], 'space_id');
-  key_only boolean := tg_argv[1] = 'id' or (tg_table_schema = 'public' and tg_table_name = 'attachments');
+  key_only boolean := tg_argv[1] is not distinct from 'id' or (tg_table_schema = 'public' and tg_table_name = 'attachments');
   row_data jsonb;
   space uuid;
 begin
