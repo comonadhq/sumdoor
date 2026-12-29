@@ -270,6 +270,10 @@ async function expireStaleSuggestions(
   for (const id of changed) await setMatchStatus(db, spaceId, id);
 }
 
+function compareIds(a: string, b: string) {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
 export async function match(db: Db, spaceId: string, search: Search) {
   await lockMatching(db, spaceId);
   const events: DomainEvent[] = [];
@@ -301,9 +305,10 @@ export async function match(db: Db, spaceId: string, search: Search) {
     ranked.push(...(await proposals(db, spaceId, profile, selection)));
   ranked.sort(
     (a, b) =>
+      b.row.confidence - a.row.confidence ||
       b.similarity - a.similarity ||
-      a.inboxItemId.localeCompare(b.inboxItemId) ||
-      a.row.id.localeCompare(b.row.id),
+      compareIds(a.inboxItemId, b.inboxItemId) ||
+      compareIds(a.row.id, b.row.id),
   );
   const changed = new Set<string>();
   const taken = new Set<string>();

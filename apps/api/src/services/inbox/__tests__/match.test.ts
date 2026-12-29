@@ -648,3 +648,28 @@ test("[control:MATCH-VISIBLE] exclusion keeps the link visible until unmatch", a
   expect(await db.select().from(attachments).where(eq(attachments.id, attachmentId))).toEqual([]);
   expect(dataOf(await doors.call("rest", start(id)))).toMatchObject({ suggestions: [] });
 });
+
+test.each([1100, 1000])(
+  "[control:MATCH-RANK] reverse search compares confidence before IDs for %i minor units",
+  async (amountMinor) => {
+    const { spaceId, document, add } = await fixture();
+    const merchantGuess = "Compete Shop";
+    const first = await document({
+      id: "00000000-0000-4000-8000-000000000001",
+      merchantGuess,
+      amountMinor,
+    });
+    const second = await document({
+      id: "ffffffff-ffff-4fff-bfff-ffffffffffff",
+      merchantGuess,
+      amountMinor: 1000,
+    });
+    const transactionId = await add({ displayName: merchantGuess, amountMinor: -1000 });
+    await run({ spaceId, transactionId }, stores.jobContext(crypto.randomUUID()));
+    const rows = await db
+      .select({ inboxItemId: suggestions.inboxItemId, confidence: suggestions.confidence })
+      .from(suggestions)
+      .where(eq(suggestions.transactionId, transactionId));
+    expect(rows).toEqual([{ inboxItemId: amountMinor === 1000 ? first : second, confidence: 998 }]);
+  },
+);
