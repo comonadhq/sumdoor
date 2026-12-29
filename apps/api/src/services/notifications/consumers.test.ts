@@ -291,3 +291,29 @@ test.each(["importBatchId", "syncRunId"])(
     ]);
   },
 );
+
+test("Inbox matching rejects ambiguous posted Transaction sources", () => {
+  const event = "transaction.posted";
+  const consumer = defaultActivityRegistry
+    .consumersFor(event)
+    .find((row) => row.id === "inbox.match");
+  if (consumer?.kind !== "task") throw new Error("Missing match consumer");
+  const transactionId = crypto.randomUUID();
+  const importBatchId = crypto.randomUUID();
+  const syncRunId = crypto.randomUUID();
+  const sources: Record<string, string>[] = [
+    { transactionId, importBatchId },
+    { transactionId, syncRunId },
+    { importBatchId, syncRunId },
+    { transactionId, importBatchId, syncRunId },
+  ];
+  for (const payload of sources) {
+    expect(() =>
+      consumer.payload({
+        event: { event, keyParts: [transactionId], payload },
+        envelope,
+        idempotencyKey: "test",
+      }),
+    ).toThrow("Ambiguous posted Transaction source");
+  }
+});

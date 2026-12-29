@@ -126,7 +126,6 @@ export async function inboxMatchCandidates(db: Db, spaceId: string, query: Inbox
       baseCurrency: tx.baseCurrency,
       baseAmountMinor: tx.baseAmountMinor,
       merchantId: tx.merchantId,
-      merchantSource: tx.merchantSource,
       lockedFields: tx.lockedFields,
       similarity,
     })
