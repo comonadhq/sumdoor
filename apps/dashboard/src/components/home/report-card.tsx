@@ -4,7 +4,7 @@ import type { AppRouter } from "@sumdoor/api/trpc";
 import { READ_REASON_MESSAGE_KEYS } from "@sumdoor/i18n";
 import { type ChartDatum, DataTableTwin } from "@sumdoor/ui/charts/data-table-twin";
 import { seriesColor } from "@sumdoor/ui/charts/palette";
-import { formatAmount } from "@sumdoor/ui/components/amount";
+import { Amount } from "@sumdoor/ui/components/amount";
 import { Button } from "@sumdoor/ui/components/button";
 import { Skeleton } from "@sumdoor/ui/components/skeleton";
 import { StatusChip } from "@sumdoor/ui/components/status-chip";
@@ -193,16 +193,15 @@ function FiguresView({
                       />
                     )}
                     <span className="min-w-0 break-words">{row.name}</span>
-                    <span className="ml-auto font-mono tabular-nums">
-                      {
-                        formatAmount({
-                          amountMinor: row.amountMinor,
-                          currency: row.currency,
-                          locale,
-                          sign: "negative",
-                        }).text
-                      }
-                    </span>
+                    <Amount
+                      className="ml-auto text-xs"
+                      amountMinor={row.amountMinor}
+                      currency={row.currency}
+                      locale={locale}
+                      sign="negative"
+                      unicodeMinus
+                      signedLabel={(value) => t("ui.amount.signed", value)}
+                    />
                   </div>
                   {!graph && max > 0 && (
                     <div aria-hidden className="mt-1 h-1 bg-muted">

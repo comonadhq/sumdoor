@@ -1,10 +1,9 @@
 import type { MessageKey } from "@sumdoor/i18n";
 import type { ReactNode } from "react";
 
-import type { HomePeriod } from "../../lib/home-layout";
+import type { HomePeriod, ReportWidgetId, WidgetId } from "../../lib/home-layout";
 
-export type ReportWidgetId = "money_flow" | "cash_flow" | "spending_by_category" | "month_on_month";
-export type WidgetId = "safe_to_spend" | "upcoming_bills" | ReportWidgetId | "net_worth";
+export type { ReportWidgetId, WidgetId };
 
 export type WidgetSpan = 4 | 8 | 12;
 

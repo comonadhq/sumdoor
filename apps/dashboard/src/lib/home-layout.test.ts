@@ -1,5 +1,7 @@
 import { expect, test } from "bun:test";
 
+import { ZodError } from "zod";
+
 import { resolveHomeWidgets } from "../components/widgets/registry";
 import { DISPLAY_OPT_OUT } from "./display-preferences";
 import {
@@ -57,4 +59,10 @@ test("[control:HOME-PRIVACY] opt-out overrides saved rows, expires at the root a
   expect(read(layoutCookie("", [saved]))[0]).toEqual(saved);
   const extra = { ...saved, name: "secret", amountMinor: 98765 };
   expect(layoutCookie("", [extra])).toEqual(stored);
+});
+
+test("[control:HOME-WRITE] the cookie writer rejects an unknown widget ID at runtime", () => {
+  const unknown = { ...saved };
+  Reflect.set(unknown, "id", "unknown");
+  expect(() => layoutCookie("", [unknown])).toThrow(ZodError);
 });

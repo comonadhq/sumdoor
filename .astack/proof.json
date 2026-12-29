@@ -64,6 +64,26 @@
       "modelRefs": ["ReadBack", "Isolation"]
     },
     {
+      "path": "apps/dashboard/e2e/screens/home--as-other__dark__1440.png",
+      "obligation": "HOME-REFRESH",
+      "modelRefs": ["ReadBack", "Isolation"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/home--as-other__dark__390.png",
+      "obligation": "HOME-REFRESH",
+      "modelRefs": ["ReadBack", "Isolation"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/home--as-other__light__1440.png",
+      "obligation": "HOME-REFRESH",
+      "modelRefs": ["ReadBack", "Isolation"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/home--as-other__light__390.png",
+      "obligation": "HOME-REFRESH",
+      "modelRefs": ["ReadBack", "Isolation"]
+    },
+    {
       "path": "apps/dashboard/e2e/screens/home--state-customise__dark__1440.png",
       "obligation": "HOME-REFRESH",
       "modelRefs": ["ReadBack", "Isolation"]
@@ -130,6 +150,11 @@
     },
     {
       "path": "apps/dashboard/src/components/home/render.tsx",
+      "obligation": "HOME-REFRESH",
+      "modelRefs": ["ReadBack", "Isolation"]
+    },
+    {
+      "path": "apps/dashboard/src/components/home/report-card.test.tsx",
       "obligation": "HOME-REFRESH",
       "modelRefs": ["ReadBack", "Isolation"]
     },

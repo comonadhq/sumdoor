@@ -114,7 +114,7 @@ async function serverCard(id: ReportWidgetId) {
 }
 
 for (const id of ["money_flow", "cash_flow", "spending_by_category", "month_on_month"] as const) {
-  test(`[control:HOME-CHART] ${id} reserves space and serves the table before hydration`, async () => {
+  test(`[control:HOME-SSR] ${id} reserves space and serves the table before hydration`, async () => {
     const html = await serverCard(id);
     expect(html).toContain('style="height:280px"');
     expect(html).toContain('data-slot="data-table-twin"');
@@ -131,10 +131,18 @@ for (const [id, title] of [
   ["spending_by_category", "Spending by category"],
   ["month_on_month", "Month on month"],
 ] as const) {
-  test(`[control:HOME-CHART] ${title} names its figure and table`, async () => {
+  test(`[control:HOME-NAMES] ${title} names its figure and table`, async () => {
     const html = await serverCard(id);
     expect(html.match(/<figure[^>]*aria-label="([^"]+)"/)?.[1]).toBe(title);
-    expect(html).toContain(`aria-label="Data table: ${title}"`);
+    expect(html.match(/aria-label="Data table: ([^"]+)"/)?.[1]).toBe(title);
     expect(html).toContain(`<span class="sr-only">${title}</span>`);
   });
 }
+
+test("[control:HOME-SIGN] the cash flow summary shows and announces a negative net amount", async () => {
+  const html = await serverCard("cash_flow");
+  const summary = html.match(/<ul\b.*?<\/ul>/s)?.[0];
+  expect(summary).toContain('aria-hidden="true">−£2.00</span>');
+  expect(summary).toContain('class="sr-only select-none">minus £2.00</span>');
+  expect(summary).not.toContain("-£2.00");
+});

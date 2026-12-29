@@ -200,7 +200,7 @@ test.describe("Home reports", { tag: "@lane:a" }, () => {
     expect(errors).toEqual([]);
   });
 
-  test("[control:HOME-CHART] the other User sees their own reports in the default layout", async ({
+  test("[control:HOME-OTHER] the other User sees their own reports in the default layout", async ({
     page,
   }) => {
     const errors = errorsOn(page);
