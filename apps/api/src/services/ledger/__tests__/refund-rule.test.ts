@@ -4,7 +4,7 @@ import { createAccount } from "@sumdoor/db/queries/accounts";
 import type { Db } from "@sumdoor/db/queries/db";
 import { absentSnapshotIds } from "@sumdoor/db/queries/fx_snapshots";
 import { getTransactionById } from "@sumdoor/db/queries/transactions";
-import { activities, categories, merchants, transactions } from "@sumdoor/db/schema";
+import { activities, categories, merchants, ruleRuns, transactions } from "@sumdoor/db/schema";
 import { inRole } from "@sumdoor/db/test/roles";
 import { projectSankeyReport } from "@sumdoor/ledger/sankey";
 import { and, eq, isNull, sql } from "drizzle-orm";
@@ -13,7 +13,7 @@ import { ADMIN_ID, OTHER_ID } from "../../../__tests__/harness";
 import { sqlstateOf } from "../../../api/errors";
 import { emit } from "../../emission";
 import { assignMerchant } from "../../enrichment/merchants";
-import { previewRule } from "../../enrichment/rules";
+import { applyRule, previewRule, run as runRule } from "../../enrichment/rules";
 import { openFxStores } from "../../fx/__tests__/fx-store";
 import * as fx from "../fx";
 import { fillAbsentSnapshots, resnapshotTransactions } from "../fx";
@@ -816,6 +816,7 @@ test.each([
   "update",
   "split",
   "merchant",
+  "rule",
   "link",
   "detect",
 ] as const)(
@@ -835,12 +836,12 @@ test.each([
             id: "0" + crypto.randomUUID().slice(1),
             bookedDate: "2026-11-25",
             amountMinor: 500,
-            kind: "refund",
-            flowType: "refund",
+            kind: operation === "rule" ? "standard" : "refund",
+            flowType: operation === "rule" ? "income" : "refund",
           });
           const purchase = await insertRow(owner, {
             ...row,
-            ...(operation === "merchant" ? {} : merchant),
+            ...(operation === "merchant" || operation === "rule" ? {} : merchant),
             id: "f" + crypto.randomUUID().slice(1),
             bookedDate: dayBefore,
             method: "transfer",
@@ -895,6 +896,22 @@ test.each([
                   return detectTransfers(tx, spaceId, { transactionId: purchase });
                 case "merchant":
                   return assign(tx, spaceId, purchase);
+                case "rule": {
+                  const input = merchantRule(merchant.merchantId, purchase);
+                  const { previewRevision } = await previewRule(tx, spaceId, input);
+                  const { runId } = await applyRule(tx, spaceId, {
+                    ...input,
+                    previewRevision,
+                    mutationId: crypto.randomUUID(),
+                  });
+                  await tx
+                    .update(ruleRuns)
+                    .set({ status: "running" })
+                    .where(eq(ruleRuns.id, runId));
+                  const result = await runRule(tx, { spaceId, ruleRunId: runId }, applyRuleChanges);
+                  expect(result.affectedCount).toBe(2);
+                  return result;
+                }
               }
             }),
           ]);

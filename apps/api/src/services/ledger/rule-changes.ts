@@ -2,6 +2,7 @@ import { isDeepStrictEqual } from "node:util";
 
 import { type RuleChange, ruleChangesFor, type RuleSkip } from "@sumdoor/categories";
 import type { Db } from "@sumdoor/db/queries/db";
+import { holdSpaceBaseCurrency } from "@sumdoor/db/queries/space_base_currency";
 import { replaceTransactionSplits } from "@sumdoor/db/queries/splits";
 import { addTransactionTags, removeTransactionTags } from "@sumdoor/db/queries/tags";
 import {
@@ -22,7 +23,7 @@ import { z } from "zod";
 import { categoriesByIds } from "../enrichment/read-contracts";
 import { UNDO_STALE } from "./accounts";
 import { storedSnapshot } from "./fx";
-import { type ProjectedChange, projectRuleChanges } from "./rule-projection";
+import { type ProjectedChange, projectRuleChanges, ruleProjectionInputs } from "./rule-projection";
 import { RULE_SNAPSHOT } from "./rule-result";
 
 const fields = z.strictObject({
@@ -98,12 +99,24 @@ async function write(db: Db, spaceId: string, row: Row, values: Values) {
 export async function applyRuleChanges(
   db: Db,
   spaceId: string,
-  { changes, runId }: { runId: string; changes: readonly ProjectedChange[] },
+  {
+    changes,
+    runId,
+    versions,
+  }: { runId: string; changes: readonly ProjectedChange[]; versions?: readonly Row[] },
 ) {
-  const ids = changes.map((change) => change.id);
+  const ids = (versions ?? changes).map((row) => row.id).sort();
+  const stale = () => ({
+    runId,
+    appliedIds: [],
+    undo: null,
+    skipped: ids.map((id) => ({ id, reason: "no_match" as const })),
+  });
+  if (changes.some((change) => change.actions.merchantId)) await holdSpaceBaseCurrency(db, spaceId);
   const rows = await lockedRows(db, spaceId, ids);
+  if (versions && !isDeepStrictEqual(versions, rows)) return stale();
   if (rows.length !== ids.length) throw new Error("Missing Rule target");
-  const byId = new Map(changes.map((change) => [change.id, change.actions]));
+  const expectedChanges = new Map(changes.map((change) => [change.id, change]));
   const categoryIds = new Set([
     ...changes.flatMap(({ actions }) => actions.categoryId ?? []),
     ...rows.flatMap((row) => row.splits.flatMap((part) => part.categoryId ?? [])),
@@ -114,25 +127,35 @@ export async function applyRuleChanges(
   const skipped: RuleSkip[] = [];
   const eligible: RuleChange[] = [];
   for (const row of rows) {
-    const requested = byId.get(row.id);
-    if (!requested) throw new Error("Missing Rule action");
-    const change = ruleChangesFor(row, requested, defaults);
+    const requested = expectedChanges.get(row.id);
+    if (!requested) continue;
+    const actions = { ...requested.actions };
+    if (requested.derived) delete actions.flowType;
+    if (!Object.keys(actions).length) continue;
+    const change = ruleChangesFor(row, actions, defaults);
     if ("reason" in change) {
       skipped.push(change);
       continue;
     }
     eligible.push(change);
   }
-  const projected = await projectRuleChanges(db, spaceId, rows, eligible, defaults);
-  const expectedChanges = new Map(changes.map((change) => [change.id, change]));
+  const inputs = await ruleProjectionInputs(db, spaceId, rows, eligible);
+  if (versions && inputs.dependencies.length) return stale();
+  const projected = await projectRuleChanges(db, spaceId, inputs, eligible, defaults);
+  if (versions && !isDeepStrictEqual(projected, changes)) return stale();
   const rowById = new Map(rows.map((row) => [row.id, row]));
+  for (const { id, derived } of projected) {
+    const row = rowById.get(id);
+    if (
+      !row ||
+      row.status !== "posted" ||
+      !isDeepStrictEqual(derived, expectedChanges.get(id)?.derived)
+    )
+      return stale();
+  }
   for (const { id, actions, splitFlows, derived } of projected) {
     const row = rowById.get(id);
     if (!row) throw new Error("Missing Rule target");
-    if (!isDeepStrictEqual(derived, expectedChanges.get(id)?.derived)) {
-      skipped.push({ id, reason: "no_match" });
-      continue;
-    }
     const { addTagIds, removeTagIds, merchantId, ...patch } = actions;
     const after: Values = { ...patch };
     if (derived) {
@@ -174,6 +197,7 @@ export async function checkRuleChanges(db: Db, spaceId: string, data: unknown) {
   const parsed = undo.safeParse(data);
   if (!parsed.success) return UNDO_STALE;
   const { rows } = parsed.data;
+  if (rows.some((row) => row.after.snapshot)) await holdSpaceBaseCurrency(db, spaceId);
   const current = await lockedRows(
     db,
     spaceId,

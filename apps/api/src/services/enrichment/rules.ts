@@ -21,6 +21,7 @@ import { type DomainEvent, emit } from "../emission";
 import {
   projectRuleChanges,
   ruleCandidates,
+  ruleProjectionInputs,
   ruleReferencesExist,
   type RuleWriter,
 } from "../ledger/read-contracts";
@@ -122,12 +123,7 @@ export async function updateRule(db: Db, spaceId: string, input: z.output<typeof
   return { rule, events: [event] };
 }
 
-async function preview(
-  db: Db,
-  spaceId: string,
-  input: z.output<typeof RULE_PREVIEW>,
-  lock = false,
-) {
+async function preview(db: Db, spaceId: string, input: z.output<typeof RULE_PREVIEW>) {
   if (input.similarToTransactionId)
     throw doorError({ code: "BAD_REQUEST", reason: "similarity_unavailable" });
   const ordered = (await orderedRules(db, spaceId)).map(definition);
@@ -146,24 +142,40 @@ async function preview(
   const candidates = await ruleCandidates(db, spaceId, {
     effectiveFrom: requested.effectiveFrom,
     ids: transactionIds,
-    lock,
   });
   if (transactionIds && transactionIds.length !== candidates.length) throw forbidden();
   const targets = transactionIds
     ? candidates
     : candidates.filter((row) => matchesRule(requested, row));
-  const splitCategories = targets.flatMap((row) =>
-    row.splits.flatMap((part) => part.categoryId ?? []),
-  );
-  for (const category of await categoriesByIds(db, spaceId, splitCategories))
-    defaults.set(category.id, category.flowTypeDefault);
+  async function addSplitDefaults(rows: typeof targets) {
+    const ids = rows.flatMap((row) => row.splits.flatMap((part) => part.categoryId ?? []));
+    for (const category of await categoriesByIds(db, spaceId, ids))
+      defaults.set(category.id, category.flowTypeDefault);
+  }
+  await addSplitDefaults(targets);
   const matches = evaluateRule(requested, ordered, targets, defaults);
+  const inputs = await ruleProjectionInputs(db, spaceId, targets, matches.changes);
+  const { versions, dependencies } = inputs;
+  await addSplitDefaults(dependencies);
+  const changes = await projectRuleChanges(db, spaceId, inputs, matches.changes, defaults);
+  const changed = new Set(changes.map((change) => change.id));
+  if (versions.some((row) => changed.has(row.id) && row.status !== "posted"))
+    throw conflict("held_credit");
   const evaluated = {
-    ...matches,
-    changes: await projectRuleChanges(db, spaceId, targets, matches.changes, defaults),
+    changes,
+    affectedCount: changes.length,
+    skipped: matches.skipped.filter((skip) => !changed.has(skip.id)),
   };
-  const previewRevision = digest([spaceId, requested.id, ordered, targets, evaluated]);
+  const previewRevision = digest([
+    spaceId,
+    requested.id,
+    ordered,
+    targets,
+    evaluated,
+    ...dependencies,
+  ]);
   return {
+    versions,
     requested,
     targets: targets.map((row) => row.id),
     result: { ...evaluated, previewRevision },
@@ -222,14 +234,16 @@ export async function run(
   if (!current || current.status !== "running") throw forbidden();
   const checked = await db
     .transaction(async (tx) => {
-      const { result } = await preview(
-        tx,
-        spaceId,
-        { ruleId: current.ruleId, transactionIds: current.targetIds },
-        true,
-      );
+      const { result, versions } = await preview(tx, spaceId, {
+        ruleId: current.ruleId,
+        transactionIds: current.targetIds,
+      });
       if (result.previewRevision !== current.previewRevision) throw conflict("stale_preview");
-      const written = await writer(tx, spaceId, { runId: ruleRunId, changes: result.changes });
+      const written = await writer(tx, spaceId, {
+        runId: ruleRunId,
+        changes: result.changes,
+        versions,
+      });
       if (
         written.skipped.length ||
         !isDeepStrictEqual(

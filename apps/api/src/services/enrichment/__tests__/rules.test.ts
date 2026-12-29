@@ -3,9 +3,14 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { type Db } from "@sumdoor/db/queries/db";
 import { findRun } from "@sumdoor/db/queries/rules";
 import {
+  getTransactionById,
+  TRANSACTION_FX_SNAPSHOT_COLUMNS,
+} from "@sumdoor/db/queries/transactions";
+import {
   accounts,
   activities,
   categories,
+  merchants,
   ruleRuns,
   rules,
   tags,
@@ -21,10 +26,13 @@ import { and, eq } from "drizzle-orm";
 
 import { dispatchConsumers } from "../../emission";
 import { createGuardedExplicitContext, defaultConsoleJobLogger } from "../../jobs/context";
+import { insertRow, mintAccount, storedSnapshot } from "../../ledger/__tests__/snapshot-fixture";
 import { applyRuleChanges, checkRuleChanges, restoreRuleChanges } from "../../ledger/events";
+import { budgetRows } from "../../ledger/read-contracts";
 import { defaultActivityRegistry } from "../../notifications/registry";
+import { undoActivity } from "../../notifications/undo";
 import { endUnfinishedRun, run as worker } from "../jobs/apply";
-import { RULE_APPLY, RULE_PREVIEW } from "../rule-contract";
+import { RULE_APPLY, RULE_PREVIEW, RULE_PREVIEW_RESULT } from "../rule-contract";
 import { applyRule, createRule, listRules, previewRule, run } from "../rules";
 
 let store: RoleTestDb;
@@ -418,3 +426,228 @@ for (const mode of [
       ).toBeNull();
     }),
   );
+
+const purchaseRate = {
+  baseAmountMinor: 8358,
+  baseCurrency: "GBP",
+  fxRate: "0.8357800000",
+  fxRateDate: "2026-10-29",
+};
+const creditRate = {
+  baseAmountMinor: 8338,
+  baseCurrency: "GBP",
+  fxRate: "0.8338000000",
+  fxRateDate: "2026-10-30",
+};
+
+async function purchaseRule(
+  db: Db,
+  spaceId: string,
+  losesMatch: boolean,
+  lockedFields: string[] = [],
+) {
+  const from = crypto.randomUUID();
+  const to = crypto.randomUUID();
+  await inRole(db, { role: "sumdoor_service" }, async (tx) => {
+    for (const id of [from, to])
+      await tx.insert(merchants).values({ id, slug: id, canonicalName: id, status: "approved" });
+  });
+  const common = {
+    spaceId,
+    accountId: await mintAccount(db, spaceId, "EUR"),
+    currency: "EUR",
+    merchantSource: "exact" as const,
+    merchantConfidence: 100,
+  };
+  const purchase = await insertRow(db, {
+    ...common,
+    merchantId: from,
+    rawDescription: "TFL fare",
+    bookedDate: purchaseRate.fxRateDate,
+    ...purchaseRate,
+    amountMinor: -20000,
+    baseAmountMinor: -16716,
+  });
+  const credit = await insertRow(db, {
+    ...common,
+    merchantId: losesMatch ? from : to,
+    amountMinor: 10000,
+    kind: losesMatch ? "refund" : "standard",
+    flowType: losesMatch ? "refund" : "income",
+    ...(losesMatch ? purchaseRate : creditRate),
+    lockedFields,
+  });
+  const input = { draft: { ...draft, actions: { merchantId: to } }, transactionIds: [purchase] };
+  const read = async () => {
+    const [row] = await budgetRows(db, spaceId, { transactionIds: [credit] });
+    const outflow = await getTransactionById(db, spaceId, purchase);
+    return {
+      merchantId: outflow?.merchantId,
+      kind: row?.kind,
+      flowType: row?.flowType,
+      refundOfId: row?.refundOfId ?? null,
+      snapshot: await storedSnapshot(db, credit),
+    };
+  };
+  const preview = RULE_PREVIEW_RESULT.parse(await previewRule(db, spaceId, input));
+  const { runId } = await applyRule(db, spaceId, {
+    ...input,
+    previewRevision: preview.previewRevision,
+    mutationId: crypto.randomUUID(),
+  });
+  const execute = (writer = applyRuleChanges) =>
+    inRole(db, { role: "sumdoor_service" }, async (tx) => {
+      await tx.update(ruleRuns).set({ status: "running" }).where(eq(ruleRuns.id, runId));
+      return run(tx, { spaceId, ruleRunId: runId }, writer);
+    });
+  const undo = async () => {
+    const [audit] = await db.select().from(activities).where(eq(activities.correlationId, runId));
+    if (!audit) throw new Error("Missing Rule audit");
+    await undoActivity(
+      db,
+      { kind: "user", userId: personas.owner.userId, spaceId, aal: "aal1" },
+      audit.id,
+      () => {},
+      { requestId: crypto.randomUUID(), triggerAfterCommit: () => {} },
+    );
+    expect((await findRun(db, spaceId, runId))?.undo).toBeNull();
+  };
+  return { preview, execute, undo, read, runId, from, to, purchase, credit };
+}
+
+for (const direction of ["loses", "gains"] as const) {
+  const loses = direction === "loses";
+  test("purchase Merchant Rule " + direction + " a refund match in preview, run and Undo", () =>
+    withOwner(async (db, spaceId) => {
+      const { preview, execute, undo, read, runId, from, to, purchase, credit } =
+        await purchaseRule(db, spaceId, loses);
+      const refund = {
+        kind: "refund",
+        flowType: "refund",
+        refundOfId: purchase,
+        snapshot: purchaseRate,
+      } as const;
+      const income = {
+        kind: "standard",
+        flowType: "income",
+        refundOfId: null,
+        snapshot: creditRate,
+      } as const;
+      const before = { merchantId: from, ...(loses ? refund : income) };
+      const { flowType, ...derived } = loses ? income : refund;
+      expect(await read()).toEqual(before);
+      expect(preview.affectedCount).toBe(2);
+      const ids = [credit, purchase].sort();
+      expect(preview.changes.map((c) => c.id)).toEqual(ids);
+      expect(preview.changes).toContainEqual({ id: purchase, actions: { merchantId: to } });
+      expect(preview.changes).toContainEqual({ id: credit, actions: { flowType }, derived });
+      expect(await execute()).toEqual({ ruleRunId: runId, affectedCount: 2 });
+      const saved = await findRun(db, spaceId, runId);
+      expect(saved).toMatchObject({ status: "completed", appliedIds: ids, targetIds: [purchase] });
+      expect(await read()).toEqual({ merchantId: to, flowType, ...derived });
+      await undo();
+      expect(await read()).toEqual(before);
+    }),
+  );
+
+  test(
+    "purchase Merchant Rule rejects a stale dependent credit when it " + direction + " a match",
+    () =>
+      withOwner(async (db, spaceId) => {
+        const { execute, read, runId, credit, purchase, preview } = await purchaseRule(
+          db,
+          spaceId,
+          loses,
+        );
+        const before = await read();
+        await db
+          .update(transactions)
+          .set({ displayName: "Edited" })
+          .where(eq(transactions.id, credit));
+        await expect(
+          applyRule(db, spaceId, {
+            ruleId: draft.draftId,
+            transactionIds: [purchase],
+            previewRevision: preview.previewRevision,
+            mutationId: crypto.randomUUID(),
+          }),
+        ).rejects.toMatchObject({ cause: { doorError: { reason: "stale_preview" } } });
+        expect(await execute()).toEqual({ ruleRunId: runId, affectedCount: 0 });
+        expect(await findRun(db, spaceId, runId)).toMatchObject({
+          status: "failed",
+          failureCode: "stale_preview",
+          undo: null,
+        });
+        expect(await read()).toEqual(before);
+      }),
+  );
+}
+
+for (const lock of ["kind", "flow_type", ...TRANSACTION_FX_SNAPSHOT_COLUMNS])
+  test("purchase Merchant Rule respects the dependent credit lock on " + lock, () =>
+    withOwner(async (db, spaceId) => {
+      const { execute, read, undo, to, preview, credit } = await purchaseRule(db, spaceId, true, [
+        lock,
+      ]);
+      const before = await read();
+      const flowType = lock === "kind" || lock === "flow_type" ? "refund" : "income";
+      const derived = {
+        kind: lock === "kind" ? "refund" : "standard",
+        refundOfId: null,
+        snapshot: lock === "kind" || lock === "flow_type" ? creditRate : purchaseRate,
+      } as const;
+      expect(preview.changes).toContainEqual({
+        id: credit,
+        actions: flowType === "income" ? { flowType } : {},
+        derived,
+      });
+      expect(await execute()).toMatchObject({ affectedCount: 2 });
+      expect(await read()).toEqual({ merchantId: to, flowType, ...derived });
+      await undo();
+      expect(await read()).toEqual(before);
+    }),
+  );
+
+test("a dependent credit in the selection counts once and keeps a distinct revision", () =>
+  withOwner(async (db, spaceId) => {
+    const { purchase, credit, preview } = await purchaseRule(db, spaceId, true);
+    const both = await previewRule(db, spaceId, {
+      ruleId: draft.draftId,
+      transactionIds: [credit, purchase],
+    });
+    expect(both.skipped).toEqual([]);
+    expect(both.changes).toEqual(preview.changes);
+    expect(both.previewRevision).not.toBe(preview.previewRevision);
+  }));
+
+test("a credit edit between the worker preview and the row locks stops the entire Rule", () =>
+  withOwner(async (db, spaceId) => {
+    const { credit, runId, execute, read } = await purchaseRule(db, spaceId, false);
+    const before = await read();
+    await execute(async (tx, space, input) => {
+      await tx
+        .update(transactions)
+        .set({ displayName: "Edited" })
+        .where(eq(transactions.id, credit));
+      return applyRuleChanges(tx, space, input);
+    });
+    expect(await findRun(db, spaceId, runId)).toMatchObject({
+      status: "failed",
+      failureCode: "stale_preview",
+      affectedCount: 0,
+    });
+    expect(await read()).toEqual(before);
+  }));
+
+test("a later lock on the credit prevents Undo from changing either Transaction", () =>
+  withOwner(async (db, spaceId) => {
+    const { credit, execute, undo, read } = await purchaseRule(db, spaceId, false);
+    await execute();
+    const after = await read();
+    await db
+      .update(transactions)
+      .set({ lockedFields: ["fx_rate"] })
+      .where(eq(transactions.id, credit));
+    await expect(undo()).rejects.toMatchObject({ cause: { doorError: { reason: "undo_stale" } } });
+    expect(await read()).toEqual(after);
+  }));

@@ -675,26 +675,14 @@ export async function reportRows(
   };
 }
 
-import {
-  lockVisibleTransactionsByIds,
-  ruleTransactionRows,
-} from "@sumdoor/db/queries/transactions";
+import { ruleTransactionRows } from "@sumdoor/db/queries/transactions";
 import { tags } from "@sumdoor/db/schema";
 
 export async function ruleCandidates(
   db: Db,
   spaceId: string,
-  {
-    effectiveFrom,
-    ids,
-    lock,
-  }: { effectiveFrom: string; ids?: readonly string[] | undefined; lock?: boolean },
+  { effectiveFrom, ids }: { effectiveFrom: string; ids?: readonly string[] | undefined },
 ) {
-  const [first, ...rest] = ids ?? [];
-  if (lock && first) {
-    const locked = await lockVisibleTransactionsByIds(db, spaceId, [first, ...rest]);
-    if (!locked.ok) return [];
-  }
   return ruleTransactionRows(db, spaceId, ids ? { ids } : { effectiveFrom });
 }
 
@@ -716,5 +704,5 @@ export async function ruleReferencesExist(
 }
 export type RuleWriter = typeof import("./rule-changes").applyRuleChanges;
 
-export { projectRuleChanges } from "./rule-projection";
+export { projectRuleChanges, ruleProjectionInputs } from "./rule-projection";
 export { RULE_DERIVED } from "./rule-result";
