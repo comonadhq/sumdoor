@@ -83,7 +83,15 @@ export async function ingest(
       });
       if (!current) return;
     } catch (error) {
-      if (rollback) await transact(rollback);
+      if (rollback) {
+        try {
+          await transact(rollback);
+        } catch {
+          console.error(
+            JSON.stringify({ level: "error", event: "inbox_ingest_rollback_failed", emailId }),
+          );
+        }
+      }
       throw error;
     }
   }

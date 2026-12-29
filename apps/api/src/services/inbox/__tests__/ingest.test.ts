@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, expect, test } from "bun:test";
+import { afterAll, beforeAll, expect, spyOn, test } from "bun:test";
 
 import { inboxItems } from "@sumdoor/db/schema";
 import { eq } from "drizzle-orm";
@@ -88,6 +88,55 @@ test("ingest checks the plain text byte bound again before storage", async () =>
       ),
     ).rejects.toThrow("Invalid document");
     expect(stored).toEqual([]);
+  });
+});
+
+test("a failed Vault cleanup preserves the original ingest error", async () => {
+  await withDelivery(async (tx, emailId) => {
+    const failure = new Error("commit failed");
+    let failCommit = false;
+    const log = spyOn(console, "error").mockImplementation(() => {});
+    try {
+      await expect(
+        ingest(
+          (work) =>
+            tx.transaction(async (fresh) => {
+              const result = await work(fresh);
+              if (failCommit) {
+                failCommit = false;
+                throw failure;
+              }
+              return result;
+            }),
+          { emailId },
+          {
+            key: "synthetic",
+            request: async (url) =>
+              Response.json(
+                url.endsWith(emailId) ? { id: emailId, text: "receipt" } : { data: [] },
+              ),
+          },
+          {
+            maxBytes: 1000,
+            check: async () => null,
+            vault: {
+              read: async () => null,
+              store: async () => {
+                failCommit = true;
+              },
+              remove: async () => {
+                throw new Error("private cleanup detail");
+              },
+            },
+          },
+        ),
+      ).rejects.toBe(failure);
+      expect(log.mock.calls).toEqual([
+        [JSON.stringify({ level: "error", event: "inbox_ingest_rollback_failed", emailId })],
+      ]);
+    } finally {
+      log.mockRestore();
+    }
   });
 });
 
