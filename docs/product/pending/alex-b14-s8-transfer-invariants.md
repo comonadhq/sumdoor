@@ -6,7 +6,7 @@ Stack lane: `a`
 
 | Block | Status |
 |---|---|
-| B14 | merged |
+| B14 | merged — [#713](https://github.com/comonadhq/sumdoor/pull/713) |
 
 ## decision-log.md
 
