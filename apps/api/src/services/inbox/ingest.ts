@@ -1,11 +1,14 @@
 import { getInboxItem } from "@sumdoor/db/queries/inbox";
 import type { TaskPayload } from "@sumdoor/jobs";
+import type { ExtractionProvider } from "@sumdoor/llm";
 
 import type { Transaction } from "../../trpc/context";
 import type { WithServiceTransaction } from "../../trpc/init";
 import { spaceForInboxSlug } from "../access/read-contracts";
 import { resendCallbackByEmailId } from "../connections/read-contracts";
 import { emit } from "../emission";
+import { inboxProvider } from "./env";
+import { extractInboxDocument } from "./extraction";
 import { parseStoredDelivery, senderBlocked } from "./inbound";
 import { receiveEmail, type RequestFile } from "./receive";
 import { type Files, saveOriginal } from "./upload";
@@ -32,7 +35,25 @@ export async function ingest(
   input: TaskPayload<"inbox.ingest">,
   receiving: Receiving | undefined,
   files: Files,
+  provider: ExtractionProvider | null = inboxProvider(),
 ) {
+  async function extract(spaceId: string, inboxItemId: string) {
+    const result = await extractInboxDocument(
+      transact,
+      { spaceId, inboxItemId },
+      files.vault,
+      provider,
+    );
+    if (result.kind !== "processing") return;
+    if (
+      !provider &&
+      !process.env.AI_GATEWAY_API_KEY?.trim() &&
+      process.env.NODE_ENV !== "production"
+    )
+      return;
+    throw new Error(result.reason);
+  }
+
   if (!input.emailId) {
     const { spaceId, inboxItemId } = input;
     if (
@@ -41,7 +62,7 @@ export async function ingest(
       !(await transact((db) => getInboxItem(db, spaceId, inboxItemId)))
     )
       throw new Error("Missing Inbox item");
-    return;
+    return extract(spaceId, inboxItemId);
   }
   const emailId = input.emailId;
   const accepted = await transact((db) => delivery(db, emailId));
@@ -49,6 +70,7 @@ export async function ingest(
   if (!receiving) throw new Error("Receiving unavailable");
   const { spaceId, sender, data } = accepted;
   const mail = await receiveEmail(emailId, { ...receiving, maxBytes: files.maxBytes });
+  const ids = new Set<string>();
   for await (const part of mail.files) {
     if (part.mediaType === "text/plain" && part.bytes.length > files.maxBytes)
       throw new Error("Invalid document");
@@ -79,9 +101,10 @@ export async function ingest(
           await emit(db, { actorKind: "system", door: "email", spaceId, correlationId: emailId }, [
             saved.event,
           ]);
-        return true;
+        return saved.id;
       });
       if (!current) return;
+      ids.add(current);
     } catch (error) {
       if (rollback) {
         try {
@@ -95,4 +118,5 @@ export async function ingest(
       throw error;
     }
   }
+  for (const id of ids) await extract(spaceId, id);
 }
