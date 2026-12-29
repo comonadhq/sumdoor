@@ -277,6 +277,28 @@ describe("MCP route filtering, disabled_tools, 403 hidden-tool, and execution (B
       "profile_get",
       "profile_options",
     ]);
+    for (const { scopes, disabledTools, expected } of [
+      { scopes: ["rules.read"], disabledTools: [], expected: ["rules_list", "rules_preview"] },
+      {
+        scopes: ["rules.write"],
+        disabledTools: [],
+        expected: ["rules_apply_rule", "rules_create", "rules_update"],
+      },
+      {
+        scopes: ["rules.read", "rules.write"],
+        disabledTools: ["rules_preview", "rules_apply_rule"],
+        expected: ["rules_create", "rules_list", "rules_update"],
+      },
+    ]) {
+      const key = await insertKey(db, {
+        userId: OWNER_ID,
+        spaceId: ownerSpaceId,
+        scopes,
+        disabledTools,
+      });
+      createdKeyIds.push(key.id);
+      expect(await listFor(key.token)).toEqual(expected);
+    }
     expect(await listFor(ownerJwt)).toEqual([
       "accounts_balances",
       "accounts_create_manual",
@@ -318,6 +340,11 @@ describe("MCP route filtering, disabled_tools, 403 hidden-tool, and execution (B
       "profile_options",
       "profile_update",
       "reports_net_worth",
+      "rules_apply_rule",
+      "rules_create",
+      "rules_list",
+      "rules_preview",
+      "rules_update",
       "search_global",
       "tags_list",
       "transactions_attach",
