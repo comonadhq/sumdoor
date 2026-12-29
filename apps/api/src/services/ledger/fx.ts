@@ -20,7 +20,7 @@ import { MoneyError } from "@sumdoor/ledger/money";
 
 import { baseCurrency } from "../access/read-contracts";
 import { lookupRate } from "../fx/rate-read";
-import { creditsAfter, purchasesFor } from "./refund-history";
+import { lockRefundInputs, purchasesFor } from "./refund-history";
 
 export type { FxSnapshot, PurchaseSnapshot } from "@sumdoor/ledger/fx";
 
@@ -177,13 +177,20 @@ export async function resnapshotTransactions(
   ids: readonly [string, ...string[]],
 ): Promise<readonly DomainEvent[]> {
   const base = await holdBaseCurrency(db, spaceId);
-  const rows = await lockSnapshotInputs(db, spaceId, ids);
+  const { inputs: rows, candidates } = await lockRefundInputs(db, spaceId, ids, "match");
   const found = new Set(rows.map((row) => row.id));
   const missing = ids.filter((id) => !found.has(id));
   if (missing.length > 0) {
     throw new RangeError(`the Space has no Transaction ${missing.join(", ")}`);
   }
-  const result = await writeConverted(db, spaceId, base, rows.filter(isSnapshotUnlocked), "edit");
+  const result = await writeConverted(
+    db,
+    spaceId,
+    base,
+    rows.filter(isSnapshotUnlocked),
+    "edit",
+    candidates,
+  );
   return result.events;
 }
 
@@ -250,6 +257,7 @@ async function writeConverted(
   base: MoneyCurrency | null,
   rows: readonly SnapshotInputs[],
   operation: Operation,
+  candidates: readonly SnapshotInputs[] = [],
 ): Promise<FilledSnapshots> {
   const events: DomainEvent[] = [];
   const unconvertibleIds: string[] = [];
@@ -272,16 +280,13 @@ async function writeConverted(
   const credits = rows.filter((row) => row.kind === "refund");
   const ordinary = rows.filter((row) => row.kind !== "refund");
   await write(ordinary, ordinary);
-  if (operation !== "switch" && purchases.length) {
-    const candidates = await creditsAfter(db, spaceId, purchases, "match");
+  if (purchases.length && candidates.length) {
     const matched = await purchasesFor(db, spaceId, candidates);
     const changed = new Set(purchases.map((row) => row.id));
-    const existing = new Set(credits.map((row) => row.id));
-    const ids = [...matched].flatMap(([id, purchase]) =>
-      !existing.has(id) && changed.has(purchase.id) ? [id] : [],
-    );
-    if (ids.length)
-      credits.push(...(await lockSnapshotInputs(db, spaceId, ids)).filter(isSnapshotUnlocked));
+    for (const row of candidates) {
+      const purchase = matched.get(row.id);
+      if (purchase && changed.has(purchase.id) && isSnapshotUnlocked(row)) credits.push(row);
+    }
   }
   if (credits.length)
     await write(credits, await refundInputs(db, spaceId, base, credits, operation));
@@ -294,9 +299,9 @@ export async function fillAbsentSnapshots(
   ids: readonly string[],
 ): Promise<FilledSnapshots> {
   const base = await holdBaseCurrency(db, spaceId);
-  const rows = await lockSnapshotInputs(db, spaceId, ids);
+  const { inputs: rows, candidates } = await lockRefundInputs(db, spaceId, ids, "match");
   const absent = rows.filter((row) => row.baseAmountMinor === null && isSnapshotUnlocked(row));
-  return writeConverted(db, spaceId, base, absent, "retry");
+  return writeConverted(db, spaceId, base, absent, "retry", candidates);
 }
 
 /**

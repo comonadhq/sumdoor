@@ -41,6 +41,7 @@ import { z } from "zod";
 import { systemCategoryBySlug } from "../enrichment/read-contracts";
 import { lookupRate } from "../fx/rate-read";
 import { holdBaseCurrency, resnapshotTransactions, snapshotBase } from "./fx";
+import { lockPurchaseCredits, type RefundLocks, requireLocked } from "./refund-history";
 import { classifyTransactions, refreshPurchaseCredits } from "./refunds";
 import { triggerSnapshot, type WriteHooks } from "./snapshot-trigger";
 
@@ -102,17 +103,22 @@ async function spread(
   };
 }
 
-async function lockedPairs(db: Db, spaceId: string, ids: string[], extra: string[] = []) {
+async function lockedPairs(
+  db: Db,
+  spaceId: string,
+  ids: string[],
+  extra: string[] = [],
+  scope?: RefundLocks,
+) {
   const filter = inArray(p.id, ids);
   const before = await transferPairs(db, spaceId, filter);
-  const rows = byId(
-    await transferRows(db, spaceId, inArray(t.id, [...before.flatMap(pairIds), ...extra]), {
-      lock: true,
-    }),
-  );
+  const targets = [...before.flatMap(pairIds), ...extra];
+  const locked = scope ?? (await lockPurchaseCredits(db, spaceId, targets));
+  const rows = byId(await transferRows(db, spaceId, inArray(t.id, targets)));
+  requireLocked(locked, [...rows.values()]);
   const pairs = await transferPairs(db, spaceId, filter, true);
   for (const pair of pairs) for (const id of pairIds(pair)) requireLeg(rows, id);
-  return { pairs, rows };
+  return { pairs, rows, locked };
 }
 
 export async function rebuildSpreads(db: Db, spaceId: string, to: string) {
@@ -263,7 +269,7 @@ function canPair(out: PairLeg, incoming: PairLeg) {
   );
 }
 
-async function storePair(db: Db, spaceId: string, rows: Legs, input: Link) {
+async function storePair(db: Db, spaceId: string, rows: Legs, locked: RefundLocks, input: Link) {
   const { outflowId, inflowId, kind, score, status, evidence, fxSpreadMinor, fxSpreadCurrency } =
     input;
   const out = requireLeg(rows, outflowId);
@@ -289,7 +295,7 @@ async function storePair(db: Db, spaceId: string, rows: Legs, input: Link) {
     .returning();
   if (!pair) throw new Error("Transfer insert failed");
   for (const leg of [out, incoming]) await writeLeg(db, leg, kind, pair.id);
-  await classifyTransactions(db, spaceId, [out.id, incoming.id]);
+  await classifyTransactions(db, spaceId, [out.id, incoming.id], { locked });
   if (incoming.kind === "refund") await resnapshotTransactions(db, spaceId, [incoming.id]);
   await db
     .update(suggestions)
@@ -311,13 +317,13 @@ export async function linkPair(
   db: Db,
   spaceId: string,
   { outflowId, inflowId, feeTxnIds = [] }: Confirmation,
+  scope?: RefundLocks,
 ) {
   const base = await holdBaseCurrency(db, spaceId);
-  const rows = byId(
-    await transferRows(db, spaceId, inArray(t.id, [outflowId, inflowId, ...feeTxnIds]), {
-      lock: true,
-    }),
-  );
+  const ids = [outflowId, inflowId, ...feeTxnIds];
+  const locked = scope ?? (await lockPurchaseCredits(db, spaceId, ids));
+  const rows = byId(await transferRows(db, spaceId, inArray(t.id, ids)));
+  requireLocked(locked, [...rows.values()]);
   const out = requireLeg(rows, outflowId),
     incoming = requireLeg(rows, inflowId);
   const kind = classifyTransferKind(out, incoming);
@@ -336,7 +342,7 @@ export async function linkPair(
       ),
     );
   const values = await spread(datedPairs(db, base), rows, outflowId, inflowId, feeTxnIds);
-  return storePair(db, spaceId, rows, {
+  return storePair(db, spaceId, rows, locked, {
     outflowId,
     inflowId,
     feeTxnIds,
@@ -400,10 +406,11 @@ export async function linkMirror(
   hooks: WriteHooks,
 ) {
   await holdBaseCurrency(db, spaceId);
-  const [leg] = await transferRows(db, spaceId, eq(t.id, input.transactionId), { lock: true });
+  const locked = await lockPurchaseCredits(db, spaceId, [input.transactionId]);
+  const [leg] = await transferRows(db, spaceId, eq(t.id, input.transactionId));
   if (!leg || !isCandidate(leg) || leg.transferId) throw new Error("Unavailable mirror source");
   const ids = await mirror(db, spaceId, leg, input.accountId, input.amountMinor);
-  const event = await linkPair(db, spaceId, ids);
+  const event = await linkPair(db, spaceId, ids, new Set([...locked, ids.outflowId, ids.inflowId]));
   await triggerSnapshot(db, spaceId, hooks);
   return event;
 }
@@ -415,6 +422,7 @@ export async function moveCanonical(
   fromId: string,
   toId: string,
   change: Move,
+  scope?: RefundLocks,
 ) {
   const from = fromId.toLowerCase();
   const to = toId.toLowerCase();
@@ -428,11 +436,12 @@ export async function moveCanonical(
       sql`${p.feeTxnIds} @> array[${from}::uuid]`,
     ),
   );
-  const { rows, pairs } = await lockedPairs(
+  const { rows, pairs, locked } = await lockedPairs(
     db,
     spaceId,
     affected.map((row) => row.id),
     [from, to],
+    scope,
   );
   const prior = requireLeg(rows, from),
     next = requireLeg(rows, to);
@@ -480,8 +489,8 @@ export async function moveCanonical(
       ...(change === "supersession" ? { supersededById: to } : { mergedIntoId: to }),
     })
     .where(legWhere(spaceId, from));
-  await classifyTransactions(db, spaceId, [next.id]);
-  await refreshPurchaseCredits(db, spaceId, [from]);
+  await classifyTransactions(db, spaceId, [next.id], { locked });
+  await refreshPurchaseCredits(db, spaceId, [from], locked);
   await moveRejections(db, spaceId, from, to);
   await db
     .update(suggestions)
@@ -495,8 +504,12 @@ export async function moveCanonical(
     );
 }
 
-async function replaceMirrors(db: Db, spaceId: string, source: PostedSource) {
-  const matches = await matchingMirrors(db, spaceId, source);
+async function replaceMirrors(
+  db: Db,
+  spaceId: string,
+  matches: Awaited<ReturnType<typeof matchingMirrors>>,
+  locked: RefundLocks,
+) {
   const seen = new Set<string>(),
     ambiguous = new Set<string>();
   for (const { mirrorId, realId } of matches) {
@@ -508,7 +521,7 @@ async function replaceMirrors(db: Db, spaceId: string, source: PostedSource) {
   let replaced = 0;
   for (const { mirrorId, realId } of matches) {
     if (ambiguous.has(mirrorId) || ambiguous.has(realId)) continue;
-    await moveCanonical(db, spaceId, mirrorId, realId, "mirror");
+    await moveCanonical(db, spaceId, mirrorId, realId, "mirror", locked);
     replaced++;
   }
   return replaced;
@@ -583,9 +596,29 @@ async function competingPairs(rows: Leg[], rate: RateReader, usedFees: Set<strin
 
 export async function detectTransfers(db: Db, spaceId: string, source: PostedSource) {
   const base = await holdBaseCurrency(db, spaceId);
-  let legs = await detectionRows(db, spaceId, source, windowDays);
-  const replaced = await replaceMirrors(db, spaceId, source);
-  if (replaced) legs = await detectionRows(db, spaceId, source, windowDays);
+  const possible = await detectionRows(db, spaceId, source, windowDays, false);
+  const matches = await matchingMirrors(db, spaceId, source);
+  const mirrorIds = matches.map((match) => match.mirrorId);
+  const pairs = mirrorIds.length
+    ? await transferPairs(
+        db,
+        spaceId,
+        or(inArray(p.inflowTxnId, mirrorIds), inArray(p.outflowTxnId, mirrorIds)),
+      )
+    : [];
+  const locked = await lockPurchaseCredits(db, spaceId, [
+    ...possible.map((row) => row.id),
+    ...pairs.flatMap(pairIds),
+    ...matches.flatMap(({ realId, mirrorId }) => [realId, mirrorId]),
+  ]);
+  const replaced = await replaceMirrors(
+    db,
+    spaceId,
+    await matchingMirrors(db, spaceId, source),
+    locked,
+  );
+  const legs = await detectionRows(db, spaceId, source, windowDays, false);
+  requireLocked(locked, legs);
   const rows = byId(legs);
   const targets = new Set(
     legs
@@ -622,7 +655,7 @@ export async function detectTransfers(db: Db, spaceId: string, source: PostedSou
       (!targets.has(verdict.outflowId) && !targets.has(verdict.inflowId))
     )
       continue;
-    events.push(await storePair(db, spaceId, rows, verdict));
+    events.push(await storePair(db, spaceId, rows, locked, verdict));
     claimed.add(verdict.outflowId);
     claimed.add(verdict.inflowId);
   }
@@ -671,7 +704,7 @@ export async function detectTransfers(db: Db, spaceId: string, source: PostedSou
         if (!created) throw new Error("Missing mirror leg");
         rows.set(created.id, created);
         events.push(
-          await storePair(db, spaceId, rows, {
+          await storePair(db, spaceId, rows, new Set([...locked, created.id]), {
             ...ids,
             kind: plan.kind,
             status: "auto",
@@ -765,12 +798,14 @@ async function detach(
   hooks: WriteHooks,
   reject: boolean,
   reason?: string,
+  scope?: RefundLocks,
 ): Promise<DomainEvent> {
   await holdBaseCurrency(db, spaceId);
   const {
     pairs: [pair],
     rows,
-  } = await lockedPairs(db, spaceId, [id]);
+    locked,
+  } = await lockedPairs(db, spaceId, [id], [], scope);
   if (!pair) throw new Error("Transfer unavailable");
   const { outflowTxnId: outflowId, inflowTxnId: inflowId, kind, status, score, feeTxnIds } = pair;
   const [aId, bId] = orderedIds(outflowId, inflowId);
@@ -782,7 +817,7 @@ async function detach(
     if (leg.synthetic) mirrorId = leg.id;
   }
   await db.delete(p).where(pairWhere(spaceId, id));
-  await classifyTransactions(db, spaceId, [aId, bId]);
+  await classifyTransactions(db, spaceId, [aId, bId], { locked });
   const refusalId = reject ? await remember(db, spaceId, aId, bId, reason) : null;
   if (mirrorId) await triggerSnapshot(db, spaceId, hooks);
   return {
@@ -849,6 +884,7 @@ export async function checkTransferUndo(db: Db, spaceId: string, { undo }: Trans
   const base = await holdBaseCurrency(db, spaceId);
   const [a, b] = undo.op === "reopen" ? [undo.aId, undo.bId] : [undo.outflowId, undo.inflowId];
   const ids = undo.op === "reopen" ? [a, b] : [a, b, ...undo.feeTxnIds];
+  const locked = await lockPurchaseCredits(db, spaceId, ids);
   const rows = await db
     .select()
     .from(t)
@@ -916,7 +952,7 @@ export async function checkTransferUndo(db: Db, spaceId: string, { undo }: Trans
         return stale;
     }
   }
-  return { ok: true, prepared: base } as const;
+  return { ok: true, prepared: { base, locked } } as const;
 }
 
 export async function undoTransfer(
@@ -924,10 +960,10 @@ export async function undoTransfer(
   spaceId: string,
   { undo }: TransferUndo,
   hooks: WriteHooks,
-  base: Base,
+  { base, locked }: { base: Base; locked: RefundLocks },
 ) {
   if (undo.op === "unlink") {
-    const event = await unlink(db, spaceId, undo.transferId, hooks);
+    const event = await detach(db, spaceId, undo.transferId, hooks, false, undefined, locked);
     return { ok: true, events: [{ ...event, undo: null }] } as const;
   }
   if (undo.refusalId)
@@ -986,6 +1022,6 @@ export async function undoTransfer(
     undo.inflowId,
     undo.feeTxnIds,
   );
-  const event = await storePair(db, spaceId, rows, { ...undo, ...values });
+  const event = await storePair(db, spaceId, rows, locked, { ...undo, ...values });
   return { ok: true, events: [{ ...event, undo: null }] } as const;
 }

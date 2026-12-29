@@ -104,9 +104,9 @@ export const ENRICHMENT_LANE_C_EVENT_REGISTRATIONS = [
           return staleAlias;
         return checkAssignmentRows(db, spaceId, undo.rows);
       },
-      inverse: async (db, spaceId, { undo }) => {
+      inverse: async (db, spaceId, { undo }, _hooks, locked) => {
         if (undo.alias) await restoreAlias(db, spaceId, undo.alias);
-        return restoreAssignmentRows(db, spaceId, undo.rows);
+        return restoreAssignmentRows(db, spaceId, undo.rows, locked);
       },
     }),
     activities: [{ type: "merchant_assigned", band: "audit", priority: 4 }],

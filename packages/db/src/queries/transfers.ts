@@ -82,7 +82,13 @@ export function transferRows(
 
 export type Leg = Awaited<ReturnType<typeof transferRows>>[number];
 
-export function detectionRows(db: Db, spaceId: string, source: PostedSource, windowDays: number) {
+export function detectionRows(
+  db: Db,
+  spaceId: string,
+  source: PostedSource,
+  windowDays: number,
+  lock = true,
+) {
   const target =
     "transactionId" in source
       ? sql`s.id=${source.transactionId}`
@@ -96,7 +102,7 @@ export function detectionRows(db: Db, spaceId: string, source: PostedSource, win
     and s.merged_into_id is null and s.superseded_by_id is null and s.removed_at is null
     and ${t.effectiveDate} between s.effective_date - ${radius}::int and s.effective_date + ${radius}::int
   )`,
-    { lock: true },
+    { lock },
   );
 }
 

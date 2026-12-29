@@ -78,7 +78,7 @@ import {
   withNullUndo,
 } from "./accounts";
 import { snapshotBase, storedSnapshot } from "./fx";
-import { purchasesFor } from "./refund-history";
+import { lockPurchaseCredits, purchasesFor, type RefundLocks } from "./refund-history";
 import {
   classifyTransactions,
   derivedFlow,
@@ -602,10 +602,11 @@ export async function updateTransaction(
   | Refused
 > {
   await holdSpaceBaseCurrency(db, spaceId);
+  const recalculate = patch.categoryId !== undefined || patch.flowTypeOverride !== undefined;
+  const refundLocks = recalculate ? await lockPurchaseCredits(db, spaceId, [id]) : undefined;
   const locked = await lockVisibleTransactionsByIds(db, spaceId, [id]);
   if (!locked.ok) return refused({ code: "FORBIDDEN" });
   const [before] = locked.rows;
-  const recalculate = patch.categoryId !== undefined || patch.flowTypeOverride !== undefined;
   const [category] = patch.categoryId ? await categoriesByIds(db, spaceId, [patch.categoryId]) : [];
   if (patch.categoryId != null && category === undefined) {
     return refused({
@@ -620,9 +621,11 @@ export async function updateTransaction(
     const edited = await updateTransactions(db, spaceId, { ids, patch, actor: "user" });
     if (!edited.ok) return refused({ code: "FORBIDDEN" });
     events.push(...edited.events);
-    if (recalculate) {
+    if (refundLocks) {
       const userOverrideId = patch.flowTypeOverride !== undefined ? before.id : undefined;
-      events.push(...(await classifyTransactions(db, spaceId, ids, [], userOverrideId)));
+      events.push(
+        ...(await classifyTransactions(db, spaceId, ids, { locked: refundLocks, userOverrideId })),
+      );
     }
   }
   if (tags !== undefined) {
@@ -660,6 +663,8 @@ export async function updateTransactionsBulk(
 
   await holdSpaceBaseCurrency(db, spaceId);
   const uniqueIds = uniqueNormalizedIds(input.ids);
+  const refundLocks =
+    input.categoryId !== undefined ? await lockPurchaseCredits(db, spaceId, uniqueIds) : undefined;
   const locked = await lockVisibleTransactionsByIds(db, spaceId, uniqueIds);
   if (!locked.ok) return refused({ code: "FORBIDDEN" });
 
@@ -691,7 +696,7 @@ export async function updateTransactionsBulk(
       }
     }
 
-    const derived = await classifyTransactions(db, spaceId, uniqueIds);
+    const derived = await classifyTransactions(db, spaceId, uniqueIds, { locked: refundLocks });
     rawEvents.push(...derived);
     for (const change of derived) changedIds.add(change.keyParts[0]);
   }
@@ -736,6 +741,7 @@ export async function excludeTransactions(
 ): Promise<TransactionsBulkWritten> {
   await holdSpaceBaseCurrency(db, spaceId);
   const uniqueIds = uniqueNormalizedIds(input.ids);
+  const refundLocks = await lockPurchaseCredits(db, spaceId, uniqueIds);
   const locked = await lockVisibleTransactionsByIds(db, spaceId, uniqueIds);
   if (!locked.ok) return refused({ code: "FORBIDDEN" });
 
@@ -756,7 +762,7 @@ export async function excludeTransactions(
 
   await triggerSnapshot(db, spaceId, hooks);
   const updatedIds = updated.items.map((item) => item.transaction.id);
-  const derived = await refreshPurchaseCredits(db, spaceId, updatedIds);
+  const derived = await refreshPurchaseCredits(db, spaceId, updatedIds, refundLocks);
   return {
     ok: true,
     result: { updatedIds, count: updatedIds.length },
@@ -773,6 +779,7 @@ export async function deleteTransactions(
 ): Promise<TransactionsDeleted> {
   await holdSpaceBaseCurrency(db, spaceId);
   const uniqueIds = uniqueNormalizedIds(input.ids);
+  const refundLocks = await lockPurchaseCredits(db, spaceId, uniqueIds);
   const removed = await removeTransactions(db, spaceId, { ids: uniqueIds });
   if (!removed.ok) {
     switch (removed.reason) {
@@ -812,7 +819,7 @@ export async function deleteTransactions(
   confirm(effect);
   await triggerSnapshot(db, spaceId, hooks);
   const removedIds = removed.items.map((item) => item.transaction.id);
-  const derived = await refreshPurchaseCredits(db, spaceId, removedIds);
+  const derived = await refreshPurchaseCredits(db, spaceId, removedIds, refundLocks);
   return { ok: true, result: { removedIds, count }, events: [...removed.events, ...derived] };
 }
 
@@ -869,6 +876,7 @@ export async function splitTransaction(
   { id, splits }: z.output<typeof TRANSACTIONS_SPLIT>,
 ) {
   await holdSpaceBaseCurrency(db, spaceId);
+  const refundLocks = await lockPurchaseCredits(db, spaceId, [id]);
   const locked = await lockVisibleTransactionsByIds(db, spaceId, [id]);
   if (!locked.ok) return refused({ code: "FORBIDDEN" });
   const [row] = locked.rows;
@@ -895,7 +903,7 @@ export async function splitTransaction(
     if (!fresh.ok) return refused({ code: "FORBIDDEN" });
     events.push(...fresh.events);
   }
-  events.push(...(await classifyTransactions(db, spaceId, [id])));
+  events.push(...(await classifyTransactions(db, spaceId, [id], { locked: refundLocks })));
   const result = await getTransaction(db, spaceId, row.id);
   if (!result) return refused({ code: "FORBIDDEN" });
   return {
@@ -1058,6 +1066,7 @@ async function beforeEnrichment(db: Db, spaceId: string, row: TransactionDetail)
 export async function checkPostedUndo(db: Db, spaceId: string, { undo, payload }: PostedUndo) {
   await holdSpaceBaseCurrency(db, spaceId);
   const [id] = undo.ids;
+  const refundLocks = await lockPurchaseCredits(db, spaceId, [id]);
   const locked = await lockVisibleTransactionsByIds(db, spaceId, [id]);
   if (!locked.ok) return UNDO_STALE;
   const row = await getTransactionById(db, spaceId, id);
@@ -1096,13 +1105,19 @@ export async function checkPostedUndo(db: Db, spaceId: string, { undo, payload }
     )
       return UNDO_STALE;
   }
-  return { ok: true as const, prepared: null };
+  return { ok: true as const, prepared: refundLocks };
 }
 
-export async function undoPosted(db: Db, spaceId: string, { undo }: PostedUndo, hooks: WriteHooks) {
+export async function undoPosted(
+  db: Db,
+  spaceId: string,
+  { undo }: PostedUndo,
+  hooks: WriteHooks,
+  refundLocks: RefundLocks,
+) {
   const removed = await removeTransactions(db, spaceId, { ids: undo.ids });
   if (!removed.ok) return UNDO_STALE;
-  const derived = await refreshPurchaseCredits(db, spaceId, undo.ids);
+  const derived = await refreshPurchaseCredits(db, spaceId, undo.ids, refundLocks);
   await triggerSnapshot(db, spaceId, hooks);
   return { ok: true as const, events: [...withNullUndo(removed.events), ...derived] };
 }
@@ -1194,6 +1209,10 @@ export async function checkTransactionUndo(
 ) {
   await holdSpaceBaseCurrency(db, spaceId);
   const { transactionId: id, columns, splits, tags, attachments } = undo;
+  const refundLocks =
+    columns?.before.status !== undefined || columns?.before.removed_at !== undefined
+      ? await lockPurchaseCredits(db, spaceId, [id])
+      : undefined;
   const row = await lockTransactionForRestore(
     db,
     spaceId,
@@ -1207,7 +1226,7 @@ export async function checkTransactionUndo(
     if (!removal.ok) return removal.refusal.code === "FORBIDDEN" ? UNDO_STALE : removal;
     if (removal.file.path !== expected.path || removal.file.kind !== expected.kind)
       return UNDO_STALE;
-    return { ok: true as const, prepared: removal.remove };
+    return { ok: true as const, prepared: { removeFile: removal.remove, refundLocks } };
   }
   const ids = splitCategoryIds(splits?.before ?? []);
   if (columns?.before.category_id) ids.add(columns.before.category_id.toLowerCase());
@@ -1227,7 +1246,7 @@ export async function checkTransactionUndo(
     if (!expected || !isDeepStrictEqual(new Set(current.map((tag) => tag.id)), new Set(expected)))
       return UNDO_STALE;
   }
-  return { ok: true as const, prepared: null };
+  return { ok: true as const, prepared: { removeFile: null, refundLocks } };
 }
 
 export async function revertTransaction(
@@ -1235,7 +1254,10 @@ export async function revertTransaction(
   spaceId: string,
   { undo, payload }: TransactionUndo,
   hooks: WriteHooks,
-  removeFile: (() => Promise<unknown>) | null,
+  {
+    removeFile,
+    refundLocks,
+  }: { removeFile: (() => Promise<unknown>) | null; refundLocks?: RefundLocks },
 ) {
   const { transactionId: id, columns, splits, tags } = undo;
   const before = restoreValues(columns?.before, payload.lockedFields);
@@ -1283,8 +1305,8 @@ export async function revertTransaction(
     }
   }
   const derived = [];
-  if (before.status !== undefined || before.removedAt !== undefined) {
-    derived.push(...(await refreshPurchaseCredits(db, spaceId, [id])));
+  if (refundLocks) {
+    derived.push(...(await refreshPurchaseCredits(db, spaceId, [id], refundLocks)));
     await triggerSnapshot(db, spaceId, hooks);
   }
   const diff = payload.diff.map(({ field, old, new: value }) => ({ field, old: value, new: old }));

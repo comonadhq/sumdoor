@@ -16,6 +16,18 @@
       ]
     },
     {
+      "path": "apps/api/src/services/enrichment/events.ts",
+      "obligation": "B14-LOCK",
+      "modelRefs": [
+        "TypeOK",
+        "KindPolicy",
+        "SplitPolicy",
+        "RateOwnership",
+        "LockPreserved",
+        "ReplaySafe"
+      ]
+    },
+    {
       "path": "apps/api/src/services/ledger/__tests__/import-job.test.ts",
       "obligation": "B14-HISTORY",
       "modelRefs": [
@@ -306,6 +318,18 @@
     {
       "path": "packages/db/src/queries/fx_snapshots.ts",
       "obligation": "B14-RATE",
+      "modelRefs": [
+        "TypeOK",
+        "KindPolicy",
+        "SplitPolicy",
+        "RateOwnership",
+        "LockPreserved",
+        "ReplaySafe"
+      ]
+    },
+    {
+      "path": "packages/db/src/queries/transfers.ts",
+      "obligation": "B14-LOCK",
       "modelRefs": [
         "TypeOK",
         "KindPolicy",

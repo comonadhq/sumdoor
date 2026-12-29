@@ -6,6 +6,7 @@ import type { z } from "zod";
 
 import { UNDO_STALE } from "./accounts";
 import type { IMPORT_UNDO } from "./import-contract";
+import { lockPurchaseCredits } from "./refund-history";
 import { refreshPurchaseCredits } from "./refunds";
 import { triggerSnapshot, type WriteHooks } from "./snapshot-trigger";
 
@@ -24,9 +25,10 @@ export async function restoreImport(
 ) {
   await holdSpaceBaseCurrency(db, spaceId);
   const { importBatchId, undoneAt, transactionIds } = undo;
+  const locked = await lockPurchaseCredits(db, spaceId, transactionIds);
   const restoredIds = await restoreImportRows(db, spaceId, importBatchId, undoneAt, transactionIds);
   if (restoredIds === null) return UNDO_STALE;
-  const derived = await refreshPurchaseCredits(db, spaceId, restoredIds);
+  const derived = await refreshPurchaseCredits(db, spaceId, restoredIds, locked);
   await triggerSnapshot(db, spaceId, hooks);
   const event: DomainEvent & { undo: null } = {
     event: "import.restored",

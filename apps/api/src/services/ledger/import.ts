@@ -20,6 +20,7 @@ import {
   storeImportMapping,
 } from "@sumdoor/db/queries/imports";
 import { holdSpaceBaseCurrency } from "@sumdoor/db/queries/space_base_currency";
+import { transactions } from "@sumdoor/db/schema";
 import { createServerTranslator, SOURCE_LOCALE } from "@sumdoor/i18n";
 import {
   batchMapping,
@@ -35,6 +36,7 @@ import {
 } from "@sumdoor/import";
 import { fingerprint } from "@sumdoor/ledger/fingerprint";
 import type { ExtractionProvider } from "@sumdoor/llm";
+import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 
 import { doorError } from "../../api/errors";
@@ -55,6 +57,7 @@ import {
 } from "./import-contract";
 import { matchesPreset, proposeMapping as propose } from "./import-mapping";
 import { downloadImport, importPath, uploadImport } from "./import-storage";
+import { lockPurchaseCredits } from "./refund-history";
 import { refreshPurchaseCredits } from "./refunds";
 import { triggerSnapshot, type WriteHooks } from "./snapshot-trigger";
 
@@ -354,9 +357,18 @@ export async function undoImport(
   const undoneAt = new Date(Date.now()).toISOString();
   if (!(await claimImportUndo(db, spaceId, batch.id, undoneAt))) throw conflict("already_undone");
 
+  const targets = await db
+    .select({ id: transactions.id })
+    .from(transactions)
+    .where(and(eq(transactions.spaceId, spaceId), eq(transactions.importBatchId, batch.id)));
+  const locked = await lockPurchaseCredits(
+    db,
+    spaceId,
+    targets.map((row) => row.id),
+  );
   const rows = await markImportRows(db, spaceId, batch.id, undoneAt);
   const { softDeletedIds, keptForReview } = reviewImportRows(rows);
-  const derived = await refreshPurchaseCredits(db, spaceId, softDeletedIds);
+  const derived = await refreshPurchaseCredits(db, spaceId, softDeletedIds, locked);
   await triggerSnapshot(db, spaceId, hooks);
   const event: DomainEvent = {
     event: "import.undone",

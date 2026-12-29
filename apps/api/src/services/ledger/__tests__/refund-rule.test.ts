@@ -9,6 +9,7 @@ import { projectSankeyReport } from "@sumdoor/ledger/sankey";
 import { and, eq, isNull, sql } from "drizzle-orm";
 
 import { ADMIN_ID, OTHER_ID } from "../../../__tests__/harness";
+import { sqlstateOf } from "../../../api/errors";
 import { emit } from "../../emission";
 import { assignMerchant } from "../../enrichment/merchants";
 import { openFxStores } from "../../fx/__tests__/fx-store";
@@ -32,6 +33,7 @@ import {
   updateTransaction,
 } from "../transactions";
 import { detectTransfers, linkPair, unlink } from "../transfers";
+import { openRecomputeStores } from "./recompute-commits";
 import { recomputeRunIn, switchOf } from "./recompute-fixture";
 import {
   insertRow,
@@ -770,3 +772,108 @@ test("I6_flow_type_precedence a locked parent preserves each Split Flow type", a
     });
   });
 });
+
+test.each([
+  "classify",
+  "resnapshot",
+  "retry",
+  "update",
+  "split",
+  "merchant",
+  "link",
+  "detect",
+] as const)(
+  "An ascending writer can lock a credit before its purchase during %s",
+  async (operation) => {
+    const connections = openRecomputeStores(1);
+    const { owner } = connections;
+    try {
+      await connections.withCommittedSpace(
+        "GBP",
+        "EUR",
+        async ({ spaceId, accountId, currency }) => {
+          const row = { spaceId, accountId, currency };
+          const credit = await insertRow(owner, {
+            ...row,
+            ...merchant,
+            id: "0" + crypto.randomUUID().slice(1),
+            bookedDate: "2026-11-25",
+            amountMinor: 500,
+            kind: "refund",
+            flowType: "refund",
+          });
+          const purchase = await insertRow(owner, {
+            ...row,
+            ...(operation === "merchant" ? {} : merchant),
+            id: "f" + crypto.randomUUID().slice(1),
+            bookedDate: dayBefore,
+            method: "transfer",
+          });
+          const incoming = await insertRow(owner, {
+            ...row,
+            accountId: await mintAccount(owner, spaceId, currency),
+            bookedDate: dayBefore,
+            amountMinor: 1000,
+          });
+          const held = Promise.withResolvers<void>();
+          const writer = Promise.withResolvers<number>();
+          const outcomes = await Promise.allSettled([
+            owner.transaction(async (tx) => {
+              await tx.execute(
+                sql`select id from public.transactions where id = ${credit} for update`,
+              );
+              held.resolve();
+              const pid = await writer.promise;
+              const deadline = Date.now() + 3000;
+              for (;;) {
+                const [wait] = await tx.execute(
+                  sql`select pg_backend_pid() = any(pg_blocking_pids(${pid}::int)) as blocked`,
+                );
+                if (wait?.blocked) break;
+                if (Date.now() > deadline)
+                  throw new Error("The writer did not wait for the credit");
+                await Bun.sleep(5);
+              }
+              await tx.execute(
+                sql`select id from public.transactions where id = ${purchase} for update`,
+              );
+            }),
+            owner.transaction(async (tx) => {
+              const [backend] = await tx.execute(sql`select pg_backend_pid() as pid`);
+              writer.resolve(Number(backend?.pid));
+              await held.promise;
+              switch (operation) {
+                case "classify":
+                  return classifyTransactions(tx, spaceId, [purchase]);
+                case "resnapshot":
+                  return resnapshotTransactions(tx, spaceId, [purchase]);
+                case "retry":
+                  return fillAbsentSnapshots(tx, spaceId, [purchase]);
+                case "update":
+                  return updateTransaction(tx, spaceId, { id: purchase, categoryId: null });
+                case "split":
+                  return splitTransaction(tx, spaceId, { id: purchase, splits: [] });
+                case "link":
+                  return linkPair(tx, spaceId, { outflowId: purchase, inflowId: incoming });
+                case "detect":
+                  return detectTransfers(tx, spaceId, { transactionId: purchase });
+                case "merchant":
+                  return assign(tx, spaceId, purchase);
+              }
+            }),
+          ]);
+          for (const result of outcomes) {
+            if (result.status === "rejected") {
+              const code = sqlstateOf(result.reason);
+              if (code) throw new Error(code, { cause: result.reason });
+              throw result.reason;
+            }
+          }
+        },
+      );
+    } finally {
+      await connections.close();
+    }
+  },
+  10000,
+);

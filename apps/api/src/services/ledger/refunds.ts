@@ -15,7 +15,14 @@ import { and, eq, inArray } from "drizzle-orm";
 
 import { categoriesByIds } from "../enrichment/read-contracts";
 import { resnapshotTransactions } from "./fx";
-import { creditsAfter, historyFor } from "./refund-history";
+import {
+  creditsAfter,
+  historyFor,
+  lockPurchaseCredits,
+  purchaseInputs,
+  type RefundLocks,
+  requireLocked,
+} from "./refund-history";
 
 type Signals = Pick<
   TransactionRow,
@@ -69,11 +76,22 @@ export async function classifyTransactions(
   db: Db,
   spaceId: string,
   ids: readonly string[],
-  previous: readonly Previous[] = [],
-  userOverrideId?: string,
+  {
+    previous = [],
+    userOverrideId,
+    locked,
+  }: { previous?: readonly Previous[]; userOverrideId?: string; locked?: RefundLocks } = {},
 ) {
   await holdSpaceBaseCurrency(db, spaceId);
-  const sources = await transferRows(db, spaceId, inArray(t.id, [...ids]), { lock: true });
+  const scope =
+    locked ??
+    (await lockPurchaseCredits(
+      db,
+      spaceId,
+      ids,
+      previous.flatMap((row) => row.merchantId ?? []),
+    ));
+  const sources = await transferRows(db, spaceId, inArray(t.id, [...ids]));
   const prior = new Map(previous.map((row) => [row.id, row.merchantId]));
   const historyChanges = sources.flatMap((row) => {
     const old = prior.get(row.id);
@@ -82,20 +100,8 @@ export async function classifyTransactions(
   const dependent = await creditsAfter(db, spaceId, historyChanges, "classify");
   const targets = new Set(ids);
   const extra = dependent.filter((row) => !targets.has(row.id));
-  const rows = extra.length
-    ? [
-        ...sources,
-        ...(await transferRows(
-          db,
-          spaceId,
-          inArray(
-            t.id,
-            extra.map((row) => row.id),
-          ),
-          { lock: true },
-        )),
-      ]
-    : sources;
+  const rows = [...sources, ...extra];
+  requireLocked(scope, rows);
   const history = await historyFor(db, spaceId, rows);
   const splits = await db
     .select()
@@ -140,10 +146,10 @@ export async function classifyTransactions(
         { ...row, kind, amountMinor: part.amountMinor },
         defaults.get(part.categoryId ?? "") ?? null,
       );
-    const locked = lockedFields.includes("flow_type");
+    const flowLocked = lockedFields.includes("flow_type");
     const derived = valueFor(row);
-    const flowType = locked ? row.flowType : derived;
-    if (locked && row.id === userOverrideId && row.flowType !== derived) {
+    const flowType = flowLocked ? row.flowType : derived;
+    if (flowLocked && row.id === userOverrideId && row.flowType !== derived) {
       const edited = await updateTransactions(db, spaceId, {
         ids: [row.id],
         actor: "user",
@@ -186,24 +192,20 @@ export async function classifyTransactions(
   return joinTransactionUpdatedEvents(events);
 }
 
-export async function refreshPurchaseCredits(db: Db, spaceId: string, ids: readonly string[]) {
-  const sources = await db
-    .select({
-      id: t.id,
-      amountMinor: t.amountMinor,
-      merchantId: t.merchantId,
-      currency: t.currency,
-      kind: t.kind,
-      effectiveDate: t.effectiveDate,
-    })
-    .from(t)
-    .where(and(eq(t.spaceId, spaceId), inArray(t.id, [...ids])));
+export async function refreshPurchaseCredits(
+  db: Db,
+  spaceId: string,
+  ids: readonly string[],
+  locked: RefundLocks,
+) {
+  const sources = await purchaseInputs(db, spaceId, ids);
   const credits = await creditsAfter(db, spaceId, sources, "classify");
   if (!credits.length) return [];
   const changes = await classifyTransactions(
     db,
     spaceId,
     credits.map((row) => row.id),
+    { locked },
   );
   return changes.map((event) => ({ ...event, undo: null }));
 }
