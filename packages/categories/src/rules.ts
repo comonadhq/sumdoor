@@ -163,7 +163,7 @@ export function ruleChangesFor(
       row.flowTypeOverride !== null ||
       (structural && actions.flowType !== undefined)
     ) {
-      blocked = true;
+      blocked ||= flowType !== row.flowType;
     } else if (flowType !== row.flowType) next.flowType = flowType;
   }
   const add = actions.addTagIds?.filter((tag) => !row.tagIds.includes(tag));

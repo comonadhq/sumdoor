@@ -109,3 +109,11 @@ test("[control:B14-PROTECTED] I5_locked_fields_survive with an independent actio
     { id: "fare", actions: { categoryId: "transport", flowType: "discretionary_irregular" } },
   ]);
 });
+
+test("a matching Flow type is unchanged even when locked", () => {
+  const requested = { ...rule, actions: { flowType: "essential_regular" as const } };
+  const locked = { ...row, flowType: "essential_regular" as const, lockedFields: ["flow_type"] };
+  expect(evaluateRule(requested, [requested], [locked], defaults).skipped).toEqual([
+    { id: row.id, reason: "unchanged" },
+  ]);
+});
