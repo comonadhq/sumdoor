@@ -449,7 +449,7 @@ export async function preferenceSpaces(db: Db, merchantId: string) {
 
 export async function mergePreferenceSpaces(db: Db, merchantId: string) {
   const condition = JSON.stringify({ all: [{ field: "merchantId", values: [merchantId] }] });
-  const affected = await db
+  const ruleSpaces = await db
     .selectDistinct({ spaceId: rules.spaceId })
     .from(rules)
     .where(
@@ -461,7 +461,17 @@ export async function mergePreferenceSpaces(db: Db, merchantId: string) {
         ),
       ),
     );
-  return [...(await preferenceSpaces(db, merchantId)), ...affected.map(({ spaceId }) => spaceId)];
+  const corrections = await db
+    .selectDistinct({ spaceId: merchantSubmissions.spaceId })
+    .from(merchantSubmissions)
+    .where(
+      and(eq(merchantSubmissions.status, "open"), eq(merchantSubmissions.merchantId, merchantId)),
+    );
+  return [
+    ...(await preferenceSpaces(db, merchantId)),
+    ...ruleSpaces.map(({ spaceId }) => spaceId),
+    ...corrections.map(({ spaceId }) => spaceId),
+  ];
 }
 
 export const MERGE_PROCEDURE = "merchants.mergeSource";

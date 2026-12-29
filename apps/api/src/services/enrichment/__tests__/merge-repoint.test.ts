@@ -5,6 +5,7 @@ import {
   inboxItems,
   matchSuggestions,
   merchants,
+  merchantSubmissions,
   rules,
   transactions,
 } from "@sumdoor/db/schema";
@@ -33,6 +34,7 @@ import {
 } from "../../ledger/__tests__/snapshot-fixture";
 import { merge } from "../../platform/merchants";
 import { governance } from "../merchant-governance";
+import { mergePreferenceSpaces, preferenceSpaces } from "../read-contracts";
 
 const api = openDatabase();
 const admin = openDatabase(loginAs("postgres", "postgres"));
@@ -389,5 +391,42 @@ test("receipt-first Spaces match a later winner Transaction and archived receipt
     expect(await mergedSpaces(loserId)).toEqual([spaceId, suggested.spaceId].sort());
     const [receipt] = await admin.select().from(inboxItems).where(eq(inboxItems.id, inboxItemId));
     expect(receipt?.extracted).toEqual(extracted);
+  });
+}, 15000);
+
+test("only merge counts open correction submissions and reports each Space once", async () => {
+  await fixture(async (input, first, second, third) => {
+    const { loserId, winnerId } = input;
+    const spaces = [first.spaceId, second.spaceId, third.spaceId].sort();
+    const correction = {
+      kind: "correction" as const,
+      merchantId: loserId,
+      proposedName: "Orchard",
+    };
+    await admin.insert(merchantSubmissions).values({
+      ...correction,
+      spaceId: first.spaceId,
+      status: "rejected",
+      decidedAt: new Date().toISOString(),
+    });
+    expect(await mergePreferenceSpaces(admin, loserId)).toEqual([]);
+    await admin
+      .insert(merchantSubmissions)
+      .values(
+        [...spaces, first.spaceId].map((spaceId) => ({
+          ...correction,
+          spaceId,
+          descriptor: "orchard",
+        })),
+      );
+    expect(await preferenceSpaces(admin, loserId)).toEqual([]);
+    const count = await retireAndQueue(input);
+    const moved = await admin
+      .select()
+      .from(merchantSubmissions)
+      .where(eq(merchantSubmissions.merchantId, winnerId));
+    expect(moved).toHaveLength(4);
+    expect(count).toBe(3);
+    expect(await mergedSpaces(loserId)).toEqual(spaces);
   });
 }, 15000);
