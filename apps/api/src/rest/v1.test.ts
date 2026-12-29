@@ -461,3 +461,19 @@ describe("/openapi.json and the reference", () => {
     ]).toEqual([200, true]);
   });
 });
+
+test("[control:DOCUMENT-STREAM] refuse an unexpected download origin without fetching it or disclosing it", async () => {
+  const download = privateProcedure
+    .meta({
+      rest: { method: "GET", path: "/download", summary: "Download", binary: true },
+      scope: "profile.read",
+    })
+    .input(z.object({}))
+    .query(() => ({ signedUrl: "https://unexpected.invalid/storage/v1/object/sign/vault/file" }));
+  const served = createApp({ database, env: {}, router: router({ download }) });
+  const res = await served.request("/v1/download", { headers: PAT_READ });
+  expect(res.status).toBe(503);
+  const text = await res.text();
+  expect(JSON.parse(text)).toMatchObject({ code: "SERVICE_UNAVAILABLE" });
+  expect(text).not.toContain("unexpected.invalid");
+});

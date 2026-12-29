@@ -85,6 +85,7 @@ const LANE_B_INLINE_BODIES = {
 import { run as runIngest } from "../inbox/jobs/ingest";
 /* ═══ Lane C — FX, merchants, inbox & agentic (ADR 0005 D1) ══════════════════════════════════ */
 import { run as runMatch } from "../inbox/jobs/match";
+import { run as runNoMatchSweep } from "../inbox/jobs/no-match-sweep";
 import { run as runExport } from "../ledger/jobs/export";
 import { resolveDecision, runInline } from "./enrichment";
 
@@ -93,6 +94,11 @@ const LANE_C_INLINE_BODIES = {
     transactionMode: "explicit",
     run: (payload: unknown, ctx: ExplicitJobContext) =>
       runIngest(TASK_PAYLOADS["inbox.ingest"].parse(payload), ctx),
+  },
+  "inbox.no_match_sweep": {
+    transactionMode: "explicit",
+    run: (payload: unknown, ctx: ExplicitJobContext) =>
+      runNoMatchSweep(TASK_PAYLOADS["inbox.no_match_sweep"].parse(payload), ctx),
   },
   "inbox.match": {
     transactionMode: "explicit",

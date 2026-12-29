@@ -21,6 +21,7 @@
     "./jobs/import-csv": "./src/services/ledger/jobs/import-csv.ts",
     "./jobs/ingest": "./src/services/inbox/jobs/ingest.ts",
     "./jobs/match": "./src/services/inbox/jobs/match.ts",
+    "./jobs/no-match-sweep": "./src/services/inbox/jobs/no-match-sweep.ts",
     "./jobs/recompute-base": "./src/services/ledger/jobs/recompute-base.ts",
     "./jobs/recompute-base-account": "./src/services/ledger/jobs/recompute-base-account.ts",
     "./jobs/retry-snapshots": "./src/services/ledger/jobs/retry-snapshots.ts",

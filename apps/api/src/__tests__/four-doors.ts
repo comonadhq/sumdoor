@@ -39,7 +39,7 @@ const REFUSAL = z.object({
 export type Refusal = z.output<typeof REFUSAL>;
 
 export type Answer =
-  | { readonly ok: true; readonly data: unknown }
+  | { readonly ok: true; readonly data: unknown; readonly headers?: Headers }
   | {
       readonly ok: false;
       readonly refusal: Refusal;
@@ -239,6 +239,8 @@ export async function openFourDoors(
       },
       body: rest.method === "GET" || call.emptyBody ? null : JSON.stringify(body),
     });
+    if (res.ok && rest.binary)
+      return { ok: true, data: new Uint8Array(await res.arrayBuffer()), headers: res.headers };
     const text = await res.text();
     if (res.ok) return { ok: true, data: JSON.parse(text) };
     const confirmToken = res.headers.get(CONFIRM_TOKEN_HEADER) ?? undefined;

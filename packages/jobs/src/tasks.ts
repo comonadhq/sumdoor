@@ -111,6 +111,13 @@ const LANE_C_TASK_DESCRIPTORS = {
     transactionMode: "explicit",
     usesDb: true,
   },
+  "inbox.no_match_sweep": {
+    id: "inbox.no_match_sweep",
+    payload: TASK_PAYLOADS["inbox.no_match_sweep"],
+    routed: true,
+    transactionMode: "explicit",
+    usesDb: true,
+  },
   "inbox.match": {
     id: "inbox.match",
     payload: TASK_PAYLOADS["inbox.match"],
@@ -179,6 +186,7 @@ const LANE_C_ROUTED_TASKS: readonly TaskId[] = [
   "merchants.re_resolve",
   "inbox.ingest",
   "inbox.match",
+  "inbox.no_match_sweep",
 ];
 
 export const TASK_DESCRIPTORS = {

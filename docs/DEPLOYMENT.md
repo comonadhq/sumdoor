@@ -234,6 +234,10 @@ The `inbox.match` job uses `DATABASE_URL` as `sumdoor_jobs` on the shared databa
 It receives `spaceId` and one of `inboxItemId`, `transactionId`, `importBatchId` or `syncRunId`.
 It reads the document and Transaction facts in the database and returns only `spaceId`. W5 owns the Sync run lookup.
 
+The daily `inbox.no_match_sweep` job uses the same role and queue at 00:00 UTC when `SUMDOOR_CRONS_ENABLED` is true.
+It changes pending items after 90 days. It sends no document data to Trigger.
+Fly uses the existing Storage credentials to sign document reads for five minutes and remove files.
+
 | Variable | Required | Secret | Browser | Set where | Purpose | Lands |
 |---|---|---|---|---|---|---|
 | `DATABASE_URL` | Yes | Yes | No | Trigger env: the session pooler URL (IPv4) as **`sumdoor_jobs`** | in-run upserts through `packages/db`; per-run pool `max: 1` | B04 |

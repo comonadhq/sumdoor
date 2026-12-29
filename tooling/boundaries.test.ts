@@ -3596,6 +3596,7 @@ export const refs = [leak, x, y];`,
         "access/onboarding.ts -> inbox/read-contracts",
         "inbox/address.ts -> access/read-contracts",
         "inbox/create-transaction.ts -> ledger/read-contracts",
+        "inbox/delete.ts -> ledger/read-contracts",
         "ledger/transactions.ts -> notifications/read-contracts",
       ]),
     );

@@ -161,6 +161,9 @@ The matrix in `formal/b15-s1-report-projections/spec-drift.json` links each crit
 For B19/S6 (#446), `formal/b19-s6-inbox-ui/InboxUI.tla` and `formal/b19-s6-inbox-ui/InboxUI.cfg` check `TypeOK`, `Authorised`, `Atomic`, `AfterCommit`, `OwnerOnly`, `PrivateRotation`, `SenderPrivacy` and `EmailOnly`.
 The matrix in `formal/b19-s6-inbox-ui/spec-drift.json` links each criterion to its tests.
 
+For B19/S7 (#447), `formal/b19-s7-retention/Retention.tla` and `formal/b19-s7-retention/Retention.cfg` check `TypeOK`, `ScopedRead`, `Confirmed`, `PreserveLink`, `FilesFirst`, `AuditOnce` and `OnlyPending`.
+The matrix in `formal/b19-s7-retention/spec-drift.json` links each criterion to its tests.
+
 #### Category composition
 
 For Session bookkeeping, `checkSessionLog` maps parsed documents and readonly commit history to ordered diagnostics without effects.
@@ -917,6 +920,11 @@ They use structural equality and introduce no custom composition, functor, or mo
 > Equal facts give equal steps in the same order. The function defines no custom composition, functor or monad.
 > The typed witness is `apps/api/src/__tests__/onboarding.test.ts`.
 
+> **Note 2026-12-29, B19/S7, document paths (#447)**
+> In `apps/api/src/services/inbox/read-contracts.ts`, `ownsDocumentPath` maps `SpacePath` to `Ownership`.
+> The same Space and path give the same result. The function defines no custom composition, functor or monad.
+> The typed witness is `apps/api/src/__tests__/inbox-doors.test.ts`.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
@@ -1557,6 +1565,11 @@ ADR 0026 remains Proposed. Its planned procedure is a checked candidate rather t
 > `Insert` requires both write Scopes. `Link` precedes `ReadAndCommit`. Only a commit permits `Dispatch`.
 > `Rollback` leaves no visible rows. `Rotate` and `SetBlock` keep address data out of Activities. `Receive` completes the optional step.
 > An insert with one Scope violates `Authorised`. See `formal/b19-s6-inbox-ui/contract.md` for the bounds.
+
+> **Note 2026-12-29, B19/S7, document retention (#447)**
+> `downloadDocument` implements `Download`. The function `deleteInboxItem` implements `BeginDelete`, `Interrupt` and `Commit`.
+> `removeDocumentFiles` implements `Remove`. The daily job `run` implements `Sweep`.
+> A commit that leaves a file violates `FilesFirst`. See `formal/b19-s7-retention/contract.md` for the bounds.
 
 #### Verification
 

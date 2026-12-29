@@ -36,6 +36,7 @@ describe("[control:B04-JOBS-LIMIT] shared db concurrency limit (ADR 0005 D4)", (
     }));
     expect(files.some(({ path }) => path.endsWith("inbox/ingest.ts"))).toBe(true);
     expect(files.some(({ path }) => path.endsWith("inbox/match.ts"))).toBe(true);
+    expect(files.some(({ path }) => path.endsWith("inbox/no-match-sweep.ts"))).toBe(true);
     expect(checkDbConcurrencyFiles(files)).toEqual([]);
 
     const planted = checkDbConcurrencyFiles([

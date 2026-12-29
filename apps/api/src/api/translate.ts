@@ -1,3 +1,4 @@
+import { PORTAL_ONLY } from "@sumdoor/permissions/portal-only";
 import type { Scope } from "@sumdoor/permissions/scopes";
 import { z } from "zod";
 
@@ -384,8 +385,14 @@ function operationOf(door: Door): {
       : {}),
     responses: {
       "200": {
-        description: door.rest.summary,
-        content: { "application/json": { schema: output?.schema ?? {} } },
+        description: door.rest.binary
+          ? (PORTAL_ONLY.find(
+              (row) => row.kind === "binary_deviation" && row.procedure === door.path,
+            )?.reason ?? door.rest.summary)
+          : door.rest.summary,
+        content: door.rest.binary
+          ? { "application/octet-stream": { schema: { type: "string", format: "binary" } } }
+          : { "application/json": { schema: output?.schema ?? {} } },
       },
       ...errorResponsesOf(door),
     },

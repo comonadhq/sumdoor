@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "specs": [
+    "formal/b19-s7-retention/contract.md"
+  ],
+  "tests": [
+    "apps/api/src/__tests__/inbox-doors.test.ts"
+  ],
+  "links": [
+    {
+      "criterion": "DOCUMENT-READ",
+      "controls": [
+        "DOCUMENT-DOORS",
+        "DOCUMENT-PATH",
+        "INGEST-DOORS",
+        "INGEST-PERSONAS",
+        "INGEST-REFUSE",
+        "INGEST-LARGE",
+        "INGEST-PREVIEW"
+      ]
+    },
+    {
+      "criterion": "INBOX-REMOVE",
+      "controls": [
+        "INBOX-DELETE",
+        "INBOX-RETRY",
+        "INBOX-ERASURE",
+        "INGEST-REPLAY",
+        "INGEST-RACE"
+      ]
+    },
+    {
+      "criterion": "INBOX-AGE",
+      "controls": [
+        "INBOX-SWEEP"
+      ]
+    },
+    {
+      "criterion": "INBOX-SECURITY",
+      "controls": [
+        "INBOX-ROTATION-MAIL",
+        "INBOX-NOTICES",
+        "INGEST-CURRENT"
+      ]
+    }
+  ],
+  "exemptions": []
+}
