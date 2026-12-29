@@ -35,6 +35,34 @@ describe("[control:B04-JOBS-PAYLOADS] packages/jobs payload schema gate (ADR 000
     }
   });
 
+  test("analytics.rollup takes one source and paired, ordered month starts", () => {
+    const spaceId = crypto.randomUUID();
+    const schema = TASK_PAYLOADS["analytics.rollup"];
+    const fromMonth = "2026-01-01",
+      toMonth = "2026-02-01";
+    for (const valid of [
+      {},
+      { syncRunId: spaceId },
+      { transactionId: spaceId },
+      { importBatchId: spaceId, fromMonth, toMonth },
+    ])
+      expect(schema.parse({ spaceId, ...valid })).toEqual({ spaceId, ...valid });
+    for (const invalid of [
+      { fromMonth },
+      { toMonth },
+      { fromMonth, toMonth: "2026-02-02" },
+      { fromMonth: toMonth, toMonth: fromMonth },
+      { fromMonth: "2026-00-01", toMonth },
+      { syncRunId: spaceId, transactionId: spaceId },
+      { importBatchId: "file" },
+      { months: [fromMonth] },
+    ])
+      expect(schema.safeParse({ spaceId, ...invalid }).success).toBe(false);
+    expect(
+      inspectPayloadSchema(z.object({ ...schema.shape, months: z.array(jobIsoDate()) })),
+    ).toEqual(["months: array is forbidden in job payloads (ADR 0005 D2)"]);
+  });
+
   test("notifications.deliver accepts only a delivery ID", () => {
     const schema = TASK_PAYLOADS["notifications.deliver"];
     const deliveryId = crypto.randomUUID();

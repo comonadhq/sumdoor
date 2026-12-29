@@ -67,7 +67,12 @@ test.each([
   async ({ field, key, digest, expected }) => {
     const payload = { [field]: key };
     for (const id of [...expected].reverse()) {
-      if (id === "ledger.enrich" || id === "ledger.detect_transfers" || id === "inbox.match")
+      if (
+        id === "ledger.enrich" ||
+        id === "ledger.detect_transfers" ||
+        id === "inbox.match" ||
+        id === "analytics.rollup"
+      )
         continue;
       remove.push(
         registerActivityConsumer({
@@ -109,7 +114,10 @@ test.each([
         {
           id,
           payload:
-            id === "ledger.enrich" || id === "ledger.detect_transfers" || id === "inbox.match"
+            id === "ledger.enrich" ||
+            id === "ledger.detect_transfers" ||
+            id === "inbox.match" ||
+            id === "analytics.rollup"
               ? { spaceId: envelope.spaceId, ...payload }
               : payload,
           entityId: "space-1",
@@ -163,6 +171,7 @@ test("a failed child stops its chain before broadcast and the next event still r
     "ledger.enrich",
     "ledger.detect_transfers",
     "inbox.match",
+    "analytics.rollup",
     "broadcast",
   ]);
   expect(failures).toEqual([
@@ -181,19 +190,6 @@ test("independent consumers run in registration order and replay by the event ke
   const calls: string[] = [];
   const errors: unknown[] = [];
   const event = "base_currency.recomputed";
-  for (const id of ["analytics.rollup"]) {
-    remove.push(
-      registerActivityConsumer({
-        event,
-        id,
-        kind: "inline",
-        run: async ({ idempotencyKey }) => {
-          calls.push(idempotencyKey);
-          if (calls.length === 1) throw new Error("private failure");
-        },
-      }),
-    );
-  }
   const dispatch = (correlationId: string) =>
     dispatchConsumers(
       { ...envelope, correlationId },
@@ -204,7 +200,11 @@ test("independent consumers run in registration order and replay by the event ke
         triggerChildrenAndWait: async ([child]) => {
           if (!child?.idempotencyKey) throw new Error("missing child");
           calls.push(child.idempotencyKey);
-          expect(child.payload).toEqual({ spaceId: envelope.spaceId, to: "EUR" });
+          expect(child.payload).toEqual(
+            child.id === "ledger.detect_transfers"
+              ? { spaceId: envelope.spaceId, to: "EUR" }
+              : { spaceId: envelope.spaceId },
+          );
           if (calls.length === 1) throw new Error("private failure");
           return {
             outcomes: [{ entityId: child.entityId, ok: true, output: null, runId: "child" }],

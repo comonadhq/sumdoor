@@ -11,6 +11,7 @@ import { categoriesByIds, merchantDisplayNames } from "../enrichment/read-contra
 import { baseCurrencyRead, baseCurrencyRun } from "../fx/read-contracts";
 import { type ReportData, reportRows } from "../ledger/read-contracts";
 import { resolvePeriod } from "./basis";
+import { cachedContributions } from "./monthly";
 import { buildSankey, SANKEY } from "./sankey";
 
 const dimension = z.strictObject({ id: z.guid(), name: z.string() });
@@ -34,15 +35,28 @@ export type ReportRead = Read<Report> & {
   coverage?: Coverage;
 };
 
-async function project(db: Db, spaceId: string, source: ReportData): Promise<Report> {
+type ReportOptions = { useRollup?: boolean; onRollupHit?: () => void };
+
+async function project(
+  db: Db,
+  spaceId: string,
+  source: ReportData,
+  options?: ReportOptions,
+): Promise<Report> {
   const names = await merchantDisplayNames(
     db,
     spaceId,
     source.rows.flatMap((row) => row.merchantId ?? []),
   );
-  const rows = source.rows.map((row) =>
-    row.merchantId && !names.has(row.merchantId) ? { ...row, merchantResolved: false } : row,
-  );
+  const cached = options?.useRollup
+    ? await cachedContributions(db, spaceId, source, names)
+    : undefined;
+  if (cached) options?.onRollupHit?.();
+  const rows = cached
+    ? source.rows
+    : source.rows.map((row) =>
+        row.merchantId && !names.has(row.merchantId) ? { ...row, merchantResolved: false } : row,
+      );
   const report = buildSankey(
     { ...source, rows },
     {
@@ -55,6 +69,7 @@ async function project(db: Db, spaceId: string, source: ReportData): Promise<Rep
           : [],
       ),
     },
+    cached,
   );
   const categoryIds = new Set<string>();
   const merchantIds = new Set<string>();
@@ -88,6 +103,7 @@ export async function readSankey(
   db: Db,
   spaceId: string,
   input: unknown = {},
+  options?: ReportOptions,
 ): Promise<ReportRead> {
   const period = resolvePeriod(
     input,
@@ -115,7 +131,7 @@ export async function readSankey(
     };
   }
   const source = read.data;
-  const data = await project(db, spaceId, source);
+  const data = await project(db, spaceId, source, read.state === "ready" ? options : undefined);
   const { coverage, currencySwitch } = data;
   const missingRate = coverage.reasons.includes("missing_rate");
   const rates = baseCurrencyRead(

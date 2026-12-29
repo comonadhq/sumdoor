@@ -195,8 +195,8 @@ export function skipsSankeyRow(row: SankeyRow, basis: SankeyQuery["basis"]) {
   return hidden(row) || row.flowType === "transfer" || (basis === "cash" && isCardSpend(row));
 }
 
-export function projectSankeyReport(query: SankeyQuery): SankeyReport {
-  const { baseCurrency, period, basis, history, baseCurrencyRun } = query;
+export function sankeyContributions(query: SankeyQuery) {
+  const { baseCurrency, period, basis, history } = query;
   const rows = canonicalRows(query);
   const allocations: Allocation[] = [];
   const counted = new Set<string>();
@@ -356,6 +356,16 @@ export function projectSankeyReport(query: SankeyQuery): SankeyReport {
     coveredAccounts,
     unavailableSplitIds: [...unavailable].sort(),
   } satisfies SankeyReport["coverage"];
+  return { allocations, coverage, spread, refundFxDelta };
+}
+
+export function projectSankeyReport(
+  query: SankeyQuery,
+  contributions = sankeyContributions(query),
+): SankeyReport {
+  const { period, basis, baseCurrency, baseCurrencyRun } = query;
+  const { allocations, coverage, spread, refundFxDelta } = contributions;
+  const { status } = coverage;
   const graph = balancePeriod(allocations, refundFxDelta, query.topMerchantsPerCategory);
   if (!validGraph(graph) || graph.summary.sourcesMinor !== graph.summary.sinksMinor)
     throw new RangeError("unbalanced allocation");
