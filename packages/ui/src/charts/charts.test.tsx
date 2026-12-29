@@ -122,7 +122,7 @@ describe("charts kit [control:chart-kit]", () => {
       />,
     );
     const caption = /<caption[^>]*>(.*?)<\/caption>/.exec(html)?.[1];
-    expect(caption?.replace(/<[^>]+>/g, "")).toContain("£3,000.00. Period end");
+    expect(caption).toContain("£3,000.00.</span> Period end ");
   });
 
   test("ChartShell gives its twin the sign and the column names of the caller", () => {
