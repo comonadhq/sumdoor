@@ -14,7 +14,7 @@ import {
   type MerchantWriter,
   RESOLUTION_BATCH_SIZE,
   resolutionRows,
-  type RestoredImport,
+  type RestoredTransactions,
 } from "../../ledger/read-contracts";
 import { mergeBatches, mergedMerchantWinners } from "../../notifications/read-contracts";
 import { approvedMerchantsByIds } from "../../platform/read-contracts";
@@ -32,17 +32,25 @@ function mergeChange(expected: EnrichmentRow, merchantId: string, displayName: s
 
 export async function restoreMergedMerchants(
   spaceId: string,
-  { importBatchId, restoredIds }: RestoredImport,
+  source: RestoredTransactions,
   correlationId: string,
   transact: RecordedTransaction<Db>,
   write: MerchantWriter,
 ) {
+  const single = "transactionId" in source;
+  const key = single ? source.transactionId : source.importBatchId;
+  const restoredIds = single ? [source.transactionId] : source.restoredIds;
   for (let i = 0; i < restoredIds.length; i += RESOLUTION_BATCH_SIZE) {
-    const ids = restoredIds.slice(i, i + RESOLUTION_BATCH_SIZE);
+    const filter = single
+      ? source
+      : {
+          restored: {
+            importBatchId: source.importBatchId,
+            restoredIds: restoredIds.slice(i, i + RESOLUTION_BATCH_SIZE),
+          },
+        };
     await transact(async (db, record) => {
-      const rows = await resolutionRows(db, spaceId, {
-        restored: { importBatchId, restoredIds: ids },
-      });
+      const rows = await resolutionRows(db, spaceId, filter);
       const candidates = rows.filter(movable);
       const losers = new Set(candidates.flatMap((row) => row.merchantId ?? []));
       const winners = await mergedMerchantWinners(db, spaceId, [...losers]);
@@ -59,7 +67,7 @@ export async function restoreMergedMerchants(
         return winner && name ? [mergeChange(row, winner, name)] : [];
       });
       if (changes.length)
-        await commitPage(db, spaceId, [importBatchId, correlationId], changes, write, record);
+        await commitPage(db, spaceId, [key, correlationId], changes, write, record);
     });
   }
 }

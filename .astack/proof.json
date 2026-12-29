@@ -109,6 +109,11 @@
       "modelRefs": ["Locks", "Replay"]
     },
     {
+      "path": "apps/api/src/services/ledger/events.ts",
+      "obligation": "MERGE-REPLAY",
+      "modelRefs": ["Locks", "Replay"]
+    },
+    {
       "path": "apps/api/src/services/ledger/read-contracts.ts",
       "obligation": "MERGE-REPLAY",
       "modelRefs": ["Locks", "Replay"]

@@ -45,6 +45,17 @@ const transferUndo = defineUndo({
 export { ASSIGNMENT_ROWS, checkAssignmentRows, restoreAssignmentRows } from "./merchant-patches";
 export type { DomainEvent, JsonObject } from "@sumdoor/db/queries/events";
 
+export function restoredTransaction(payload: unknown) {
+  const { transactionId, diff } = TRANSACTION_UNDO.shape.payload.parse(payload);
+  if (
+    diff.some(
+      ({ field, old, new: value }) =>
+        field === "removed_at" && typeof old === "string" && value === null,
+    )
+  )
+    return { transactionId };
+}
+
 /** Lane A Ledger domain events registered in the in-process activity handler registry (ADR 0019 D1). */
 export const LEDGER_LANE_A_EVENT_REGISTRATIONS = [
   {

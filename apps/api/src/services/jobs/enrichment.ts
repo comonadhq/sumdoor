@@ -5,7 +5,7 @@ import { enrichmentEnabled } from "../enrichment/env";
 import { applyMerge, restoreMergedMerchants } from "../enrichment/jobs/apply-merge";
 import { reResolve } from "../enrichment/jobs/re-resolve";
 import { writeMerchantPatches } from "../ledger/merchant-patches";
-import { type RestoredImport, sourceSpace } from "../ledger/read-contracts";
+import { type RestoredTransactions, sourceSpace } from "../ledger/read-contracts";
 import type { ActivityEnvelope, ConsumerInlineRuntime } from "../notifications/events";
 import { createRecordedTransaction, type ExplicitJobContext } from "./context";
 
@@ -25,9 +25,9 @@ export async function categoryChanged(
 
 export { enrichmentEnabled };
 
-export function importRestored(
+export function transactionsRestored(
   { spaceId, correlationId, ...actor }: ActivityEnvelope,
-  source: RestoredImport,
+  source: RestoredTransactions,
   runtime: ConsumerInlineRuntime,
 ) {
   return restoreMergedMerchants(

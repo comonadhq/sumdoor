@@ -39,6 +39,7 @@ import {
 } from "../../ledger/__tests__/snapshot-fixture";
 import { CREATED } from "../../ledger/import-contract";
 import { importPath, removeImports } from "../../ledger/import-storage";
+import { mergeTransactions } from "../../ledger/read-contracts";
 import { merge } from "../../platform/merchants";
 import { governance } from "../merchant-governance";
 import { mergePreferenceSpaces, preferenceSpaces } from "../read-contracts";
@@ -705,6 +706,118 @@ test.each(["matched", "no_match"] as const)(
   15000,
 );
 
+function merchantRows(spaceId: string) {
+  return admin
+    .select({
+      id: transactions.id,
+      merchantId: transactions.merchantId,
+      displayName: transactions.displayName,
+      removedAt: transactions.removedAt,
+      lockedFields: transactions.lockedFields,
+    })
+    .from(transactions)
+    .where(eq(transactions.spaceId, spaceId))
+    .orderBy(transactions.id);
+}
+
+test("a note edit and its Undo leave Merchant resolution to the merge job", async () => {
+  await doorFixture(async (input, spaceId, call) => {
+    const accountId = await mintAccount(admin, spaceId, "EUR");
+    const id = await insertInBase(
+      admin,
+      { accountId, spaceId, currency: "EUR" },
+      {
+        manual: true,
+        merchantId: input.loserId,
+        merchantSource: "exact",
+        merchantConfidence: 100,
+      },
+    );
+    const before = await merchantRows(spaceId);
+    await retireAndQueue(input);
+    dataOf(await call("transactions.update", { id, notes: "Orchard" }));
+    const [edit] = await transactionEdits(spaceId);
+    if (!edit) throw new Error("Missing Transaction edit");
+    dataOf(await call("activities.undo", edit));
+    expect(await merchantRows(spaceId)).toEqual(before);
+    await jobs.dispatchNow("merchants.apply_merge", input);
+    expect(await merchantRows(spaceId)).toMatchObject([{ id, merchantId: input.winnerId }]);
+  });
+}, 15000);
+
+function transactionEdits(spaceId: string) {
+  return admin
+    .select({ id: activities.id })
+    .from(activities)
+    .where(and(eq(activities.spaceId, spaceId), eq(activities.type, "transaction_updated")));
+}
+
+test.each(["single", "bulk"] as const)(
+  "Undo after a %s Transaction deletion applies a Merchant merge only to unlocked rows",
+  async (mode) => {
+    await doorFixture(async (input, spaceId, call) => {
+      const { loserId, winnerId } = input;
+      const accountId = await mintAccount(admin, spaceId, "EUR");
+      await admin.execute(
+        sql`update public.accounts set history_complete_from = '2026-01-01' where id = ${accountId}`,
+      );
+      const payment = (lockedFields: string[]) =>
+        insertInBase(
+          admin,
+          { accountId, spaceId, currency: "EUR" },
+          {
+            manual: true,
+            merchantId: loserId,
+            merchantSource: "exact",
+            merchantConfidence: 100,
+            displayName: "Old Orchard",
+            lockedFields,
+          },
+        );
+      const id = await payment([]);
+      const locked = mode === "bulk" ? await payment(["merchant_id"]) : undefined;
+      const ids = locked ? [id, locked] : [id];
+      const before = await merchantRows(spaceId);
+      expect(dataOf(await call("transactions.delete", { ids }))).toEqual({
+        removedIds: ids,
+        count: ids.length,
+      });
+      const deletions = await transactionEdits(spaceId);
+      expect(deletions).toHaveLength(ids.length);
+      const removed = await merchantRows(spaceId);
+      const affected = await mergeTransactions(admin, loserId);
+      await retireAndQueue(input);
+      await jobs.dispatchNow("merchants.apply_merge", input);
+      expect(await merchantRows(spaceId)).toEqual(removed);
+      const audit = await mergedSpaces(loserId);
+      for (const deletion of deletions) {
+        expect(dataOf(await call("activities.undo", deletion))).toEqual({
+          ...deletion,
+          type: "transaction_updated",
+        });
+      }
+      const winner = { merchantId: winnerId, displayName: "Synthetic Orchard" };
+      const restored = await merchantRows(spaceId);
+      expect({ affected, audit, restored }).toEqual({
+        affected: [{ spaceId, count: 0, lockedIds: [] }],
+        audit: [spaceId],
+        restored: before.map((row) => (row.id === id ? { ...row, ...winner } : row)),
+      });
+      expect(dataOf(await call("transactions.get", { id }))).toMatchObject(winner);
+      const enriched = await admin
+        .select({ payload: activities.payload })
+        .from(activities)
+        .where(and(eq(activities.spaceId, spaceId), eq(activities.type, "transactions_enriched")));
+      expect(enriched).toMatchObject([{ payload: { transactionIds: [id] } }]);
+      const groups = (await listRollups(admin, spaceId)).map((row) => row.merchantId).sort();
+      expect(groups).toEqual(
+        locked ? [winnerId, winnerId, loserId, loserId].sort() : [winnerId, winnerId],
+      );
+    });
+  },
+  15000,
+);
+
 test.each(["with", "without"] as const)(
   "restoring an Import resolves merged Merchants %s a retained lock",
   async (mode) => {
@@ -725,18 +838,7 @@ test.each(["with", "without"] as const)(
       const { id } = batch;
       try {
         dataOf(await call("imports.confirm", { id, signage: "outflow_negative" }));
-        const rows = () =>
-          admin
-            .select({
-              id: transactions.id,
-              merchantId: transactions.merchantId,
-              displayName: transactions.displayName,
-              removedAt: transactions.removedAt,
-              lockedFields: transactions.lockedFields,
-            })
-            .from(transactions)
-            .where(eq(transactions.importBatchId, id))
-            .orderBy(transactions.id);
+        const rows = () => merchantRows(spaceId);
         await admin
           .update(transactions)
           .set({

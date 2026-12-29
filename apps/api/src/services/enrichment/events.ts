@@ -68,8 +68,13 @@ registerActivityEvents(LANE_B_ACTIVITY_TYPES, ENRICHMENT_LANE_B_EVENT_REGISTRATI
 import { LANE_C_ACTIVITY_TYPES } from "@sumdoor/db/vocabularies";
 import { z } from "zod";
 
-import { categoryChanged, importRestored } from "../jobs/enrichment";
-import { ASSIGNMENT_ROWS, checkAssignmentRows, restoreAssignmentRows } from "../ledger/events";
+import { categoryChanged, transactionsRestored } from "../jobs/enrichment";
+import {
+  ASSIGNMENT_ROWS,
+  checkAssignmentRows,
+  restoreAssignmentRows,
+  restoredTransaction,
+} from "../ledger/events";
 import { IMPORT_RESTORED } from "../ledger/read-contracts";
 import { registerActivityConsumer } from "../notifications/events";
 import { ALIAS_CHANGE, checkAlias, restoreAlias } from "./aliases";
@@ -127,7 +132,18 @@ registerActivityConsumer({
   kind: "inline",
   async run({ envelope, event }, runtime) {
     const source = IMPORT_RESTORED.parse(event.payload);
-    await importRestored(envelope, source, runtime);
+    await transactionsRestored(envelope, source, runtime);
+  },
+});
+
+registerActivityConsumer({
+  event: "transaction.updated",
+  id: "merchants.apply_merge",
+  kind: "inline",
+  async run({ envelope, event }, runtime) {
+    if (event.undo !== null) return;
+    const source = restoredTransaction(event.payload);
+    if (source) await transactionsRestored(envelope, source, runtime);
   },
 });
 
