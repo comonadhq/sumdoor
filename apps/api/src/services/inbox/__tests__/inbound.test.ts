@@ -1,0 +1,51 @@
+import { expect, test } from "bun:test";
+
+import { inboundKeys } from "../env";
+import { parseInbound, verifySvix } from "../inbound";
+
+const secret = "whsec_c3ludGhldGljLWluYm91bmQtc2VjcmV0";
+const timestamp = 1792490400;
+const signature = "v1,AxvQQ+PnQ5bU8ui0wCNtqcCfkCjkAmT4O2Vau7xFMZU=";
+const body = Buffer.from(
+  '{"type":"email.received","data":{"email_id":"373ffeeb-53a9-4925-9336-1928893dc883","message_id":"<receipt@example.test>","from":"sender@example.test","to":["123456789a@inbox.sumdoor.com"]}}',
+);
+
+test("[control:INBOUND-SVIX] a fixed signature covers every byte for five minutes in either direction", () => {
+  const keys = inboundKeys(`whsec_bmV3, ${secret}`);
+  const headers = new Headers({
+    "svix-id": "msg_test",
+    "svix-timestamp": String(timestamp),
+    "svix-signature": `v1,old v2,unknown ${signature}`,
+  });
+  for (const offset of [-301, -300, 0, 300, 301]) {
+    expect(verifySvix(headers, body, keys, timestamp + offset)).toBe(Math.abs(offset) <= 300);
+  }
+  expect(verifySvix(headers, body, inboundKeys("whsec_bmV3"), timestamp)).toBe(false);
+  expect(verifySvix(headers, Buffer.concat([body, Buffer.from(" ")]), keys, timestamp)).toBe(false);
+  headers.set("svix-signature", signature.replace("v1,", "v2,"));
+  expect(verifySvix(headers, body, keys, timestamp)).toBe(false);
+});
+
+test("[control:INBOUND-METADATA] preserve the message key and omit unexpected body and MIME fields", () => {
+  const json = JSON.parse(body.toString());
+  const raw = Buffer.from(
+    JSON.stringify({ ...json, data: { ...json.data, raw: "mime", html: "body" } }),
+  );
+  expect(parseInbound(raw)).toEqual({
+    kind: "received",
+    payload: json,
+    sender: "sender@example.test",
+    slug: "123456789a",
+  });
+  expect(parseInbound(Buffer.from([0xff]))).toEqual({ kind: "invalid" });
+});
+
+test("[control:INBOUND-AMBIGUOUS] another Inbox address cannot select a second Space", () => {
+  const json = JSON.parse(body.toString());
+  for (const field of ["to", "cc", "bcc", "received_for"]) {
+    const data = { ...json.data, [field]: [...json.data.to, "123456789b@inbox.sumdoor.com"] };
+    expect(parseInbound(Buffer.from(JSON.stringify({ ...json, data })))).toEqual({
+      kind: "invalid",
+    });
+  }
+});

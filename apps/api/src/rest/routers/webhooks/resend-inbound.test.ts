@@ -1,0 +1,364 @@
+import { afterAll, beforeAll, expect, spyOn, test } from "bun:test";
+import { createHmac } from "node:crypto";
+
+import { inboxBlocklist, inboxItems, providerWebhooksInPrivate as callbacks } from "@sumdoor/db";
+import { eq, inArray } from "drizzle-orm";
+
+import {
+  loginAs,
+  type MintedUser,
+  mintUser,
+  openDatabase,
+  OTHER_ID,
+  spaceIdOf,
+  userPrincipal,
+} from "../../../__tests__/harness";
+import { asService, rlsContextStatement } from "../../../api/roles";
+import { createApp } from "../../../app";
+import { createApiLogger } from "../../../logger";
+import { currentInboxAddress } from "../../../services/access/read-contracts";
+import { rotateInboxAddress } from "../../../services/access/write-contracts";
+import { resendCallbackByEmailId } from "../../../services/connections/read-contracts";
+import { appRouter } from "../../../trpc/routers/_app";
+import { MAX_CALLBACK_BYTES } from "./resend-inbound";
+
+const path = "/webhook/resend-inbound";
+const key = Buffer.from("synthetic-inbound-secret");
+const secret = `whsec_${key.toString("base64")}`;
+const api = openDatabase();
+const maintenance = openDatabase(loginAs("postgres", "postgres"));
+const jobs = openDatabase(loginAs("sumdoor_jobs", "sumdoor_jobs"));
+const keys = new Set<string>();
+let owner: MintedUser;
+let spaceId: string;
+let slug: string;
+let retired: string;
+
+beforeAll(async () => {
+  owner = await mintUser(`inbound-${crypto.randomUUID()}@sumdoor.localhost`);
+  spaceId = await spaceIdOf(api, owner.id);
+  await asService(api, "read write", async (tx) => {
+    const initial = await currentInboxAddress(tx, spaceId);
+    const current = await rotateInboxAddress(tx, spaceId);
+    if (!initial || !current) throw new Error("Missing Inbox addresses");
+    retired = initial.inboxSlug;
+    slug = current.inboxSlug;
+    await tx.insert(inboxBlocklist).values([
+      { spaceId, senderPattern: "blocked@example.test" },
+      { spaceId, senderPattern: "@refused.test" },
+    ]);
+  });
+});
+
+afterAll(async () => {
+  try {
+    await maintenance.delete(callbacks).where(inArray(callbacks.idempotencyKey, [...keys]));
+    await owner?.drop();
+  } finally {
+    await Promise.all([api.$client.end(), jobs.$client.end(), maintenance.$client.end()]);
+  }
+});
+
+function mounted(config: string) {
+  const logs: string[] = [];
+  const app = createApp({
+    database: api,
+    router: appRouter,
+    env: {
+      RESEND_WEBHOOK_SECRET: config,
+      INTERNAL_API_KEY: "synthetic",
+      SUMDOOR_EMAIL_LINK_SECRET: "synthetic",
+      SUMDOOR_ENCRYPTION_KEY: "synthetic",
+      SUPABASE_URL: "https://auth.example.test",
+    },
+    logger: createApiLogger({
+      write(line) {
+        logs.push(line);
+      },
+    }),
+  });
+  return { app, logs };
+}
+
+function recordedEvent() {
+  const id = crypto.randomUUID();
+  const messageId = `<test:${id}@example.test>`;
+  keys.add(`resend:${messageId}`);
+  return {
+    type: "email.received",
+    created_at: "2026-10-20T10:00:01.000Z",
+    data: {
+      created_at: "2026-10-20T10:00:00.000Z",
+      email_id: id,
+      message_id: messageId,
+      from: "sender@example.test",
+      to: [`${slug}@inbox.sumdoor.com`],
+      cc: [],
+      bcc: [],
+      subject: "Synthetic receipt £",
+      attachments: [
+        {
+          id: crypto.randomUUID(),
+          filename: "test.pdf",
+          content_type: "application/pdf",
+          content_disposition: "attachment",
+          content_id: null,
+        },
+      ],
+    },
+  };
+}
+
+function signed(body: string, offset = 0) {
+  const timestamp = Math.floor(Date.now() / 1000) + offset;
+  const id = `msg_${crypto.randomUUID()}`;
+  const mac = createHmac("sha256", key).update(`${id}.${timestamp}.${body}`).digest("base64");
+  return new Headers({
+    "content-type": "application/json",
+    "svix-id": id,
+    "svix-timestamp": String(timestamp),
+    "svix-signature": `v1,${mac}`,
+    "x-request-id": "private-request-header",
+  });
+}
+
+async function documents() {
+  return maintenance
+    .select({ id: inboxItems.id })
+    .from(inboxItems)
+    .where(eq(inboxItems.spaceId, spaceId));
+}
+
+test("[control:INBOUND-ONCE] concurrent deliveries commit one callback for S3 and no document", async () => {
+  const { app, logs } = mounted(secret);
+  const event = recordedEvent();
+  const body = JSON.stringify(event, null, 2);
+  const deliver = () => app.request(path, { method: "POST", body, headers: signed(body) });
+  const responses = await Promise.all([deliver(), deliver()]);
+  expect(responses.map((r) => r.status)).toEqual([200, 200]);
+  expect(logs.map((line) => JSON.parse(line).reason).sort()).toEqual(["repeat", "stored"]);
+  const idempotencyKey = `resend:${event.data.message_id}`;
+  const rows = await asService(api, "read only", (tx) =>
+    tx.select().from(callbacks).where(eq(callbacks.idempotencyKey, idempotencyKey)),
+  );
+  expect(rows).toEqual([
+    {
+      provider: "resend",
+      eventType: event.type,
+      payload: event,
+      idempotencyKey,
+      subjectRef: slug,
+      receivedAt: expect.any(String),
+    },
+  ]);
+  expect(
+    await asService(api, "read only", (tx) => resendCallbackByEmailId(tx, event.data.email_id)),
+  ).toMatchObject({ idempotencyKey, payload: event, subjectRef: slug });
+  expect(await documents()).toEqual([]);
+});
+
+async function send(
+  body: NonNullable<RequestInit["body"]>,
+  headers: Headers,
+  reason: string,
+  status = 200,
+  config = secret,
+) {
+  const { app, logs } = mounted(config);
+  const response = await app.request(path, { method: "POST", body, headers });
+  expect(response.status).toBe(status);
+  expect(await response.text()).toBe("");
+  expect(logs.map((line) => JSON.parse(line))).toEqual([
+    {
+      sender: "resend",
+      reason,
+      service: "api",
+      level: 30,
+      time: expect.any(String),
+    },
+  ]);
+  expect(await documents()).toEqual([]);
+}
+
+async function expectUnstored(event: ReturnType<typeof recordedEvent>) {
+  expect(
+    await asService(api, "read only", (tx) => resendCallbackByEmailId(tx, event.data.email_id)),
+  ).toBeNull();
+  expect(
+    await maintenance
+      .select()
+      .from(callbacks)
+      .where(eq(callbacks.idempotencyKey, `resend:${event.data.message_id}`)),
+  ).toEqual([]);
+}
+
+test("[control:INBOUND-SIGNATURE] unsigned, stale and altered requests stop before parsing or database access", async () => {
+  const event = recordedEvent();
+  const body = JSON.stringify(event);
+  const transaction = spyOn(api, "transaction");
+  try {
+    for (const field of ["svix-id", "svix-timestamp", "svix-signature"]) {
+      const headers = signed(body);
+      headers.delete(field);
+      await send(body, headers, "signature");
+    }
+    for (const offset of [-600, 600]) await send(body, signed(body, offset), "signature");
+    const tampered = signed(body);
+    tampered.set("svix-signature", `v1,${Buffer.alloc(32).toString("base64")}`);
+    await send(body, tampered, "signature");
+    await send(body.replace("receipt", "receipT"), signed(body), "signature");
+    await send("{", signed(body), "signature");
+    await send("{", signed("{"), "invalid");
+    const wrongType = signed(body);
+    wrongType.set("content-type", "text/plain");
+    await send(body, wrongType, "media_type");
+    expect(transaction).not.toHaveBeenCalled();
+  } finally {
+    transaction.mockRestore();
+  }
+  await expectUnstored(event);
+});
+
+test("[control:INBOUND-SIZE] refuse oversized lengths before reading and cancel a stream at the first excess byte", async () => {
+  const event = recordedEvent();
+  const body = JSON.stringify(event);
+  const declared = signed(body);
+  declared.set("content-length", String(MAX_CALLBACK_BYTES + 1));
+  await send(body, declared, "invalid_body");
+  const bytes = Buffer.from(body);
+  const full = Buffer.concat([bytes, Buffer.alloc(MAX_CALLBACK_BYTES - bytes.length, 32)]);
+  let cancelled = false;
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(full);
+      controller.enqueue(Buffer.from(" "));
+    },
+    cancel() {
+      cancelled = true;
+    },
+  });
+  await send(stream, signed(full.toString() + " "), "invalid_body");
+  expect(cancelled).toBe(true);
+  await expectUnstored(event);
+  await send(full, signed(full.toString()), "stored");
+});
+
+test("[control:INBOUND-DROP] invalid events, unknown slugs and retired addresses leave no callback", async () => {
+  const event = recordedEvent();
+  const { data } = event;
+  const otherId = await spaceIdOf(api, OTHER_ID);
+  const other = await asService(api, "read only", (tx) => currentInboxAddress(tx, otherId));
+  if (!other) throw new Error("Missing second Space");
+  for (const bad of [
+    { ...event, type: "email.sent" },
+    { ...event, data: { ...data, email_id: "invalid" } },
+    { ...event, data: { ...data, from: "bad" } },
+    { ...event, data: { ...data, to: [] } },
+    { ...event, data: { ...data, to: [`${slug}@inbox.sumdoor.com.example.test`] } },
+    { ...event, data: { ...data, to: [...data.to, `${other.inboxSlug}@inbox.sumdoor.com`] } },
+  ]) {
+    const body = JSON.stringify(bad);
+    await send(body, signed(body), "invalid");
+  }
+  for (const local of ["zzzzzzzzzz", retired]) {
+    const body = JSON.stringify({
+      ...event,
+      data: { ...data, to: [`${local}@inbox.sumdoor.com`] },
+    });
+    await send(body, signed(body), "unknown");
+  }
+  await expectUnstored(event);
+});
+
+test("[control:INBOUND-RETRY] configuration, unusable sender keys and storage failures request retry without leaking details", async () => {
+  const event = recordedEvent();
+  const body = JSON.stringify(event);
+  for (const config of ["", "  ", "whsec_%%%"]) {
+    await send(body, signed(body), "configuration", 503, config);
+  }
+  for (const message_id of [undefined, null, 42, " ", "key\0"]) {
+    const missing = JSON.stringify({ ...event, data: { ...event.data, message_id } });
+    await send(missing, signed(missing), "missing_key", 503);
+  }
+  const transaction = spyOn(api, "transaction").mockRejectedValueOnce(new Error(body));
+  try {
+    await send(body, signed(body), "storage", 503);
+  } finally {
+    transaction.mockRestore();
+  }
+  await expectUnstored(event);
+  await send(body, signed(body), "stored");
+});
+
+test("[control:INBOUND-BOOT] the API boots without the Fly secret and only the webhook refuses delivery", () => {
+  const result = Bun.spawnSync({
+    cmd: [
+      process.execPath,
+      "--no-env-file",
+      "-e",
+      `
+      const { default: api } = await import("../../../index.ts");
+      const health = await api.fetch(new Request("http://localhost/health"));
+      const callback = await api.fetch(new Request("http://localhost${path}", {method: "POST"}));
+      console.log(health.status, callback.status);
+    `,
+    ],
+    cwd: import.meta.dir,
+    env: { DATABASE_URL: loginAs("sumdoor_api", "sumdoor_api") },
+  });
+  expect(result.exitCode).toBe(0);
+  expect(result.stdout.toString().trim().split("\n").at(-1)).toBe("200 503");
+});
+
+test("[control:INBOUND-BLOCK] an address or domain block keeps just one verified callback", async () => {
+  for (const from of ["Test <BLOCKED@Example.Test>", "Sender@Refused.test"]) {
+    const event = recordedEvent();
+    event.data.from = from;
+    const body = JSON.stringify(event);
+    await send(body, signed(body), "blocked");
+    await send(body, signed(body), "repeat");
+    const rows = await maintenance
+      .select()
+      .from(callbacks)
+      .where(eq(callbacks.idempotencyKey, `resend:${event.data.message_id}`));
+    expect(rows).toEqual([
+      {
+        provider: "resend",
+        eventType: event.type,
+        subjectRef: slug,
+        payload: event,
+        idempotencyKey: `resend:${event.data.message_id}`,
+        receivedAt: expect.any(String),
+      },
+    ]);
+  }
+});
+
+test("[control:INBOUND-PRIVATE] only the service can read the callback, including during key rotation", async () => {
+  const event = recordedEvent();
+  event.data.to.push(`<${slug.toUpperCase()}@INBOX.SUMDOOR.COM>`, "copy@example.test");
+  const body = JSON.stringify(event);
+  const headers = signed(body);
+  headers.set("svix-signature", `v1,other ${headers.get("svix-signature")}`);
+  headers.set("content-type", "application/vnd.test+json; charset=utf-8");
+  await send(body, headers, "stored", 200, `whsec_bmV3, ${secret}`);
+  const condition = eq(callbacks.idempotencyKey, `resend:${event.data.message_id}`);
+  const denied = { cause: { code: "42501" } };
+  for (const id of [owner.id, OTHER_ID]) {
+    const principal = userPrincipal(id, await spaceIdOf(api, id));
+    await expect(
+      api.transaction(async (tx) => {
+        await tx.execute(rlsContextStatement(principal));
+        return tx.select().from(callbacks).where(condition);
+      }),
+    ).rejects.toMatchObject(denied);
+  }
+  await expect(jobs.select().from(callbacks).where(condition).execute()).rejects.toMatchObject(
+    denied,
+  );
+  expect(
+    await asService(api, "read only", (tx) =>
+      tx.select({ subject: callbacks.subjectRef }).from(callbacks).where(condition),
+    ),
+  ).toEqual([{ subject: slug }]);
+});

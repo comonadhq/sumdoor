@@ -129,3 +129,13 @@ export async function currentInboxAddress(
     rotatedAt: row.rotatedAt === null ? null : new Date(row.rotatedAt),
   };
 }
+
+export async function spaceForInboxSlug(db: Db, slug: string) {
+  const current = slug.trim();
+  if (!/^[0-9a-hjkmnp-tv-z]{10}$/i.test(current)) return null;
+  const [space] = await db
+    .select({ spaceId: spaces.id, inboxSlug: spaces.inboxSlug })
+    .from(spaces)
+    .where(eq(spaces.inboxSlug, current.toLowerCase()));
+  return space ?? null;
+}
