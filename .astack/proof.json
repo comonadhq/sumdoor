@@ -34,6 +34,11 @@
       "modelRefs": ["TypeOK", "AtomicRun"]
     },
     {
+      "path": "apps/api/src/mcp/filter.test.ts",
+      "obligation": "B14-REVISION",
+      "modelRefs": ["TypeOK", "RevisionBound"]
+    },
+    {
       "path": "apps/api/src/mcp/tools.snapshot.json",
       "obligation": "B14-REVISION",
       "modelRefs": ["TypeOK", "RevisionBound"]
@@ -84,6 +89,11 @@
       "modelRefs": ["TypeOK", "AtomicRun"]
     },
     {
+      "path": "apps/api/src/services/ledger/__tests__/refund-rule.test.ts",
+      "obligation": "B14-INVERSE",
+      "modelRefs": ["TypeOK", "UndoSafe"]
+    },
+    {
       "path": "apps/api/src/services/ledger/__tests__/rule-contracts.test.ts",
       "obligation": "B14-INVERSE",
       "modelRefs": ["TypeOK", "UndoSafe"]
@@ -92,6 +102,11 @@
       "path": "apps/api/src/services/ledger/__tests__/seed-daily-balances.test.ts",
       "obligation": "B14-RUN",
       "modelRefs": ["TypeOK", "AtomicRun"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/classification.ts",
+      "obligation": "B14-REVISION",
+      "modelRefs": ["TypeOK", "RevisionBound"]
     },
     {
       "path": "apps/api/src/services/ledger/events.ts",
@@ -109,9 +124,29 @@
       "modelRefs": ["TypeOK", "Protected"]
     },
     {
+      "path": "apps/api/src/services/ledger/refund-history.ts",
+      "obligation": "B14-REVISION",
+      "modelRefs": ["TypeOK", "RevisionBound"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/refunds.ts",
+      "obligation": "B14-REVISION",
+      "modelRefs": ["TypeOK", "RevisionBound"]
+    },
+    {
       "path": "apps/api/src/services/ledger/rule-changes.ts",
       "obligation": "B14-INVERSE",
       "modelRefs": ["TypeOK", "UndoSafe"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/rule-projection.ts",
+      "obligation": "B14-REVISION",
+      "modelRefs": ["TypeOK", "RevisionBound"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/rule-result.ts",
+      "obligation": "B14-REVISION",
+      "modelRefs": ["TypeOK", "RevisionBound"]
     },
     {
       "path": "apps/api/src/services/notifications/events.ts",
@@ -459,6 +494,16 @@
       "modelRefs": ["TypeOK", "RevisionBound"]
     },
     {
+      "path": "apps/dashboard/src/components/rules/rule-summary.test.tsx",
+      "obligation": "B14-REVISION",
+      "modelRefs": ["TypeOK", "RevisionBound"]
+    },
+    {
+      "path": "apps/dashboard/src/components/rules/rule-summary.tsx",
+      "obligation": "B14-REVISION",
+      "modelRefs": ["TypeOK", "RevisionBound"]
+    },
+    {
       "path": "apps/dashboard/src/components/rules/rules-list.tsx",
       "obligation": "B14-ORDER",
       "modelRefs": ["TypeOK", "FirstMatch"]
@@ -500,11 +545,6 @@
     },
     {
       "path": "docs/product/blocks/B14.md",
-      "obligation": "B14-RUN",
-      "modelRefs": ["TypeOK", "AtomicRun"]
-    },
-    {
-      "path": "docs/product/blocks/B18.md",
       "obligation": "B14-RUN",
       "modelRefs": ["TypeOK", "AtomicRun"]
     },

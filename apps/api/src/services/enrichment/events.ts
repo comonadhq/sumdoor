@@ -197,7 +197,7 @@ registerActivityConsumer({
   id: "rules.deactivate",
   kind: "inline",
   async run({ envelope: { spaceId }, event }, runtime) {
-    const categoryId = z.guid().parse(event.payload.categoryId);
+    const categoryId = z.guid().toLowerCase().parse(event.payload.categoryId);
     await runtime.transact(async (db) => {
       await lockRuleOrder(db, spaceId);
       const matches = (await orderedRules(db, spaceId)).filter((row) => {

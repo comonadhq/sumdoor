@@ -248,7 +248,7 @@ for (const mode of ["timeout", "aborted", "cancelled", "stale"] as const)
     }),
   );
 
-test("category.deleted deactivates only matching definitions, replay and restore leave them inactive", () =>
+test("uppercase category.deleted deactivates only matching definitions, replay and restore leave them inactive", () =>
   withOwner(async (db, spaceId) => {
     const categoryId = (await listRules(db, spaceId)).rules.find((r) => r.id === ruleId)?.actions
       .categoryId;
@@ -270,7 +270,7 @@ test("category.deleted deactivates only matching definitions, replay and restore
       expect(
         await dispatchConsumers(
           envelope,
-          [{ event, payload: { categoryId }, keyParts: [categoryId] }],
+          [{ event, payload: { categoryId: categoryId.toUpperCase() }, keyParts: [categoryId] }],
           { transact: (work) => work(db), triggerChildrenAndWait: noChildren, log },
         ),
       ).toEqual([]);
@@ -350,17 +350,15 @@ for (const mode of [
       if (mode === "category")
         await db.insert(categories).values({ id: ref, spaceId, name: "Fare", slug: ref });
       if (mode === "account")
-        await db
-          .insert(accounts)
-          .values({
-            id: ref,
-            spaceId,
-            name: "Fare",
-            currency: "GBP",
-            kind: "checking",
-            classification: "asset",
-            manual: true,
-          });
+        await db.insert(accounts).values({
+          id: ref,
+          spaceId,
+          name: "Fare",
+          currency: "GBP",
+          kind: "checking",
+          classification: "asset",
+          manual: true,
+        });
       if (mode === "tag") await db.insert(tags).values({ id: ref, spaceId, name: "Test fare" });
       const request = {
         ...selected,
