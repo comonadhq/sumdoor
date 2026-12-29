@@ -2,13 +2,14 @@
 
 import { createBrowserSupabase } from "@sumdoor/supabase/clients/browser";
 import { Button } from "@sumdoor/ui/components/button";
+import { ScrollArea } from "@sumdoor/ui/components/scroll-area";
 import { SheetDescription, SheetHeader, SheetTitle } from "@sumdoor/ui/components/sheet";
 import { Skeleton } from "@sumdoor/ui/components/skeleton";
 import { skipToken, useMutation, useQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useQueryStates } from "nuqs";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { INBOX_CREATE, type InboxDocument } from "../../lib/search-params/inbox";
 import { shellSheetIdParser, shellSheetParser } from "../../lib/search-params/shell";
@@ -20,7 +21,57 @@ import type { SheetProps } from "../sheets/registry";
 import { SheetLoading } from "../sheets/sheet-loading";
 import { useDocumentWords } from "./inbox-view";
 
-function Original({ path }: { readonly path: string }) {
+function PreviewError() {
+  const t = useTranslations("inbox");
+  return (
+    <p role="alert" className="text-muted-foreground">
+      {t("previewError")}
+    </p>
+  );
+}
+
+function TextOriginal({ url }: { readonly url: string }) {
+  const t = useTranslations("inbox");
+  const [text, setText] = useState<string | null>();
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    async function load() {
+      try {
+        const response = await fetch(url, {
+          signal,
+          referrerPolicy: "no-referrer",
+          cache: "no-store",
+        });
+        const type = response.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase();
+        if (!response.ok || type !== "text/plain") {
+          await response.body?.cancel();
+          if (!signal.aborted) setText(null);
+          return;
+        }
+        const body = await response.text();
+        if (!signal.aborted) setText(body);
+      } catch {
+        if (!signal.aborted) setText(null);
+      }
+    }
+    void load();
+    return () => controller.abort();
+  }, [url]);
+  if (text === undefined) return <Skeleton className="h-48" />;
+  if (text === null) return <PreviewError />;
+  return (
+    <ScrollArea
+      role="region"
+      aria-label={t("preview")}
+      className="h-64 rounded-md border border-border"
+    >
+      <pre className="p-4 font-mono wrap-anywhere whitespace-pre-wrap">{text}</pre>
+    </ScrollArea>
+  );
+}
+
+export function Original({ path }: { readonly path: string }) {
   const t = useTranslations("inbox");
   const [failed, setFailed] = useState(false);
   const link = useQuery({
@@ -36,13 +87,9 @@ function Original({ path }: { readonly path: string }) {
     staleTime: 1800000,
     refetchInterval: 1800000,
   });
-  if (link.isError || failed)
-    return (
-      <p role="alert" className="text-muted-foreground">
-        {t("previewError")}
-      </p>
-    );
+  if (link.isError || failed) return <PreviewError />;
   if (!link.data) return <Skeleton className="h-48" />;
+  if (path.endsWith(".txt")) return <TextOriginal key={link.data} url={link.data} />;
   return path.endsWith(".pdf") ? (
     <iframe
       title={t("preview")}

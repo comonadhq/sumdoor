@@ -393,6 +393,11 @@
       "modelRefs": ["EmailOnly", "Atomic"]
     },
     {
+      "path": "apps/dashboard/src/components/inbox/preview.test.tsx",
+      "obligation": "INBOX-FACTS",
+      "modelRefs": ["EmailOnly", "Atomic"]
+    },
+    {
       "path": "apps/dashboard/src/components/inbox/preview.tsx",
       "obligation": "INBOX-CREATE",
       "modelRefs": ["Authorised", "Atomic", "AfterCommit"]
