@@ -27,6 +27,18 @@ export function apiLinks(input: {
 }): TRPCLink<AppRouter>[] {
   const url = `${API_URL}/trpc`;
   return [
+    () =>
+      ({ op, next }) => {
+        const { confirmToken } = op.context;
+        if (
+          op.type !== "mutation" ||
+          typeof confirmToken !== "string" ||
+          !op.input ||
+          typeof op.input !== "object"
+        )
+          return next(op);
+        return next({ ...op, input: { ...op.input, confirmToken } });
+      },
     splitLink({
       condition: (op) => op.type === "query" && input.postQueries.has(op.path),
       true: httpLink({

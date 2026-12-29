@@ -79,6 +79,14 @@ test("[control:INBOX-ROTATE] only an AAL2 owner can confirm rotation on each Doo
     const challenge = await doors.call(door, request);
     expect(refusalOf(challenge).code).toBe("CONFIRM_REQUIRED");
     if (challenge.ok || !challenge.confirmToken) throw new Error("Missing rotation challenge");
+    if (door === "rest") {
+      const bodyOnly = await doors.call(door, {
+        ...request,
+        emptyBody: false,
+        input: { confirmToken: challenge.confirmToken },
+      });
+      expect(bodyOnly).toMatchObject({ status: 412, refusal: { code: "CONFIRM_REQUIRED" } });
+    }
     const confirmed = { ...request, confirmToken: challenge.confirmToken };
     expect(refusalOf(await doors.call(door, { ...confirmed, bearer: other.jwt })).code).toBe(
       "CONFIRM_REQUIRED",

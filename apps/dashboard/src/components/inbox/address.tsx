@@ -14,7 +14,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
-import { useTRPC } from "../../trpc/client";
+import { useTRPC, useTRPCClient } from "../../trpc/client";
 import { RealtimeBridge } from "../realtime-bridge";
 import { readDoorErrorData } from "../transactions/bulk-bar";
 
@@ -70,7 +70,12 @@ export function OnboardingAddress() {
 export function RotateAddress() {
   const t = useTranslations("inbox");
   const trpc = useTRPC();
-  const rotate = useMutation(trpc.inbox.rotateAddress.mutationOptions());
+  const client = useTRPCClient();
+  const rotate = useMutation({
+    mutationKey: trpc.inbox.rotateAddress.mutationKey(),
+    mutationFn: (context: { confirmToken?: string }) =>
+      client.inbox.rotateAddress.mutate({}, { context }),
+  });
   const challenge = readDoorErrorData(rotate.error);
   const token = challenge?.code === "CONFIRM_REQUIRED" ? challenge.confirmToken : undefined;
   return (
@@ -106,7 +111,9 @@ export function RotateAddress() {
             <Button
               variant="destructive"
               disabled={!token || rotate.isPending}
-              onClick={() => rotate.mutate({ confirmToken: token })}
+              onClick={() => {
+                if (token) rotate.mutate({ confirmToken: token });
+              }}
             >
               {t("rotate")}
             </Button>

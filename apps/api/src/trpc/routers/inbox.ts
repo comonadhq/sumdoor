@@ -125,7 +125,7 @@ export const inboxRouter = router({
         confirm: true,
       },
     })
-    .input(z.strictObject({ confirmToken: z.string().optional() }).default({}))
+    .input(z.strictObject({}).default({}))
     .output(z.object({ address: z.email() }))
     .mutation(async ({ ctx }) => {
       const { spaceId, userId } = ctx.principal;

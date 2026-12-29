@@ -38,3 +38,24 @@ test("a query whose Door the document serves on POST goes by POST, and any other
 
   expect(sent).toEqual(["POST /trpc/imports.proposeMapping", "GET /trpc/profile.get"]);
 });
+
+test("the tRPC transport carries confirmation beside the empty Inbox rotation input", async () => {
+  const sent: unknown[] = [];
+  const record = async (_input: RequestInfo | URL, init?: RequestInit) => {
+    sent.push(superjson.parse(String(init?.body)));
+    return Response.json({ result: { data: superjson.serialize(null) } });
+  };
+  const fetchSpy = spyOn(globalThis, "fetch").mockImplementation(
+    Object.assign(record, { preconnect: () => {} }),
+  );
+  const client = createTRPCUntypedClient({
+    links: apiLinks({ headers: () => Promise.resolve({}), postQueries: new Set() }),
+  });
+  try {
+    await client.mutation("inbox.rotateAddress", {});
+    await client.mutation("inbox.rotateAddress", {}, { context: { confirmToken: "challenge" } });
+    expect(sent).toEqual([{}, { confirmToken: "challenge" }]);
+  } finally {
+    fetchSpy.mockRestore();
+  }
+});
