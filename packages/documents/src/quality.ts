@@ -45,10 +45,13 @@ export function quality(answer: Answer, exponents: Exponents) {
   const missing = new Set(missingFields(fieldsOf(answer, exponents)));
   const { critical, details } = priorities[answer.type];
   const score = (fields: readonly Field[], weight: number) =>
-    fields.reduce(
-      (sum, key) => sum + (missing.has(key) ? 0 : (answer.confidence?.[key] ?? 100)),
-      0,
-    ) *
+    fields.reduce((sum, key) => {
+      if (missing.has(key)) return sum;
+      const value = answer.confidence?.[key];
+      if (value === undefined) return sum + 100;
+      const parsed = confidencePercent.safeParse(value);
+      return parsed.success ? sum + parsed.data : sum;
+    }, 0) *
     (weight / fields.length);
   return Math.floor((score(critical, 80) + score(details, 20)) / 100);
 }

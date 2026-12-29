@@ -234,3 +234,14 @@ test.each([null, "EUR", "ZZZ", "bad"])(
     });
   },
 );
+
+test.each([NaN, -500, 500, Infinity, 99.5])(
+  "invalid confidence %s earns no points and cannot suppress escalation",
+  (total) => {
+    const answer = { ...receipt, confidence: { total } };
+    expect(quality(answer, exponents)).toBe(80);
+    const score = quality({ ...answer, merchant: null }, exponents);
+    expect(score).toBe(60);
+    expect(score).toBeLessThan(70);
+  },
+);
