@@ -1351,9 +1351,12 @@ test.describe("transactions", { tag: "@lane:a" }, () => {
     const owned = new Set(storedIds(OWNER, "1900-01-01", "2100-01-01"));
     await signInWithLink(stack, page, OTHER);
     await page.goto("/transactions");
-    await expect(rowsOn(page)).toHaveCount(3);
-    expect(await shownIds(page)).toEqual(storedIds(OTHER, "1900-01-01", "2100-01-01"));
-    expect((await shownIds(page)).filter((id) => owned.has(id))).toEqual([]);
+    const expected = storedIds(OTHER, "1900-01-01", "2100-01-01");
+    expect(expected.length).toBeGreaterThan(0);
+    await expect(rowsOn(page)).toHaveCount(expected.length);
+    const shown = await shownIds(page);
+    expect(shown).toEqual(expected);
+    expect(shown.filter((id) => owned.has(id))).toEqual([]);
     await captureNamed(page, "transactions--as-other");
   });
 

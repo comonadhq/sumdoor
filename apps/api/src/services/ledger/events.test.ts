@@ -111,6 +111,10 @@ describe("apps/api/src/services/ledger/events.ts", () => {
         type: "transactions_posted",
         includeCorrelationIdInKey: false,
       },
+      { event: "transfer.linked", type: "transfer_linked", includeCorrelationIdInKey: false },
+      { event: "transfer.suggested", type: "transfer_suggested", includeCorrelationIdInKey: false },
+      { event: "transfer.rejected", type: "transfer_rejected", includeCorrelationIdInKey: false },
+      { event: "transfer.unlinked", type: "transfer_unlinked", includeCorrelationIdInKey: false },
     ] as const;
 
     expect(LEDGER_LANE_A_EVENT_REGISTRATIONS.map((entry) => entry.event)).toEqual(
@@ -1294,4 +1298,44 @@ describe("I5_locked_fields_survive", () => {
     );
     expect(leaked).toEqual([]);
   });
+});
+
+test("T43 [control:B14-PAYLOAD] detection uses one source or the switch target", () => {
+  const spaceId = crypto.randomUUID();
+  const transactionId = crypto.randomUUID();
+  const importBatchId = crypto.randomUUID();
+  const syncRunId = crypto.randomUUID();
+  const source = (event: string, payload: DomainEvent["payload"]) => {
+    const consumers = defaultActivityRegistry
+      .consumersFor(event)
+      .filter((consumer) => consumer.id === "ledger.detect_transfers");
+    expect(consumers).toHaveLength(1);
+    const [consumer] = consumers;
+    if (consumer?.kind !== "task") throw new Error("Missing detection task");
+    return consumer.payload({
+      envelope: { spaceId, correlationId: "switch", door: "job", actorKind: "system" },
+      event: { event, payload, keyParts: [spaceId] },
+      idempotencyKey: "key",
+    });
+  };
+  const posted = (payload: DomainEvent["payload"]) => source("transaction.posted", payload);
+  expect(posted({ postedIds: [transactionId] })).toEqual({ spaceId, transactionId });
+  expect(posted({ transactionId, postedIds: [] })).toEqual({ spaceId, transactionId });
+  expect(posted({ importBatchId, postedIds: [transactionId] })).toEqual({ spaceId, importBatchId });
+  expect(posted({ syncRunId, postedIds: [transactionId] })).toEqual({ spaceId, syncRunId });
+  expect(() => posted({ transactionId, importBatchId })).toThrow();
+  expect(() => posted({ postedIds: [transactionId, transactionId] })).toThrow();
+  expect(source("base_currency.recomputed", { to: "EUR", rowsRecomputed: 3 })).toEqual({
+    spaceId,
+    to: "EUR",
+  });
+  const mixedSources: DomainEvent["payload"][] = [
+    { transactionId },
+    { importBatchId },
+    { syncRunId },
+    { postedIds: [transactionId] },
+  ];
+  for (const mixed of mixedSources)
+    expect(() => source("base_currency.recomputed", { to: "EUR", ...mixed })).toThrow();
+  expect(() => source("base_currency.recomputed", { to: "invalid" })).toThrow();
 });

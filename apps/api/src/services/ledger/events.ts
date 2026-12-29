@@ -5,10 +5,13 @@ import {
   type LaneCActivityType,
 } from "@sumdoor/db/vocabularies";
 import { createServerTranslator, SOURCE_LOCALE } from "@sumdoor/i18n";
+import { jobCurrencyCode } from "@sumdoor/jobs";
+import { z } from "zod";
 
 import {
   defineUndo,
   type EventRegistration,
+  registerActivityConsumer,
   registerActivityEvents,
 } from "../notifications/events";
 import { ACCOUNT_UNDO, checkAccountUndo, restoreAccount } from "./accounts";
@@ -21,11 +24,24 @@ import {
   transactionUndoEffect,
   undoPosted,
 } from "./transactions";
+import { checkTransferUndo, TRANSFER_UNDO, undoTransfer } from "./transfers";
 import { checkValuationUndo, restoreValuation, VALUATION_UNDO } from "./valuations";
 import { checkWalletUndo, restoreWallet, WALLET_UNDO } from "./wallets";
 
 const t = createServerTranslator({ locale: SOURCE_LOCALE, namespace: "ledger" });
 
+const transferUndo = defineUndo({
+  requiredScope: "transfers.write",
+  schema: TRANSFER_UNDO,
+  check: checkTransferUndo,
+  inverse: undoTransfer,
+  effect: ({ undo }) =>
+    undo.op === "unlink"
+      ? t("transfer.unlink")
+      : undo.op === "restore"
+        ? t("transfer.restore")
+        : t("transfer.reopen"),
+});
 export { ASSIGNMENT_ROWS, checkAssignmentRows, restoreAssignmentRows } from "./merchant-patches";
 export type { DomainEvent, JsonObject } from "@sumdoor/db/queries/events";
 
@@ -110,6 +126,25 @@ export const LEDGER_LANE_A_EVENT_REGISTRATIONS = [
     }),
     activities: [{ type: "transactions_posted", band: "audit", priority: 4 }],
   },
+  {
+    event: "transfer.linked",
+    handler: transferUndo,
+    activities: [{ type: "transfer_linked", band: "audit", priority: 4 }],
+  },
+  {
+    event: "transfer.suggested",
+    activities: [{ type: "transfer_suggested", band: "audit", priority: 4 }],
+  },
+  {
+    event: "transfer.rejected",
+    handler: transferUndo,
+    activities: [{ type: "transfer_rejected", band: "audit", priority: 4 }],
+  },
+  {
+    event: "transfer.unlinked",
+    handler: transferUndo,
+    activities: [{ type: "transfer_unlinked", band: "audit", priority: 4 }],
+  },
 ] as const satisfies readonly EventRegistration<LaneAActivityType>[];
 
 registerActivityEvents(LANE_A_ACTIVITY_TYPES, LEDGER_LANE_A_EVENT_REGISTRATIONS);
@@ -176,3 +211,37 @@ export const LEDGER_LANE_C_EVENT_REGISTRATIONS = [
 ] as const satisfies readonly EventRegistration<LaneCActivityType>[];
 
 registerActivityEvents(LANE_C_ACTIVITY_TYPES, LEDGER_LANE_C_EVENT_REGISTRATIONS);
+
+registerActivityConsumer({
+  event: "transaction.posted",
+  id: "ledger.detect_transfers",
+  kind: "task",
+  payload({ envelope: { spaceId }, event: { payload } }) {
+    const { transactionId, importBatchId, syncRunId, postedIds } = payload;
+    if (
+      [transactionId, importBatchId, syncRunId].filter((id) => id !== undefined).length > 1 ||
+      payload.to !== undefined
+    )
+      throw new Error("Ambiguous posted Transaction source");
+    if (importBatchId !== undefined)
+      return { spaceId, importBatchId: z.string().parse(importBatchId) };
+    if (syncRunId !== undefined) return { spaceId, syncRunId: z.string().parse(syncRunId) };
+    return {
+      spaceId,
+      transactionId:
+        transactionId === undefined
+          ? z.tuple([z.string()]).parse(postedIds)[0]
+          : z.string().parse(transactionId),
+    };
+  },
+});
+registerActivityConsumer({
+  event: "base_currency.recomputed",
+  id: "ledger.detect_transfers",
+  kind: "task",
+  payload({ envelope: { spaceId }, event: { payload } }) {
+    if (["transactionId", "syncRunId", "importBatchId", "postedIds"].some((key) => key in payload))
+      throw new Error("Unexpected source in Base currency rebuild");
+    return { spaceId, to: jobCurrencyCode().parse(payload.to) };
+  },
+});

@@ -288,6 +288,10 @@ export const LANE_A_ACTIVITY_TYPES = [
   "valuation_anchored",
   "balances_snapshotted",
   "transactions_posted",
+  "transfer_linked",
+  "transfer_suggested",
+  "transfer_rejected",
+  "transfer_unlinked",
   "activity_undone",
 ] as const;
 export type LaneAActivityType = (typeof LANE_A_ACTIVITY_TYPES)[number];

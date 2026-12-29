@@ -33,10 +33,16 @@ const SPINE_INLINE_BODIES = {
 } as const;
 
 /* ═══ Lane A — ledger & rhythm (ADR 0005 D1) ═════════════════════════════════════════════════ */
+import { run as detectTransfers } from "../ledger/jobs/detect-transfers";
 import { run as snapshotBalances } from "../ledger/jobs/snapshot-balances";
 import { run as snapshotBalancesDaily } from "../ledger/jobs/snapshot-balances-daily";
 
 const LANE_A_INLINE_BODIES = {
+  "ledger.detect_transfers": {
+    transactionMode: "explicit",
+    run: (payload: unknown, ctx: ExplicitJobContext) =>
+      detectTransfers(TASK_PAYLOADS["ledger.detect_transfers"].parse(payload), ctx),
+  },
   "ledger.snapshot_balances": {
     transactionMode: "ambient",
     run: (payload: unknown, ctx: AmbientJobContext) =>

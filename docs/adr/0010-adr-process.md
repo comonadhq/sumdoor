@@ -113,6 +113,9 @@ The criteria and tests are in `formal/b14-s1-transfer-pairs/spec-drift.json`.
 For S0 (#440), `formal/s0-provider-webhooks/Callbacks.tla` and `formal/s0-provider-webhooks/Callbacks.cfg` check `TypeOK`, `ServiceOnly`, `StoreOnce` and `ResendOnly`.
 `formal/s0-provider-webhooks/spec-drift.json` links the criteria to the tests.
 
+For B14/S3 (#395), `formal/b14-s3-transfer-detection/Detection.tla` and `formal/b14-s3-transfer-detection/Detection.cfg` check `TypeOK`, `ExactLinks`, `Canonical`, `KeptLeg`, `BalanceDelivery`, `SpreadOwnership` and `ReplaySafe`.
+The criteria and tests are in `formal/b14-s3-transfer-detection/spec-drift.json`.
+
 #### Category composition
 
 For Session bookkeeping, `checkSessionLog` maps parsed documents and readonly commit history to ordered diagnostics without effects.
@@ -797,6 +800,10 @@ They use structural equality and introduce no custom composition, functor, or mo
 > Equality compares the complete key. The function defines no custom composition, functor or monad.
 > `apps/api/src/services/connections/__tests__/write-contracts.test.ts` supplies the typed witness.
 
+> **B14/S3 Detection (#395), 2026-12-28**
+> In `apps/api/src/services/ledger/read-contracts.ts`, `snapshotOf` maps a Ledger row to a complete or absent snapshot.
+> Equal snapshot fields give equal results. The typed projection defines no custom composition, functor or monad.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
@@ -1360,6 +1367,11 @@ ADR 0026 remains Proposed. Its planned procedure is a checked candidate rather t
 > `Store` models the conflict check in `storeProviderCallback` on the key from `providerCallbackKey`. `Read` models `resendCallbackByEmailId`.
 > `Refuse` represents the role checks and `Discard` covers invalid input and rollback. The mutation drops the sender from the key comparison and violates `StoreOnce`.
 > The bounds and database checks are in `formal/s0-provider-webhooks/contract.md`.
+
+> **B14/S3 Detection (#395), 2026-12-28**
+> `Link` and `Detach` model both pointers. `Move` carries the pair or refusal to the canonical ID. `UndoImport` protects the linked leg.
+> `Deliver` represents the balance child after commit. `Rebuild` requires an active target and a changed spread.
+> Omitting the credit pointer violates `ExactLinks`. See `formal/b14-s3-transfer-detection/contract.md` for the bounds.
 
 #### Verification
 

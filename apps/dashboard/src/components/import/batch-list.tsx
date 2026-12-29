@@ -29,6 +29,7 @@ const reasons = {
   tags: "imports.undo.reason.tags",
   attachments: "imports.undo.reason.attachments",
   splits: "imports.undo.reason.splits",
+  transfer_id: "imports.undo.reason.transfer",
   merged_into_id: "imports.undo.reason.merged",
   canonical: "imports.undo.reason.canonical",
 } as const satisfies Record<Kept[number]["reason"], MessageKey>;

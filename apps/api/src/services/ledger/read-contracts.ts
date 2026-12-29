@@ -1,10 +1,25 @@
-import { type AccountFigure, listAccountFigures } from "@sumdoor/db/queries/accounts";
+import { createHash } from "node:crypto";
+
+import {
+  type AccountFigure,
+  getAccountById,
+  getAccountSpaceId,
+  listAccountFigures,
+} from "@sumdoor/db/queries/accounts";
+import { hasDailyBalance, listAccountBalances } from "@sumdoor/db/queries/balances";
+import { latestBaseCurrencyRun } from "@sumdoor/db/queries/base_currency_runs";
 import type { Db } from "@sumdoor/db/queries/db";
 import { ENRICHMENT_FIELDS, visibleTransactionsWhere } from "@sumdoor/db/queries/transactions";
-import { transactions, transactionSplits } from "@sumdoor/db/schema";
-import type { DatedRate } from "@sumdoor/ledger/fx";
-import { and, asc, eq, gt, inArray, isNull, sql } from "drizzle-orm";
+import { type Leg, transferPairs, transferRows } from "@sumdoor/db/queries/transfers";
+import { accounts, transactions, transactionSplits, transfers } from "@sumdoor/db/schema";
+import { TRANSFER_KINDS } from "@sumdoor/db/vocabularies";
+import { ABSENT_FX_SNAPSHOT, type DatedRate, type FxSnapshot } from "@sumdoor/ledger/fx";
+import type { SankeyQuery, SankeyRow, SankeyTransfer } from "@sumdoor/ledger/sankey";
+import type { Read, Reason } from "@sumdoor/permissions/read";
+import { and, asc, between, eq, gt, inArray, isNull, lt, or, sql } from "drizzle-orm";
+import { z } from "zod";
 
+import { baseCurrency as activeCurrency } from "../access/read-contracts";
 import { lookupRate } from "../fx/rate-read";
 import { NO_CURRENCY } from "./accounts";
 
@@ -210,4 +225,401 @@ export function resolutionRows(
     )
     .orderBy(asc(transactions.id))
     .limit(RESOLUTION_BATCH_SIZE);
+}
+
+const dates = { from: z.iso.date(), to: z.iso.date() };
+const budgetSelector = z.union([
+  z.strictObject({ transactionIds: z.array(z.guid()) }),
+  z
+    .strictObject({ accountIds: z.array(z.guid()), ...dates })
+    .refine((range) => range.from <= range.to),
+]);
+
+async function splitsFor(db: Db, spaceId: string, ids: string[]) {
+  const splits = await db
+    .select({
+      transactionId: transactionSplits.transactionId,
+      id: transactionSplits.id,
+      amountMinor: transactionSplits.amountMinor,
+      categoryId: transactionSplits.categoryId,
+      flowType: transactionSplits.flowType,
+    })
+    .from(transactionSplits)
+    .where(
+      and(eq(transactionSplits.spaceId, spaceId), inArray(transactionSplits.transactionId, ids)),
+    )
+    .orderBy(transactionSplits.id);
+  const grouped = new Map<string, typeof splits>();
+  for (const split of splits) {
+    const list = grouped.get(split.transactionId) ?? [];
+    list.push(split);
+    grouped.set(split.transactionId, list);
+  }
+  return (id: string) => grouped.get(id) ?? [];
+}
+
+export type BudgetRow = Pick<
+  Leg,
+  "id" | "accountId" | "effectiveDate" | "status" | "kind" | "flowType" | "categoryId"
+> & {
+  amount: Amount;
+  splits: { id: string; amountMinor: number; categoryId: string | null }[];
+  transferId?: string;
+  counterpartAccountId?: string;
+  refundOfId?: string;
+};
+
+export async function budgetRows(
+  db: Db,
+  spaceId: string,
+  selector: z.input<typeof budgetSelector>,
+): Promise<BudgetRow[]> {
+  const input = budgetSelector.parse(selector);
+  const filter =
+    "transactionIds" in input
+      ? inArray(transactions.id, input.transactionIds)
+      : and(
+          inArray(transactions.accountId, input.accountIds),
+          between(transactions.effectiveDate, input.from, input.to),
+        );
+  const rows = await db
+    .select({
+      id: transactions.id,
+      accountId: transactions.accountId,
+      amountMinor: transactions.amountMinor,
+      currency: transactions.currency,
+      effectiveDate: transactions.effectiveDate,
+      status: transactions.status,
+      kind: transactions.kind,
+      flowType: transactions.flowType,
+      categoryId: transactions.categoryId,
+      transferId: transactions.transferId,
+      counterpartAccountId: sql<string | null>`(select c.account_id from public.transactions c
+      where c.space_id=transactions.space_id and c.transfer_id=transactions.transfer_id and c.id<>transactions.id
+        and c.merged_into_id is null and c.superseded_by_id is null and c.removed_at is null)`,
+    })
+    .from(transactions)
+    .where(
+      and(
+        eq(transactions.spaceId, spaceId),
+        visibleTransactionsWhere(),
+        filter,
+        inArray(transactions.status, ["posted", "pending"]),
+        eq(transactions.splitsStale, false),
+      ),
+    )
+    .orderBy(transactions.effectiveDate, transactions.id);
+  const parts = await splitsFor(
+    db,
+    spaceId,
+    rows.map((row) => row.id),
+  );
+  return rows.flatMap(({ amountMinor, currency, counterpartAccountId, transferId, ...row }) =>
+    amountMinor === null
+      ? []
+      : [
+          {
+            ...row,
+            amount: { amountMinor, currency },
+            splits: parts(row.id).map(({ id, amountMinor, categoryId }) => ({
+              id,
+              amountMinor,
+              categoryId,
+            })),
+            ...(transferId && counterpartAccountId ? { transferId, counterpartAccountId } : {}),
+          },
+        ],
+  );
+}
+
+type Amount = { amountMinor: number; currency: string };
+type Daily = Read<{ amount: Amount }>;
+export function balanceOn(db: Db, spaceId: string, accountId: string, date: string): Promise<Daily>;
+export function balanceOn(db: Db, accountId: string, date: string): Promise<Daily>;
+export async function balanceOn(
+  db: Db,
+  spaceOrAccount: string,
+  accountOrDate: string,
+  asOf?: string,
+): Promise<Daily> {
+  const accountId = asOf === undefined ? spaceOrAccount : accountOrDate;
+  const date = z.iso.date().parse(asOf ?? accountOrDate);
+  let spaceId = spaceOrAccount;
+  if (asOf === undefined) {
+    const [role] = await db.execute(sql`select current_user = 'authenticated' as scoped`);
+    if (!role?.scoped) throw new Error("Explicit Space required for balanceOn");
+    const visible = await getAccountSpaceId(db, accountId);
+    if (!visible) return { state: "empty" };
+    spaceId = visible;
+  }
+  const account = await getAccountById(db, spaceId, accountId);
+  if (!account) return { state: "empty" };
+  if (account.historyCompleteFrom && date < account.historyCompleteFrom)
+    return { state: "not_available", reason: "history_shallow" };
+  if (!(await hasDailyBalance(db, spaceId, accountId)))
+    return { state: "not_available", reason: "no_balance" };
+  const [day] = await listAccountBalances(db, spaceId, accountId, { from: date, to: date });
+  return day
+    ? {
+        state: "ready",
+        data: { amount: { amountMinor: day.balanceMinor, currency: account.currency } },
+      }
+    : { state: "not_available", reason: "no_balance" };
+}
+
+const reportingPeriod = z
+  .strictObject({ ...dates, basis: z.enum(["accrual", "cash"]) })
+  .refine((range) => range.from <= range.to);
+type Period = z.infer<typeof reportingPeriod>;
+type ReportRow = SankeyRow & {
+  classification: Leg["classification"];
+  transferId: string | null;
+  inPeriod: boolean;
+  spendOrIncome: boolean;
+  sankeyNode?: "cash_unallocated";
+};
+type ReportPair = SankeyTransfer & {
+  id: string;
+  fxRateDate: string | null;
+  estimate: Daily;
+};
+type ReportData = Omit<SankeyQuery, "rows" | "transfers"> & {
+  rows: ReportRow[];
+  transfers: ReportPair[];
+  sourceRevision: string;
+  coverage: {
+    countedRows: number;
+    omittedRows: number;
+    heldIds: string[];
+    accounts: number;
+    coveredAccounts: number;
+    completeFrom: string | null;
+  };
+};
+
+function snapshotOf({ baseAmountMinor, baseCurrency, fxRate, fxRateDate }: Leg): FxSnapshot {
+  return baseAmountMinor === null || !baseCurrency || !fxRate || !fxRateDate
+    ? ABSENT_FX_SNAPSHOT
+    : { baseAmountMinor, baseCurrency, fxRate, fxRateDate };
+}
+
+function estimateOf(pair: SankeyTransfer, out: Leg, incoming: Leg, code: string): Daily {
+  if (out.currency === incoming.currency) return { state: "empty" };
+  if (pair.fxSpreadCurrency !== null && pair.fxSpreadCurrency !== code)
+    return { state: "not_available", reason: "missing_rate" };
+  if (
+    !out.originalAmountMinor ||
+    !incoming.originalAmountMinor ||
+    !out.originalCurrency ||
+    !incoming.originalCurrency
+  )
+    return { state: "not_available", reason: "no_original_amount" };
+  if (pair.fxSpreadMinor === null || pair.fxSpreadCurrency !== code)
+    return { state: "not_available", reason: "missing_rate" };
+  return { state: "ready", data: { amount: { amountMinor: pair.fxSpreadMinor, currency: code } } };
+}
+
+export async function reportRows(
+  db: Db,
+  spaceId: string,
+  input: Period,
+): Promise<Read<ReportData>> {
+  const { from, to, basis } = reportingPeriod.parse(input);
+  const baseCurrency = await activeCurrency(db, spaceId);
+  if (!baseCurrency) return { state: "not_available", reason: "onboarding_incomplete" };
+  const guard = { baseCurrency: baseCurrency.code };
+  const period = await transferRows(
+    db,
+    spaceId,
+    between(transactions.effectiveDate, from, to),
+    guard,
+  );
+  const selected = period.filter((row) => row.status !== "excluded");
+  if (!selected.length) return { state: "empty" };
+  const selectedIds = new Set(selected.map((row) => row.id));
+  const pairIds = selected.flatMap((row) => (row.transferId ? [row.transferId] : []));
+  const pairs = await transferPairs(db, spaceId, inArray(transfers.id, pairIds));
+  const otherIds = pairs
+    .flatMap((pair) => [pair.outflowTxnId, pair.inflowTxnId, ...pair.feeTxnIds])
+    .filter((id) => !selectedIds.has(id));
+  const cardPayments = pairs
+    .filter((pair) => pair.kind === "cc_payment")
+    .map((pair) => pair.inflowTxnId);
+  const extra = await transferRows(
+    db,
+    spaceId,
+    or(
+      inArray(transactions.id, otherIds),
+      basis === "cash" && cardPayments.length
+        ? and(
+            inArray(
+              transactions.accountId,
+              db
+                .select({ id: transactions.accountId })
+                .from(transactions)
+                .where(
+                  and(eq(transactions.spaceId, spaceId), inArray(transactions.id, cardPayments)),
+                ),
+            ),
+            isNull(transactions.transferId),
+            lt(transactions.effectiveDate, from),
+          )
+        : undefined,
+    ) ?? sql`false`,
+    guard,
+  );
+  const all = new Map([...selected, ...extra].map((row) => [row.id, row]));
+  const splits = await splitsFor(db, spaceId, [...all.keys()]);
+  const cashCategory = [...all.values()].some((row) => row.method === "card_atm")
+    ? await (await import("../enrichment/read-contracts")).systemCategoryBySlug(db, "cash")
+    : undefined;
+  const rows: ReportRow[] = [];
+  const heldIds: string[] = [];
+  let missing = 0;
+  const hidden: ReadonlySet<string> = new Set(TRANSFER_KINDS);
+  for (const row of all.values()) {
+    const {
+      id,
+      accountId,
+      accountKind,
+      classification,
+      amountMinor,
+      currency,
+      exponent,
+      effectiveDate,
+      synthetic,
+      status,
+      kind,
+      flowType,
+      categoryId,
+      merchantId,
+      transferId,
+      lockedFields,
+    } = row;
+    const inPeriod = selectedIds.has(id);
+    if (status === "excluded") continue;
+    if (status === "needs_review" || row.splitsStale || amountMinor === null) {
+      if (inPeriod) heldIds.push(id);
+      continue;
+    }
+    const snapshot = snapshotOf(row);
+    if (inPeriod && !row.countsInBase) missing++;
+    rows.push({
+      id,
+      spaceId,
+      accountId,
+      accountKind,
+      classification,
+      amountMinor,
+      currency,
+      exponent,
+      effectiveDate,
+      synthetic,
+      status,
+      kind,
+      flowType,
+      categoryId,
+      merchantId,
+      transferId,
+      lockedFields,
+      snapshot,
+      inPeriod,
+      purchaseId: null,
+      ...(kind === "standard" && row.method === "card_atm" && categoryId === cashCategory
+        ? { sankeyNode: "cash_unallocated" as const }
+        : {}),
+      spendOrIncome:
+        inPeriod &&
+        !hidden.has(kind) &&
+        flowType !== "transfer" &&
+        flowType !== "savings_investment" &&
+        flowType !== "loan_principal" &&
+        flowType !== "refund" &&
+        row.countsInBase === true,
+      splits: splits(id).map((part) => ({
+        id: part.id,
+        amountMinor: part.amountMinor,
+        categoryId: part.categoryId,
+        flowType: part.flowType ?? flowType,
+      })),
+    });
+  }
+  const projected: ReportPair[] = [];
+  let unavailable: Reason | undefined;
+  for (const {
+    id,
+    outflowTxnId: outflowId,
+    inflowTxnId: inflowId,
+    feeTxnIds,
+    kind,
+    status,
+    fxSpreadMinor,
+    fxSpreadCurrency,
+    fxRateDate,
+  } of pairs) {
+    const out = all.get(outflowId),
+      incoming = all.get(inflowId);
+    if (!out || !incoming || out.splitsStale || incoming.splitsStale) {
+      unavailable = "needs_review";
+      continue;
+    }
+    const pair = {
+      id,
+      outflowId,
+      inflowId,
+      feeTxnIds,
+      kind,
+      status,
+      fxSpreadMinor,
+      fxSpreadCurrency,
+      fxRateDate,
+    };
+    const estimate = estimateOf(pair, out, incoming, baseCurrency.code);
+    if (estimate.state === "not_available") unavailable = estimate.reason;
+    projected.push({ ...pair, estimate });
+  }
+  const starts = await db
+    .select({ start: accounts.historyCompleteFrom })
+    .from(accounts)
+    .where(eq(accounts.spaceId, spaceId));
+  const known = starts.flatMap(({ start }) => (start ? [start] : [])).sort();
+  const history = {
+    accounts: starts.length,
+    coveredAccounts: known.filter((day) => day <= from).length,
+    completeFrom: known.length === starts.length ? (known.at(-1) ?? null) : null,
+  };
+  const omittedRows = missing + heldIds.length;
+  const coverage = { ...history, countedRows: selected.length - omittedRows, omittedRows, heldIds };
+  const run = await latestBaseCurrencyRun(db, spaceId);
+  const baseCurrencyRun =
+    run && (run.status === "running" || run.status === "failed")
+      ? ({ status: run.status, to: run.to } as const)
+      : null;
+  const source = {
+    period: { from, to },
+    basis,
+    baseCurrency,
+    history,
+    rows,
+    transfers: projected,
+    coverage,
+    baseCurrencyRun,
+  };
+  const data = {
+    ...source,
+    sourceRevision: createHash("sha256").update(JSON.stringify(source)).digest("hex"),
+  };
+  const reason = heldIds.length
+    ? "needs_review"
+    : missing
+      ? "missing_rate"
+      : (unavailable ?? (history.coveredAccounts < history.accounts ? "history_shallow" : null));
+  if (!reason) return { state: "ready", data };
+  if (!coverage.countedRows && !projected.length) return { state: "not_available", reason };
+  return {
+    state: "partial",
+    reason,
+    data,
+    ...(history.completeFrom ? { completeFrom: history.completeFrom } : {}),
+  };
 }

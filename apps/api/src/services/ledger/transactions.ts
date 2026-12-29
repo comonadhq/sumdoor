@@ -564,7 +564,7 @@ async function detailOf(db: Db, spaceId: string, row: TransactionDetail) {
   };
 }
 
-function derivedFlow(
+export function derivedFlow(
   row: Pick<
     TransactionRow,
     "flowTypeOverride" | "kind" | "providerCategory" | "providerMode" | "amountMinor"

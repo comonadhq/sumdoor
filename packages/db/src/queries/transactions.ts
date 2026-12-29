@@ -2168,9 +2168,17 @@ export async function lockVisibleTransactionsByIds(
 
 /** Reports whether a Transaction may be soft-removed under G20's interim default: manual or imported, with no Provider id and not synthetic. */
 export function isRemovableTransaction(
-  row: Pick<TransactionRow, "manual" | "importBatchId" | "providerTxnId" | "synthetic">,
+  row: Pick<
+    TransactionRow,
+    "manual" | "importBatchId" | "providerTxnId" | "synthetic" | "transferId"
+  >,
 ): boolean {
-  return (row.manual || row.importBatchId !== null) && row.providerTxnId === null && !row.synthetic;
+  return (
+    row.transferId === null &&
+    (row.manual || row.importBatchId !== null) &&
+    row.providerTxnId === null &&
+    !row.synthetic
+  );
 }
 
 export type RemoveTransactionsInput = {
