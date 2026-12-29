@@ -25,7 +25,19 @@ export const MARK_TRANSFER = z
       : input.accountId !== undefined &&
         input.amountMinor !== undefined &&
         input.feeTxnIds === undefined,
-  );
+  )
+  .meta({
+    oneOf: [
+      {
+        required: ["counterpartId"],
+        not: { anyOf: [{ required: ["accountId"] }, { required: ["amountMinor"] }] },
+      },
+      {
+        required: ["accountId", "amountMinor"],
+        not: { anyOf: [{ required: ["counterpartId"] }, { required: ["feeTxnIds"] }] },
+      },
+    ],
+  });
 export const LINK_PAIR = z
   .strictObject({
     suggestionId: id.optional(),
@@ -37,14 +49,24 @@ export const LINK_PAIR = z
     input.suggestionId !== undefined
       ? input.outflowId === undefined && input.inflowId === undefined
       : input.outflowId !== undefined && input.inflowId !== undefined,
-  );
+  )
+  .meta({
+    oneOf: [
+      {
+        required: ["suggestionId"],
+        not: { anyOf: [{ required: ["outflowId"] }, { required: ["inflowId"] }] },
+      },
+      { required: ["outflowId", "inflowId"], not: { required: ["suggestionId"] } },
+    ],
+  });
 export const REJECT = z
   .strictObject({
     transferId: id.optional(),
     suggestionId: id.optional(),
     reason: z.string().trim().min(1).optional(),
   })
-  .refine((input) => (input.transferId !== undefined) !== (input.suggestionId !== undefined));
+  .refine((input) => (input.transferId !== undefined) !== (input.suggestionId !== undefined))
+  .meta({ oneOf: [{ required: ["transferId"] }, { required: ["suggestionId"] }] });
 export const UNLINK = z.strictObject({ id });
 export const LINKED = z.object({ transferId: id, outflowId: id, inflowId: id });
 export const DETACHED = z.object({ aId: id, bId: id });

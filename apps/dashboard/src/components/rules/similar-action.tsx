@@ -128,7 +128,11 @@ function Result({ id, done }: { id: string; done: () => void }) {
       {run.status === "completed" ? (
         <p>{t.rich("changed", { count: run.affectedCount, digits })}</p>
       ) : null}
-      {run.status === "failed" ? <p role="alert">{t("failure")}</p> : null}
+      {run.status === "failed" ? (
+        <p role="alert" className="text-destructive">
+          {t("failure")}
+        </p>
+      ) : null}
       <Button onClick={done}>{t("done")}</Button>
     </div>
   );
@@ -195,7 +199,11 @@ function Picker({
             </div>
           ))}
         </div>
-        {apply.isError ? <p role="alert">{t("applyFailed")}</p> : null}
+        {apply.isError ? (
+          <p role="alert" className="text-destructive">
+            {t("applyFailed")}
+          </p>
+        ) : null}
         <div className="flex flex-wrap justify-end gap-2">
           <Button
             variant="outline"
@@ -241,7 +249,11 @@ function Picker({
       ) : (
         <p>{t("similarEmpty")}</p>
       )}
-      {state === "error" ? <p role="alert">{t("selectionFailed")}</p> : null}
+      {state === "error" ? (
+        <p role="alert" className="text-destructive">
+          {t("selectionFailed")}
+        </p>
+      ) : null}
       <div className="flex flex-wrap justify-end gap-2">
         <Button variant="outline" disabled={state === "loading"} onClick={onBack}>
           {t("edit")}
@@ -269,7 +281,7 @@ function SimilarForm({ source, close }: { source: TransactionDetail; close: () =
     const draft: Draft = {
       name: name.trim(),
       draftId: crypto.randomUUID(),
-      priority: list.data.rules.length + 1,
+      priority: Math.max(0, ...list.data.rules.map((rule) => rule.priority)) + 1,
       effectiveFrom: FIRST_LEDGER_DATE,
       conditions: { all: [{ field: "description", op: "contains", value: match.trim() }] },
       actions: { displayName: name.trim() },
@@ -309,7 +321,11 @@ function SimilarForm({ source, close }: { source: TransactionDetail; close: () =
       <Field id={id} label={t("similarName")}>
         <Input id={id} disabled={busy} value={name} onChange={(e) => setName(e.target.value)} />
       </Field>
-      {state === "error" ? <p role="alert">{t("failure")}</p> : null}
+      {state === "error" ? (
+        <p role="alert" className="text-destructive">
+          {t("failure")}
+        </p>
+      ) : null}
       <Button
         disabled={busy || !name.trim() || !match.trim() || !list.data}
         onClick={() => void find()}

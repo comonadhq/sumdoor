@@ -7044,7 +7044,7 @@
           }
         ],
         "requestBody": {
-          "required": false,
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
@@ -7074,7 +7074,35 @@
                       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
                     }
                   }
-                }
+                },
+                "oneOf": [
+                  {
+                    "required": ["counterpartId"],
+                    "not": {
+                      "anyOf": [
+                        {
+                          "required": ["accountId"]
+                        },
+                        {
+                          "required": ["amountMinor"]
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "required": ["accountId", "amountMinor"],
+                    "not": {
+                      "anyOf": [
+                        {
+                          "required": ["counterpartId"]
+                        },
+                        {
+                          "required": ["feeTxnIds"]
+                        }
+                      ]
+                    }
+                  }
+                ]
               }
             }
           }
@@ -10387,7 +10415,7 @@
         "x-sumdoor-scope": "transfers.write",
         "parameters": [],
         "requestBody": {
-          "required": false,
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
@@ -10417,7 +10445,28 @@
                       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
                     }
                   }
-                }
+                },
+                "oneOf": [
+                  {
+                    "required": ["suggestionId"],
+                    "not": {
+                      "anyOf": [
+                        {
+                          "required": ["outflowId"]
+                        },
+                        {
+                          "required": ["inflowId"]
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "required": ["outflowId", "inflowId"],
+                    "not": {
+                      "required": ["suggestionId"]
+                    }
+                  }
+                ]
               }
             }
           }
@@ -10549,7 +10598,7 @@
         "x-sumdoor-scope": "transfers.write",
         "parameters": [],
         "requestBody": {
-          "required": false,
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
@@ -10569,7 +10618,15 @@
                     "type": "string",
                     "minLength": 1
                   }
-                }
+                },
+                "oneOf": [
+                  {
+                    "required": ["transferId"]
+                  },
+                  {
+                    "required": ["suggestionId"]
+                  }
+                ]
               }
             }
           }

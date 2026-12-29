@@ -188,7 +188,11 @@ function Counterpart({
           />
         </Field>
       ) : null}
-      {mark.isError ? <p role="alert">{t("failure")}</p> : null}
+      {mark.isError ? (
+        <p role="alert" className="text-destructive">
+          {t("failure")}
+        </p>
+      ) : null}
       <DialogFooter>
         <Button
           disabled={!signed || !target || mark.isPending}
@@ -233,7 +237,11 @@ function Confirmation({ action, done }: { action: Action; done: () => void }) {
             </div>
           ))
         : null}
-      {link.isError || unlink.isError || reject.isError ? <p role="alert">{t("failure")}</p> : null}
+      {link.isError || unlink.isError || reject.isError ? (
+        <p role="alert" className="text-destructive">
+          {t("failure")}
+        </p>
+      ) : null}
       <DialogFooter>
         <Button type="button" disabled={busy} onClick={confirm}>
           {busy ? t("busy") : title}

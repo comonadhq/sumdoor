@@ -48,7 +48,11 @@ function Proposal({ proposal, format }: { proposal: Suggestion; format: MoneyFor
           </div>
         ))}
       </div>
-      {accept.isError || reject.isError ? <p role="alert">{t("failure")}</p> : null}
+      {accept.isError || reject.isError ? (
+        <p role="alert" className="text-destructive">
+          {t("failure")}
+        </p>
+      ) : null}
       <div className="flex flex-wrap justify-end gap-2">
         <Button
           size="sm"
@@ -134,15 +138,19 @@ export function TransferReview() {
     );
   return (
     <section className="mx-auto max-w-3xl space-y-4 pb-6 text-sm">
-      <h2 className="font-medium">{t("title")}</h2>
-      <ul className="space-y-3">
-        {items.map((proposal) => (
-          <Proposal key={proposal.id} proposal={proposal} format={format} />
-        ))}
-      </ul>
+      {items.length > 0 ? (
+        <>
+          <h2 className="font-medium">{t("title")}</h2>
+          <ul className="space-y-3">
+            {items.map((proposal) => (
+              <Proposal key={proposal.id} proposal={proposal} format={format} />
+            ))}
+          </ul>
+        </>
+      ) : null}
       {withdrawal ? (
         <div className="space-y-2 rounded-md border border-border p-4">
-          <h3 className="font-medium">{t("cash")}</h3>
+          <h2 className="font-medium">{t("cash")}</h2>
           <LegLink leg={withdrawal} format={format} transfer={false} />
           <p className="text-muted-foreground">{t("cashHint")}</p>
           <div className="flex flex-wrap justify-end gap-2">

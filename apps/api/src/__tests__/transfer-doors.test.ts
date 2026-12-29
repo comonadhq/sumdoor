@@ -15,6 +15,7 @@ import { eq } from "drizzle-orm";
 import { z } from "zod";
 
 import { asService } from "../api/roles";
+import { snapshotDocument } from "../rest/openapi-snapshot";
 import { insertRow } from "../services/ledger/__tests__/snapshot-fixture";
 import { TRANSACTIONS_READ } from "../services/ledger/transactions";
 import { confirmPair, LINKED } from "../services/ledger/transfer-actions";
@@ -387,3 +388,37 @@ test("Transfer conflict: fee updates allow only the current pair to keep its fee
     await owner.user.drop();
   }
 });
+
+for (const [path, oneOf] of [
+  [
+    "/v1/transactions/{id}/mark-transfer",
+    [
+      {
+        required: ["counterpartId"],
+        not: { anyOf: [{ required: ["accountId"] }, { required: ["amountMinor"] }] },
+      },
+      {
+        required: ["accountId", "amountMinor"],
+        not: { anyOf: [{ required: ["counterpartId"] }, { required: ["feeTxnIds"] }] },
+      },
+    ],
+  ],
+  [
+    "/v1/transfers/link-pair",
+    [
+      {
+        required: ["suggestionId"],
+        not: { anyOf: [{ required: ["outflowId"] }, { required: ["inflowId"] }] },
+      },
+      { required: ["outflowId", "inflowId"], not: { required: ["suggestionId"] } },
+    ],
+  ],
+  ["/v1/transfers/reject", [{ required: ["transferId"] }, { required: ["suggestionId"] }]],
+] as const) {
+  test(`OpenAPI requires exactly one input mode for ${path}`, () => {
+    expect(snapshotDocument().paths[path]?.post?.requestBody).toMatchObject({
+      required: true,
+      content: { "application/json": { schema: { oneOf } } },
+    });
+  });
+}

@@ -60,7 +60,8 @@ import {
 } from "./transactions-table";
 import { TRANSACTIONS_TABLE_DEFAULTS } from "./transactions-table-config";
 import { TransactionsView, useBulkRequests } from "./transactions-view";
-import { LegLink, orderedLegs, PairDetail } from "./transfer-actions";
+import { LegLink, orderedLegs, PairDetail, TransferBulk } from "./transfer-actions";
+import { TransferReview } from "./transfer-review";
 
 const FORMAT = {
   locale: "en-GB",
@@ -1214,11 +1215,14 @@ test("clearing a Split Category leaves the other line and both amounts and notes
   ]);
 });
 
-test("a completed similar Rule refreshes Transactions once after the pending run", async () => {
+function actionDialog() {
   const queryClient = makeQueryClient();
   const client = createTRPCClient<AppRouter>({ links: [] });
   const api = createTRPCOptionsProxy<AppRouter>({ client, queryClient });
-  queryClient.setQueryData([["profile", "get"], { type: "query" }], { locale: "en-GB" });
+  queryClient.setQueryData([["profile", "get"], { type: "query" }], {
+    locale: "en-GB",
+    space: { id: "owner" },
+  });
   queryClient.setQueryData(api.profile.options.queryKey(), {
     countries: [],
     currencies: [{ code: "GBP", exponent: 2 }],
@@ -1237,25 +1241,15 @@ test("a completed similar Rule refreshes Transactions once after the pending run
   const match = { ...source, id: "match" };
   queryClient.setQueryData(api.transactions.get.queryKey({ id: match.id }), match);
   const runId = "run";
-  const query = spyOn(getUntypedClient(client), "query")
-    .mockResolvedValueOnce({ draftId: "draft", similarTransactions: [match] })
-    .mockResolvedValueOnce({
-      previewRevision: "revision",
-      affectedCount: 1,
-      changes: [match],
-      skipped: [],
-    })
-    .mockResolvedValueOnce({ run: { id: runId, status: "pending" } })
-    .mockResolvedValue({ run: { id: runId, status: "completed", affectedCount: 1 } });
-  const mutation = spyOn(getUntypedClient(client), "mutation").mockResolvedValue({
-    runId,
-    ruleId: "rule",
-  });
+  const query = spyOn(getUntypedClient(client), "query");
+  const mutation = spyOn(getUntypedClient(client), "mutation");
   const invalidate = spyOn(queryClient, "invalidateQueries");
   const routerRefresh = mock(() => {});
   const queue = createRefreshQueue(routerRefresh);
   const refresh = spyOn(trpc, "useRouterRefresh").mockReturnValue(queue);
   const dom = createTestDom();
+  const previousLocation = Object.getOwnPropertyDescriptor(globalThis, "location");
+  Reflect.set(globalThis, "location", new URL("https://app.sumdoor.invalid/transactions"));
   const container = dom.doc.createElement("div");
   dom.doc.body?.appendChild(container);
   const root = createMountedRoot(createRoot, container);
@@ -1267,47 +1261,34 @@ test("a completed similar Rule refreshes Transactions once after the pending run
     const node =
       word === "checkbox"
         ? dom.doc.querySelector('[role="checkbox"]')
-        : dom.doc.querySelectorAll("button").find((button) => button.textContent === word);
+        : (dom.doc.querySelector('[role="dialog"]') ?? dom.doc)
+            .querySelectorAll("button")
+            .find((button) => button.textContent === word);
     if (!node) throw new Error("Missing " + word + " in " + dom.doc.body?.textContent);
     await act(async () => {
       node.dispatchEvent(new DomEvent("click", { bubbles: true }));
     });
     await tick();
   };
-  try {
+  const render = async (child: ReactNode) => {
     await act(async () =>
       root.render(
         inCatalogue(
-          <QueryClientProvider client={queryClient}>
-            <trpc.TRPCProvider trpcClient={client} queryClient={queryClient}>
-              <SimilarAction transaction={source} />
-            </trpc.TRPCProvider>
-          </QueryClientProvider>,
+          <NuqsTestingAdapter>
+            <QueryClientProvider client={queryClient}>
+              <trpc.TRPCProvider trpcClient={client} queryClient={queryClient}>
+                {child}
+              </trpc.TRPCProvider>
+            </QueryClientProvider>
+          </NuqsTestingAdapter>,
         ),
       ),
     );
-    await click(enGB.rules.similar);
-    await click(enGB.rules.find);
-    await click("checkbox");
-    await click(enGB.rules.similarReview);
-    await click(enGB.rules.similarConfirm);
-    await tick();
-    expect(mutation.mock.calls[0]?.[0]).toBe("rules.applyRule");
-    expect(dom.doc.body?.textContent).toContain(enGB.rules.pending);
-    expect(invalidate).not.toHaveBeenCalled();
-    expect(routerRefresh).not.toHaveBeenCalled();
-    for (let i = 0; i < 2; i++) {
-      await act(async () => {
-        await queryClient.refetchQueries(api.rules.list.queryFilter({ runId }));
-      });
-      await tick();
-      expect(dom.doc.body?.textContent).toContain(enGB.rules.completed);
-      expect(invalidate.mock.calls).toEqual([[api.transactions.pathFilter()]]);
-      expect(routerRefresh).toHaveBeenCalledTimes(1);
-      queue.committed();
-    }
-  } finally {
+  };
+  async function close() {
     await act(async () => root.unmount());
+    if (previousLocation) Object.defineProperty(globalThis, "location", previousLocation);
+    else Reflect.deleteProperty(globalThis, "location");
     dom.restore();
     refresh.mockRestore();
     invalidate.mockRestore();
@@ -1315,4 +1296,199 @@ test("a completed similar Rule refreshes Transactions once after the pending run
     query.mockRestore();
     queryClient.clear();
   }
+  const openSimilar = async () => {
+    await render(<SimilarAction transaction={source} />);
+    await click(enGB.rules.similar);
+  };
+  const checkAlert = (message: string) => {
+    const alert = dom.doc.querySelector('[role="alert"]');
+    expect(alert?.textContent).toBe(message);
+    expect(alert?.getAttribute("class") ?? "").toContain("text-destructive");
+  };
+  return {
+    queryClient,
+    api,
+    query,
+    mutation,
+    invalidate,
+    routerRefresh,
+    queue,
+    runId,
+    match,
+    click,
+    tick,
+    doc: dom.doc,
+    render,
+    openSimilar,
+    checkAlert,
+    close,
+  };
+}
+
+test("a completed similar Rule refreshes Transactions once after the pending run", async () => {
+  const {
+    queryClient,
+    api,
+    query,
+    mutation,
+    invalidate,
+    routerRefresh,
+    queue,
+    runId,
+    match,
+    click,
+    tick,
+    doc,
+    openSimilar,
+    close,
+  } = actionDialog();
+  query
+    .mockResolvedValueOnce({ draftId: "draft", similarTransactions: [match] })
+    .mockResolvedValueOnce({
+      previewRevision: "revision",
+      affectedCount: 1,
+      changes: [match],
+      skipped: [],
+    })
+    .mockResolvedValueOnce({ run: { id: runId, status: "pending" } })
+    .mockResolvedValue({ run: { id: runId, status: "completed", affectedCount: 1 } });
+  mutation.mockResolvedValue({
+    runId,
+    ruleId: "rule",
+  });
+  try {
+    await openSimilar();
+    await click(enGB.rules.find);
+    await click("checkbox");
+    await click(enGB.rules.similarReview);
+    await click(enGB.rules.similarConfirm);
+    await tick();
+    expect(mutation.mock.calls[0]?.[0]).toBe("rules.applyRule");
+    expect(doc.body?.textContent).toContain(enGB.rules.pending);
+    expect(invalidate).not.toHaveBeenCalled();
+    expect(routerRefresh).not.toHaveBeenCalled();
+    for (let i = 0; i < 2; i++) {
+      await act(async () => {
+        await queryClient.refetchQueries(api.rules.list.queryFilter({ runId }));
+      });
+      await tick();
+      expect(doc.body?.textContent).toContain(enGB.rules.completed);
+      expect(invalidate.mock.calls).toEqual([[api.transactions.pathFilter()]]);
+      expect(routerRefresh).toHaveBeenCalledTimes(1);
+      queue.committed();
+    }
+  } finally {
+    await close();
+  }
+});
+
+describe("Transfer and Rule feedback", () => {
+  test("a withdrawal alone has no suggestion heading or list", () => {
+    const html = pageOf([], TRANSACTION_PLACES, "?view=review", {
+      suggestions: { items: [], unallocated: outgoingLeg },
+    });
+    expect(html).toContain(enGB.ledger.transfer.cash);
+    expect(html).not.toContain(enGB.ledger.transfer.title);
+    expect(html).not.toContain('<ul class="space-y-3"></ul>');
+  });
+
+  test("a new draft follows the highest priority when the sequence has gaps", async () => {
+    const { queryClient, query, click, openSimilar, close } = actionDialog();
+    try {
+      queryClient.setQueryData([["rules", "list"], { input: {}, type: "query" }], {
+        rules: [{ priority: 7 }, { priority: 2 }],
+        run: null,
+      });
+      query.mockResolvedValue({ draftId: "draft", similarTransactions: [] });
+      await openSimilar();
+      await click(enGB.rules.find);
+      expect(query.mock.calls[0]?.[1]).toMatchObject({ draft: { priority: 8 } });
+    } finally {
+      await close();
+    }
+  });
+
+  test("the Rule dialog flags failures at discovery, preview, submission and completion", async () => {
+    const { query, mutation, click, tick, openSimilar, checkAlert, match, close } = actionDialog();
+    const failure = new Error("offline");
+    query
+      .mockRejectedValueOnce(failure)
+      .mockResolvedValueOnce({ draftId: "draft", similarTransactions: [match] })
+      .mockRejectedValueOnce(failure)
+      .mockResolvedValueOnce({
+        previewRevision: "revision",
+        affectedCount: 1,
+        changes: [match],
+        skipped: [],
+      })
+      .mockResolvedValueOnce({ run: { id: "run", status: "failed" } });
+    mutation.mockRejectedValueOnce(failure).mockResolvedValueOnce({ runId: "run", ruleId: "rule" });
+    try {
+      await openSimilar();
+      await click(enGB.rules.find);
+      checkAlert(enGB.rules.failure);
+      await click(enGB.rules.find);
+      await click("checkbox");
+      await click(enGB.rules.similarReview);
+      checkAlert(enGB.rules.selectionFailed);
+      await click(enGB.rules.similarReview);
+      await click(enGB.rules.similarConfirm);
+      checkAlert(enGB.rules.applyFailed);
+      await click(enGB.rules.similarConfirm);
+      await tick();
+      checkAlert(enGB.rules.failure);
+    } finally {
+      await close();
+    }
+  });
+
+  test("review flags a failed suggestion acceptance", async () => {
+    const { queryClient, api, render, click, mutation, checkAlert, close } = actionDialog();
+    try {
+      queryClient.setQueryData(api.transfers.suggestions.queryKey(), {
+        items: [
+          {
+            id: "proposal",
+            kind: "transfer",
+            outgoing: outgoingLeg,
+            incoming: incomingLeg,
+            score: "0.85",
+            evidence: {},
+          },
+        ],
+        unallocated: null,
+      });
+      mutation.mockRejectedValueOnce(new Error("offline"));
+      await render(<TransferReview />);
+      await click(enGB.ledger.transfer.accept);
+      checkAlert(enGB.ledger.transfer.failure);
+    } finally {
+      await close();
+    }
+  });
+
+  test("bulk confirmation flags a failed link", async () => {
+    const { render, click, mutation, checkAlert, close } = actionDialog();
+    try {
+      const rows = [
+        transaction("out"),
+        transaction("in", { accountId: "reserve", amountMinor: money(1250) }),
+      ];
+      mutation.mockRejectedValueOnce(new Error("offline"));
+      await render(
+        <TransferBulk
+          rows={rows}
+          ids={["out", "in"]}
+          disabled={false}
+          overCeiling={false}
+          onClearSelection={() => {}}
+        />,
+      );
+      await click(enGB.ledger.transfer.mark);
+      await click(enGB.ledger.transfer.mark);
+      checkAlert(enGB.ledger.transfer.failure);
+    } finally {
+      await close();
+    }
+  });
 });
