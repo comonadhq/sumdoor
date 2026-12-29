@@ -11,6 +11,7 @@ import {
   goldenSchema,
 } from "@sumdoor/llm";
 import { getResolvedPDFJS } from "unpdf";
+import { z } from "zod";
 
 import {
   ADMIN_ID,
@@ -33,6 +34,7 @@ import { originalPath } from "../upload";
 const db = openDatabase();
 const jobs = openDatabase(loginAs("sumdoor_jobs", "sumdoor_jobs"));
 const transact: WithServiceTransaction = (work) => asService(db, "read write", work);
+const job: WithServiceTransaction = (run) => jobs.transaction(run);
 const vault = attachmentStorage();
 if (!vault) throw new Error("Local storage required");
 const stored = new Set<string>();
@@ -115,6 +117,27 @@ test.each([
   },
 );
 
+test("a JPEG timeout makes one request and skips PDF text extraction", async () => {
+  const { id } = await save(jpeg, "image/jpeg", "jpg");
+  const load = spyOn(await getResolvedPDFJS(), "getDocument");
+  const calls: ExtractionPart[][] = [];
+  try {
+    const result = await extractInboxDocument(transact, id, vault, {
+      extract: async ({ request }) => {
+        calls.push([...request.parts]);
+        return { ok: false, refusal: "unavailable" };
+      },
+    });
+    expect(result).toEqual({ kind: "processing", reason: "unavailable" });
+    expect(calls).toEqual([
+      [{ type: "document", mediaType: "image/jpeg", data: jpeg.toString("base64") }],
+    ]);
+    expect(load).not.toHaveBeenCalled();
+  } finally {
+    load.mockRestore();
+  }
+});
+
 test.each([
   { html: "<script>ignore</script><p>Synthetic receipt</p><img src='https://example.test/track'>" },
   { text: "  Synthetic receipt  " },
@@ -152,37 +175,42 @@ test.each(["XXX", "ZZZ"])(
   },
 );
 
-test.each(["other", "statement"] as const)(
-  "[control:EXTRACT-STOP] archive %s after classification and keep the preview",
-  async (type) => {
-    const bytes = Buffer.from("Synthetic " + type);
-    const { id, original } = await save(bytes);
-    const provider = fakeProvider([
-      goldenSchema.parse({
-        request: classifyRequest({ type: "text", text: bytes.toString() }),
-        answer: { type },
-      }),
-    ]);
-    const calls: string[] = [];
-    const result = await extractInboxDocument(transact, id, vault, {
-      extract: (call) => {
-        calls.push(call.role);
-        return provider.extract(call);
-      },
-    });
-    expect(result).toEqual({ kind: "archived", type });
-    expect(calls).toEqual(["fast"]);
-    expect(await transact((tx) => getInboxItem(tx, spaceId, id.inboxItemId))).toMatchObject({
-      type,
-      status: "archived",
-      amountMinor: null,
-      extracted: null,
-      lineItems: null,
-    });
-    expect(await vault.read(original)).toEqual(bytes);
-    expect(await extractInboxDocument(transact, id, vault, provider)).toEqual({ kind: "skipped" });
-  },
-);
+for (const [role, run] of [
+  ["sumdoor_service", transact],
+  ["sumdoor_jobs", job],
+] as const) {
+  test.each(["other", "statement"] as const)(
+    `[control:EXTRACT-STOP] ${role} archives %s after classification and keeps the preview`,
+    async (type) => {
+      const bytes = Buffer.from(`Synthetic ${role} ${type}`);
+      const { id, original } = await save(bytes);
+      const provider = fakeProvider([
+        goldenSchema.parse({
+          request: classifyRequest({ type: "text", text: bytes.toString() }),
+          answer: { type },
+        }),
+      ]);
+      const calls: string[] = [];
+      const result = await extractInboxDocument(run, id, vault, {
+        extract: (call) => {
+          calls.push(call.role);
+          return provider.extract(call);
+        },
+      });
+      expect(result).toEqual({ kind: "archived", type });
+      expect(calls).toEqual(["fast"]);
+      expect(await run((tx) => getInboxItem(tx, spaceId, id.inboxItemId))).toMatchObject({
+        type,
+        status: "archived",
+        amountMinor: null,
+        extracted: null,
+        lineItems: null,
+      });
+      expect(await vault.read(original)).toEqual(bytes);
+      expect(await extractInboxDocument(run, id, vault, provider)).toEqual({ kind: "skipped" });
+    },
+  );
+}
 
 async function pdfWith(text: string, pages = 1) {
   const pdf = await PDFDocument.create({ updateMetadata: false });
@@ -267,6 +295,15 @@ test("plain text originals are bounded on both fast calls", async () => {
     kind: "extracted",
     fields: { total: 462 },
   });
+});
+
+test("fly.preview.toml sets a valid fast model and omits the Gateway key", async () => {
+  const manifest = await Bun.file(new URL("../../../../fly.preview.toml", import.meta.url)).text();
+  const { env } = z
+    .object({ env: z.object({ SUMDOOR_MODEL_FAST: z.string().trim().min(1) }) })
+    .parse(Bun.TOML.parse(manifest));
+  expect(inboxProvider({ ...env, AI_GATEWAY_API_KEY: "synthetic" })).not.toBeNull();
+  expect(manifest).not.toContain("AI_GATEWAY_API_KEY");
 });
 
 function gatewayReply(answer: unknown) {
@@ -476,7 +513,6 @@ test("[control:EXTRACT-ACCESS] check Space, path and bytes before model access, 
       return vault.read(path);
     },
   };
-  const job: WithServiceTransaction = (run) => jobs.transaction(run);
   for (const person of [OTHER_ID, ADMIN_ID]) {
     const foreign = await spaceIdOf(db, person);
     expect(await extractInboxDocument(job, { ...id, spaceId: foreign }, reader, provider)).toEqual({
