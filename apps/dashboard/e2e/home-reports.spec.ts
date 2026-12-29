@@ -130,7 +130,9 @@ test.describe("Home reports", { tag: "@lane:a" }, () => {
       await page.evaluate((value) => localStorage.setItem("theme", value), theme);
       const html = await firstPaint(page, defaults, [4, 8, 8, 4]);
       expect(html).toContain('data-slot="mini-flow"');
-      await expect(page.locator('[data-slot="net-worth-widget"]')).toContainText("£2,584.00");
+      await expect(
+        page.locator('[data-widget-id="net_worth"] [data-slot="net-worth-widget"]'),
+      ).toContainText("£2,584.00");
       expect(html).toContain('data-slot="data-table-twin"');
       await expect(page.locator("html")).toHaveClass(new RegExp(theme));
       await expect(chart).toHaveCSS("height", "280px");
@@ -252,7 +254,12 @@ test.describe("Home reports", { tag: "@lane:a" }, () => {
       ];
       await expect.poll(() => grid(page)).toEqual(ids);
       if (mobile) await page.setViewportSize({ width: 1440, height: 900 });
-      await activate("Change width of Money flow, currently 8 columns");
+      const flowCard = page.locator('[data-home-card="money_flow"]');
+      await expect(async () => {
+        if ((await flowCard.getAttribute("data-span")) === "8")
+          await activate("Change width of Money flow, currently 8 columns");
+        await expect(flowCard).toHaveAttribute("data-span", "12", { timeout: 500 });
+      }).toPass({ timeout: 5000 });
       if (mobile) await page.setViewportSize({ width: 390, height: 844 });
       await activate("Done");
       const html = await firstPaint(page, ids, [8, 4, 12, 4, 4, 4, 4]);
