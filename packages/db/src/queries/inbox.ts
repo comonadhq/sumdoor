@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNotNull, ne, sql } from "drizzle-orm";
 
 import { inboxBlocklist, inboxItems, matchSuggestions } from "../schema";
 import type { InboxSource, InboxStatus } from "../vocabularies";
@@ -150,4 +150,84 @@ export async function listInbox(
     .orderBy(asc(inboxBlocklist.senderPattern));
   const items = rows.slice(0, query.limit);
   return { items, blocklist, next: rows.length > query.limit ? (items.at(-1)?.id ?? null) : null };
+}
+
+type Extraction = Pick<
+  typeof inboxItems.$inferSelect,
+  | "type"
+  | "extracted"
+  | "lineItems"
+  | "amountMinor"
+  | "currency"
+  | "date"
+  | "dueDate"
+  | "merchantGuess"
+  | "productNames"
+>;
+
+export async function saveExtraction(db: Db, spaceId: string, id: string, values: Extraction) {
+  const [saved] = await db
+    .update(inboxItems)
+    .set({ ...values, status: "pending" })
+    .where(
+      and(
+        eq(inboxItems.spaceId, spaceId),
+        eq(inboxItems.id, id),
+        eq(inboxItems.status, "processing"),
+      ),
+    )
+    .returning({ id: inboxItems.id });
+  return saved !== undefined;
+}
+
+export function invoicesForBackfill(db: Db, spaceId: string, after?: string) {
+  const { id, type, dueDate, date, amountMinor, currency, merchantGuess, extracted, status } =
+    inboxItems;
+  return db
+    .select({
+      inboxItemId: id,
+      dueDate,
+      date,
+      amountMinor,
+      currency,
+      merchantGuess,
+      status,
+      invoiceNumber: sql<string | null>`${extracted} ->> 'invoiceNumber'`,
+    })
+    .from(inboxItems)
+    .where(
+      and(
+        eq(inboxItems.spaceId, spaceId),
+        eq(type, "invoice"),
+        isNotNull(dueDate),
+        ne(status, "processing"),
+        after ? gt(id, after) : undefined,
+      ),
+    )
+    .orderBy(asc(id))
+    .limit(100);
+}
+
+export function invoiceGroup(db: Db, spaceId: string, invoiceNumber: string) {
+  const { id, type, extracted } = inboxItems;
+  return db
+    .select({ inboxItemId: id })
+    .from(inboxItems)
+    .where(
+      and(
+        eq(inboxItems.spaceId, spaceId),
+        eq(type, "invoice"),
+        sql`${extracted} ->> 'invoiceNumber' = ${invoiceNumber}`,
+      ),
+    )
+    .orderBy(asc(id));
+}
+
+export async function processingInboxItem(db: Db, spaceId: string, inboxItemId: string) {
+  const { id, status } = inboxItems;
+  const [row] = await db
+    .select({ id })
+    .from(inboxItems)
+    .where(and(eq(inboxItems.spaceId, spaceId), eq(id, inboxItemId), eq(status, "processing")));
+  return row !== undefined;
 }

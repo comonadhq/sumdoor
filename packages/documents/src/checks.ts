@@ -1,0 +1,102 @@
+import { amountMinor } from "./extract";
+import {
+  type Answer,
+  type Exponents,
+  type Field,
+  type Fields,
+  fieldsOf,
+  missingFields,
+} from "./quality";
+
+function sumOfLines(lines: Fields["lineItems"]) {
+  if (!lines?.length) return null;
+  let sum = 0n;
+  for (const { amountMinor } of lines) {
+    if (amountMinor === null) return null;
+    sum += BigInt(amountMinor);
+  }
+  return sum;
+}
+
+function exactRate(tax: bigint, subtotal: bigint) {
+  let rest = tax % subtotal;
+  let result = (tax / subtotal).toString();
+  if (rest === 0n) return result;
+  result += ".";
+  // A terminating ratio of safe integers has at most 53 fractional places.
+  for (let i = 0; rest && i < 53; i++) {
+    rest *= 10n;
+    result += (rest / subtotal).toString();
+    rest %= subtotal;
+  }
+  return rest === 0n ? result : null;
+}
+
+export function checkFields(answer: Answer, exponents: Exponents) {
+  const fields = fieldsOf(answer, exponents);
+  const repairs: Field[] = [];
+  const flags: Field[] = [];
+  const lines = sumOfLines(fields.lineItems);
+  function repair(key: "subtotal" | "total" | "tax", value: bigint) {
+    const minor = amountMinor(value.toString(), 0);
+    if (minor !== null && fields[key] === null) {
+      fields[key] = minor;
+      repairs.push(key);
+    }
+  }
+  if (fields.subtotal === null) {
+    const difference =
+      fields.total !== null && fields.tax !== null
+        ? BigInt(fields.total) - BigInt(fields.tax)
+        : null;
+    if (lines !== null && difference !== null && lines !== difference) flags.push("subtotal");
+    else if (lines !== null) repair("subtotal", lines);
+    else if (difference !== null) repair("subtotal", difference);
+  }
+  if (fields.subtotal !== null) {
+    const subtotal = BigInt(fields.subtotal);
+    if (fields.tax === null && fields.total !== null)
+      repair("tax", BigInt(fields.total) - subtotal);
+    if (fields.tax !== null) {
+      const tax = BigInt(fields.tax);
+      if (fields.total === null) repair("total", subtotal + tax);
+      else if (subtotal + tax !== BigInt(fields.total)) flags.push("total");
+      if (subtotal === 0n) {
+        if (tax !== 0n || fields.taxRate !== null) flags.push("taxRate");
+      } else {
+        const rate = exactRate(tax, subtotal);
+        if (fields.taxRate === null && rate !== null) {
+          fields.taxRate = rate;
+          repairs.push("taxRate");
+        } else if (fields.taxRate !== null) {
+          const printed = fields.taxRate
+            .replace(/^0+(?=\d)/, "")
+            .replace(/(\.\d*?)0+$/, "$1")
+            .replace(/\.$/, "");
+          if (printed !== rate) flags.push("taxRate");
+        }
+      }
+    }
+    if (lines !== null && lines !== subtotal) flags.push("lineItems");
+  }
+  if (
+    fields.type === "invoice" &&
+    fields.dueDate &&
+    fields.invoiceDate &&
+    fields.dueDate < fields.invoiceDate
+  )
+    flags.push("dueDate");
+  const missing = missingFields(fields);
+  const values: Partial<Record<Field, unknown>> = answer;
+  const reasons = Object.fromEntries(
+    missing.map((key) => [
+      key,
+      values[key] == null
+        ? "missing"
+        : fields.currency === null && key !== "currency"
+          ? "unknown_currency"
+          : "invalid",
+    ]),
+  );
+  return { fields, missing, reasons, repairs, flags };
+}
