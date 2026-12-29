@@ -7,8 +7,8 @@ import { sql } from "drizzle-orm";
 import { ADMIN_ID, openDatabase, OTHER_ID } from "../../../__tests__/harness";
 import { systemCategoryBySlug } from "../../enrichment/read-contracts";
 import { openRecomputeStores } from "../../ledger/__tests__/recompute-commits";
-import { insertInBase } from "../../ledger/__tests__/recompute-fixture";
-import { insertRow } from "../../ledger/__tests__/snapshot-fixture";
+import { insertInBase, type MintedAccount } from "../../ledger/__tests__/recompute-fixture";
+import { insertRow, mintAccount } from "../../ledger/__tests__/snapshot-fixture";
 import { reportRows } from "../../ledger/read-contracts";
 import { linkPair } from "../../ledger/transfers";
 import { buildSankey, readSankey } from "../read-contracts";
@@ -59,7 +59,7 @@ test.each(["accrual", "cash"] as const)(
       if (source.state !== "partial") throw new Error(source.state);
       const report = buildSankey(source.data, {
         held: source.data.coverage.heldIds.length,
-        reason: "needs_review",
+        noOriginalAmount: false,
       });
       const read = await readSankey(stores.jobs, spaceId, query);
       const coverage = { status: "not_available", countedRows: 0, omittedRows: 1 };
@@ -71,6 +71,136 @@ test.each(["accrual", "cash"] as const)(
     });
   },
 );
+
+async function fxTransfer(space: MintedAccount, received: string) {
+  const { spaceId } = space;
+  const accountId = await mintAccount(stores.owner, spaceId, "USD");
+  const outflowId = await insertInBase(stores.owner, space, {
+    amountMinor: -100,
+    bookedDate: period.to,
+  });
+  const inflowId = await insertRow(stores.owner, {
+    spaceId,
+    accountId,
+    currency: "USD",
+    bookedDate: received,
+    amountMinor: 125,
+    baseCurrency: "EUR",
+    baseAmountMinor: 100,
+    fxRate: "0.8000000000",
+    fxRateDate: received,
+  });
+  await stores.owner.transaction((db) => linkPair(db, spaceId, { outflowId, inflowId }));
+  await completeHistory(spaceId);
+}
+
+function completeIncome(incomeMinor: number) {
+  return {
+    state: "ready",
+    data: {
+      coverage: { status: "complete", reasons: [], countedRows: 1, omittedRows: 0 },
+      summary: { incomeMinor, spendMinor: 0 },
+    },
+  };
+}
+
+test("I3b_sankey_balances [control:B15-FX-DATE] only the outflow month reports missing original amounts", async () => {
+  await stores.withCommittedSpace("EUR", "EUR", async (space) => {
+    const november = { from: "2026-11-01", to: "2026-11-30" };
+    await fxTransfer(space, november.from);
+    await insertInBase(stores.owner, space, {
+      bookedDate: november.from,
+      amountMinor: 500,
+      flowType: "income",
+    });
+    expect(await readSankey(stores.jobs, space.spaceId, period)).toMatchObject({
+      state: "partial",
+      reason: "no_original_amount",
+      data: { impliedFxCostMinor: null, coverage: { reasons: ["no_original_amount"] } },
+    });
+    expect(await readSankey(stores.jobs, space.spaceId, november)).toMatchObject(
+      completeIncome(500),
+    );
+  });
+});
+
+test.each(["with income", "alone"])(
+  "I3_hidden_kinds_never_spend [control:B15-UNPAID] an unpaid card needs no cash rate %s",
+  async (scenario) => {
+    const withIncome = scenario === "with income";
+    await stores.withCommittedSpace("EUR", "EUR", async (space) => {
+      const { spaceId } = space;
+      const { account } = await createAccount(stores.owner, spaceId, {
+        kind: "credit_card",
+        classification: "liability",
+        currency: "USD",
+        name: "Card",
+      });
+      await insertRow(stores.owner, {
+        spaceId,
+        accountId: account.id,
+        currency: "USD",
+        amountMinor: -100,
+        flowType: "essential_regular",
+      });
+      await completeHistory(spaceId);
+      if (withIncome)
+        await insertInBase(stores.owner, space, { amountMinor: 1000, flowType: "income" });
+      expect(await readSankey(stores.jobs, spaceId, { ...period, basis: "accrual" })).toMatchObject(
+        {
+          state: withIncome ? "partial" : "not_available",
+          reason: "missing_rate",
+        },
+      );
+      expect(await readSankey(stores.jobs, spaceId, { ...period, basis: "cash" })).toMatchObject(
+        withIncome ? completeIncome(1000) : { state: "empty" },
+      );
+    });
+  },
+);
+
+test("I3_hidden_kinds_never_spend [control:B15-HIDDEN-FX] a same-class Transfer needs no snapshots", async () => {
+  await stores.withCommittedSpace("EUR", "EUR", async (space) => {
+    const { spaceId } = space;
+    const leg = async (amountMinor: number) => {
+      const accountId = await mintAccount(stores.owner, spaceId, "USD");
+      return insertRow(stores.owner, { spaceId, accountId, currency: "USD", amountMinor });
+    };
+    const outflowId = await leg(-100);
+    const inflowId = await leg(100);
+    await stores.owner.transaction((db) => linkPair(db, spaceId, { outflowId, inflowId }));
+    await completeHistory(spaceId);
+    await insertInBase(stores.owner, space, { amountMinor: 1000, flowType: "income" });
+    expect(await readSankey(stores.jobs, spaceId, period)).toMatchObject(completeIncome(1000));
+  });
+});
+
+test("I3b_sankey_balances [control:B15-GAPS] a review hold preserves a missing original amount", async () => {
+  await stores.withCommittedSpace("EUR", "EUR", async (space) => {
+    const { spaceId, accountId, currency } = space;
+    await fxTransfer(space, period.to);
+    await insertInBase(stores.owner, space, { amountMinor: 1000, flowType: "income" });
+    await insertRow(stores.owner, {
+      spaceId,
+      accountId,
+      currency,
+      status: "needs_review",
+      amountMinor: null,
+    });
+    expect(await readSankey(stores.jobs, spaceId, period)).toMatchObject({
+      state: "partial",
+      reason: "needs_review",
+      data: {
+        coverage: {
+          reasons: ["needs_review", "no_original_amount"],
+          countedRows: 1,
+          omittedRows: 1,
+        },
+        impliedFxCostMinor: null,
+      },
+    });
+  });
+});
 
 test("I3b_sankey_balances [control:B15-SPACE] only the owner and the addressed job read the report", async () => {
   await stores.withCommittedSpace("EUR", "EUR", async (space) => {

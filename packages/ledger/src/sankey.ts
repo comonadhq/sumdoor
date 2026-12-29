@@ -191,6 +191,10 @@ function allocation(
   };
 }
 
+export function skipsSankeyRow(row: SankeyRow, basis: SankeyQuery["basis"]) {
+  return hidden(row) || row.flowType === "transfer" || (basis === "cash" && isCardSpend(row));
+}
+
 export function projectSankeyReport(query: SankeyQuery): SankeyReport {
   const { baseCurrency, period, basis, history, baseCurrencyRun } = query;
   const rows = canonicalRows(query);
@@ -257,14 +261,7 @@ export function projectSankeyReport(query: SankeyQuery): SankeyReport {
     omitted.add(id);
   }
   for (const row of rows.values()) {
-    if (
-      row.effectiveDate > period.to ||
-      hidden(row) ||
-      legs.has(row.id) ||
-      row.flowType === "transfer"
-    )
-      continue;
-    if (basis === "cash" && isCardSpend(row)) continue;
+    if (row.effectiveDate > period.to || legs.has(row.id) || skipsSankeyRow(row, basis)) continue;
     const refund = isRefund(row);
     const cardCredit = basis === "cash" && isCardRefund(row);
     if (refund && (row.purchaseId || cardCredit)) {

@@ -14,7 +14,12 @@ import { type Leg, transferRows } from "@sumdoor/db/queries/transfers";
 import { accounts, transactions, transactionSplits } from "@sumdoor/db/schema";
 import { TRANSFER_KINDS } from "@sumdoor/db/vocabularies";
 import { type DatedRate } from "@sumdoor/ledger/fx";
-import type { SankeyQuery, SankeyRow, SankeyTransfer } from "@sumdoor/ledger/sankey";
+import {
+  type SankeyQuery,
+  type SankeyRow,
+  type SankeyTransfer,
+  skipsSankeyRow,
+} from "@sumdoor/ledger/sankey";
 import type { Read, Reason } from "@sumdoor/permissions/read";
 import { and, asc, between, desc, eq, gt, inArray, isNull, or, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -411,6 +416,7 @@ type ReportRow = SankeyRow & {
 };
 type ReportPair = SankeyTransfer & {
   id: string;
+  inPeriod: boolean;
   fxRateDate: string | null;
   estimate: Daily;
 };
@@ -526,8 +532,7 @@ export async function reportRows(
       atRefund === null || snapshot.baseAmountMinor === null || !row.countsInBase
         ? null
         : reportMinorUnits(BigInt(atRefund) - BigInt(snapshot.baseAmountMinor));
-    if (inPeriod && (!row.countsInBase || (purchase && refundFxDeltaMinor === null))) missing++;
-    rows.push({
+    const reportRow: ReportRow = {
       id,
       spaceId,
       accountId,
@@ -568,7 +573,14 @@ export async function reportRows(
         categoryId: part.categoryId,
         flowType: part.flowType ?? flowType,
       })),
-    });
+    };
+    if (
+      inPeriod &&
+      !skipsSankeyRow(reportRow, basis) &&
+      (!row.countsInBase || (purchase && refundFxDeltaMinor === null))
+    )
+      missing++;
+    rows.push(reportRow);
   }
   const projected: ReportPair[] = [];
   let unavailable: Reason | undefined;
@@ -600,6 +612,7 @@ export async function reportRows(
     }
     const pair = {
       id,
+      inPeriod: selectedIds.has(outflowId),
       outflowId,
       inflowId,
       feeTxnIds,
@@ -610,7 +623,7 @@ export async function reportRows(
       fxRateDate,
     };
     const estimate = estimateOf(pair, out, incoming, baseCurrency.code);
-    if (estimate.state === "not_available") unavailable = estimate.reason;
+    if (pair.inPeriod && estimate.state === "not_available") unavailable = estimate.reason;
     projected.push({ ...pair, estimate });
   }
   const known = starts.flatMap(({ start }) => (start ? [start] : [])).sort();

@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 
 import type { Db } from "@sumdoor/db/queries/db";
 import type { SankeyReport } from "@sumdoor/ledger/sankey";
-import type { Read, Reason } from "@sumdoor/permissions/read";
+import type { Read } from "@sumdoor/permissions/read";
 import { z } from "zod";
 
 import { today } from "../../api/today";
@@ -34,24 +34,7 @@ export type ReportRead = Read<Report> & {
   coverage?: Coverage;
 };
 
-function ledgerGap(reason: Reason | undefined, held: number) {
-  switch (reason) {
-    case "needs_review":
-    case "no_original_amount":
-    case "missing_rate":
-    case "history_shallow":
-      return { reason, held };
-    default:
-      return undefined;
-  }
-}
-
-async function project(
-  db: Db,
-  spaceId: string,
-  source: ReportData,
-  reason: Reason | undefined,
-): Promise<Report> {
+async function project(db: Db, spaceId: string, source: ReportData): Promise<Report> {
   const names = await merchantDisplayNames(
     db,
     spaceId,
@@ -62,7 +45,15 @@ async function project(
   );
   const report = buildSankey(
     { ...source, rows },
-    ledgerGap(reason, source.coverage.heldIds.length),
+    {
+      held: source.coverage.heldIds.length,
+      noOriginalAmount: source.transfers.some(
+        ({ inPeriod, estimate }) =>
+          inPeriod &&
+          estimate.state === "not_available" &&
+          estimate.reason === "no_original_amount",
+      ),
+    },
   );
   const categoryIds = new Set<string>();
   const merchantIds = new Set<string>();
@@ -123,8 +114,7 @@ export async function readSankey(
     };
   }
   const source = read.data;
-  const cause = read.state === "partial" ? read.reason : undefined;
-  const data = await project(db, spaceId, source, cause);
+  const data = await project(db, spaceId, source);
   const { coverage, currencySwitch } = data;
   const rates = baseCurrencyRead(
     data,
@@ -134,16 +124,22 @@ export async function readSankey(
     },
     source.baseCurrencyRun,
   );
-  if (coverage.status === "complete") return rates;
+  if (coverage.status === "complete") {
+    if (data.basis === "cash" && !coverage.countedRows && !source.transfers.length)
+      return { state: "empty" };
+    return rates;
+  }
   const incomplete = coverage.reasons.some(
-    (gap) => gap === "statement_gap" || gap === "split_unavailable",
+    (gap) => gap === "statement_gap" || gap === "split_unavailable" || gap === "needs_review",
   );
   const reason =
     rates.state === "partial" || rates.state === "not_available"
       ? rates.reason
       : incomplete
         ? "needs_review"
-        : (cause ?? "history_shallow");
+        : coverage.reasons.includes("no_original_amount")
+          ? "no_original_amount"
+          : "history_shallow";
   const detail = coverage.reasons.join(", ") || reason;
   if (coverage.status === "not_available" || rates.state === "not_available")
     return {
