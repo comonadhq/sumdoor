@@ -42,6 +42,7 @@ import { z } from "zod";
 import { doorError } from "../../api/errors";
 import { today } from "../../api/today";
 import { NO_CURRENCY } from "./accounts";
+import { statementOverlaps } from "./duplicates";
 import {
   type BATCH,
   type CREATE,
@@ -184,6 +185,7 @@ async function previewOf(
       rows,
       invalid,
       duplicateCount,
+      overlaps: await statementOverlaps(db, batch, rows),
       omitted,
       status: importStatus(batch),
       row_count: batch.rowCount,

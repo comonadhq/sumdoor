@@ -263,6 +263,7 @@ describe("a job commits audit Activities with its changes and writes notices aft
         "test.load": { ...ambientTask, id: "test.load" },
         "ledger.enrich": { ...ambientTask, id: "ledger.enrich" },
         "ledger.detect_transfers": { ...ambientTask, id: "ledger.detect_transfers" },
+        "ledger.detect_duplicates": { ...ambientTask, id: "ledger.detect_duplicates" },
         "inbox.match": { ...ambientTask, id: "inbox.match" },
         "analytics.rollup": { ...ambientTask, id: "analytics.rollup" },
       },
@@ -291,6 +292,12 @@ describe("a job commits audit Activities with its changes and writes notices aft
           transactionMode: "ambient",
           run: async () => {
             calls.push("rollup");
+          },
+        },
+        "ledger.detect_duplicates": {
+          transactionMode: "ambient",
+          run: async () => {
+            calls.push("duplicates");
           },
         },
         "inbox.match": {
@@ -327,7 +334,7 @@ describe("a job commits audit Activities with its changes and writes notices aft
     expect(calls).toEqual(["enrich", "detect"]);
     expect((await attempt()).deduplicated).toBe(false);
     expect((await attempt()).deduplicated).toBe(true);
-    expect(calls).toEqual(["enrich", "detect", "detect", "match", "rollup"]);
+    expect(calls).toEqual(["enrich", "detect", "detect", "duplicates", "match", "rollup"]);
     expect(await rowsOf("CHF")).toEqual(rows);
   });
 
@@ -343,6 +350,7 @@ describe("a job commits audit Activities with its changes and writes notices aft
           "test.load": { ...ambientTask, id: "test.load" },
           "ledger.enrich": { ...ambientTask, id: "ledger.enrich" },
           "ledger.detect_transfers": { ...ambientTask, id: "ledger.detect_transfers" },
+          "ledger.detect_duplicates": { ...ambientTask, id: "ledger.detect_duplicates" },
           "inbox.match": { ...ambientTask, id: "inbox.match" },
           "analytics.rollup": { ...ambientTask, id: "analytics.rollup" },
         },
@@ -365,6 +373,12 @@ describe("a job commits audit Activities with its changes and writes notices aft
             transactionMode: "ambient",
             run: async (payload) => {
               calls.push("rollup:" + PAYLOAD.parse(payload).spaceId);
+            },
+          },
+          "ledger.detect_duplicates": {
+            transactionMode: "ambient",
+            run: async (payload) => {
+              calls.push("duplicates:" + PAYLOAD.parse(payload).spaceId);
             },
           },
           "inbox.match": {
@@ -392,10 +406,12 @@ describe("a job commits audit Activities with its changes and writes notices aft
       expect(calls).toEqual([
         spaceId,
         "detect:" + spaceId,
+        "duplicates:" + spaceId,
         "match:" + spaceId,
         "rollup:" + spaceId,
         secondSpace,
         "detect:" + secondSpace,
+        "duplicates:" + secondSpace,
         "match:" + secondSpace,
         "rollup:" + secondSpace,
       ]);

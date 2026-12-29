@@ -81,6 +81,13 @@ const LANE_A_ROUTED_TASKS: readonly TaskId[] = [
 
 /* ═══ Lane B — connections & budgets (ADR 0005 D1) ═══════════════════════════════════════════ */
 const LANE_B_TASK_DESCRIPTORS = {
+  "ledger.detect_duplicates": {
+    id: "ledger.detect_duplicates",
+    payload: TASK_PAYLOADS["ledger.detect_duplicates"],
+    routed: true,
+    transactionMode: "explicit",
+    usesDb: true,
+  },
   "notifications.dispatch": {
     id: "notifications.dispatch",
     payload: TASK_PAYLOADS["notifications.dispatch"],
@@ -106,6 +113,7 @@ const LANE_B_TASK_DESCRIPTORS = {
 
 const LANE_B_ROUTED_TASKS: readonly TaskId[] = [
   "ledger.import_csv",
+  "ledger.detect_duplicates",
   "notifications.dispatch",
   "notifications.deliver",
 ];

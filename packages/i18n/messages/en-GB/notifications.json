@@ -12,5 +12,19 @@
     "restored": "Your usual email settings have been restored.",
     "title": "Email preferences",
     "undo": "Undo"
+  },
+  "duplicates": {
+    "title": "Possible duplicates",
+    "body": "Check the matching Transactions before you merge them.",
+    "action": "Review matches",
+    "subject": "You have matches to review",
+    "preview": "Check the matches in Sumdoor."
+  },
+  "review": {
+    "title": "Transactions need review",
+    "body": "Check the details of the Transactions that need your attention.",
+    "action": "Review Transactions",
+    "subject": "You have Transactions to review",
+    "preview": "Check the details in Sumdoor."
   }
 }

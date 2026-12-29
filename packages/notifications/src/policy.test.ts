@@ -7,6 +7,7 @@ import {
   type DeliveryContext,
   deliveryPlans,
   isNews,
+  noticeKey,
   notificationPreferences,
   quietUntil,
 } from "./policy";
@@ -190,4 +191,30 @@ test("[control:B16B-CAP] the eleventh send is over the rolling Space and channel
   expect(atCapacity(service, { ...send, spaceId: "two" }, previous)).toBe(false);
   for (const row of [security, legal, { ...service, priority: 1 } as const])
     expect(atCapacity(row, send, previous)).toBe(false);
+});
+
+test.each(["duplicate_found", "transaction_needs_review"])("daily %s stays in app", (type) => {
+  const row = requireDefinition(type);
+  expect(row).toMatchObject({
+    priority: 3,
+    class: "service",
+    entityScope: "transactions.read",
+    email: "off",
+    push: "off",
+  });
+  expect(row.combine?.wait).toBe(24 * 60);
+  expect(row.combine?.key({})).toBe(type);
+  expect(isNews(type, { origin: "live" }, now, "Etc/UTC")).toBe(true);
+  expect(deliveryPlans(row, context)).toEqual([]);
+  for (const channel of ["email", "push"] as const) {
+    expect(changeCell(row, channel, true)).toMatchObject({ kind: "refused", reason: "locked" });
+    expect(channelEnabled(row, channel, [{ channel, enabled: true }])).toBe(false);
+  }
+});
+
+test("a daily notice changes at local midnight even when the UTC day stays the same", () => {
+  const row = requireDefinition("duplicate_found");
+  const day = (at: string) => noticeKey(row, "source", {}, Date.parse(at), "Europe/Berlin");
+  expect(day("2026-10-23T21:59:00Z")).toBe("duplicate_found:2026-10-23");
+  expect(day("2026-10-23T22:00:00Z")).toBe("duplicate_found:2026-10-24");
 });

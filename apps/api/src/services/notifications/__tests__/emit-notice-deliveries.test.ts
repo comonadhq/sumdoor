@@ -220,3 +220,16 @@ test("[control:B16B-ATOMIC] an enqueue constraint failure preserves job audit, r
     unregister();
   }
 });
+
+test("[control:B21-NOTICE] only live events make a daily in-app notice per type", async () => {
+  for (const type of ["duplicate_found", "transaction_needs_review"]) {
+    const input = { ...notice("first"), priority: 3, type } as const;
+    for (const origin of ["import", "relink", "first_sync", "base_currency_recompute"] as const) {
+      expect((await write({ ...input, source: { origin } })).written).toBe(false);
+    }
+    const live = { ...input, source: { origin: "live" } } as const;
+    expect((await write(live)).written).toBe(true);
+    expect((await write({ ...live, dedupKey: "second" })).written).toBe(false);
+  }
+  expect(await totals()).toEqual({ notices: 2, deliveries: 0, audits: 0 });
+});

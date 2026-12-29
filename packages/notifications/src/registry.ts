@@ -6,6 +6,7 @@ export type NotificationDefinition = {
   readonly event: string;
   readonly priority: 1 | 2 | 3;
   readonly asynchronous?: boolean;
+  readonly inAppOnly?: boolean;
   readonly class: "service" | "security" | "legal";
   readonly email: "on" | "off" | "locked_on" | "never";
   readonly push: "on" | "off" | "never";
@@ -137,6 +138,44 @@ export const NOTIFICATION_DEFINITIONS = notificationMatrix([
       action: "fx.notice.baseCurrencyRecomputed.action",
       subject: "fx.notice.baseCurrencyRecomputed.subject",
       preview: "fx.notice.baseCurrencyRecomputed.preview",
+    },
+  },
+  {
+    type: "duplicate_found",
+    event: "duplicate.found",
+    priority: 3,
+    class: "service",
+    email: "off",
+    push: "off",
+    inAppOnly: true,
+    combine: { key: () => "duplicate_found", wait: 24 * 60 },
+    digestSlot: null,
+    entityScope: "transactions.read",
+    copyKey: {
+      title: "notifications.duplicates.title",
+      body: "notifications.duplicates.body",
+      action: "notifications.duplicates.action",
+      subject: "notifications.duplicates.subject",
+      preview: "notifications.duplicates.preview",
+    },
+  },
+  {
+    type: "transaction_needs_review",
+    event: "transaction.needs_review",
+    priority: 3,
+    class: "service",
+    email: "off",
+    push: "off",
+    inAppOnly: true,
+    combine: { key: () => "transaction_needs_review", wait: 24 * 60 },
+    digestSlot: null,
+    entityScope: "transactions.read",
+    copyKey: {
+      title: "notifications.review.title",
+      body: "notifications.review.body",
+      action: "notifications.review.action",
+      subject: "notifications.review.subject",
+      preview: "notifications.review.preview",
     },
   },
   {

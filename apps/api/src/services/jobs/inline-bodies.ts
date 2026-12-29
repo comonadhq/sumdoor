@@ -67,10 +67,16 @@ const LANE_A_INLINE_BODIES = {
 } as const;
 
 /* ═══ Lane B — connections & budgets (ADR 0005 D1) ═══════════════════════════════════════════ */
+import { run as detectDuplicates } from "../ledger/jobs/detect-duplicates";
 import { run as importCsv } from "../ledger/jobs/import-csv";
 import { deliver, dispatch } from "../notifications/jobs";
 
 const LANE_B_INLINE_BODIES = {
+  "ledger.detect_duplicates": {
+    transactionMode: "explicit",
+    run: (payload: unknown, ctx: ExplicitJobContext) =>
+      detectDuplicates(TASK_PAYLOADS["ledger.detect_duplicates"].parse(payload), ctx),
+  },
   "notifications.dispatch": {
     transactionMode: "explicit",
     run: (payload: unknown, ctx: ExplicitJobContext) =>

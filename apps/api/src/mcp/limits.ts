@@ -196,15 +196,29 @@ function fitPrefix<T>(
 }
 
 const importPreview = z.looseObject({
-  data: z.looseObject({ rows: z.array(z.unknown()), invalid: z.array(z.unknown()) }),
+  data: z.looseObject({
+    rows: z.array(z.unknown()),
+    invalid: z.array(z.unknown()),
+    overlaps: z.array(z.unknown()).optional(),
+  }),
 });
 const batchPreviews = z.array(z.looseObject({ preview: importPreview }));
 
 function previewPrefix(preview: z.output<typeof importPreview>, length: number) {
   const { data } = preview;
+  const rows = data.rows.slice(0, length);
+  const lines = new Set(rows.filter(isRecord).map((row) => row.line));
+  const overlaps = data.overlaps
+    ?.slice(0, length)
+    .filter((match) => isRecord(match) && lines.has(match.line));
   return {
     ...preview,
-    data: { ...data, rows: data.rows.slice(0, length), invalid: data.invalid.slice(0, length) },
+    data: {
+      ...data,
+      rows,
+      invalid: data.invalid.slice(0, length),
+      ...(overlaps && { overlaps }),
+    },
   };
 }
 
@@ -216,7 +230,8 @@ function fitBatchPreviews(value: Record<string, unknown>, maxChars: number) {
   for (const {
     preview: { data },
   } of batches) {
-    for (const list of [data.rows, data.invalid]) if (list.length > longest.length) longest = list;
+    for (const list of [data.rows, data.invalid, data.overlaps ?? []])
+      if (list.length > longest.length) longest = list;
   }
   const meta = {
     ...(isRecord(value.meta) ? value.meta : {}),
@@ -249,12 +264,13 @@ function fitStandalonePreview(value: Record<string, unknown>, maxChars: number) 
   const result = importPreview.safeParse(value);
   if (!result.success) return null;
   const { data: preview } = result;
-  const { rows, invalid } = preview.data;
-  const longest = rows.length >= invalid.length ? rows : invalid;
+  const { rows, invalid, overlaps = [] } = preview.data;
+  const longest = [rows, invalid, overlaps].reduce((a, b) => (a.length >= b.length ? a : b));
   const existingMeta = isRecord(value.meta) ? value.meta : {};
   const build = (prefix: readonly unknown[]) => {
     const fitted = previewPrefix(preview, prefix.length);
-    const returned = fitted.data.rows.length + fitted.data.invalid.length;
+    const returned =
+      fitted.data.rows.length + fitted.data.invalid.length + (fitted.data.overlaps?.length ?? 0);
     return { ...fitted, meta: { ...existingMeta, ...truncationMeta(value, returned) } };
   };
   const length = safeJsonLength(build([]));

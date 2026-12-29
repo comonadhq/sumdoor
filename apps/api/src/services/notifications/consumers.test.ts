@@ -57,6 +57,7 @@ test.each([
     expected: [
       "ledger.enrich",
       "ledger.detect_transfers",
+      "ledger.detect_duplicates",
       "inbox.match",
       "analytics.rollup",
       "broadcast",
@@ -70,6 +71,7 @@ test.each([
       if (
         id === "ledger.enrich" ||
         id === "ledger.detect_transfers" ||
+        id === "ledger.detect_duplicates" ||
         id === "inbox.match" ||
         id === "analytics.rollup"
       )
@@ -116,6 +118,7 @@ test.each([
           payload:
             id === "ledger.enrich" ||
             id === "ledger.detect_transfers" ||
+            id === "ledger.detect_duplicates" ||
             id === "inbox.match" ||
             id === "analytics.rollup"
               ? { spaceId: envelope.spaceId, ...payload }
@@ -170,6 +173,7 @@ test("a failed child stops its chain before broadcast and the next event still r
     "ledger.enrich",
     "ledger.enrich",
     "ledger.detect_transfers",
+    "ledger.detect_duplicates",
     "inbox.match",
     "analytics.rollup",
     "broadcast",

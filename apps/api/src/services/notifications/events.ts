@@ -8,7 +8,7 @@ import {
   LANE_A_ACTIVITY_TYPES,
   LANE_B_ACTIVITY_TYPES,
 } from "@sumdoor/db/vocabularies";
-import { deliveryPlans, isNews, type NoticeSource } from "@sumdoor/notifications/policy";
+import { deliveryPlans, isNews, noticeKey, type NoticeSource } from "@sumdoor/notifications/policy";
 import { requireDefinition } from "@sumdoor/notifications/registry";
 import type { Scope } from "@sumdoor/permissions/scopes";
 import { and, eq, sql } from "drizzle-orm";
@@ -380,12 +380,13 @@ export async function emitNotice(db: Db, input: EmitNoticeInput): Promise<Emitte
 
   const zone = (await timeZone(db, input.spaceId)) ?? "Etc/UTC";
   const at = Date.now();
+  const dedupKey = noticeKey(definition, input.dedupKey, input.payload, at, zone);
   const unwritten = {
     written: false,
     activityId: null,
     band: "notify",
     type: input.type,
-    dedupKey: input.dedupKey,
+    dedupKey,
   } as const;
   if (!isNews(input.type, input.source, at, zone)) return unwritten;
 
@@ -403,7 +404,7 @@ export async function emitNotice(db: Db, input: EmitNoticeInput): Promise<Emitte
       undo: null,
       status: "unread",
       groupId,
-      dedupKey: input.dedupKey,
+      dedupKey,
       correlationId: input.correlationId,
       userId: ownerId,
     })
@@ -444,7 +445,7 @@ export async function emitNotice(db: Db, input: EmitNoticeInput): Promise<Emitte
     activityId: row.id,
     band: "notify",
     type: input.type,
-    dedupKey: input.dedupKey,
+    dedupKey,
   };
 }
 

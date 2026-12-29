@@ -345,8 +345,17 @@ export const LANE_B_ACTIVITY_TYPES = [
   "import_undone",
   "import_restored",
   "notification_settings_changed",
+  "duplicate_found",
+  "transaction_needs_review",
 ] as const;
 export type LaneBActivityType = (typeof LANE_B_ACTIVITY_TYPES)[number];
+
+export const DUPLICATE_PROPOSAL_TIERS = [3, 4, 5] as const;
+export const DUPLICATE_CANDIDATE_STATUSES = vocabulary(
+  ["open", "merged", "dismissed"],
+  "public.duplicate_candidates.status",
+);
+export type DuplicateCandidateStatus = (typeof DUPLICATE_CANDIDATE_STATUSES)[number];
 
 /** Outflow Flow type defaults a Category may carry (ADR 0013 D3). */
 export const CATEGORY_FLOW_TYPE_DEFAULTS = vocabulary(

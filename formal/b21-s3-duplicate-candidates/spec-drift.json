@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "specs": ["formal/b21-s3-duplicate-candidates/contract.md"],
+  "tests": [
+    "apps/api/src/__tests__/duplicate-doors.test.ts",
+    "apps/api/src/services/ledger/__tests__/duplicates.test.ts",
+    "packages/supabase/supabase/tests/duplicate_candidates.test.sql"
+  ],
+  "links": [
+    { "criterion": "B21-READ", "controls": ["B21-PREVIEW"] },
+    { "criterion": "B21-CURRENT", "controls": ["B21-SEED", "B21-CONFIRM"] },
+    { "criterion": "B21-ACCESS", "controls": ["B21-SCOPE", "B21-BATCH", "B21-GRANTS"] },
+    { "criterion": "B21-DECISION", "controls": ["B21-PAIR", "B21-REPLAY"] },
+    { "criterion": "B21-NEWS", "controls": ["B21-CONFIRM", "B21-REPLAY"] }
+  ],
+  "exemptions": []
+}
