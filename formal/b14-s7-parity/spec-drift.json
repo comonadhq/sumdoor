@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "specs": ["formal/b14-s7-parity/contract.md"],
+  "tests": [
+    "apps/api/src/__tests__/transfer-doors.test.ts",
+    "apps/api/src/__tests__/rule-doors.test.ts",
+    "apps/api/src/services/enrichment/__tests__/rules.test.ts"
+  ],
+  "links": [
+    {"criterion":"S7-PAIRS","controls":["S7-PAIRS","B14-PAIR","B14-REFUSE","B14-ESTIMATE"]},
+    {"criterion":"S7-DELETE","controls":["S7-DELETE","B14-RUN","B14-REVISION"]},
+    {"criterion":"S7-STALE","controls":["S7-STALE"]},
+    {"criterion":"S7-SPACE","controls":["S7-SPACE"]}
+  ],
+  "exemptions": []
+}

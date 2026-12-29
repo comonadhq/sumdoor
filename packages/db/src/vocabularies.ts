@@ -297,6 +297,8 @@ export const LANE_A_ACTIVITY_TYPES = [
   "rule_updated",
   "rule_apply_requested",
   "rule_applied",
+  "rule_deleted",
+  "rule_restored",
 ] as const;
 export type LaneAActivityType = (typeof LANE_A_ACTIVITY_TYPES)[number];
 

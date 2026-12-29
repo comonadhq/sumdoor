@@ -110,6 +110,17 @@ describe("MCP limits, output sanitization, and resolvers (ADR 0011 D5) [control:
     expect(page.nextCursor).toBe("cursor-page-2");
   });
 
+  test("truncateListResponse clears nextAfterId and asks for a smaller limit on a trimmed page", () => {
+    const page = { items: oversizedItems(), nextAfterId: "last-id" };
+    const meta = { truncated: true, hint: EXPECTED_TRUNCATION_HINT };
+    expect(truncateListResponse(page)).toMatchObject({ nextAfterId: null, meta });
+    expect(truncateListResponse({ data: page })).toMatchObject({
+      data: { nextAfterId: null },
+      meta,
+    });
+    expect(page.nextAfterId).toBe("last-id");
+  });
+
   test("truncateListResponse keeps Read<T> payloads that fit and clears data.nextCursor when trimming a nested page", () => {
     const small = {
       state: "ready",

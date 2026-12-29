@@ -6,14 +6,17 @@ import type { Db } from "@sumdoor/db/queries/db";
 import {
   failRuleRun,
   findRun,
+  lockRule,
   lockRuleOrder,
+  markRuleDeleted,
   orderedRules,
   ruleIdExists,
   runWhere,
 } from "@sumdoor/db/queries/rules";
 import { ruleRuns, rules } from "@sumdoor/db/schema";
+import { createServerTranslator, SOURCE_LOCALE } from "@sumdoor/i18n";
 import { TRPCError } from "@trpc/server";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import type { z } from "zod";
 
 import { doorError } from "../../api/errors";
@@ -22,11 +25,9 @@ import {
   projectRuleChanges,
   ruleCandidates,
   ruleProjectionInputs,
-  ruleReferencesExist,
   type RuleWriter,
   similarTransactions,
 } from "../ledger/read-contracts";
-import { approvedMerchantsByIds } from "../platform/read-contracts";
 import { appliedEvent, ruleEnvelope } from "./jobs/apply";
 import { categoriesByIds } from "./read-contracts";
 import {
@@ -37,6 +38,7 @@ import {
   type RULE_UPDATE,
   type SavedRule,
 } from "./rule-contract";
+import { ruleReferences } from "./rule-references";
 
 const forbidden = () => doorError({ code: "FORBIDDEN" });
 const conflict = (reason: string) => doorError({ code: "CONFLICT", reason });
@@ -52,26 +54,10 @@ export async function listRules(db: Db, spaceId: string, runId?: string) {
   return { rules: (await orderedRules(db, spaceId)).map(definition), run: run ?? null };
 }
 
-async function validate(db: Db, spaceId: string, { conditions, actions }: SavedRule) {
-  const refs = (field: string, ...extra: (string | undefined)[]) => [
-    ...new Set([
-      ...conditions.all.flatMap((condition) =>
-        condition.field === field && "values" in condition ? condition.values : [],
-      ),
-      ...extra.flatMap((id) => id ?? []),
-    ]),
-  ];
-  const merchants = refs("merchantId", actions.merchantId);
-  const categories = refs("categoryId", actions.categoryId);
-  const tags = refs("tagId", ...(actions.addTagIds ?? []), ...(actions.removeTagIds ?? []));
-  const resolved = await categoriesByIds(db, spaceId, categories);
-  if (
-    resolved.length !== categories.length ||
-    (await approvedMerchantsByIds(db, merchants)).length !== merchants.length ||
-    !(await ruleReferencesExist(db, spaceId, refs("accountId"), tags))
-  )
-    throw forbidden();
-  return new Map(resolved.map((category) => [category.id, category.flowTypeDefault]));
+async function validate(db: Db, spaceId: string, rule: SavedRule) {
+  const defaults = await ruleReferences(db, spaceId, rule);
+  if (!defaults) throw forbidden();
+  return defaults;
 }
 
 async function insert(db: Db, spaceId: string, rule: SavedRule) {
@@ -95,13 +81,8 @@ export async function createRule(db: Db, spaceId: string, input: z.output<typeof
   return { rule, events: [await insert(db, spaceId, rule)] };
 }
 export async function updateRule(db: Db, spaceId: string, input: z.output<typeof RULE_UPDATE>) {
-  await lockRuleOrder(db, spaceId);
-  const [row] = await db
-    .select()
-    .from(rules)
-    .where(and(eq(rules.spaceId, spaceId), eq(rules.id, input.id), isNull(rules.deletedAt)))
-    .for("update");
-  if (!row) throw forbidden();
+  const row = await lockRule(db, spaceId, input.id);
+  if (!row || row.deletedAt !== null) throw forbidden();
   const previous = definition(row);
   const defined = Object.entries(input).filter(([, value]) => value !== undefined);
   const rule = RULE.parse({ ...previous, ...Object.fromEntries(defined) });
@@ -123,6 +104,21 @@ export async function updateRule(db: Db, spaceId: string, input: z.output<typeof
     undo: null,
   };
   return { rule, events: [event] };
+}
+
+export async function deleteRule(
+  db: Db,
+  spaceId: string,
+  id: string,
+  confirm: (effect: string, revision: string) => void,
+): Promise<DomainEvent> {
+  const row = await lockRule(db, spaceId, id);
+  if (!row || row.deletedAt !== null) throw forbidden();
+  const t = createServerTranslator({ locale: SOURCE_LOCALE, namespace: "rules" });
+  confirm(t("deleteEffect", { name: row.name }), row.updatedAt);
+  const deletion = await markRuleDeleted(db, spaceId, id);
+  if (!deletion?.deletedAt) throw forbidden();
+  return { event: "rule.deleted", keyParts: [id], payload: { ruleId: id }, undo: deletion };
 }
 
 async function preview(db: Db, spaceId: string, input: z.output<typeof RULE_PREVIEW>) {

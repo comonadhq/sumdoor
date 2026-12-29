@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNull, or, type SQL, sql } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, isNull, or, type SQL, sql } from "drizzle-orm";
 
 import {
   accounts,
@@ -140,6 +140,39 @@ export function transferPairs(db: Db, spaceId: string, filter?: SQL, lock = fals
     .where(and(eq(transfers.spaceId, spaceId), filter))
     .orderBy(asc(transfers.id));
   return lock ? query.for("update") : query;
+}
+
+export function visibleTransferPage(
+  db: Db,
+  spaceId: string,
+  filter: {
+    id?: string | undefined;
+    accountId?: string | undefined;
+    kind?: Pair["kind"] | undefined;
+    status?: Pair["status"] | undefined;
+    afterId?: string | undefined;
+  },
+  limit: number,
+) {
+  const { id, accountId, kind, status, afterId } = filter;
+  const visibleLegs = sql`from ${t} where ${t.spaceId} = ${transfers.spaceId}
+    and ${t.transferId} = ${transfers.id}
+    and ${t.id} in (${transfers.outflowTxnId}, ${transfers.inflowTxnId})
+    and ${visibleTransactionsWhere()}`;
+  return transferPairs(
+    db,
+    spaceId,
+    and(
+      id ? eq(transfers.id, id) : undefined,
+      kind ? eq(transfers.kind, kind) : undefined,
+      status ? eq(transfers.status, status) : undefined,
+      afterId ? gt(transfers.id, afterId) : undefined,
+      sql`(select count(*) ${visibleLegs}) = 2`,
+      accountId
+        ? sql`exists (select 1 ${visibleLegs} and ${t.accountId} = ${accountId})`
+        : undefined,
+    ),
+  ).limit(limit);
 }
 
 export function matchingMirrors(db: Db, spaceId: string, source: PostedSource) {

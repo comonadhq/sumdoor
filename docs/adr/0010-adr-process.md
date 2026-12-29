@@ -146,6 +146,9 @@ The criteria and tests are in `formal/b14-s6-transfers-similar/spec-drift.json`.
 For B19/S4b (#443), `formal/b19-s4b-extraction-cascade/ExtractionCascade.tla` and `formal/b19-s4b-extraction-cascade/ExtractionCascade.cfg` check `TypeOK`, `OwnSpace`, `Threshold`, `KeepValid`, `Selective` and `CommitOnce`.
 The matrix in `formal/b19-s4b-extraction-cascade/spec-drift.json` links each criterion to its tests.
 
+For B14/S7 (#399), `formal/b14-s7-parity/Parity.tla` and `formal/b14-s7-parity/Parity.cfg` check `TypeOK`, `PairVisibility`, `ConfirmOnce`, `SameDeletion` and `SpaceBound`.
+The criteria and tests are in `formal/b14-s7-parity/spec-drift.json`.
+
 #### Category composition
 
 For Session bookkeeping, `checkSessionLog` maps parsed documents and readonly commit history to ordered diagnostics without effects.
@@ -878,6 +881,10 @@ They use structural equality and introduce no custom composition, functor, or mo
 > Equal inputs give equal scores. The function defines no custom composition, functor or monad.
 > The typed witness is `packages/documents/src/cascade.test.ts`.
 
+> **B14/S7 Door parity (#399), 2026-12-29**
+> All four Doors use `classifyTransferKind` in `packages/ledger/src/transfers.ts`. The same ordered legs give the same Kind.
+> The function defines no custom composition, functor or monad. The typed witness is `packages/ledger/src/transfers.test.ts`.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
@@ -1494,6 +1501,11 @@ ADR 0026 remains Proposed. Its planned procedure is a checked candidate rather t
 > **Note 2026-12-29, B19/S4b, extraction cascade (#443)**
 > `Merge` keeps valid fields. `Select` requests the remaining gaps. `Check` allows a repair before `Commit` saves the document and its audit.
 > Replacing a valid field with an invalid answer violates `KeepValid`. See `formal/b19-s4b-extraction-cascade/contract.md` for the bounds.
+
+> **B14/S7 Door parity (#399), 2026-12-29**
+> `List` represents `listTransfers`. `Challenge` represents `openConfirmation`. `Delete` represents `deleteRule`.
+> `Change` represents a later revision that `lockRule` reads. `Restore` represents `restoreRule` and the Undo receipt.
+> A restore after that change violates `SameDeletion`. See `formal/b14-s7-parity/contract.md` for the bounds.
 
 #### Verification
 

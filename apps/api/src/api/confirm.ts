@@ -139,7 +139,7 @@ export function splitConfirmToken(rawInput: unknown): {
 }
 
 export type Confirmation = {
-  readonly confirm: (effect: string) => void;
+  readonly confirm: (effect: string, revision?: string) => void;
   readonly confirmWhen: (effect: (() => Promise<string>) | null) => Promise<void>;
   readonly requireSettled: () => void;
 };
@@ -156,12 +156,14 @@ export type ConfirmCall = {
 export function openConfirmation(call: ConfirmCall): Confirmation {
   let settled = false;
   const bound = { ...call, encryptionKey: call.encryptionKey ?? "" };
-  const valid = () => call.token !== null && verifyConfirmToken({ ...bound, token: call.token });
-  const required = (reason: string) =>
-    doorError({ code: "CONFIRM_REQUIRED", reason, ...mintConfirmToken(bound) });
+  const valid = (input = call.input) =>
+    call.token !== null && verifyConfirmToken({ ...bound, input, token: call.token });
+  const required = (reason: string, input = call.input) =>
+    doorError({ code: "CONFIRM_REQUIRED", reason, ...mintConfirmToken({ ...bound, input }) });
   return {
-    confirm: (effect) => {
-      if (!valid()) throw required(effect);
+    confirm: (effect, revision) => {
+      const input = revision === undefined ? call.input : { input: call.input, revision };
+      if (!valid(input)) throw required(effect, input);
       settled = true;
     },
     confirmWhen: async (effect) => {
