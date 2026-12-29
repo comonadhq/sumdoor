@@ -31,10 +31,12 @@ export async function unlinkInboxAttachment(
     inboxItemId: link.inboxItemId,
   });
   if (!removed) return null;
+  if (removed.attachment.inboxItemId === null)
+    throw new Error("missing Inbox ID on the removed link");
   return {
     attachmentId: removed.attachment.id,
     transactionId: removed.attachment.transactionId,
-    inboxItemId: link.inboxItemId,
+    inboxItemId: removed.attachment.inboxItemId,
     events: removed.events,
   };
 }

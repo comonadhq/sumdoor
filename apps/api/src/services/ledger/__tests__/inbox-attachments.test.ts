@@ -114,3 +114,16 @@ test("[control:INBOX-DETACH] toAttachmentSnapshot supplies removal Undo only for
     ).toBeNull();
   });
 });
+
+test("unlink returns the canonical Inbox ID when the caller uses uppercase", async () => {
+  const { spaceId } = personas.owner;
+  await helper.withRolledBackRole({ role: "sumdoor_service" }, async (db) => {
+    const linked = await linkInboxAttachment(db, spaceId, pair);
+    if (!linked) throw new Error("expected an Inbox link");
+    const removed = await unlinkInboxAttachment(db, spaceId, {
+      ...linked,
+      inboxItemId: linked.inboxItemId.toUpperCase(),
+    });
+    expect(removed?.inboxItemId).toBe(linked.inboxItemId);
+  });
+});
