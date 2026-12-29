@@ -57,6 +57,40 @@ for (const field of ["cc", "bcc", "received_for"]) {
   }
 }
 
+for (const fields of [
+  { to: [`Receipts < ${inbox} >`] },
+  { to: [`"Support <Billing>" <${inbox}>`] },
+  { to: null, bcc: [inbox] },
+  { cc: null, bcc: null, received_for: null, attachments: null },
+  { attachments: [{ id: "receipt", content_type: null }] },
+  { cc: ["undisclosed-recipients:;"] },
+]) {
+  test(`route one Inbox with ${JSON.stringify(fields)}`, () => {
+    expect(parseEvent(fields)).toMatchObject({ kind: "received", slug: "123456789a" });
+  });
+}
+
+test("a quoted display name keeps the sender address for block checks", () => {
+  expect(parseEvent({ from: '"Support <Billing>" <blocked@example.test>' })).toMatchObject({
+    kind: "received",
+    sender: "blocked@example.test",
+  });
+});
+
+test("malformed recipients cannot hide a second Inbox", () => {
+  const other = "123456789b@inbox.sumdoor.com";
+  for (const value of [
+    `Copies: ${other};`,
+    `${other}, Copy <reader@example.test>`,
+    `"Copy <${other}> <reader@example.test>`,
+    `"Copy" <${other}> <reader@example.test>`,
+    `Copy <reader@example.test>\r\nBcc: ${other}`,
+  ]) {
+    expect(parseEvent({ cc: [value] })).toEqual({ kind: "invalid" });
+  }
+  expect(parseEvent({ to: ["undisclosed-recipients:;"] })).toEqual({ kind: "invalid" });
+});
+
 test("[control:INBOUND-AMBIGUOUS] another Inbox address cannot select a second Space", () => {
   const other = "123456789b@inbox.sumdoor.com";
   const fields = ["to", "cc", "bcc", "received_for"];

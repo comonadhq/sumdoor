@@ -213,6 +213,24 @@ for (const field of ["cc", "bcc", "received_for"]) {
   }
 }
 
+test("store a callback with spaces inside the recipient brackets", async () => {
+  await expectDelivery({ to: [`Receipts < ${slug}@inbox.sumdoor.com >`] }, "stored");
+});
+
+test("store a callback with a null to field and one blind copy", async () => {
+  await expectDelivery({ to: null, bcc: [`${slug}@inbox.sumdoor.com`] }, "stored");
+});
+
+for (const fields of [
+  { cc: null, bcc: null, received_for: null, attachments: null },
+  { attachments: [{ id: "receipt", content_type: null }] },
+  { cc: ["undisclosed-recipients:;"] },
+]) {
+  test(`store a callback with ${JSON.stringify(fields)}`, async () => {
+    await expectDelivery(fields, "stored");
+  });
+}
+
 test("[control:INBOUND-SIGNATURE] unsigned, stale and altered requests stop before parsing or database access", async () => {
   const event = recordedEvent();
   const body = JSON.stringify(event);
@@ -271,6 +289,15 @@ test("[control:INBOUND-DROP] invalid events, unknown slugs and retired addresses
   const other = await asService(api, "read only", (tx) => currentInboxAddress(tx, otherId));
   if (!other) throw new Error("Missing second Space");
   const otherAddress = `${other.inboxSlug}@inbox.sumdoor.com`;
+  for (const value of [
+    `Copies: ${otherAddress};`,
+    `${otherAddress}, Copy <reader@example.test>`,
+    `"Copy <${otherAddress}> <reader@example.test>`,
+    `"Copy" <${otherAddress}> <reader@example.test>`,
+    `Copy <reader@example.test>\r\nBcc: ${otherAddress}`,
+  ]) {
+    await expectDelivery({ cc: [value] }, "invalid");
+  }
   const fields = ["to", "cc", "bcc", "received_for"];
   for (const [index, field] of fields.entries()) {
     for (const next of fields.slice(index + 1)) {
@@ -339,7 +366,11 @@ test("[control:INBOUND-BOOT] the API boots without the Fly secret and only the w
 });
 
 test("[control:INBOUND-BLOCK] an address or domain block keeps just one verified callback", async () => {
-  for (const from of ["Test <BLOCKED@Example.Test>", "Sender@Refused.test"]) {
+  for (const from of [
+    "Test <BLOCKED@Example.Test>",
+    "Sender@Refused.test",
+    '"Support <Billing>" <blocked@example.test>',
+  ]) {
     const event = recordedEvent();
     event.data.from = from;
     const body = JSON.stringify(event);

@@ -40,7 +40,7 @@ const senderKey = z
 const attachment = z.object({
   id: z.string(),
   filename: z.string().nullish(),
-  content_type: z.string().optional(),
+  content_type: z.string().nullish(),
   content_disposition: z.string().nullish(),
   content_id: z.string().nullish(),
 });
@@ -52,18 +52,22 @@ const received = z.object({
     created_at: z.string().optional(),
     message_id: z.unknown().optional(),
     from: z.string(),
-    to: z.array(z.string()).optional(),
-    cc: z.array(z.string()).optional(),
-    bcc: z.array(z.string()).optional(),
-    received_for: z.array(z.string()).optional(),
+    to: z.array(z.string()).nullish(),
+    cc: z.array(z.string()).nullish(),
+    bcc: z.array(z.string()).nullish(),
+    received_for: z.array(z.string()).nullish(),
     subject: z.string().nullish(),
-    attachments: z.array(attachment).optional(),
+    attachments: z.array(attachment).nullish(),
   }),
 });
 type Metadata = z.infer<typeof received>;
 
+const angleMailbox = /^(?:"(?:[^"\\\r\n]|\\[^\r\n])*"[ \t]*|[^"<>@\r\n]*)<([^<>\r\n]+)>$/;
+const emptyGroup = /^[^<>\r\n@]+:\s*;$/;
+
 function mailbox(value: string) {
-  const address = /^[^<>\r\n]*<([^<>]+)>$/.exec(value.trim())?.[1] ?? value.trim();
+  const trimmed = value.trim();
+  const address = angleMailbox.exec(trimmed)?.[1]?.trim() ?? trimmed;
   return email.safeParse(address).data;
 }
 
@@ -71,6 +75,7 @@ function recipient(data: Metadata["data"]) {
   const slugs = new Set<string>();
   for (const group of [data.to, data.cc, data.bcc, data.received_for]) {
     for (const value of group ?? []) {
+      if (emptyGroup.test(value.trim())) continue;
       const address = mailbox(value);
       if (!address) return null;
       const [local, domain] = address.toLowerCase().split("@");
