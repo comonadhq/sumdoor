@@ -13,6 +13,7 @@ import { TASK_PAYLOADS } from "@sumdoor/jobs";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 
+import { type Answer, dataOf, openFourDoors } from "../../../__tests__/four-doors";
 import {
   contextFor,
   loginAs,
@@ -35,6 +36,7 @@ import {
 import { merge } from "../../platform/merchants";
 import { governance } from "../merchant-governance";
 import { mergePreferenceSpaces, preferenceSpaces } from "../read-contracts";
+import { RULE } from "../rule-contract";
 
 const api = openDatabase();
 const admin = openDatabase(loginAs("postgres", "postgres"));
@@ -112,6 +114,10 @@ async function payments(spaceId: string, merchantId: string, count: number) {
   return { locked, movable: ids.slice(0, -1) };
 }
 
+function approvedMerchant(id: string) {
+  return { id, slug: id, canonicalName: "Synthetic Orchard", status: "approved" as const };
+}
+
 async function fixture(
   run: (
     input: ReturnType<typeof pair>,
@@ -125,14 +131,7 @@ async function fixture(
   const second = await mintSpace(admin, "EUR");
   const third = await mintSpace(admin, "EUR");
   try {
-    await admin.insert(merchants).values(
-      Object.values(input).map((id) => ({
-        id,
-        slug: id,
-        canonicalName: "Synthetic Orchard",
-        status: "approved" as const,
-      })),
-    );
+    await admin.insert(merchants).values(Object.values(input).map(approvedMerchant));
     await run(input, first, second, third);
   } finally {
     await admin.execute(
@@ -286,12 +285,85 @@ async function mergedSpaces(loserId: string) {
   return rows.map(({ spaceId }) => spaceId).sort();
 }
 
+const merchant = (...values: string[]) => ({ all: [{ field: "merchantId" as const, values }] });
+const currency = { all: [{ field: "currency" as const, values: ["EUR"] }] };
+const display = { displayName: "Orchard" };
+
+type RuleCall = (procedure: string, input: Record<string, unknown>) => Promise<Answer>;
+
+async function ruleFixture(
+  run: (input: ReturnType<typeof pair>, spaceId: string, call: RuleCall) => Promise<void>,
+) {
+  const input = pair();
+  const doors = await openFourDoors(api);
+  const owner = await doors.mintPerson("merge-rule", { homeCountry: "DE", baseCurrency: "EUR" });
+  try {
+    await admin.insert(merchants).values(Object.values(input).map(approvedMerchant));
+    await run(input, owner.spaceId, (procedure, input) =>
+      doors.confirmed("rest", {
+        bearer: owner.jwt,
+        procedure,
+        input,
+        requestId: crypto.randomUUID(),
+      }),
+    );
+  } finally {
+    await owner.user.drop();
+    await admin.delete(merchants).where(inArray(merchants.id, Object.values(input)));
+    await doors.close();
+  }
+}
+
+const fruit = { name: "Fruit", effectiveFrom: "2026-01-01", priority: 0 };
+
+for (const mode of ["condition", "action", "retired"] as const)
+  test(
+    mode === "retired"
+      ? "Undo Rule deletion rejects a retired Merchant without a winner"
+      : "Undo Rule deletion resolves a merged Merchant in the " + mode + " before any edit",
+    async () => {
+      await ruleFixture(async (input, spaceId, call) => {
+        const definition = (id: string) =>
+          mode === "action"
+            ? { conditions: currency, actions: { merchantId: id } }
+            : { conditions: merchant(id), actions: display };
+        const { id } = RULE.parse(
+          dataOf(await call("rules.create", { ...fruit, ...definition(input.loserId) })),
+        );
+        if (mode === "retired")
+          await admin
+            .update(merchants)
+            .set({ status: "retired" })
+            .where(eq(merchants.id, input.loserId));
+        else await retireAndQueue(input);
+        expect(dataOf(await call("rules.delete", { id }))).toEqual({ id });
+        const [deletion] = await admin
+          .select({ id: activities.id })
+          .from(activities)
+          .where(and(eq(activities.spaceId, spaceId), eq(activities.type, "rule_deleted")));
+        if (!deletion) throw new Error("Missing Rule deletion");
+        const undo = await call("activities.undo", deletion);
+        if (mode === "retired") {
+          expect(undo).toMatchObject({
+            status: 409,
+            refusal: { code: "CONFLICT", reason: "undo_stale" },
+          });
+          expect(dataOf(await call("rules.list", {}))).toMatchObject({ rules: [] });
+          return;
+        }
+        expect(undo).toMatchObject({ ok: true, data: { ...deletion, type: "rule_deleted" } });
+        expect(dataOf(await call("rules.list", {}))).toMatchObject({
+          rules: [{ id, active: true, ...definition(input.winnerId) }],
+        });
+        expect(dataOf(await call("rules.preview", { ruleId: id }))).toMatchObject({ ruleId: id });
+      });
+    },
+    15000,
+  );
+
 test("Rule-only Spaces can preview, update and apply Merchant conditions and actions after merge", async () => {
   await fixture(async (input, first, second, third) => {
     const { loserId, winnerId } = input;
-    const merchant = (...values: string[]) => ({ all: [{ field: "merchantId" as const, values }] });
-    const currency = { all: [{ field: "currency" as const, values: ["EUR"] }] };
-    const display = { displayName: "Orchard" };
     const cases = [
       { owner: first, conditions: merchant(loserId), actions: display },
       { owner: second, conditions: merchant(loserId, winnerId), actions: display },
@@ -305,13 +377,7 @@ test("Rule-only Spaces can preview, update and apply Merchant conditions and act
       const caller = rulesRouter.createCaller(
         contextFor(api, userPrincipal(owner.userId, owner.spaceId)),
       );
-      const rule = await caller.create({
-        name: "Fruit",
-        effectiveFrom: "2026-01-01",
-        priority: 0,
-        conditions,
-        actions,
-      });
+      const rule = await caller.create({ ...fruit, conditions, actions });
       saved.push({
         caller,
         ruleId: rule.id,

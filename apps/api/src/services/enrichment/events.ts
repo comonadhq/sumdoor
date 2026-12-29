@@ -165,7 +165,7 @@ import { and, eq, inArray } from "drizzle-orm";
 
 import { checkRuleChanges, restoreRuleChanges } from "../ledger/events";
 import { RULE } from "./rule-contract";
-import { ruleReferences } from "./rule-references";
+import { resolveRuleMerchants, ruleDefinition, ruleReferences } from "./rule-references";
 
 const tRules = createServerTranslator({ locale: SOURCE_LOCALE, namespace: "rules" });
 const staleRule = { ok: false, refusal: { code: "CONFLICT", reason: "undo_stale" } } as const;
@@ -213,11 +213,10 @@ export const ENRICHMENT_LANE_A_EVENT_REGISTRATIONS = [
         const row = await lockRule(db, spaceId, payload.ruleId);
         if (!row || row.deletedAt !== undo.deletedAt || row.updatedAt !== undo.updatedAt)
           return staleRule;
-        const refs = RULE.pick({ conditions: true, actions: true }).parse({
-          conditions: row.conditions,
-          actions: row.actions,
-        });
-        if (row.active && !(await ruleReferences(db, spaceId, refs))) return staleRule;
+        if (row.active) {
+          const [rule] = await resolveRuleMerchants(db, spaceId, [ruleDefinition(row)]);
+          if (!rule || !(await ruleReferences(db, spaceId, rule))) return staleRule;
+        }
         return { ok: true, prepared: row.id };
       },
       async inverse(db, spaceId, { undo }, _hooks, ruleId) {
