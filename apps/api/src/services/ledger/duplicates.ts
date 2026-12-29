@@ -2,8 +2,8 @@ import type { Db } from "@sumdoor/db/queries/db";
 import {
   type DuplicateLookup,
   type DuplicateSource,
-  duplicateSourceRows,
   duplicateWindow,
+  lockDuplicateWindow,
   storeProposals,
 } from "@sumdoor/db/queries/duplicates";
 import type { ImportBatchRow } from "@sumdoor/db/queries/import-batches";
@@ -23,7 +23,9 @@ const rules = z
   })
   .parse(thresholds);
 
-function ledgerRow(row: Awaited<ReturnType<typeof duplicateSourceRows>>[number]): DuplicateRow {
+function ledgerRow(
+  row: Awaited<ReturnType<typeof lockDuplicateWindow>>["rows"][number],
+): DuplicateRow {
   return {
     ...row,
     provider: row.importBatchId ? "csv" : row.providerBankRef ? "saltedge" : "manual",
@@ -83,11 +85,12 @@ export async function detectDuplicates(
   spaceId: string,
   source: DuplicateSource,
 ): Promise<DomainEvent[]> {
-  const rows = await duplicateSourceRows(db, spaceId, source);
+  const { rows, lockedIds } = await lockDuplicateWindow(db, spaceId, source, rules.windowDays);
   const batchId =
     "importBatchId" in source ? source.importBatchId : (rows[0]?.importBatchId ?? undefined);
   const matches = await proposals(db, spaceId, rows.map(ledgerRow), {
     mode: "detect",
+    lockedIds,
     importBatchId: batchId,
   });
   const ordered = matches

@@ -33,7 +33,17 @@ function eligible(spaceId: string) {
 
 export type DuplicateSource = { transactionId: string } | { importBatchId: string };
 
-export function duplicateSourceRows(db: Db, spaceId: string, source: DuplicateSource) {
+function accountWindow(windowDays: number) {
+  return sql`${tx.accountId} = source."accountId"
+    and ${tx.bookedDate} between source."bookedDate" - ${windowDays}::int and source."bookedDate" + ${windowDays}::int`;
+}
+
+export async function lockDuplicateWindow(
+  db: Db,
+  spaceId: string,
+  source: DuplicateSource,
+  windowDays: number,
+) {
   const selected =
     "transactionId" in source
       ? eq(tx.id, source.transactionId)
@@ -54,17 +64,31 @@ export function duplicateSourceRows(db: Db, spaceId: string, source: DuplicateSo
               ),
           ),
         );
-  return db
-    .select(columns)
+  const dates = db
+    .select({
+      accountId: sql`${tx.accountId}`.as("accountId"),
+      bookedDate: sql`${tx.bookedDate}`.as("bookedDate"),
+    })
     .from(tx)
     .where(and(eligible(spaceId), selected))
+    .as("source");
+  const locked = await db
+    .select(columns)
+    .from(tx)
+    .where(and(eligible(spaceId), exists(db.select().from(dates).where(accountWindow(windowDays)))))
     .orderBy(tx.id)
     .for("share");
+  const rows = locked.filter((row) =>
+    "transactionId" in source
+      ? row.id === source.transactionId.toLowerCase()
+      : row.importBatchId === source.importBatchId.toLowerCase(),
+  );
+  return { rows, lockedIds: locked.map((row) => row.id) };
 }
 
 export type DuplicateLookup =
   | { mode: "preview"; importBatchId: string }
-  | { mode: "detect"; importBatchId: string | undefined };
+  | { mode: "detect"; importBatchId: string | undefined; lockedIds: readonly string[] };
 interface LookupRow {
   readonly accountId: string;
   readonly currency: string;
@@ -77,7 +101,7 @@ export async function duplicateWindow(
   spaceId: string,
   rows: readonly LookupRow[],
   windowDays: number,
-  { mode, importBatchId }: DuplicateLookup,
+  lookup: DuplicateLookup,
 ) {
   if (!rows.length) return [];
   const keys = rows.map(({ accountId, currency, amountMinor, bookedDate }, position) => ({
@@ -87,26 +111,27 @@ export async function duplicateWindow(
     amountMinor,
     bookedDate,
   }));
-  const query = db
+  return db
     .select({ ...columns, position: sql<number>`source.position` })
     .from(tx)
     .innerJoin(
       sql`jsonb_to_recordset(${JSON.stringify(keys)}::jsonb) as source(
       position int, "accountId" uuid, currency char(3), "amountMinor" bigint, "bookedDate" date)`,
-      sql`${tx.accountId}=source."accountId" and ${tx.currency}=source.currency
-        and ${tx.amountMinor}=source."amountMinor"
-        and ${tx.bookedDate} between source."bookedDate" - ${windowDays}::int and source."bookedDate" + ${windowDays}::int`,
+      sql`${accountWindow(windowDays)} and ${tx.currency}=source.currency
+        and ${tx.amountMinor}=source."amountMinor"`,
     )
     .where(
       and(
         eligible(spaceId),
-        importBatchId
-          ? sql`${tx.importBatchId} is distinct from ${importBatchId}::uuid`
+        lookup.mode === "detect"
+          ? sql`${tx.id} in (select value::uuid from jsonb_array_elements_text(${JSON.stringify(lookup.lockedIds)}::jsonb))`
+          : undefined,
+        lookup.importBatchId
+          ? sql`${tx.importBatchId} is distinct from ${lookup.importBatchId}::uuid`
           : undefined,
       ),
     )
     .orderBy(sql`source.position`, tx.id);
-  return mode === "detect" ? query.for("share", { of: tx }) : query;
 }
 
 type Proposal = Pick<

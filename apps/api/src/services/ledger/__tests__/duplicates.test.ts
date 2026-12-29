@@ -4,11 +4,11 @@ import { createImportBatch } from "@sumdoor/db/queries/import-batches";
 import { duplicateCandidates } from "@sumdoor/db/schema";
 import { TASK_PAYLOADS } from "@sumdoor/jobs";
 import { orderedIds } from "@sumdoor/ledger/candidates";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 
 import { openDatabase } from "../../../__tests__/harness";
 import { createJobDispatcher } from "../../jobs/dispatch";
-import { scoreOverlaps } from "../duplicates";
+import { detectDuplicates, scoreOverlaps } from "../duplicates";
 import { run } from "../jobs/detect-duplicates";
 import { openRecomputeStores } from "./recompute-commits";
 import { insertInBase } from "./recompute-fixture";
@@ -23,6 +23,45 @@ const candidates = (spaceId: string) =>
 afterAll(async () => {
   await stores.close();
   await api.$client.end();
+});
+
+test("[control:B21-LOCK] detection waits in ID order and scores the committed edit", async () => {
+  await stores.withCommittedSpace("EUR", "EUR", async (space) => {
+    const { spaceId } = space;
+    const [aId, bId] = orderedIds(crypto.randomUUID(), crypto.randomUUID());
+    for (const id of [aId, bId]) {
+      await insertInBase(stores.owner, space, { id, rawDescription: "AB" });
+    }
+    const held = Promise.withResolvers<void>();
+    const detector = Promise.withResolvers<number>();
+    const outcomes = await Promise.allSettled([
+      db.begin(async (writer) => {
+        await writer`select id from transactions where id = ${aId} for update`;
+        held.resolve();
+        const pid = await detector.promise;
+        const deadline = Date.now() + 3000;
+        for (;;) {
+          const [waiter] =
+            await writer`select pg_backend_pid() = any(pg_blocking_pids(${pid}::int)) as blocked`;
+          if (waiter?.blocked) break;
+          if (Date.now() > deadline) throw new Error("Detection did not wait for the first row");
+          await Bun.sleep(5);
+        }
+        await writer`select id from transactions where id in (${aId}, ${bId}) order by id asc for update`;
+        await writer`update transactions set raw_description = 'AB X' where id = ${bId}`;
+      }),
+      stores.jobs.transaction(async (tx) => {
+        const [backend] = await tx.execute(sql`select pg_backend_pid() as pid`);
+        detector.resolve(Number(backend?.pid));
+        await held.promise;
+        return detectDuplicates(tx, spaceId, { transactionId: bId });
+      }),
+    ]);
+    for (const outcome of outcomes) {
+      if (outcome.status === "rejected") throw outcome.reason;
+    }
+    expect(await candidates(spaceId)).toMatchObject([{ aId, bId, tier: 5, score: 0.6 }]);
+  });
 });
 
 test("[control:B21-REPLAY] concurrent opposite arrivals share one decision, date and notice", async () => {
