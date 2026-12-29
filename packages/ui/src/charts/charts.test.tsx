@@ -110,6 +110,21 @@ describe("charts kit [control:chart-kit]", () => {
     ]);
   });
 
+  test("the compact caption separates the summary from the date heading", () => {
+    const html = renderToStaticMarkup(
+      <DataTableTwin
+        compact
+        series={SAMPLE_SERIES}
+        summary="Cash flow of £3,000.00."
+        locale="en-GB"
+        signedLabel={signedLabel}
+        columns={{ ...COLUMNS, date: "Period end" }}
+      />,
+    );
+    const caption = /<caption[^>]*>(.*?)<\/caption>/.exec(html)?.[1];
+    expect(caption).toContain("£3,000.00.</span> Period end ");
+  });
+
   test("ChartShell gives its twin the sign and the column names of the caller", () => {
     const shell = (props: { sign?: "negative"; twinColumns?: DataTableTwinColumns }) =>
       renderToStaticMarkup(
@@ -167,10 +182,14 @@ describe("charts kit [control:chart-kit]", () => {
     expect(shouldAnimateChart({ isFirstPaint: false, prefersReducedMotion: false })).toBe(true);
   });
 
-  test("every paint variable in packages/ui/src/charts comes from charts/palette.ts", () => {
-    const files = readdirSync(import.meta.dir).filter(
-      (name) => /\.(?:ts|tsx)$/.test(name) && !name.includes(".test."),
-    );
+  test("charts and Sankey paint only with charts/palette.ts", () => {
+    const files = [".", "../sankey"]
+      .flatMap((dir) =>
+        readdirSync(join(import.meta.dir, dir), { recursive: true, encoding: "utf8" }).map((name) =>
+          join(dir, name),
+        ),
+      )
+      .filter((name) => /\.(?:ts|tsx)$/.test(name) && !name.includes(".test."));
     const bad: string[] = [];
     for (const file of files) {
       const source = readFileSync(join(import.meta.dir, file), "utf8");

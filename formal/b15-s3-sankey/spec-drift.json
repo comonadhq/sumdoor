@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "specs": ["formal/b15-s3-sankey/contract.md"],
+  "tests": ["packages/ui/src/sankey.test.tsx", "apps/dashboard/e2e/sankey-gallery.spec.ts"],
+  "links": [
+    {"criterion":"FLOW-DATA","controls":["S3-SSR","S3-COVERAGE","S3-CYCLE","S3-CLIENT"]},
+    {"criterion":"FLOW-PRIVACY","controls":["S3-MASK","S3-MASK-KEY"]},
+    {"criterion":"FLOW-FOCUS","controls":["S3-NAV","S3-GALLERY"]},
+    {"criterion":"FLOW-MOTION","controls":["S3-MOTION"]}
+  ],
+  "exemptions": []
+}

@@ -14,6 +14,7 @@ const GLOBALS = join(import.meta.dir, "globals.css");
 const COMPONENTS = join(import.meta.dir, "..", "components");
 const BRAND = join(import.meta.dir, "..", "brand");
 const CHARTS = join(import.meta.dir, "..", "charts");
+const SANKEY = join(import.meta.dir, "..", "sankey");
 const LIB = join(import.meta.dir, "..", "lib");
 const MARKER = /^(group|peer)(\/[\w-]+)?$/;
 
@@ -223,9 +224,9 @@ function tokenNames(): Set<string> {
 
 function components(): [string, string][] {
   return [
-    ...[COMPONENTS, BRAND, CHARTS].flatMap((dir) =>
-      readdirSync(dir)
-        .filter((name) => name.endsWith(".tsx") && !name.endsWith(".test.tsx"))
+    ...[COMPONENTS, BRAND, CHARTS, SANKEY].flatMap((dir) =>
+      readdirSync(dir, { recursive: true, encoding: "utf8" })
+        .filter((name) => /\.tsx?$/.test(name) && !name.includes(".test."))
         .map((name): [string, string] => [name, readFileSync(join(dir, name), "utf8")]),
     ),
     ...readdirSync(LIB)

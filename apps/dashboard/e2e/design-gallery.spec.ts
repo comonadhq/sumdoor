@@ -61,7 +61,7 @@ test.describe("design-system gallery", { tag: "@lane:spine" }, () => {
     await expect(chartShell.locator("svg").first()).toBeVisible();
     await expect(chartShell.locator('[data-slot="chart-skeleton"]')).toHaveCount(0);
 
-    const twin = page.locator('[data-slot="data-table-twin"]');
+    const twin = chartShell.locator('[data-slot="data-table-twin"]');
     await twin.locator("summary").click();
     await expect(twin.getByRole("cell", { name: "Income", exact: true })).toBeVisible();
 
