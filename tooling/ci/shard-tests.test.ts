@@ -70,7 +70,7 @@ describe("[control:CI-SHARD-COMPLETE] duration-balanced test sharding", () => {
     const files = discoverRunnableTestFiles();
     const units = files.filter((file) => classifyPool(file) === "unit").length;
     expect(explicit.split("\n")[0]).toBe(
-      `shard completeness ok: ${files.length} files (${units} unit across 4 shards, ${files.length - units} db across 6 shards)`,
+      `shard completeness ok: ${files.length} files (${units} unit across 4 shards, ${files.length - units} db across 8 shards)`,
     );
     expect(check()).toBe(explicit);
   });

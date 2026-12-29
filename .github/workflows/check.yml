@@ -126,7 +126,7 @@ jobs:
           exit "$status"
       - name: shard completeness
         if: ${{ !cancelled() }}
-        run: bun tooling/ci/shard-tests.ts --check-completeness --unit-shards 4 --db-shards 6
+        run: bun tooling/ci/shard-tests.ts --check-completeness --unit-shards 4 --db-shards 8
       - name: parity:doors
         if: ${{ !cancelled() }}
         run: bun run parity:doors

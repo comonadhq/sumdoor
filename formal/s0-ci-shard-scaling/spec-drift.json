@@ -4,12 +4,14 @@
   "tests": [
     "tooling/ci/select-affected.test.ts",
     "tooling/ci/check-workflow.test.ts",
-    "tooling/ci/shard-tests.test.ts"
+    "tooling/ci/shard-tests.test.ts",
+    "tooling/ci/check-budgets.test.ts"
   ],
   "links": [
-    { "criterion": "DS407-PLAN", "controls": ["CI-AFFECTED-FULL", "CI-AFFECTED-GRAPH"] },
-    { "criterion": "DS407-COUNTS", "controls": ["CI-PARALLEL-CHECK", "CI-SHARD-COMPLETE"] },
-    { "criterion": "DS407-PARTITION", "controls": ["CI-SHARD-COMPLETE"] }
+    { "criterion": "DS408-PLAN", "controls": ["CI-AFFECTED-FULL", "CI-AFFECTED-GRAPH"] },
+    { "criterion": "DS408-COUNTS", "controls": ["CI-PARALLEL-CHECK", "CI-SHARD-COMPLETE"] },
+    { "criterion": "DS408-PARTITION", "controls": ["CI-SHARD-COMPLETE"] },
+    { "criterion": "DS408-BUDGET", "controls": ["DS408-BUDGET", "CI-BUDGET-CONFIG", "CI-BUDGET-EVAL", "CI-BUDGET-WORKFLOW"] }
   ],
   "exemptions": [
     { "control": "CI-AFFECTED-GUARD", "kind": "shared", "reason": "This control checks source files without tests." },
