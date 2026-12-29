@@ -512,3 +512,10 @@ export const TRANSACTION_MERCHANT_SOURCES = vocabulary(
   "public.transactions.merchant_source",
 );
 export type TransactionMerchantSource = (typeof TRANSACTION_MERCHANT_SOURCES)[number];
+
+/* spine */
+export const PROVIDER_WEBHOOK_SENDERS = vocabulary(
+  ["saltedge", "plaid", "resend"],
+  "private.provider_webhooks.provider",
+);
+export type ProviderWebhookSender = (typeof PROVIDER_WEBHOOK_SENDERS)[number];

@@ -1313,7 +1313,7 @@ const GLOBAL_TABLES_OF_JOBS: ReadonlySet<string> = new Set([
 ]);
 const DRIZZLE_WRITES: ReadonlySet<string> = new Set(["insert", "update", "delete"]);
 const SQL_WRITE =
-  /\b(?:insert\s+into|update|delete\s+from|merge\s+into|truncate(?:\s+table)?|copy)\s+(?:only\s+)?(?:"?public"?\s*\.\s*)?"?([a-z_][a-z0-9_]*)"?/gi;
+  /\b(?:insert\s+into|update|delete\s+from|merge\s+into|truncate(?:\s+table)?|copy)\s+(?:only\s+)?(?:"?(?:public|private)"?\s*\.\s*)?"?([a-z_][a-z0-9_]*)"?/gi;
 const NAMES_A_SPACE = /\bspace_?id\b/i;
 const NAMES_NO_SPACE =
   /\bspace_id\s+is\s+null\b|\bspace_?id\s*:\s*null\b|\bisNull\(\s*[\w.]*\bspaceId\s*\)/i;
@@ -1326,7 +1326,11 @@ const SQL_CLAUSE = /'(?:[^']|'')*'|\$\{[^}]*\}|[();]|\b(?:where|set|returning|on
 const sqlNameOf = (camelCase: string) =>
   camelCase.replace(/[A-Z]/g, (hump) => `_${hump.toLowerCase()}`);
 
-type WriteStatement = { readonly text: string; readonly scopeText: string };
+type WriteStatement = {
+  readonly inserts: boolean;
+  readonly text: string;
+  readonly scopeText: string;
+};
 
 function sqlWriteAt(source: string, start: number): WriteStatement {
   const picksRows = /^(?:update|delete)/i.test(source.slice(start));
@@ -1350,7 +1354,11 @@ function sqlWriteAt(source: string, start: number): WriteStatement {
   }
   if (keptFrom !== null) kept.push(source.slice(keptFrom, end));
   const scopeText = kept.join(" ").replace(SQL_LITERAL, "''").replace(SQL_BOUND_VALUE, "?");
-  return { text: source.slice(start, end), scopeText };
+  return {
+    inserts: /^(?:insert|merge|copy)/i.test(source.slice(start)),
+    text: source.slice(start, end),
+    scopeText,
+  };
 }
 
 function globalWriteProblem(table: string, { text, scopeText }: WriteStatement): string | null {
@@ -1427,8 +1435,10 @@ function sqlTextOf(template: AstNode, content: string, names: TableNames): strin
     .join("");
 }
 
-/** Enforces `globals-written-by-platform-or-jobs` over application code (context-map.md §5, model.md R8). */
-export function checkGlobalsWrittenByPlatformOrJobs(repoRoot: string): string[] {
+function checkApplicationWrites(
+  repoRoot: string,
+  problemFor: (file: string, table: string, statement: WriteStatement) => string | null,
+): string[] {
   const violations: string[] = [];
   const files = ["apps", "packages"]
     .map((root) => join(repoRoot, root))
@@ -1442,8 +1452,6 @@ export function checkGlobalsWrittenByPlatformOrJobs(repoRoot: string): string[] 
     );
   for (const filePath of files) {
     const file = relative(repoRoot, filePath).replaceAll("\\", "/");
-    const isJobBody = JOB_BODY.test(file);
-    if (PLATFORM_SERVICE.test(file) && !isJobBody) continue;
     const content = readFileSync(filePath, "utf8");
     const parsed = parseModule(filePath, content);
     if (parsed.errors.length > 0) {
@@ -1452,8 +1460,7 @@ export function checkGlobalsWrittenByPlatformOrJobs(repoRoot: string): string[] 
     }
     const names = collectTableNames(parsed.program);
     const report = (table: string, statement: WriteStatement) => {
-      if (isJobBody && GLOBAL_TABLES_OF_JOBS.has(table)) return;
-      const problem = globalWriteProblem(table, statement);
+      const problem = problemFor(file, table, statement);
       if (problem !== null) violations.push(`${file}: ${problem}`);
     };
     const reportSql = (text: string) => {
@@ -1497,6 +1504,7 @@ export function checkGlobalsWrittenByPlatformOrJobs(repoRoot: string): string[] 
         chain = above;
       }
       report(sqlNameOf(table.imported), {
+        inserts: method === "insert",
         text: sourceSlice(content, chain),
         scopeText: scopeTexts.join(" "),
       });
@@ -1505,11 +1513,45 @@ export function checkGlobalsWrittenByPlatformOrJobs(repoRoot: string): string[] 
   return violations.sort();
 }
 
+export function checkGlobalsWrittenByPlatformOrJobs(repoRoot: string): string[] {
+  return checkApplicationWrites(repoRoot, (file, table, statement) => {
+    if (JOB_BODY.test(file) ? GLOBAL_TABLES_OF_JOBS.has(table) : PLATFORM_SERVICE.test(file))
+      return null;
+    return globalWriteProblem(table, statement);
+  });
+}
+
+function callbackWriters(repoRoot: string): string[] {
+  return checkApplicationWrites(repoRoot, (_file, table, { inserts }) =>
+    inserts && (table === "provider_webhooks" || table === "provider_webhooks_in_private")
+      ? "inserts into provider_webhooks"
+      : null,
+  );
+}
+
+function callbackSqlWriters(root: string): string[] {
+  const writers: string[] = [];
+  const insert =
+    /\b(?:insert\s+into|merge\s+into|copy)\s+(?:only\s+)?(?:"?private"?\s*\.\s*)?"?provider_webhooks\b/i;
+  for (const path of new Bun.Glob("**/*.sql").scanSync({ cwd: root })) {
+    if (path.startsWith("tests/")) continue;
+    if (insert.test(readFileSync(join(root, path), "utf8"))) writers.push(path);
+  }
+  return writers.sort();
+}
+
 export type ServiceContext =
-  "Access" | "Enrichment" | "Insights" | "Ledger" | "Notifications & Audit" | "Platform";
+  | "Access"
+  | "Connections"
+  | "Enrichment"
+  | "Insights"
+  | "Ledger"
+  | "Notifications & Audit"
+  | "Platform";
 
 const SERVICE_DIRECTORY_CONTEXTS: ReadonlyMap<string, ServiceContext> = new Map([
   ["access", "Access"],
+  ["connections", "Connections"],
   ["enrichment", "Enrichment"],
   ["fx", "Ledger"],
   ["insights", "Insights"],
@@ -1518,7 +1560,7 @@ const SERVICE_DIRECTORY_CONTEXTS: ReadonlyMap<string, ServiceContext> = new Map(
   ["platform", "Platform"],
 ]);
 
-type DatabaseOwner = ServiceContext | "Connections" | "shared";
+type DatabaseOwner = ServiceContext | "shared";
 const TABLE_OWNERS: ReadonlyMap<string, DatabaseOwner> = new Map([
   ["users", "Access"],
   ["spaces", "Access"],
@@ -1528,6 +1570,7 @@ const TABLE_OWNERS: ReadonlyMap<string, DatabaseOwner> = new Map([
   ["oauthCodesInPrivate", "Access"],
   ["oauthTokensInPrivate", "Access"],
   ["providerCredentialsInPrivate", "Connections"],
+  ["providerWebhooksInPrivate", "Connections"],
   ["saltedgeCustomersInPrivate", "Connections"],
   ["categories", "Enrichment"],
   ["categoryMappings", "Enrichment"],
@@ -3369,6 +3412,69 @@ export const refs = [leak, x, y];`,
     expect(crossContextReport(planted)).toEqual({
       crossings: ["ledger/a.ts -> access/read-contracts"],
       breaches: [],
+    });
+  });
+
+  test("[control:CALLBACK-OWNER] other services may import the callback read but must receive the writer", () => {
+    const planted = plantFiles("sumdoor-boundary-callback-", {
+      "connections/write-contracts.ts": 'import { providerWebhooksInPrivate } from "@sumdoor/db";',
+      "ledger/read.ts":
+        'import { providerWebhooksInPrivate as callbacks } from "@sumdoor/db/schema";',
+      "ledger/recover.ts":
+        'import { resendCallbackByEmailId } from "../connections/read-contracts";',
+      "ledger/store.ts": 'import { storeProviderCallback } from "../connections/write-contracts";',
+    });
+    expect(crossContextReport(planted)).toEqual({
+      crossings: ["ledger/recover.ts -> connections/read-contracts"],
+      breaches: [
+        "ledger/read.ts: Ledger imports providerWebhooksInPrivate of Connections",
+        'ledger/store.ts: Ledger imports "../connections/write-contracts" of Connections, not its read-contracts.ts or events.ts',
+      ],
+    });
+  });
+
+  describe("[control:CALLBACK-WRITER] only the Connections writer inserts verified callbacks", () => {
+    test("the repository has one writer", () => {
+      expect(callbackWriters(REPO_ROOT)).toEqual([
+        "apps/api/src/services/connections/write-contracts.ts: inserts into provider_webhooks",
+      ]);
+      expect(callbackSqlWriters(join(REPO_ROOT, "packages/supabase/supabase"))).toEqual([]);
+    });
+
+    const merge =
+      'MERGE INTO "private"."provider_webhooks" USING incoming ON false WHEN NOT MATCHED THEN INSERT DEFAULT VALUES';
+    const copy = "COPY private.provider_webhooks FROM STDIN";
+
+    test("detects application writes", () => {
+      const planted = plantFiles("sumdoor-boundary-callback-writes-", {
+        "apps/api/src/services/platform/other.ts":
+          'import { providerWebhooksInPrivate as rows } from "@sumdoor/db"; db.insert(rows).values({});',
+        "packages/db/src/queries/other.ts":
+          "db.execute(sql`insert into private.provider_webhooks values (...)`);",
+        "packages/db/src/queries/merge.ts": `db.execute(sql\`${merge}\`);`,
+        "packages/db/src/queries/copy.ts": `db.execute(sql\`${copy}\`);`,
+      });
+      expect(callbackWriters(planted)).toEqual([
+        "apps/api/src/services/platform/other.ts: inserts into provider_webhooks",
+        "packages/db/src/queries/copy.ts: inserts into provider_webhooks",
+        "packages/db/src/queries/merge.ts: inserts into provider_webhooks",
+        "packages/db/src/queries/other.ts: inserts into provider_webhooks",
+      ]);
+    });
+
+    test("detects SQL writes outside database tests", () => {
+      const planted = plantFiles("sumdoor-boundary-callback-sql-", {
+        "migrations/insert.sql": "insert into private.provider_webhooks default values",
+        "migrations/merge.sql": merge,
+        "schemas/copy.sql": copy,
+        "schemas/read.sql": "select * from private.provider_webhooks",
+        "tests/fixture.sql": copy,
+      });
+      expect(callbackSqlWriters(planted)).toEqual([
+        "migrations/insert.sql",
+        "migrations/merge.sql",
+        "schemas/copy.sql",
+      ]);
     });
   });
 
