@@ -52,6 +52,18 @@
       ]
     },
     {
+      "path": "docs/product/pending/alex-b21-s1-pure-scorer.md",
+      "obligation": "B21-ORDER",
+      "modelRefs": [
+        "Isolation",
+        "Precedence",
+        "ReviewFloor",
+        "Symmetry",
+        "Separation",
+        "Completion"
+      ]
+    },
+    {
       "path": "formal/b21-s1-pure-scorer/*",
       "obligation": "B21-ORDER",
       "modelRefs": [
