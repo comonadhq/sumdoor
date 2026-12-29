@@ -1,160 +1,290 @@
 {
   "version": 1,
-  "change": "B15/S1 Report projections balance every returned graph",
-  "base": "42c794fa66464a997ee787bd1076f5ff7258c12a",
+  "change": "B15/S2 Rollups preserve the derive-on-read answer",
+  "base": "90daa1a0a5d5eaba8ec1ab750be8244e4ac371a6",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "REPORT-BALANCE",
-      "modelRefs": ["Conservation", "OneResidual"]
+      "obligation": "MONTH-READ",
+      "modelRefs": ["Fresh", "Equivalent", "OwnSpace"]
     },
     {
-      "path": "apps/api/src/services/access/read-contracts.ts",
-      "obligation": "REPORT-SOURCE",
-      "modelRefs": ["OwnSpace", "EligibleOnly"]
+      "path": "apps/api/package.json",
+      "obligation": "MONTH-EVENT",
+      "modelRefs": ["Atomic", "Retry"]
     },
     {
-      "path": "apps/api/src/services/enrichment/read-contracts.ts",
-      "obligation": "REPORT-SOURCE",
-      "modelRefs": ["OwnSpace", "EligibleOnly"]
+      "path": "apps/api/src/services/emission.ts",
+      "obligation": "MONTH-EVENT",
+      "modelRefs": ["Atomic", "Retry"]
     },
     {
-      "path": "apps/api/src/services/insights/__tests__/report-fixture.ts",
-      "obligation": "REPORT-SOURCE",
-      "modelRefs": ["OwnSpace", "EligibleOnly"]
+      "path": "apps/api/src/services/enrichment/__tests__/category-undo.test.ts",
+      "obligation": "MONTH-READ",
+      "modelRefs": ["Fresh", "Equivalent", "OwnSpace"]
     },
     {
-      "path": "apps/api/src/services/insights/__tests__/sankey.test.ts",
-      "obligation": "REPORT-SOURCE",
-      "modelRefs": ["OwnSpace", "EligibleOnly"]
+      "path": "apps/api/src/services/enrichment/__tests__/enrich.test.ts",
+      "obligation": "MONTH-READ",
+      "modelRefs": ["Fresh", "Equivalent", "OwnSpace"]
     },
     {
-      "path": "apps/api/src/services/insights/basis.test.ts",
-      "obligation": "REPORT-BASIS",
-      "modelRefs": ["EligibleOnly"]
+      "path": "apps/api/src/services/enrichment/__tests__/rules.test.ts",
+      "obligation": "MONTH-READ",
+      "modelRefs": ["Fresh", "Equivalent", "OwnSpace"]
     },
     {
-      "path": "apps/api/src/services/insights/basis.ts",
-      "obligation": "REPORT-BASIS",
-      "modelRefs": ["EligibleOnly"]
+      "path": "apps/api/src/services/insights/__tests__/rollup.test.ts",
+      "obligation": "MONTH-WRITE",
+      "modelRefs": ["Atomic", "Retry", "OwnSpace"]
     },
     {
-      "path": "apps/api/src/services/insights/read-contracts.ts",
-      "obligation": "REPORT-SOURCE",
-      "modelRefs": ["OwnSpace", "EligibleOnly"]
+      "path": "apps/api/src/services/insights/events.ts",
+      "obligation": "MONTH-EVENT",
+      "modelRefs": ["Atomic", "Retry"]
+    },
+    {
+      "path": "apps/api/src/services/insights/jobs/rollup.ts",
+      "obligation": "MONTH-WRITE",
+      "modelRefs": ["Atomic", "Retry", "OwnSpace"]
+    },
+    {
+      "path": "apps/api/src/services/insights/monthly.ts",
+      "obligation": "MONTH-READ",
+      "modelRefs": ["Fresh", "Equivalent", "OwnSpace"]
     },
     {
       "path": "apps/api/src/services/insights/reports.ts",
-      "obligation": "REPORT-SOURCE",
-      "modelRefs": ["OwnSpace", "EligibleOnly"]
-    },
-    {
-      "path": "apps/api/src/services/insights/sankey.test.ts",
-      "obligation": "REPORT-BALANCE",
-      "modelRefs": ["Conservation", "OneResidual"]
+      "obligation": "MONTH-READ",
+      "modelRefs": ["Fresh", "Equivalent", "OwnSpace"]
     },
     {
       "path": "apps/api/src/services/insights/sankey.ts",
-      "obligation": "REPORT-BALANCE",
-      "modelRefs": ["Conservation", "OneResidual"]
+      "obligation": "MONTH-READ",
+      "modelRefs": ["Fresh", "Equivalent", "OwnSpace"]
     },
     {
-      "path": "apps/api/src/services/ledger/fx.ts",
-      "obligation": "REPORT-SOURCE",
-      "modelRefs": ["OwnSpace", "EligibleOnly"]
+      "path": "apps/api/src/services/jobs/inline-bodies.ts",
+      "obligation": "MONTH-EVENT",
+      "modelRefs": ["Atomic", "Retry"]
+    },
+    {
+      "path": "apps/api/src/services/jobs/run-events.test.ts",
+      "obligation": "MONTH-EVENT",
+      "modelRefs": ["Atomic", "Retry"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/__tests__/recompute-fixture.ts",
+      "obligation": "MONTH-EVENT",
+      "modelRefs": ["Atomic", "Retry"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/__tests__/retry-snapshots.test.ts",
+      "obligation": "MONTH-READ",
+      "modelRefs": ["Fresh", "Equivalent", "OwnSpace"]
     },
     {
       "path": "apps/api/src/services/ledger/read-contracts.ts",
-      "obligation": "REPORT-SOURCE",
-      "modelRefs": ["OwnSpace", "EligibleOnly"]
+      "obligation": "MONTH-READ",
+      "modelRefs": ["Fresh", "Equivalent", "OwnSpace"]
+    },
+    {
+      "path": "apps/api/src/services/notifications/consumers.test.ts",
+      "obligation": "MONTH-EVENT",
+      "modelRefs": ["Atomic", "Retry"]
+    },
+    {
+      "path": "apps/api/src/services/notifications/events.ts",
+      "obligation": "MONTH-EVENT",
+      "modelRefs": ["Atomic", "Retry"]
+    },
+    {
+      "path": "apps/api/src/services/notifications/registry.ts",
+      "obligation": "MONTH-EVENT",
+      "modelRefs": ["Atomic", "Retry"]
+    },
+    {
+      "path": "apps/api/src/services/platform/__tests__/merchants.test.ts",
+      "obligation": "MONTH-READ",
+      "modelRefs": ["Fresh", "Equivalent", "OwnSpace"]
+    },
+    {
+      "path": "apps/jobs/src/tasks/insights/rollup.ts",
+      "obligation": "MONTH-READ",
+      "modelRefs": ["Fresh", "Equivalent", "OwnSpace"]
+    },
+    {
+      "path": "apps/jobs/src/tasks/tasks.test.ts",
+      "obligation": "MONTH-EVENT",
+      "modelRefs": ["Atomic", "Retry"]
+    },
+    {
+      "path": "apps/jobs/src/trigger-context.test.ts",
+      "obligation": "MONTH-EVENT",
+      "modelRefs": ["Atomic", "Retry"]
+    },
+    {
+      "path": "docs/PRIVACY.md",
+      "obligation": "MONTH-WRITE",
+      "modelRefs": ["Atomic", "Retry", "OwnSpace"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "REPORT-BALANCE",
-      "modelRefs": ["Conservation", "OneResidual"]
+      "obligation": "MONTH-READ",
+      "modelRefs": ["Fresh", "Equivalent", "OwnSpace"]
+    },
+    {
+      "path": "docs/adr/0012-multi-market-base-currency-effective-date-seeds.md",
+      "obligation": "MONTH-READ",
+      "modelRefs": ["Fresh", "Equivalent", "OwnSpace"]
     },
     {
       "path": "docs/adr/0013-sankey-allocation-balancing-flow-type-precedence.md",
-      "obligation": "REPORT-BALANCE",
-      "modelRefs": ["Conservation", "OneResidual"]
+      "obligation": "MONTH-READ",
+      "modelRefs": ["Fresh", "Equivalent", "OwnSpace"]
     },
     {
       "path": "docs/product/blocks/B15.md",
-      "obligation": "REPORT-BALANCE",
-      "modelRefs": ["Conservation", "OneResidual"]
+      "obligation": "MONTH-READ",
+      "modelRefs": ["Fresh", "Equivalent", "OwnSpace"]
     },
     {
-      "path": "docs/product/pending/alex-b15-s1-report-projections.md",
-      "obligation": "REPORT-BALANCE",
-      "modelRefs": ["Conservation", "OneResidual"]
+      "path": "docs/product/domain/events.md",
+      "obligation": "MONTH-EVENT",
+      "modelRefs": ["Atomic", "Retry"]
     },
     {
-      "path": "formal/b15-s1-report-projections/ReportProjection.cfg",
-      "obligation": "REPORT-BALANCE",
-      "modelRefs": ["Conservation", "OneResidual"]
+      "path": "docs/product/domain/model.md",
+      "obligation": "MONTH-READ",
+      "modelRefs": ["Fresh", "Equivalent", "OwnSpace"]
     },
     {
-      "path": "formal/b15-s1-report-projections/ReportProjection.tla",
-      "obligation": "REPORT-BALANCE",
-      "modelRefs": ["Conservation", "OneResidual"]
+      "path": "docs/product/pending/alex-b15-s2-rollups.md",
+      "obligation": "MONTH-READ",
+      "modelRefs": ["Fresh", "Equivalent", "OwnSpace"]
     },
     {
-      "path": "formal/b15-s1-report-projections/contract.md",
-      "obligation": "REPORT-BALANCE",
-      "modelRefs": ["Conservation", "OneResidual"]
+      "path": "formal/b15-s2-rollups/Rollup.cfg",
+      "obligation": "MONTH-READ",
+      "modelRefs": ["Fresh", "Equivalent", "OwnSpace"]
     },
     {
-      "path": "formal/b15-s1-report-projections/spec-drift.json",
-      "obligation": "REPORT-BALANCE",
-      "modelRefs": ["Conservation", "OneResidual"]
+      "path": "formal/b15-s2-rollups/Rollup.tla",
+      "obligation": "MONTH-READ",
+      "modelRefs": ["Fresh", "Equivalent", "OwnSpace"]
     },
     {
-      "path": "packages/db/src/queries/report-rows.test.ts",
-      "obligation": "REPORT-RANGE",
-      "modelRefs": ["Exact"]
+      "path": "formal/b15-s2-rollups/contract.md",
+      "obligation": "MONTH-READ",
+      "modelRefs": ["Fresh", "Equivalent", "OwnSpace"]
     },
     {
-      "path": "packages/db/src/queries/report-rows.ts",
-      "obligation": "REPORT-RANGE",
-      "modelRefs": ["Exact"]
+      "path": "formal/b15-s2-rollups/spec-drift.json",
+      "obligation": "MONTH-READ",
+      "modelRefs": ["Fresh", "Equivalent", "OwnSpace"]
     },
     {
-      "path": "packages/ledger/goldens/sankey/projections.json",
-      "obligation": "REPORT-BALANCE",
-      "modelRefs": ["Conservation", "OneResidual"]
+      "path": "packages/db/src/queries/rollups.ts",
+      "obligation": "MONTH-RANGE",
+      "modelRefs": ["TypeOK"]
     },
     {
-      "path": "packages/ledger/src/sankey-basis.ts",
-      "obligation": "REPORT-BASIS",
-      "modelRefs": ["EligibleOnly"]
+      "path": "packages/db/src/schema/index.ts",
+      "obligation": "MONTH-WRITE",
+      "modelRefs": ["Atomic", "Retry", "OwnSpace"]
     },
     {
-      "path": "packages/ledger/src/sankey-contract.ts",
-      "obligation": "REPORT-SOURCE",
-      "modelRefs": ["OwnSpace", "EligibleOnly"]
+      "path": "packages/db/src/schema/rollups.ts",
+      "obligation": "MONTH-WRITE",
+      "modelRefs": ["Atomic", "Retry", "OwnSpace"]
     },
     {
-      "path": "packages/ledger/src/sankey-graph.ts",
-      "obligation": "REPORT-BALANCE",
-      "modelRefs": ["Conservation", "OneResidual"]
+      "path": "packages/db/src/vocabularies.test.ts",
+      "obligation": "MONTH-WRITE",
+      "modelRefs": ["Atomic", "Retry", "OwnSpace"]
+    },
+    {
+      "path": "packages/db/src/vocabularies.ts",
+      "obligation": "MONTH-WRITE",
+      "modelRefs": ["Atomic", "Retry", "OwnSpace"]
+    },
+    {
+      "path": "packages/jobs/src/ids.ts",
+      "obligation": "MONTH-EVENT",
+      "modelRefs": ["Atomic", "Retry"]
+    },
+    {
+      "path": "packages/jobs/src/payloads.test.ts",
+      "obligation": "MONTH-EVENT",
+      "modelRefs": ["Atomic", "Retry"]
+    },
+    {
+      "path": "packages/jobs/src/payloads.ts",
+      "obligation": "MONTH-EVENT",
+      "modelRefs": ["Atomic", "Retry"]
+    },
+    {
+      "path": "packages/jobs/src/tasks.ts",
+      "obligation": "MONTH-EVENT",
+      "modelRefs": ["Atomic", "Retry"]
     },
     {
       "path": "packages/ledger/src/sankey.ts",
-      "obligation": "REPORT-BALANCE",
-      "modelRefs": ["Conservation", "OneResidual"]
+      "obligation": "MONTH-READ",
+      "modelRefs": ["Fresh", "Equivalent", "OwnSpace"]
+    },
+    {
+      "path": "packages/supabase/src/types/db.generated.ts",
+      "obligation": "MONTH-WRITE",
+      "modelRefs": ["Atomic", "Retry", "OwnSpace"]
+    },
+    {
+      "path": "packages/supabase/supabase/migrations/20261229141000_rollups.sql",
+      "obligation": "MONTH-WRITE",
+      "modelRefs": ["Atomic", "Retry", "OwnSpace"]
+    },
+    {
+      "path": "packages/supabase/supabase/schemas/60_rollups.sql",
+      "obligation": "MONTH-WRITE",
+      "modelRefs": ["Atomic", "Retry", "OwnSpace"]
+    },
+    {
+      "path": "packages/supabase/supabase/seed/lanes/a.sql",
+      "obligation": "MONTH-WRITE",
+      "modelRefs": ["Atomic", "Retry", "OwnSpace"]
+    },
+    {
+      "path": "packages/supabase/supabase/tests/purpose.test.sql",
+      "obligation": "MONTH-WRITE",
+      "modelRefs": ["Atomic", "Retry", "OwnSpace"]
+    },
+    {
+      "path": "packages/supabase/supabase/tests/retention.test.sql",
+      "obligation": "MONTH-WRITE",
+      "modelRefs": ["Atomic", "Retry", "OwnSpace"]
+    },
+    {
+      "path": "packages/supabase/supabase/tests/rollups.test.sql",
+      "obligation": "MONTH-WRITE",
+      "modelRefs": ["Atomic", "Retry", "OwnSpace"]
+    },
+    {
+      "path": "packages/supabase/supabase/tests/space_fk_cascade.test.sql",
+      "obligation": "MONTH-WRITE",
+      "modelRefs": ["Atomic", "Retry", "OwnSpace"]
     },
     {
       "path": "tooling/boundaries.test.ts",
-      "obligation": "REPORT-SOURCE",
-      "modelRefs": ["OwnSpace", "EligibleOnly"]
+      "obligation": "MONTH-READ",
+      "modelRefs": ["Fresh", "Equivalent", "OwnSpace"]
     }
   ],
   "domain": {
     "context": "Insights and reports",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "apps/api/src/services/insights/sankey.ts",
-      "symbol": "buildSankey"
+      "path": "apps/api/src/services/insights/monthly.ts",
+      "symbol": "monthGroups"
     },
     "terms": ["Sankey", "Space", "Transaction", "Flow type", "Minor units"],
     "invariants": [
@@ -163,20 +293,20 @@
         "modelRef": "OwnSpace"
       },
       {
-        "name": "EligibleOnly",
-        "modelRef": "EligibleOnly"
+        "name": "Fresh",
+        "modelRef": "Fresh"
       },
       {
-        "name": "Conservation",
-        "modelRef": "Conservation"
+        "name": "Equivalent",
+        "modelRef": "Equivalent"
       },
       {
-        "name": "OneResidual",
-        "modelRef": "OneResidual"
+        "name": "Atomic",
+        "modelRef": "Atomic"
       },
       {
-        "name": "Exact",
-        "modelRef": "Exact"
+        "name": "Retry",
+        "modelRef": "Retry"
       }
     ],
     "adrs": [
@@ -186,8 +316,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b15-s1-report-projections/spec-drift.json",
-      "criteria": ["REPORT-SOURCE", "REPORT-BASIS", "REPORT-BALANCE", "REPORT-RANGE"]
+      "matrix": "formal/b15-s2-rollups/spec-drift.json",
+      "criteria": ["MONTH-READ", "MONTH-WRITE", "MONTH-EVENT", "MONTH-RANGE"]
     }
   },
   "category": {
@@ -196,34 +326,34 @@
     },
     "objects": [
       {
-        "name": "ReportFacts",
+        "name": "MonthlyFacts",
         "link": {
-          "path": "apps/api/src/services/insights/sankey.ts",
-          "symbol": "buildSankey"
+          "path": "apps/api/src/services/insights/monthly.ts",
+          "symbol": "monthGroups"
         }
       },
       {
-        "name": "AllocationGraph",
+        "name": "MonthlyContributions",
         "link": {
-          "path": "apps/api/src/services/insights/sankey.ts",
-          "symbol": "buildSankey"
+          "path": "apps/api/src/services/insights/monthly.ts",
+          "symbol": "monthGroups"
         }
       }
     ],
     "arrows": [
       {
-        "name": "buildSankey",
+        "name": "monthGroups",
         "link": {
-          "path": "apps/api/src/services/insights/sankey.ts",
-          "symbol": "buildSankey"
+          "path": "apps/api/src/services/insights/monthly.ts",
+          "symbol": "monthGroups"
         },
         "effects": [],
-        "from": "ReportFacts",
-        "to": "AllocationGraph"
+        "from": "MonthlyFacts",
+        "to": "MonthlyContributions"
       }
     ],
     "composites": [],
-    "equality": "The same period, basis, ordered facts, coverage and evidence give the same nodes, links and summary.",
+    "equality": "One basis, Base currency and ordered set of source facts gives identical signed groups.",
     "laws": [
       {
         "law": "id-left",
@@ -266,72 +396,63 @@
         "reason": "The projection defines no custom composition, functor or monad."
       }
     ],
-    "typedWitness": "apps/api/src/services/insights/sankey.test.ts"
+    "typedWitness": "apps/api/src/services/insights/__tests__/rollup.test.ts"
   },
   "abstraction": {
-    "hides": "The projection selects evidence, nets signed contributions and balances one period before it returns a graph.",
+    "hides": "Insights retains signed groups and verifies the revision before it balances the selected period.",
     "callersKnow": [
-      "Use the published reads on the database handle for the Space.",
-      "Show the report coverage and keep the FX estimate separate."
+      "Supply a Space and an inclusive period.",
+      "Request reuse only for complete months."
     ],
-    "deletionTest": "Each caller would need the cash allocation rules and the same period residual.",
+    "deletionTest": "Callers would need to check the scope, coverage, basis, currency and freshness of each group.",
     "alternatives": [
       {
-        "name": "Add monthly residuals",
-        "rejectedBecause": "A deficit in one month can cancel a surplus in another."
+        "name": "Use the display revision",
+        "rejectedBecause": "The job cannot read Merchant names that the User sees."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "apps/api/src/services/insights/basis.ts",
-          "symbol": "statementEvidence"
+          "path": "apps/api/src/services/insights/monthly.ts",
+          "symbol": "cachedContributions"
         },
-        "modelAction": "SelectRows"
+        "modelAction": "Read"
       },
       {
         "concrete": {
-          "path": "apps/api/src/services/insights/sankey.ts",
-          "symbol": "buildSankey"
+          "path": "apps/api/src/services/insights/jobs/rollup.ts",
+          "symbol": "run"
         },
-        "modelAction": "Balance"
-      },
-      {
-        "concrete": {
-          "path": "apps/api/src/services/insights/reports.ts",
-          "symbol": "readSankey"
-        },
-        "modelAction": "Publish"
+        "modelAction": "Replace"
       }
     ],
     "omitted": [
-      "Tests cover role grants, source revisions, cash shares, linked fees, the graph columns and each arithmetic bound."
+      "Database tests check grants, the lock and transaction rollback. Report tests compare the complete JSON."
     ]
   },
   "model": {
-    "module": "formal/b15-s1-report-projections/ReportProjection.tla",
-    "config": "formal/b15-s1-report-projections/ReportProjection.cfg",
+    "module": "formal/b15-s2-rollups/Rollup.tla",
+    "config": "formal/b15-s2-rollups/Rollup.cfg",
     "dependencies": [],
-    "bounds": [
-      "One purchase and one refund. Three incomes, two costs, three credits, three signed class values and seven Boolean inputs. The maximum published amount is four."
-    ],
+    "bounds": ["Two source revisions, three initial states, seven Boolean facts and two attempts."],
     "fairness": [],
-    "invariants": ["TypeOK", "OwnSpace", "EligibleOnly", "Conservation", "OneResidual", "Exact"],
+    "invariants": ["TypeOK", "OwnSpace", "Fresh", "Equivalent", "Atomic", "Retry"],
     "properties": []
   },
   "negative": {
-    "file": "formal/b15-s1-report-projections/ReportProjection.tla",
-    "action": "Balance",
-    "original": "     IN /\\ draw' = Withdrawal + Positive(-residual)",
-    "replacement": "     IN /\\ draw' = Withdrawal",
-    "defect": "The source omits the deficit after class withdrawals.",
+    "file": "formal/b15-s2-rollups/Rollup.tla",
+    "action": "Read",
+    "original": "  /\\ LET hit == Eligible /\\ Current",
+    "replacement": "  /\\ LET hit == Eligible",
+    "defect": "A stale or missing group passes the read guard.",
     "expect": {
       "kind": "invariant",
-      "name": "Conservation"
+      "name": "Fresh"
     }
   },
   "limits": [
-    "The model starts with a single net class amount. The property test checks every link and every node on larger ledgers.",
-    "The model scales the safe range to four units. PostgreSQL and service tests check the exact production bound."
+    "The two revisions stand for different exact amounts. Service tests exercise the safe integer bound and graph IDs.",
+    "The model orders attempts by the Space lock. Database tests race the two job roles."
   ]
 }

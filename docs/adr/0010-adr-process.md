@@ -158,6 +158,9 @@ The matrix in `formal/b19-s5b-matching/spec-drift.json` links each criterion to 
 For B15/S1 (#401), `formal/b15-s1-report-projections/ReportProjection.tla` and `formal/b15-s1-report-projections/ReportProjection.cfg` test `TypeOK`, `OwnSpace`, `EligibleOnly`, `Conservation`, `OneResidual` and `Exact`.
 The matrix in `formal/b15-s1-report-projections/spec-drift.json` links each criterion to its tests.
 
+For B15/S2 (#402), `formal/b15-s2-rollups/Rollup.tla` and `formal/b15-s2-rollups/Rollup.cfg` check `TypeOK`, `OwnSpace`, `Fresh`, `Equivalent`, `Atomic` and `Retry`.
+The matrix in `formal/b15-s2-rollups/spec-drift.json` links each criterion to its tests.
+
 #### Category composition
 
 For Session bookkeeping, `checkSessionLog` maps parsed documents and readonly commit history to ordered diagnostics without effects.
@@ -909,6 +912,11 @@ They use structural equality and introduce no custom composition, functor, or mo
 > Equal inputs give equal results. The function defines no custom composition, functor or monad.
 > The typed witness is `apps/api/src/services/insights/sankey.test.ts`.
 
+> **Note 2026-12-29, B15/S2, monthly contributions (#402)**
+> In `apps/api/src/services/insights/monthly.ts`, `monthGroups` maps the ordered Ledger facts for one month and basis to signed groups.
+> Equal inputs give equal groups. The function defines no custom composition, functor or monad.
+> The typed witness is `apps/api/src/services/insights/__tests__/rollup.test.ts`.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
@@ -1544,6 +1552,10 @@ ADR 0026 remains Proposed. Its planned procedure is a checked candidate rather t
 > `SelectRows` represents the Space and basis tests in `statementEvidence` and the Ledger read.
 > `Balance` represents the residual in `buildSankey`. `Publish` represents the range guard in `readSankey`.
 > Without the deficit source, `Conservation` fails. See `formal/b15-s1-report-projections/contract.md` for the bounds.
+
+> **Note 2026-12-29, B15/S2, monthly reads (#402)**
+> `Read` represents the checks in `cachedContributions`. `Replace` represents the write and audit in `run` under the Space lock.
+> Removing the source revision check violates `Fresh`. See `formal/b15-s2-rollups/contract.md` for the bounds.
 
 #### Verification
 
