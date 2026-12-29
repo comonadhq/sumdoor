@@ -185,9 +185,9 @@ export const inboxRouter = router({
       const events = await withInboxWrite(ctx.db, spaceId, () =>
         match(ctx.db, spaceId, { inboxItemId: input.id }),
       );
-      if (!events) throw doorError({ code: "NOT_FOUND" });
+      if (!events) throw doorError({ code: "FORBIDDEN" });
       const row = await getInboxItem(ctx.db, spaceId, input.id);
-      if (!row) throw doorError({ code: "NOT_FOUND" });
+      if (!row) throw doorError({ code: "FORBIDDEN" });
       if (row.status !== "pending" && row.status !== "suggested")
         throw doorError({ code: "CONFLICT", reason: "stale_match" });
       afterMutation(ctx, events);

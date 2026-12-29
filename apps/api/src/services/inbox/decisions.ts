@@ -13,7 +13,7 @@ import { currentMatchFacts, withInboxWrite } from "./match";
 type Action = "confirm" | "decline" | "unmatch";
 type Input = { id: string; suggestionId?: string | undefined; reason?: string | undefined };
 const stale = { ok: false, refusal: { code: "CONFLICT", reason: "stale_match" } } as const;
-const missing = { ok: false, refusal: { code: "NOT_FOUND" } } as const;
+const missing = { ok: false, refusal: { code: "FORBIDDEN" } } as const;
 const undoStale = { ok: false, refusal: { code: "CONFLICT", reason: "undo_stale" } } as const;
 const t = createServerTranslator({ locale: SOURCE_LOCALE, namespace: "inbox" });
 const decision = z.strictObject({

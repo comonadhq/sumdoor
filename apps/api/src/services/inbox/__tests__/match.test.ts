@@ -22,14 +22,7 @@ import {
   type Person,
   refusalOf,
 } from "../../../__tests__/four-doors";
-import {
-  ADMIN_ID,
-  contextFor,
-  openDatabase,
-  spaceIdOf,
-  userPrincipal,
-} from "../../../__tests__/harness";
-import { appRouter } from "../../../trpc/routers/_app";
+import { openDatabase } from "../../../__tests__/harness";
 import { dispatchConsumers, type DomainEvent } from "../../emission";
 import { jobDispatcherOf } from "../../jobs/dispatcher-of";
 import { openRecomputeStores } from "../../ledger/__tests__/recompute-commits";
@@ -361,23 +354,50 @@ test("[control:MATCH-ACCESS] deny foreign pairs, a Platform Admin and read-only 
   const [row] = await openSuggestionsForItem(db, spaceId, id);
   if (!row) throw new Error("Missing reverse match");
   const input = { id, suggestionId: row.id };
-  for (const door of DOORS) {
-    for (const [name, args] of [
-      ["match", { id }],
-      ["confirmMatch", input],
-      ["declineMatch", input],
-      ["unmatch", { id }],
-    ] as const)
-      expect(refusalOf(await doors.call(door, call("inbox." + name, args, reader))).code).toMatch(
-        /SCOPE_REQUIRED|FORBIDDEN/,
-      );
-    expect(
-      refusalOf(await doors.call(door, call("inbox.confirmMatch", input, other.jwt))).code,
-    ).toBe("NOT_FOUND");
+  const foreignItem = await (await fixture(other)).document();
+  const admin = await doors.mintPerson("outside", home);
+  try {
+    await db.execute(
+      sql`insert into private.platform_admin(user_id,capabilities) values(${admin.user.id},array['governance'])`,
+    );
+    for (const door of DOORS) {
+      for (const [name, args] of [
+        ["match", { id }],
+        ["confirmMatch", input],
+        ["declineMatch", input],
+        ["unmatch", { id }],
+      ] as const) {
+        const procedure = "inbox." + name;
+        expect(refusalOf(await doors.call(door, call(procedure, args, reader))).code).toMatch(
+          /SCOPE_REQUIRED|FORBIDDEN/,
+        );
+        const requestId = crypto.randomUUID();
+        const deny = async (token: string, values: Record<string, string>) => {
+          const answer = await doors.call(door, {
+            procedure,
+            bearer: token,
+            input: values,
+            requestId,
+          });
+          if (answer.ok) throw new Error("Foreign write succeeded");
+          expect(answer.refusal.code).toBe("FORBIDDEN");
+          if (door === "rest" || door === "trpc") expect(answer.status).toBe(403);
+          return answer.text;
+        };
+        const missing = await deny(other.jwt, { ...args, id: crypto.randomUUID() });
+        expect(await deny(other.jwt, args)).toBe(missing);
+        expect(await deny(admin.jwt, args)).toBe(missing);
+        if ("suggestionId" in args) {
+          expect(await deny(other.jwt, { ...args, id: foreignItem })).toBe(missing);
+          expect(
+            await deny(other.jwt, { id: foreignItem, suggestionId: crypto.randomUUID() }),
+          ).toBe(missing);
+        }
+      }
+    }
+  } finally {
+    await admin.user.drop();
   }
-  const principal = userPrincipal(ADMIN_ID, await spaceIdOf(api, ADMIN_ID), "aal2");
-  const admin = appRouter.createCaller(contextFor(api, principal));
-  await expect(admin.inbox.confirmMatch(input)).rejects.toMatchObject({ code: "NOT_FOUND" });
   await db
     .update(transactions)
     .set({ removedAt: "2026-10-31T00:00:00Z" })
@@ -388,7 +408,7 @@ test("[control:MATCH-ACCESS] deny foreign pairs, a Platform Admin and read-only 
   expect(dataOf(await doors.call("rest", call("inbox.get", { id })))).toMatchObject({
     suggestions: [],
   });
-});
+}, 30000);
 
 test("[control:MATCH-IMPORT] undo expires only removed rows and restore rechecks them once per cycle", async () => {
   const { spaceId, accountId, document, add } = await fixture();
