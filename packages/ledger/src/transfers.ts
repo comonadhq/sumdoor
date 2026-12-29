@@ -652,7 +652,7 @@ export function scoreTransfers(input: TransferBatch) {
   }
   const withdrawals = [...fallback]
     .filter(([id]) => !conflictingLegs.has(id) && (choices.has(id) || !suppressedFallbacks.has(id)))
-    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .sort((left, right): number => (left[0] < right[0] ? -1 : left[0] > right[0] ? 1 : 0))
     .map(([outflowId, plan]) => {
       const ids = choices.get(outflowId);
       if (ids) return { action: "choose", outflowId, accountIds: [...ids].sort() } as const;
@@ -765,7 +765,7 @@ function rankPairs(pairs: readonly TransferPair[], context: ScoringContext) {
     }
   }
   return [...byPair]
-    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .sort((left, right): number => (left[0] < right[0] ? -1 : left[0] > right[0] ? 1 : 0))
     .map(([, { result, disputedFees }]) => {
       if ("status" in result) return result;
       const uniqueBest =
