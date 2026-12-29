@@ -42,10 +42,23 @@ export async function getDocument(db: Db, spaceId: string, id: string) {
   return row && DOCUMENT.parse(row);
 }
 
+const vaultFetch = Object.assign(
+  (...[input, init]: Parameters<typeof fetch>) => {
+    const timeout = AbortSignal.timeout(60_000);
+    return fetch(input, {
+      ...init,
+      redirect: "error",
+      signal: init?.signal ? AbortSignal.any([init.signal, timeout]) : timeout,
+    });
+  },
+  { preconnect: fetch.preconnect },
+);
+
 function vault() {
   const config = storageConfig.parse(process.env);
   return createClient(config.SUPABASE_URL, config.SUPABASE_SECRET_KEY, {
     auth: { persistSession: false, autoRefreshToken: false },
+    global: { fetch: vaultFetch },
   }).storage.from("vault");
 }
 

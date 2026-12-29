@@ -73,6 +73,11 @@
       "modelRefs": ["ScopedRead"]
     },
     {
+      "path": "apps/api/src/services/inbox/__tests__/documents.test.ts",
+      "obligation": "INBOX-REMOVE",
+      "modelRefs": ["FilesFirst"]
+    },
+    {
       "path": "apps/api/src/services/inbox/__tests__/match.test.ts",
       "obligation": "INBOX-REMOVE",
       "modelRefs": ["Confirmed", "PreserveLink", "FilesFirst", "AuditOnce"]
