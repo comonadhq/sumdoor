@@ -6,7 +6,11 @@ import {
   orderedIds,
   pairKey,
 } from "@sumdoor/ledger/candidates";
-import { fingerprint, normaliseFingerprintDescription } from "@sumdoor/ledger/fingerprint";
+import {
+  fingerprint,
+  isFingerprintAccountId,
+  normaliseFingerprintDescription,
+} from "@sumdoor/ledger/fingerprint";
 
 export interface DuplicateRules {
   readonly windowDays: number;
@@ -73,6 +77,8 @@ export interface DuplicateRefusal {
     | "different_space"
     | "different_account"
     | "different_currency"
+    | "invalid_account_id"
+    | "invalid_currency"
     | "synthetic"
     | "hidden"
     | "invalid_amount"
@@ -208,6 +214,8 @@ export function scoreDuplicateCandidate(
   if (a.spaceId !== b.spaceId) return refuse("different_space");
   if (a.accountId !== b.accountId) return refuse("different_account");
   if (a.currency !== b.currency) return refuse("different_currency");
+  if (!isFingerprintAccountId(a.accountId)) return refuse("invalid_account_id");
+  if (!/^[A-Z]{3}$/.test(a.currency)) return refuse("invalid_currency");
   if (a.synthetic || b.synthetic) return refuse("synthetic");
   if (!isVisibleRow(a) || !isVisibleRow(b)) return refuse("hidden");
   if (

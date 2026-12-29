@@ -166,6 +166,20 @@ describe("[control:P8-DEDUP] duplicate proposals", () => {
     expect(score(a, b)).toEqual({ kind: "refusal", reason: "below_similarity" });
   });
 
+  test.each([
+    [{ accountId: "not-a-uuid" }, "invalid_account_id"],
+    [{ currency: "XX" }, "invalid_currency"],
+    [{ currency: "GB1" }, "invalid_currency"],
+    [{ currency: "gbp" }, "invalid_currency"],
+  ] as const)("both review tiers refuse invalid fingerprint fields %j", (fields, reason) => {
+    for (const description of ["Coffee Shop", "PAYPAL *Coffee Shop"]) {
+      expect(score({ ...first, ...fields }, { ...second, ...fields, description })).toEqual({
+        kind: "refusal",
+        reason,
+      });
+    }
+  });
+
   test("both review tiers require distinct, visible, real Transactions with comparable money", () => {
     const changes: [Partial<DuplicateRow>, DuplicateRefusal["reason"]][] = [
       [{ id: first.id }, "self_pair"],
