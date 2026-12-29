@@ -9,7 +9,12 @@ import {
   type TransactionStatus as I18nTransactionStatus,
 } from "@sumdoor/i18n";
 
-import { coverageOf, TRANSACTIONS_UPDATE_BULK } from "../transactions";
+import {
+  coverageOf,
+  TRANSACTIONS_QUERY,
+  TRANSACTIONS_SEARCH_QUERY,
+  TRANSACTIONS_UPDATE_BULK,
+} from "../transactions";
 
 type AssertEqual<A, B> =
   (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : never;
@@ -74,4 +79,15 @@ describe("TRANSACTIONS_UPDATE_BULK Tag schema", () => {
       }).success,
     ).toBe(false);
   });
+});
+
+test("both Transaction reads accept only nonempty lists of Category ids", () => {
+  const categoryId = [crypto.randomUUID(), crypto.randomUUID()];
+  for (const ids of [undefined, categoryId, categoryId.slice(1), [], ["bad"]]) {
+    const valid = ids === undefined || ids === categoryId || ids[0] === categoryId[1];
+    expect(TRANSACTIONS_QUERY.safeParse({ categoryId: ids }).success).toBe(valid);
+    expect(TRANSACTIONS_SEARCH_QUERY.safeParse({ categoryId: ids, query: "store" }).success).toBe(
+      valid,
+    );
+  }
 });

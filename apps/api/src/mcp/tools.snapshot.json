@@ -468,6 +468,48 @@
     "operationId": "wallets.upsert"
   },
   {
+    "name": "reports_sankey",
+    "title": "Read money flow",
+    "description": "Read allocations in Base currency minor units. Dates are inclusive. Defaults to the last complete month and the Space basis. Use accrual for purchase dates or cash for payment dates. State any coverage gaps. To inspect source Transactions, repeat the same period and basis with a link’s drill key and transactions.read.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "period": {
+          "type": "string",
+          "enum": ["month", "quarter", "year", "custom"]
+        },
+        "from": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+        },
+        "to": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+        },
+        "basis": {
+          "type": "string",
+          "enum": ["accrual", "cash"]
+        },
+        "drill": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        }
+      },
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    },
+    "confirm": false,
+    "scope": "reports.read",
+    "operationId": "reports.sankey"
+  },
+  {
     "name": "reports_net_worth",
     "title": "Read the net worth of the Space",
     "description": "Adds the current balance of every enabled asset Account, subtracts that of every enabled liability Account, and gives the total in the Base currency on asOf. Amounts are integers in minor units beside their currency. The reason of a partial answer is missing_rate or no_balance when the total leaves an Account out, because its currency has no exchange rate or its balance is not known. It is history_shallow when the total counts every Account, but the complete history of one starts after from or has no known start. Repeat the reason before you give a partial total. A total that is not known reads not_available, never 0.",
@@ -789,7 +831,7 @@
   {
     "name": "transactions_list",
     "title": "List the Transactions",
-    "description": "Lists the Transactions of the Space, newest effective date first, 50 to a page and at most 200. Prefer it to read a period, an Account or a status. A filter that takes a list keeps a row that matches any of its values. Amounts are integers in minor units beside their currency, negative for an outflow. An amount that is not known reads not_available with its reason, never 0. The answer is partial when the period starts before the complete history of a listed Account. Pass nextCursor as cursor to read the next page. When meta says truncated, repeat the call with a smaller limit. fxRate converts into the Base currency. Source: European Central Bank (ECB) euro foreign exchange reference rates",
+    "description": "Lists the Transactions of the Space, newest effective date first, 50 to a page and at most 200. Prefer it to read a period, an Account or a status. A filter that takes a list keeps a row that matches any of its values. categoryId matches the Transaction or any Split once. Amounts are integers in minor units beside their currency, negative for an outflow. An amount that is not known reads not_available with its reason, never 0. The answer is partial when the period starts before the complete history of a listed Account. Pass nextCursor as cursor to read the next page. When meta says truncated, repeat the call with a smaller limit. fxRate converts into the Base currency. Source: European Central Bank (ECB) euro foreign exchange reference rates",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -860,6 +902,16 @@
             ]
           }
         },
+        "categoryId": {
+          "minItems": 1,
+          "maxItems": 200,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+          }
+        },
         "tagId": {
           "minItems": 1,
           "maxItems": 200,
@@ -924,7 +976,7 @@
   {
     "name": "transactions_search",
     "title": "Search the Transactions",
-    "description": "Searches the Transactions of the Space by text across description, Nice name and counterparty with a trigram fallback on description, newest effective date first, with default limit 50 and max 200 subject to the MCP response-size cap. Prefer it when you have a search term; use transactions_list when you only filter by fields or period. Accepts the same filters as transactions_list, including synthetic. Amounts are integers in minor units beside their currency, negative for an outflow. An amount that is not known reads not_available with its reason, never 0. The answer is partial when the period starts before the complete history of a listed Account. Pass nextCursor as cursor to read the next page. When meta says truncated, repeat the call with a smaller limit. fxRate converts into the Base currency. Source: European Central Bank (ECB) euro foreign exchange reference rates",
+    "description": "Searches the Transactions of the Space by text across description, Nice name and counterparty with a trigram fallback on description, newest effective date first, with default limit 50 and max 200 subject to the MCP response-size cap. Prefer it when you have a search term; use transactions_list when you only filter by fields or period. Accepts the same filters as transactions_list, including synthetic and categoryId on Transactions and Splits. Amounts are integers in minor units beside their currency, negative for an outflow. An amount that is not known reads not_available with its reason, never 0. The answer is partial when the period starts before the complete history of a listed Account. Pass nextCursor as cursor to read the next page. When meta says truncated, repeat the call with a smaller limit. fxRate converts into the Base currency. Source: European Central Bank (ECB) euro foreign exchange reference rates",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -998,6 +1050,16 @@
               "transfer",
               "uncategorised"
             ]
+          }
+        },
+        "categoryId": {
+          "minItems": 1,
+          "maxItems": 200,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
           }
         },
         "tagId": {
@@ -1862,6 +1924,16 @@
                   "transfer",
                   "uncategorised"
                 ]
+              }
+            },
+            "categoryId": {
+              "minItems": 1,
+              "maxItems": 200,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
               }
             },
             "tagId": {
