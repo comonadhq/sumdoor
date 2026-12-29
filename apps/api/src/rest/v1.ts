@@ -44,6 +44,14 @@ function inputOf(door: Door, text: string, parts: Omit<RestParts, "body">): Rest
   return restInput(door, { ...parts, body });
 }
 
+const documentMediaType = z.enum([
+  "application/pdf",
+  "image/png",
+  "image/jpeg",
+  "image/webp",
+  "text/plain",
+]);
+
 async function streamFile(output: unknown, signal: AbortSignal) {
   const file = z.object({ signedUrl: z.url() }).safeParse(output);
   if (!file.success) return null;
@@ -62,9 +70,10 @@ async function streamFile(output: unknown, signal: AbortSignal) {
       await response.body?.cancel();
       return null;
     }
+    const mediaType = response.headers.get("Content-Type")?.split(";", 1)[0]?.trim().toLowerCase();
     return new Response(response.body, {
       headers: {
-        "Content-Type": response.headers.get("Content-Type") ?? "application/octet-stream",
+        "Content-Type": documentMediaType.safeParse(mediaType).data ?? "application/octet-stream",
         "Content-Disposition": "attachment",
         "Cache-Control": "no-store",
         "X-Content-Type-Options": "nosniff",

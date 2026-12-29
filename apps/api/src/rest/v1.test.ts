@@ -462,18 +462,51 @@ describe("/openapi.json and the reference", () => {
   });
 });
 
-test("[control:DOCUMENT-STREAM] refuse an unexpected download origin without fetching it or disclosing it", async () => {
+function requestDownload(signedUrl: string) {
   const download = privateProcedure
     .meta({
       rest: { method: "GET", path: "/download", summary: "Download", binary: true },
       scope: "profile.read",
     })
     .input(z.object({}))
-    .query(() => ({ signedUrl: "https://unexpected.invalid/storage/v1/object/sign/vault/file" }));
+    .query(() => ({ signedUrl }));
   const served = createApp({ database, env: {}, router: router({ download }) });
-  const res = await served.request("/v1/download", { headers: PAT_READ });
+  return served.request("/v1/download", { headers: PAT_READ });
+}
+
+test("[control:DOCUMENT-STREAM] refuse an unexpected download origin without fetching it or disclosing it", async () => {
+  const res = await requestDownload("https://unexpected.invalid/storage/v1/object/sign/vault/file");
   expect(res.status).toBe(503);
   const text = await res.text();
   expect(JSON.parse(text)).toMatchObject({ code: "SERVICE_UNAVAILABLE" });
   expect(text).not.toContain("unexpected.invalid");
+});
+
+test.each([
+  ["text/html; charset=utf-8", "application/octet-stream"],
+  ["image/svg+xml", "application/octet-stream"],
+  [null, "application/octet-stream"],
+  ["Application/PDF ; name=receipt.pdf", "application/pdf"],
+  ["image/png", "image/png"],
+  ["IMAGE/JPEG", "image/jpeg"],
+  ["image/webp", "image/webp"],
+  ["text/plain; charset=unexpected", "text/plain"],
+])("download sends only a safe media type for %p", async (upstream, expected) => {
+  const headers = new Headers();
+  if (upstream) headers.set("Content-Type", upstream);
+  const bytes = new Uint8Array([0, 255]);
+  const storage = spyOn(globalThis, "fetch").mockResolvedValue(new Response(bytes, { headers }));
+  try {
+    const res = await requestDownload(
+      `${process.env.SUPABASE_URL}/storage/v1/object/sign/vault/file`,
+    );
+    expect(res.status).toBe(200);
+    expect(res.headers.get("Content-Type")).toBe(expected);
+    expect(res.headers.get("Content-Disposition")).toBe("attachment");
+    expect(res.headers.get("Cache-Control")).toBe("no-store");
+    expect(res.headers.get("X-Content-Type-Options")).toBe("nosniff");
+    expect(await res.bytes()).toEqual(bytes);
+  } finally {
+    storage.mockRestore();
+  }
 });
