@@ -180,6 +180,7 @@ test.describe("Transfers", { tag: "@lane:a" }, () => {
     await dialog.getByLabel("New nice name").fill("Bakery");
     await button(page, "Find similar transactions").click();
     await expect(dialog).toContainText("AI found 2 similar");
+    await expect(dialog.getByRole("checkbox")).toHaveCount(2);
     const selected = dialog.getByRole("checkbox").first();
     await selected.focus();
     await page.keyboard.press("Space");
