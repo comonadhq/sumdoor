@@ -301,7 +301,7 @@ export async function fillAbsentSnapshots(
   ids: readonly string[],
 ): Promise<FilledSnapshots> {
   const base = await holdBaseCurrency(db, spaceId);
-  const { inputs: rows, candidates } = await lockRefundInputs(db, spaceId, ids, "match");
+  const { inputs: rows, candidates } = await lockRefundInputs(db, spaceId, ids, "retry");
   const absent = rows.filter((row) => row.baseAmountMinor === null && isSnapshotUnlocked(row));
   return writeConverted(db, spaceId, base, absent, "retry", candidates);
 }

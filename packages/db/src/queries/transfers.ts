@@ -26,7 +26,7 @@ export function transferRows(
   db: Db,
   spaceId: string,
   filter: SQL,
-  options: { lock?: boolean; baseCurrency?: string } = {},
+  options: { lock?: boolean; baseCurrency?: string; includeHidden?: boolean } = {},
 ) {
   const query = db
     .select({
@@ -75,7 +75,13 @@ export function transferRows(
     .innerJoin(accounts, and(eq(accounts.spaceId, t.spaceId), eq(accounts.id, t.accountId)))
     .innerJoin(currencies, eq(currencies.code, t.currency))
     .leftJoin(wallets, and(eq(wallets.spaceId, t.spaceId), eq(wallets.id, accounts.walletId)))
-    .where(and(eq(t.spaceId, spaceId), visibleTransactionsWhere(), filter))
+    .where(
+      and(
+        eq(t.spaceId, spaceId),
+        options.includeHidden ? undefined : visibleTransactionsWhere(),
+        filter,
+      ),
+    )
     .orderBy(asc(t.id));
   return options.lock ? query.for("update", { of: t }) : query;
 }

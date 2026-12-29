@@ -2,6 +2,7 @@ import { afterAll, expect, test } from "bun:test";
 
 import { createAccount } from "@sumdoor/db/queries/accounts";
 import type { Db } from "@sumdoor/db/queries/db";
+import { absentSnapshotIds } from "@sumdoor/db/queries/fx_snapshots";
 import { getTransactionById } from "@sumdoor/db/queries/transactions";
 import { activities, categories, transactions } from "@sumdoor/db/schema";
 import { inRole } from "@sumdoor/db/test/roles";
@@ -944,3 +945,56 @@ test("A refund can lose a purchase that had no snapshot before the edit", async 
     });
   });
 });
+
+test("One retry fills hidden refunds in a chunk before their purchase", async () => {
+  await stores.withRolledBack(async (db) => {
+    const { spaceId, accountId, currency } = await fixture(db);
+    const row = { spaceId, accountId, currency };
+    const purchase = await insertRow(db, {
+      ...row,
+      ...merchant,
+      bookedDate: dayBefore,
+      id: "f" + crypto.randomUUID().slice(1),
+    });
+    const hidden = [];
+    for (const state of [
+      { removedAt: "2026-10-31T00:00:00Z" },
+      { mergedIntoId: purchase },
+      { supersededById: purchase },
+    ]) {
+      hidden.push(
+        await insertRow(db, {
+          ...row,
+          ...merchant,
+          ...state,
+          id: "0" + crypto.randomUUID().slice(1),
+          amountMinor: 500,
+          kind: "refund",
+          flowType: "refund",
+        }),
+      );
+    }
+    await db.insert(transactions).values(
+      Array.from({ length: 197 }, () => ({
+        ...row,
+        bookedDate: date,
+        id: "8" + crypto.randomUUID().slice(1),
+        amountMinor: -100,
+        status: "posted" as const,
+      })),
+    );
+    const before = await absentSnapshotIds(db, spaceId);
+    expect(before.indexOf(purchase)).toBe(200);
+    const { ctx } = retryRunIn(db, "sumdoor_jobs", { healthy: [spaceId] });
+    const { filled } = await retry({ spaceId }, ctx);
+    const absent = await absentSnapshotIds(db, spaceId);
+    expect({ filled, absent: absent.length }).toEqual({ filled: 201, absent: 0 });
+    for (const id of hidden)
+      expect(await storedSnapshot(db, id)).toMatchObject({
+        fxRateDate: dayBefore,
+        baseAmountMinor: 418,
+      });
+    expect(await budgetRows(db, spaceId, { transactionIds: hidden })).toEqual([]);
+    expect(await retry({ spaceId }, ctx)).toEqual({ spaceId, filled: 0 });
+  });
+}, 30000);

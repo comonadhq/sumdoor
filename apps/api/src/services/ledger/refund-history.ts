@@ -61,7 +61,7 @@ export async function purchasesFor(db: Db, spaceId: string, targets: readonly Ta
   return purchases;
 }
 
-type CreditSearch = "classify" | "match" | "edit";
+type CreditSearch = "classify" | "match" | "edit" | "retry";
 
 export async function creditsAfter(
   db: Db,
@@ -100,6 +100,7 @@ export async function creditsAfter(
         missing ? isNull(t.fxRateDate) : undefined,
       ),
     ) ?? sql`false`,
+    { includeHidden: mode === "retry" || mode === "edit" },
   );
 }
 
