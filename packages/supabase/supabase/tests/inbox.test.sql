@@ -6,6 +6,9 @@ grant usage on schema extensions to sumdoor_api;
 grant sumdoor_api, sumdoor_service, sumdoor_jobs to postgres with set true, inherit false;
 select no_plan();
 
+select ok(nullif(btrim(obj_description('private.prepare_inbox_item()'::regprocedure, 'pg_proc')), '') is not null,
+  'the Inbox preparation trigger documents its purpose');
+
 insert into auth.users (id, email) values
   ('b1900000-1111-4000-8000-000000000001', 'inbox-a@test.sumdoor.localhost'),
   ('b1900000-1111-4000-8000-000000000002', 'inbox-b@test.sumdoor.localhost');

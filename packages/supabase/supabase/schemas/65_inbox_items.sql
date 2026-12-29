@@ -85,6 +85,8 @@ begin
   return new;
 end;
 $$;
+comment on function private.prepare_inbox_item() is
+  'Keep the original path and document identity fixed, reject blank paths and collect product names for search.';
 revoke all on function private.prepare_inbox_item() from public, anon, authenticated, sumdoor_service, sumdoor_jobs;
 
 create trigger inbox_items_prepare before insert or update on public.inbox_items
