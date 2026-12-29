@@ -189,6 +189,9 @@ The matrix in `formal/b15-s6-reports/spec-drift.json` links each criterion to it
 For B21/S3 (#728), `formal/b21-s3-duplicate-candidates/StatementOverlap.tla` and `formal/b21-s3-duplicate-candidates/StatementOverlap.cfg` check read access, current evidence, replay and history notices.
 The matrix in `formal/b21-s3-duplicate-candidates/spec-drift.json` links each criterion to its tests.
 
+For B15/S7 (#407), `formal/b15-s7-lane-smoke/Smoke.tla` and `formal/b15-s7-lane-smoke/Smoke.cfg` cover sign-in, replay, access, balance and cleanup.
+The matrix in `formal/b15-s7-lane-smoke/spec-drift.json` links each criterion to its tests.
+
 #### Category composition
 
 For Session bookkeeping, `checkSessionLog` maps parsed documents and readonly commit history to ordered diagnostics without effects.
@@ -990,6 +993,11 @@ They use structural equality and introduce no custom composition, functor, or mo
 > The same rows and rules give the same evidence. The function defines no custom composition, functor or monad.
 > The typed witness is `apps/api/src/services/ledger/__tests__/duplicates.test.ts`.
 
+> **Note 2026-12-29, B15/S7, allocation check (#407)**
+> In `packages/e2e/sankey.spec.ts`, `assertAllocation` checks the nodes and links against the October totals.
+> It gives the same verdict for equal graphs and defines no custom composition, functor or monad.
+> The typed witness is `packages/e2e/sankey.test.ts`.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
@@ -1675,6 +1683,12 @@ ADR 0026 remains Proposed. Its planned procedure is a checked candidate rather t
 > `Preview` represents `statementOverlaps`. `Detect` represents the committed lookup and insert in `detectDuplicates`.
 > A retry that opens a dismissed pair violates `DecisionMemory`. See `formal/b21-s3-duplicate-candidates/contract.md` for the bounds.
 
+> **Note 2026-12-29, B15/S7, CSV reports (#407)**
+> `Register` represents one call to `registerSankey`. A change to each helper selects the test through a direct import.
+> `Login` accepts only fresh mail for the fixture User. `Commit` precedes `Replay` and `Read`.
+> `ClearVault` precedes `DropUser` even after a failed assertion.
+> See `formal/b15-s7-lane-smoke/contract.md` for the criteria.
+
 #### Verification
 
 Run the three adoption controls through the tooling test script.
@@ -1734,6 +1748,9 @@ For B15/S5 (#405), let `Choose` save a layout while the device opts out. This mu
 Restore the guard and check that both positive runs visit the same states.
 
 For B15/S6 (#406), let `Dispatch` admit a disabled tool. This must violate `Visibility`.
+Restore the guard and compare the two positive runs.
+
+For B15/S7 (#407), let `Replay` append the three rows again. This must violate `SingleBatch`.
 Restore the guard and compare the two positive runs.
 
 ### D5 — Landed ledgers

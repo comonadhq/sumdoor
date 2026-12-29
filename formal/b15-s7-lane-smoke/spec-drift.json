@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "specs": ["formal/b15-s7-lane-smoke/contract.md"],
+  "tests": [
+    "packages/e2e/sankey.test.ts",
+    "tooling/ci/deploy-filters.test.ts",
+    "tooling/ci/select-affected.test.ts"
+  ],
+  "links": [
+    {"criterion": "S7-WIRING", "controls": ["S7-READ", "S7-SELECT", "CI-DEPLOY-GRAPH", "CI-DEPLOY-WAIT", "CI-AFFECTED-GRAPH", "CI-AFFECTED-GUARD", "CI-AFFECTED-FULL", "CI-AFFECTED-SIDE-EFFECT"]},
+    {"criterion": "S7-SPACE", "controls": ["S7-LOGIN", "S7-CLEAN"]},
+    {"criterion": "S7-ROWS", "controls": ["S7-READ", "S7-REPLAY"]},
+    {"criterion": "S7-GRAPH", "controls": ["S7-BALANCE"]}
+  ],
+  "exemptions": [
+    {"control":"T31-TRIGGER-INPUTS","kind":"shared","reason":"Covers the Trigger bundle."},
+    {"control":"CI-DEPLOY-DOCKER","kind":"shared","reason":"Covers the API image."},
+    {"control":"P8-CI","kind":"regression","reason":"Covers the matching goldens."},
+    {"control":"P10-CI","kind":"regression","reason":"Covers the allocation goldens."},
+    {"control":"S553-UNIT","kind":"shared","reason":"Covers the unit test pool."}
+  ]
+}
