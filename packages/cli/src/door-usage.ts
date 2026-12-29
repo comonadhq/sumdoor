@@ -168,6 +168,7 @@ const TRANSACTION_FILTER_FLAGS: Readonly<Record<string, FlagSpec>> = {
   status: anyOf("Status, for example posted or pending"),
   kind: anyOf("Kind, for example standard or refund"),
   flowType: anyOf("Flow type, for example income"),
+  categoryId: anyOf("Category id on the Transaction or a Split"),
   tagId: anyOf("Tag id"),
   importBatchId: textFlag("Import batch id"),
   transfer: booleanFlag("true for linked Transactions, false for unlinked Transactions"),
@@ -280,6 +281,19 @@ export const DOOR_USAGE: ReadonlyMap<string, DoorUsage> = new Map([
     {
       description: "Create a Wallet, or rename the one whose id is given",
       flags: [text("id", "id", "Wallet id to rename"), text("name", "name", "Wallet name")],
+    },
+  ],
+  [
+    "reports.sankey",
+    {
+      description: "Read money flow in the Base currency",
+      flags: [
+        text("period", "period", "Month, quarter, year or custom"),
+        text("from", "from", "First date or calendar period anchor"),
+        text("to", "to", "Last date, inclusive"),
+        text("basis", "basis", "accrual or cash"),
+        text("drill", "drill", "Link key from this report, requires transactions.read"),
+      ],
     },
   ],
   [

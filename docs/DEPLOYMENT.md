@@ -218,7 +218,7 @@ Names are fixed here and blocks cite them. **Browser** means the value is inline
 | `NEXT_PUBLIC_API_URL` | Yes (D, X) | No | Yes | Vercel env, `https://api.sumdoor.com` | tRPC client and server; the docs' OpenAPI render. Missing at build, the bundle ships the local default | B04 |
 | `NEXT_PUBLIC_APP_URL` | Yes (D, W, X) | No | Yes | Vercel env, `https://app.sumdoor.com` | portal links, OAuth callback origin, Plaid OAuth redirect | B04 |
 | `NEXT_PUBLIC_AUTH_GOOGLE`, `NEXT_PUBLIC_AUTH_APPLE` | No (D) | No | Yes | Vercel env, `true` only after RUNBOOK §supabase step 4 sets up that provider | `/login` shows the Google or Apple button only when its flag is `true`. The sign-in action refuses a provider whose flag is not `true` | B04 |
-| `FLAGS_SECRET` | Yes (D) | Yes | No | Vercel env, `openssl rand -base64 32` | `flags/next` override encryption and Vercel Toolbar on previews (module-map §7) | B04 |
+| `FLAGS_SECRET` | Yes (D) | Yes | No | Vercel env, `openssl rand -base64 32` | `flags/next` override encryption and Vercel Toolbar on previews (module-map §7). Each Playwright run shares one temporary key between the dashboard server and its workers. | B04 · B15/S4 |
 | `NEXT_PUBLIC_POSTHOG_KEY`, `NEXT_PUBLIC_POSTHOG_HOST` | No (host `/relay`) | No | Yes | Vercel env | browser analytics through the relay (D62) | B04 |
 | `NEXT_PUBLIC_SENTRY_DSN` | No (D, W) | No | Yes | Vercel env | browser errors | B04 |
 | `SENTRY_AUTH_TOKEN` | No (D, W) | Yes | No | Vercel env, build only | source-map upload | B04 |

@@ -1,0 +1,93 @@
+{
+  "version": 1,
+  "specs": [
+    "formal/b15-s4-flow/contract.md"
+  ],
+  "tests": [
+    "apps/api/src/__tests__/flow-doors.test.ts",
+    "apps/api/src/__tests__/export-doors.test.ts",
+    "packages/cli/src/cli.test.ts",
+    "apps/dashboard/e2e/flow-navigation.spec.ts"
+  ],
+  "links": [
+    {
+      "criterion": "FLOW-REPORT",
+      "controls": [
+        "S4-REPORT",
+        "S4-OTHER"
+      ]
+    },
+    {
+      "criterion": "FLOW-CATEGORY",
+      "controls": [
+        "S4-CATEGORY",
+        "S4-CLI"
+      ]
+    },
+    {
+      "criterion": "FLOW-NAVIGATION",
+      "controls": [
+        "S4-FLOW",
+        "S4-KEYS"
+      ]
+    },
+    {
+      "criterion": "FLOW-REFRESH",
+      "controls": [
+        "S4-REFRESH"
+      ]
+    }
+  ],
+  "exemptions": [
+    {
+      "control": "B09-S7-ARTIFACT",
+      "kind": "shared",
+      "reason": "The export suite checks archive contents."
+    },
+    {
+      "control": "B09-S7-LINK",
+      "kind": "shared",
+      "reason": "The export suite checks download links."
+    },
+    {
+      "control": "B09-S7-NOTICE",
+      "kind": "shared",
+      "reason": "The export suite checks service notices."
+    },
+    {
+      "control": "B09-S7-RUN",
+      "kind": "shared",
+      "reason": "The export suite checks job execution."
+    },
+    {
+      "control": "B09-S7-FAIL",
+      "kind": "shared",
+      "reason": "The export suite checks job failures."
+    },
+    {
+      "control": "B09-S7-PERSONA",
+      "kind": "shared",
+      "reason": "The export suite checks access to saved exports."
+    },
+    {
+      "control": "MATCH-CLI",
+      "kind": "shared",
+      "reason": "The CLI suite checks Inbox matches."
+    },
+    {
+      "control": "B05-CLI-LOOPBACK",
+      "kind": "shared",
+      "reason": "The CLI suite checks browser sign-in."
+    },
+    {
+      "control": "B08-S3-CLI-TABLE",
+      "kind": "shared",
+      "reason": "The CLI suite checks table output."
+    },
+    {
+      "control": "B18-HELP",
+      "kind": "shared",
+      "reason": "The CLI suite checks Merchant help."
+    }
+  ]
+}

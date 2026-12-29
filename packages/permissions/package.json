@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./flags": "./src/flags.ts",
     "./scopes": "./src/scopes.ts",
     "./portal-only": "./src/portal-only.ts",
     "./read": "./src/read.ts"

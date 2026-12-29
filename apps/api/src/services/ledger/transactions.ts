@@ -205,6 +205,7 @@ const FILTER_SHAPE = {
   status: anyOf(z.enum(TRANSACTION_STATUSES)),
   kind: anyOf(z.enum(TRANSACTION_KINDS)),
   flowType: anyOf(z.enum(FLOW_TYPES)),
+  categoryId: anyOf(z.guid()),
   tagId: anyOf(z.guid()),
   importBatchId: z.guid().optional(),
   synthetic: z.boolean().optional(),

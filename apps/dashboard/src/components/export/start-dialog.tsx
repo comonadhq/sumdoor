@@ -29,13 +29,13 @@ import {
 } from "../../lib/search-params/transactions";
 import { useTRPC } from "../../trpc/client";
 import { refusalOf } from "../accounts/refusal";
-import type { BulkActionPlaceProps, FilterPlaceProps } from "../transactions/registry";
+import type { BulkActionPlaceProps, ListActionProps } from "../transactions/registry";
 
 type Source =
-  | ({ kind: "list" | "restart" } & FilterPlaceProps)
+  | ({ kind: "list" | "restart" } & ListActionProps)
   | { kind: "selection"; ids: readonly string[]; disabled: boolean };
 
-export function ExportAction(props: FilterPlaceProps) {
+export function ExportAction(props: ListActionProps) {
   return <StartDialog kind="list" {...props} />;
 }
 

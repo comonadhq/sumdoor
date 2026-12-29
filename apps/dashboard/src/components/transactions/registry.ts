@@ -9,7 +9,7 @@ import { MerchantLogo, MerchantSection } from "../merchants/merchant-section";
 /* lane: A */
 import { SimilarAction } from "../rules/similar-action";
 import type { Transaction, TransactionDetail } from "./door-types";
-import { TransferChip } from "./search-filter";
+import { CategoryChip, type SetTransactionsParams, TransferChip } from "./search-filter";
 import { SplitEditor } from "./split-editor";
 import { TransactionFiles } from "./transaction-files";
 import { TransferBulk, TransferSection, TransferSignal } from "./transfer-actions";
@@ -25,7 +25,9 @@ type TransactionProps = { readonly transaction: Transaction };
 export type FilterPlaceProps = {
   readonly query: TransactionsQuery;
   readonly searchText: string;
+  readonly onUpdate: SetTransactionsParams;
 };
+export type ListActionProps = Pick<FilterPlaceProps, "query" | "searchText">;
 
 export type BulkActionPlaceProps = {
   readonly rows: readonly Transaction[];
@@ -67,7 +69,7 @@ interface PlaceContracts {
   };
   readonly list_action: {
     readonly after: "filters";
-    readonly props: FilterPlaceProps;
+    readonly props: ListActionProps;
   };
   readonly sheet_section: {
     readonly after: "amount" | "category" | "flow_type" | "tags" | "notes";
@@ -95,6 +97,13 @@ export type TransactionPlaceRow = { [P in TransactionPlace]: RowOf<P> }[Transact
 export const TRANSACTION_PLACES: readonly TransactionPlaceRow[] = [
   /* lane: spine */
   /* lane: A */
+  {
+    id: "category_filter",
+    block: "B15",
+    place: "filter_chip",
+    after: "flow_type",
+    component: CategoryChip,
+  },
   { id: "splits", block: "B09", place: "sheet_section", after: "category", component: SplitEditor },
   {
     id: "attachments",

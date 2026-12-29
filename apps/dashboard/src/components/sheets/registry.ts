@@ -2,6 +2,7 @@ import dynamic from "next/dynamic";
 import type { ComponentType } from "react";
 
 import { ACCOUNT_CREATE_SHEET, ACCOUNT_SHEET } from "../../lib/search-params/accounts";
+import { FLOW_SHEET } from "../../lib/search-params/flow";
 import { INBOX_CREATE, INBOX_PREVIEW } from "../../lib/search-params/inbox";
 import { RULE_SHEET } from "../../lib/search-params/rules";
 import { AddDataSheetContent } from "../add-data/sheet";
@@ -22,6 +23,14 @@ export const SHEETS: readonly SheetRegistration[] = [
   /* lane: spine */
   { id: "add-data", block: "B06", component: AddDataSheetContent },
   /* lane: A */
+  {
+    id: FLOW_SHEET,
+    block: "B15",
+    component: dynamic(() => import("../reports/flow-sheet"), {
+      ssr: false,
+      loading: SheetLoading,
+    }),
+  },
   {
     id: RULE_SHEET,
     block: "B14",
