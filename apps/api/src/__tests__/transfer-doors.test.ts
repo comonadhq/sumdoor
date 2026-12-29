@@ -19,6 +19,7 @@ import { insertRow } from "../services/ledger/__tests__/snapshot-fixture";
 import { TRANSACTIONS_READ } from "../services/ledger/transactions";
 import { confirmPair, LINKED } from "../services/ledger/transfer-actions";
 import { readSuggestions } from "../services/ledger/transfer-reads";
+import { setTransferFees } from "../services/ledger/transfers";
 import { dataOf, DOORS, type FourDoors, openFourDoors } from "./four-doors";
 import { ADMIN_ID, openDatabase } from "./harness";
 
@@ -330,6 +331,58 @@ test("[control:B14-ESTIMATE] distinguish missing inputs, a real zero and an olde
         estimate: { state: "not_available", reason: "missing_rate" },
       },
     });
+  } finally {
+    await owner.user.drop();
+  }
+});
+
+for (const conflict of ["claimed fee", "leg as fee", "fee as leg", "fee as mirror source"] as const)
+  test(`Transfer conflict: ${conflict} returns 409`, async () => {
+    const owner = await doors.mintPerson("fee-conflict", home);
+    try {
+      const bearer = await doors.mintKey(owner, ["transfers.write", "transactions.write"]);
+      const first = await createPair(owner.spaceId);
+      const { outflowId, inflowId, fee, target } = await createPair(owner.spaceId);
+      dataOf(
+        await doors.call("rest", {
+          procedure: "transfers.linkPair",
+          bearer,
+          input: { suggestionId: first.suggestionId, feeTxnIds: [first.fee] },
+        }),
+      );
+      const input = {
+        "claimed fee": { outflowId, inflowId, feeTxnIds: [first.fee] },
+        "leg as fee": { outflowId: fee, inflowId, feeTxnIds: [fee] },
+        "fee as leg": { outflowId: first.fee, inflowId },
+        "fee as mirror source": { id: first.fee, accountId: target, amountMinor: 30 },
+      }[conflict];
+      const procedure = "id" in input ? "transactions.markTransfer" : "transfers.linkPair";
+      expect(await doors.call("rest", { procedure, bearer, input })).toMatchObject({
+        ok: false,
+        status: 409,
+        refusal: { code: "CONFLICT" },
+      });
+    } finally {
+      await owner.user.drop();
+    }
+  });
+
+test("Transfer conflict: fee updates allow only the current pair to keep its fee", async () => {
+  const owner = await doors.mintPerson("fee-update", home);
+  try {
+    const { spaceId } = owner;
+    const first = await createPair(spaceId);
+    const second = await createPair(spaceId);
+    const link = (suggestionId: string, fee: string) =>
+      asService(database, "read write", async (db) => {
+        const event = await confirmPair(db, spaceId, { suggestionId, feeTxnIds: [fee] });
+        return LINKED.parse(event.payload).transferId;
+      });
+    const update = (id: string) =>
+      asService(database, "read write", (db) => setTransferFees(db, spaceId, id, [first.fee]));
+    await update(await link(first.suggestionId, first.fee));
+    const other = await link(second.suggestionId, second.fee);
+    await expect(update(other)).rejects.toMatchObject({ code: "CONFLICT" });
   } finally {
     await owner.user.drop();
   }

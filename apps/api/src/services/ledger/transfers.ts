@@ -35,7 +35,7 @@ import {
   type TransferPair,
   type TransferVerdict,
 } from "@sumdoor/ledger/transfers";
-import { and, arrayOverlaps, asc, eq, inArray, or, sql } from "drizzle-orm";
+import { and, arrayOverlaps, asc, eq, inArray, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { systemCategoryBySlug } from "../enrichment/read-contracts";
@@ -181,13 +181,27 @@ function isProviderFee(fee: Leg | typeof t.$inferSelect) {
   );
 }
 
-function checkFees(rows: Legs, ids: readonly string[]) {
+async function checkFees(
+  db: Db,
+  spaceId: string,
+  rows: Legs,
+  { outflowId, inflowId, feeTxnIds }: Pick<Link, "outflowId" | "inflowId" | "feeTxnIds">,
+  currentId?: string,
+) {
+  const ids = [outflowId, inflowId, ...feeTxnIds];
   if (new Set(ids).size !== ids.length)
-    throw new TransferRefusal("Repeated Transfer fee", "CONFLICT");
-  for (const id of ids) {
+    throw new TransferRefusal("Repeated Transfer leg or fee", "CONFLICT");
+  for (const id of feeTxnIds) {
     if (!isProviderFee(requireLeg(rows, id)))
       throw new TransferRefusal("Invalid Transfer fee", "CONFLICT");
   }
+  const [claimed] = await transferPairs(
+    db,
+    spaceId,
+    and(arrayOverlaps(p.feeTxnIds, ids), currentId ? ne(p.id, currentId) : undefined),
+    true,
+  );
+  if (claimed) throw new TransferRefusal("Transfer fee already linked", "CONFLICT");
 }
 
 export async function setTransferFees(db: Db, spaceId: string, id: string, feeTxnIds: string[]) {
@@ -197,7 +211,17 @@ export async function setTransferFees(db: Db, spaceId: string, id: string, feeTx
     rows,
   } = await lockedPairs(db, spaceId, [id], feeTxnIds);
   if (!pair) throw new TransferRefusal("Transfer unavailable");
-  checkFees(rows, feeTxnIds);
+  await checkFees(
+    db,
+    spaceId,
+    rows,
+    {
+      outflowId: pair.outflowTxnId,
+      inflowId: pair.inflowTxnId,
+      feeTxnIds,
+    },
+    pair.id,
+  );
   const values = await spread(
     datedPairs(db, base),
     rows,
@@ -293,7 +317,7 @@ async function storePair(db: Db, spaceId: string, rows: Legs, locked: RefundLock
   const out = requireLeg(rows, outflowId);
   const incoming = requireLeg(rows, inflowId);
   if (!canPair(out, incoming)) throw new TransferRefusal("Invalid Transfer legs", "CONFLICT");
-  checkFees(rows, input.feeTxnIds);
+  await checkFees(db, spaceId, rows, input);
   const [aId, bId] = orderedIds(outflowId, inflowId);
   const [pair] = await db
     .insert(p)
@@ -497,7 +521,17 @@ export async function moveCanonical(
     if (out.amountMinor >= 0 || incoming.amountMinor <= 0 || out.accountId === incoming.accountId)
       throw new Error("Inconsistent Transfer reassignment");
     const feeTxnIds = pair.feeTxnIds.map(replace);
-    checkFees(rows, feeTxnIds);
+    await checkFees(
+      db,
+      spaceId,
+      rows,
+      {
+        outflowId: outflowTxnId,
+        inflowId: inflowTxnId,
+        feeTxnIds,
+      },
+      pair.id,
+    );
     const values = await spread(rate, rows, outflowTxnId, inflowTxnId, feeTxnIds);
     await db
       .update(p)
