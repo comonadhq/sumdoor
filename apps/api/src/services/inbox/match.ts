@@ -67,7 +67,29 @@ function documentName(item: DocumentRow) {
   return item.merchantGuess ?? fields.data?.merchant ?? fields.data?.issuer ?? null;
 }
 
-const datedAmount = z.object({ date: z.string(), currency: z.string(), amountMinor: z.int() });
+const baseSnapshot = z
+  .object({
+    currency: z.string(),
+    exponent: z.int(),
+    amountMinor: z.int().nullable(),
+  })
+  .nullable();
+type BaseSnapshot = z.output<typeof baseSnapshot>;
+
+function sameBase(saved: BaseSnapshot, current: BaseSnapshot) {
+  return (
+    saved?.currency === current?.currency &&
+    saved?.exponent === current?.exponent &&
+    saved?.amountMinor === current?.amountMinor
+  );
+}
+
+const datedAmount = z.object({
+  date: z.string(),
+  currency: z.string(),
+  amountMinor: z.int(),
+  base: baseSnapshot,
+});
 const sourceFacts = z.object({
   type: z.enum(["receipt", "invoice"]),
   normalisedNamePair: pair,
@@ -109,6 +131,8 @@ export async function currentMatchFacts(
     saved.transaction.date === row.date &&
     saved.transaction.currency === row.currency &&
     saved.transaction.amountMinor === row.amountMinor &&
+    sameBase(saved.document.base, base) &&
+    sameBase(saved.transaction.base, row.base) &&
     saved.normalisedNamePair[0] === normaliseMatchName(name) &&
     saved.normalisedNamePair[1] === normaliseMatchName(row.name) &&
     (currency === row.currency || (base?.amountMinor != null && row.base?.amountMinor != null))

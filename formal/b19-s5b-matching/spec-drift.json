@@ -36,6 +36,8 @@
         "MATCH-RACE",
         "MATCH-ACCESS",
         "MATCH-STALE",
+        "MATCH-BASE",
+        "MATCH-BASE-FACTS",
         "MATCH-DECLINE-DRIFT",
         "MATCH-VISIBLE",
         "MATCH-REFRESH",

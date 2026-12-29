@@ -33,6 +33,7 @@ import { openRecomputeStores } from "../../ledger/__tests__/recompute-commits";
 import { insertRow, mintAccount } from "../../ledger/__tests__/snapshot-fixture";
 import { fileHash } from "../../ledger/import-contract";
 import { run as importCsv } from "../../ledger/jobs/import-csv";
+import { run as recomputeBase } from "../../ledger/jobs/recompute-base";
 import { defaultActivityRegistry } from "../../notifications/registry";
 import { run } from "../jobs/match";
 import { withInboxWrite } from "../match";
@@ -338,6 +339,100 @@ test("[control:MATCH-STALE] a changed amount invalidates the proposal before con
   expect(refusalOf(await doors.call("rest", request)).code).toBe("CONFLICT");
   expect(await audit(id, "receipt_matched")).toEqual([]);
   expect(await db.select().from(attachments).where(eq(attachments.inboxItemId, id))).toEqual([]);
+});
+
+test.each(["currency", "amount"])(
+  "[control:MATCH-BASE] recheck both sides after a change in Base %s",
+  async (change) => {
+    const { spaceId, add, document } = await fixture();
+    const id = await document();
+    const transactionId = await add({
+      accountId: await mintAccount(db, spaceId, "USD"),
+      currency: "USD",
+      amountMinor: -1117,
+    });
+    const switchBase = async (from: string, to: string) => {
+      const result = await recomputeBase(
+        { runId: crypto.randomUUID(), spaceId, from, to },
+        stores.jobContext(crypto.randomUUID()),
+      );
+      expect(result.outcome).toBe("completed");
+    };
+    await switchBase("EUR", "GBP");
+    const search = async () =>
+      MATCH_READ.parse(dataOf(await doors.call("rest", start(id)))).suggestions[0];
+    const old = await search();
+    if (!old) throw new Error("Missing cross-currency proposal");
+    expect(old.evidence).toMatchObject({
+      amountBasis: "base",
+      document: { base: { currency: "GBP", exponent: 2, amountMinor: 834 } },
+      transaction: { base: { currency: "GBP", exponent: 2, amountMinor: -834 } },
+    });
+    if (change === "currency") await switchBase("GBP", "CHF");
+    else
+      await db
+        .update(transactions)
+        .set({ baseAmountMinor: -820 })
+        .where(eq(transactions.id, transactionId));
+    const inbox = dataOf(await doors.call("rest", call("inbox.get", { id })));
+    const transaction = dataOf(
+      await doors.call("rest", call("transactions.get", { id: transactionId })),
+    );
+    const confirm = await doors.call(
+      "rest",
+      call("inbox.confirmMatch", { id, suggestionId: old.id }),
+    );
+    expect(confirm).toMatchObject({
+      ok: false,
+      status: 409,
+      refusal: { code: "CONFLICT", reason: "stale_match" },
+    });
+    expect(inbox).toMatchObject({ suggestions: [] });
+    expect(transaction).not.toHaveProperty("suggestions");
+    const fresh = await search();
+    const currency = change === "currency" ? "CHF" : "GBP";
+    expect(fresh?.id).not.toBe(old.id);
+    expect(fresh).toMatchObject({
+      transactionId,
+      evidence: {
+        document: {
+          base: { currency, exponent: 2, amountMinor: change === "currency" ? 919 : 834 },
+        },
+        transaction: {
+          base: { currency, exponent: 2, amountMinor: change === "currency" ? -919 : -820 },
+        },
+      },
+    });
+    expect(await db.select().from(suggestions).where(eq(suggestions.id, old.id))).toMatchObject([
+      { status: "expired", evidence: { staleFacts: true } },
+    ]);
+  },
+);
+
+test("[control:MATCH-BASE-FACTS] both saved snapshots must agree even when native amounts match", async () => {
+  const { id, suggestionId, transactionId } = await proposedReceipt();
+  const visible = async () => dataOf(await doors.call("rest", call("inbox.get", { id })));
+  for (const base of [
+    { currency: "EUR", exponent: 2, amountMinor: 1001 },
+    { currency: "GBP", exponent: 2, amountMinor: 1000 },
+    { currency: "EUR", exponent: 3, amountMinor: 1000 },
+    null,
+  ]) {
+    await db
+      .update(suggestions)
+      .set({
+        evidence: sql`jsonb_set(${suggestions.evidence},'{document,base}',${JSON.stringify(base)}::jsonb)`,
+      })
+      .where(eq(suggestions.id, suggestionId));
+    expect(await visible()).toMatchObject({ suggestions: [] });
+  }
+  const [fresh] = MATCH_READ.parse(dataOf(await doors.call("rest", start(id)))).suggestions;
+  expect(fresh).toMatchObject({ transactionId, evidence: { transaction: { base: null } } });
+  await db
+    .update(transactions)
+    .set({ baseCurrency: "EUR", baseAmountMinor: -1000, fxRate: "1", fxRateDate: "2026-10-30" })
+    .where(eq(transactions.id, transactionId));
+  expect(await visible()).toMatchObject({ suggestions: [] });
 });
 
 test("[control:MATCH-RACE] only one confirmation wins and only the audit can undo it", async () => {
