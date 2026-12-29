@@ -1,5 +1,6 @@
 import { afterAll, expect, test } from "bun:test";
 
+import { createAccount } from "@sumdoor/db/queries/accounts";
 import {
   activities,
   inboxItems,
@@ -237,7 +238,7 @@ test("[control:B18-REPOINT] resume after 500 changes, isolate locks and replay w
 async function receiptFor(
   spaceId: string,
   merchantId: string,
-  status: "pending" | "suggested" | "archived" = "pending",
+  status: "pending" | "suggested" | "no_match" | "archived" = "pending",
 ) {
   const inboxItemId = crypto.randomUUID();
   const extracted = { merchantEvidence: { merchantId, source: "normalized" } };
@@ -292,7 +293,7 @@ const display = { displayName: "Orchard" };
 
 type RuleCall = (procedure: string, input: Record<string, unknown>) => Promise<Answer>;
 
-async function ruleFixture(
+async function doorFixture(
   run: (
     input: ReturnType<typeof pair>,
     spaceId: string,
@@ -339,7 +340,7 @@ async function deleteRule(call: RuleCall, spaceId: string, id: string) {
 }
 
 test("Undo restores an active Rule deleted before the Merchant merge", async () => {
-  await ruleFixture(async (input, spaceId, call) => {
+  await doorFixture(async (input, spaceId, call) => {
     const { loserId, winnerId } = input;
     const { id, active } = RULE.parse(
       dataOf(
@@ -372,7 +373,7 @@ for (const mode of ["condition", "action", "retired"] as const)
       ? "Undo Rule deletion rejects a retired Merchant without a winner"
       : "Undo Rule deletion resolves a merged Merchant in the " + mode + " before any edit",
     async () => {
-      await ruleFixture(async (input, spaceId, call) => {
+      await doorFixture(async (input, spaceId, call) => {
         const definition = (id: string) =>
           mode === "action"
             ? { conditions: currency, actions: { merchantId: id } }
@@ -410,7 +411,7 @@ for (const mode of ["condition and action", "one condition with two IDs"] as con
   test(
     "Deactivate a Rule with mixed Merchant references in " + mode,
     async () => {
-      await ruleFixture(async (input, spaceId, call, retiredId) => {
+      await doorFixture(async (input, spaceId, call, retiredId) => {
         const mixed = (id: string) =>
           mode === "condition and action"
             ? { conditions: merchant(id), actions: { merchantId: retiredId } }
@@ -626,3 +627,75 @@ test("a locked Merchant still matches the first Rule after merge", async () => {
     expect((await caller.preview({ ruleId })).skipped).toEqual([{ id: locked, reason: "locked" }]);
   });
 }, 15000);
+
+test.each(["matched", "no_match"] as const)(
+  "a %s receipt recognises the winner after unmatch",
+  async (status) => {
+    await doorFixture(async (input, spaceId, call) => {
+      const { inboxItemId: id, extracted } = await receiptFor(
+        spaceId,
+        input.loserId,
+        status === "matched" ? "pending" : status,
+      );
+      const { account } = await createAccount(admin, spaceId, {
+        name: "Cash",
+        kind: "cash",
+        classification: "asset",
+        currency: "EUR",
+        manual: true,
+      });
+      if (status === "no_match") await retireAndQueue(input);
+      const created = dataOf(
+        await call("inbox.createTransaction", {
+          id,
+          accountId: account.id,
+          amountMinor: -125,
+          currency: "EUR",
+          bookedDate: "2026-10-31",
+          description: "Pencil",
+        }),
+      );
+      const { id: transactionId } = z.object({ id: z.guid() }).parse(created);
+      const [linked] = await admin
+        .select()
+        .from(transactions)
+        .where(eq(transactions.id, transactionId));
+      expect(linked?.merchantId).toBeNull();
+      if (status === "matched") await retireAndQueue(input);
+      await jobs.dispatchNow("merchants.apply_merge", input);
+      expect(dataOf(await call("inbox.unmatch", { id }))).toMatchObject({
+        inboxItemId: id,
+        transactionId,
+      });
+      const winnerPayment = await insertRow(admin, {
+        spaceId,
+        accountId: account.id,
+        currency: "EUR",
+        rawDescription: "Synthetic Orchard",
+        merchantId: input.winnerId,
+        merchantSource: "normalized",
+        merchantConfidence: 90,
+      });
+      await jobs.dispatchNow("inbox.match", { spaceId, inboxItemId: id });
+      const [proposal] = await admin
+        .select()
+        .from(matchSuggestions)
+        .where(
+          and(
+            eq(matchSuggestions.inboxItemId, id),
+            eq(matchSuggestions.transactionId, winnerPayment),
+          ),
+        );
+      expect({
+        spaces: await mergedSpaces(input.loserId),
+        evidence: proposal?.evidence,
+      }).toMatchObject({
+        spaces: [spaceId],
+        evidence: { knownMerchant: true, activeAlias: true },
+      });
+      const [receipt] = await admin.select().from(inboxItems).where(eq(inboxItems.id, id));
+      expect(receipt?.extracted).toEqual(extracted);
+    });
+  },
+  15000,
+);

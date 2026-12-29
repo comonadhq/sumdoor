@@ -19,7 +19,7 @@ export async function merchantEvidenceSpaces(db: Db, merchantId: string) {
     .from(inboxItems)
     .where(
       and(
-        inArray(inboxItems.status, ["pending", "suggested"]),
+        inArray(inboxItems.status, ["pending", "suggested", "matched", "no_match"]),
         sql`${inboxItems.extracted}->'merchantEvidence'->>'merchantId' = ${merchantId}`,
       ),
     );
