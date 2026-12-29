@@ -1,211 +1,261 @@
 {
   "version": 1,
-  "change": "B15/S6 Reports and the money-flow prompt agree on four Doors",
-  "base": "5a757cc28b6bfa583e323a6da154e6f8dc56a00a",
+  "change": "B15/S7 The lane smoke proves CSV-to-report consistency",
+  "base": "f6a71a7461fef6e436ec0a4e8a1408e1a73eb6cb",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "S6-READ",
-      "modelRefs": ["TypeOK", "Visibility", "Isolation", "Coverage", "Conservation", "Response"]
+      "obligation": "S7-ROWS",
+      "modelRefs": ["TypeOK", "Discovery", "Ownership", "SingleBatch", "Balance", "Cleanup"]
     },
     {
-      "path": "apps/api/src/__snapshots__/openapi.json",
-      "obligation": "S6-READ",
-      "modelRefs": ["TypeOK", "Coverage", "Isolation"]
+      "path": ".github/workflows/production.yml",
+      "obligation": "S7-WIRING",
+      "modelRefs": ["TypeOK", "Discovery"]
     },
     {
-      "path": "apps/api/src/__tests__/four-doors.ts",
-      "obligation": "S6-ACCESS",
-      "modelRefs": ["Visibility", "Isolation", "Coverage"]
+      "path": "apps/api/src/__tests__/dashboard-readback.ts",
+      "obligation": "S7-GRAPH",
+      "modelRefs": ["Ownership", "Balance"]
     },
     {
-      "path": "apps/api/src/mcp/filter.test.ts",
-      "obligation": "S6-ACCESS",
-      "modelRefs": ["Visibility", "Isolation", "Coverage"]
+      "path": "apps/dashboard/e2e/fixtures/csv-reports.ts",
+      "obligation": "S7-GRAPH",
+      "modelRefs": ["Ownership", "Balance"]
     },
     {
-      "path": "apps/api/src/mcp/limits.ts",
-      "obligation": "S6-BALANCE",
-      "modelRefs": ["Conservation", "Response"]
+      "path": "apps/dashboard/e2e/fixtures/csv-space.ts",
+      "obligation": "S7-SPACE",
+      "modelRefs": ["Ownership", "Cleanup"]
     },
     {
-      "path": "apps/api/src/mcp/report-doors.test.ts",
-      "obligation": "S6-ACCESS",
-      "modelRefs": ["Visibility", "Isolation", "Coverage"]
+      "path": "apps/dashboard/e2e/fixtures/statement.ts",
+      "obligation": "S7-ROWS",
+      "modelRefs": ["SingleBatch", "Balance", "Cleanup"]
     },
     {
-      "path": "apps/api/src/mcp/sankey-limits.test.ts",
-      "obligation": "S6-BALANCE",
-      "modelRefs": ["Conservation", "Response"]
+      "path": "apps/dashboard/e2e/flow.spec.ts",
+      "obligation": "S7-ROWS",
+      "modelRefs": ["TypeOK", "Discovery", "Ownership", "SingleBatch", "Balance", "Cleanup"]
     },
     {
-      "path": "apps/api/src/mcp/server.ts",
-      "obligation": "S6-ACCESS",
-      "modelRefs": ["Visibility", "Isolation", "Coverage"]
+      "path": "apps/dashboard/e2e/import.spec.ts",
+      "obligation": "S7-ROWS",
+      "modelRefs": ["SingleBatch", "Balance", "Cleanup"]
     },
     {
-      "path": "apps/api/src/mcp/tools.snapshot.json",
-      "obligation": "S6-ACCESS",
-      "modelRefs": ["Visibility", "Isolation", "Coverage"]
+      "path": "apps/dashboard/e2e/screens/flow--as-other--state-csv__dark__1440.png",
+      "obligation": "S7-SPACE",
+      "modelRefs": ["Ownership", "Cleanup"]
     },
     {
-      "path": "apps/api/src/rest/routers/mcp.ts",
-      "obligation": "S6-ACCESS",
-      "modelRefs": ["Visibility", "Isolation", "Coverage"]
+      "path": "apps/dashboard/e2e/screens/flow--as-other--state-csv__dark__390.png",
+      "obligation": "S7-SPACE",
+      "modelRefs": ["Ownership", "Cleanup"]
     },
     {
-      "path": "apps/api/src/services/fx/__tests__/fx-doors.test.ts",
-      "obligation": "S6-ACCESS",
-      "modelRefs": ["Visibility", "Isolation", "Coverage"]
+      "path": "apps/dashboard/e2e/screens/flow--as-other--state-csv__light__1440.png",
+      "obligation": "S7-SPACE",
+      "modelRefs": ["Ownership", "Cleanup"]
     },
     {
-      "path": "apps/api/src/services/insights/__tests__/sankey.test.ts",
-      "obligation": "S6-READ",
-      "modelRefs": ["TypeOK", "Coverage", "Isolation"]
+      "path": "apps/dashboard/e2e/screens/flow--as-other--state-csv__light__390.png",
+      "obligation": "S7-SPACE",
+      "modelRefs": ["Ownership", "Cleanup"]
     },
     {
-      "path": "apps/api/src/services/insights/read-contracts.ts",
-      "obligation": "S6-READ",
-      "modelRefs": ["TypeOK", "Coverage", "Isolation"]
+      "path": "apps/dashboard/e2e/screens/flow--state-csv__dark__1440.png",
+      "obligation": "S7-GRAPH",
+      "modelRefs": ["Ownership", "Balance"]
     },
     {
-      "path": "apps/api/src/services/insights/reports.ts",
-      "obligation": "S6-READ",
-      "modelRefs": ["TypeOK", "Coverage", "Isolation"]
+      "path": "apps/dashboard/e2e/screens/flow--state-csv__dark__390.png",
+      "obligation": "S7-GRAPH",
+      "modelRefs": ["Ownership", "Balance"]
     },
     {
-      "path": "apps/api/src/services/insights/sankey.test.ts",
-      "obligation": "S6-READ",
-      "modelRefs": ["TypeOK", "Coverage", "Isolation"]
+      "path": "apps/dashboard/e2e/screens/flow--state-csv__light__1440.png",
+      "obligation": "S7-GRAPH",
+      "modelRefs": ["Ownership", "Balance"]
     },
     {
-      "path": "apps/api/src/trpc/routers/reports.ts",
-      "obligation": "S6-READ",
-      "modelRefs": ["TypeOK", "Coverage", "Isolation"]
+      "path": "apps/dashboard/e2e/screens/flow--state-csv__light__390.png",
+      "obligation": "S7-GRAPH",
+      "modelRefs": ["Ownership", "Balance"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/home--as-other--state-csv__dark__1440.png",
+      "obligation": "S7-SPACE",
+      "modelRefs": ["Ownership", "Cleanup"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/home--as-other--state-csv__dark__390.png",
+      "obligation": "S7-SPACE",
+      "modelRefs": ["Ownership", "Cleanup"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/home--as-other--state-csv__light__1440.png",
+      "obligation": "S7-SPACE",
+      "modelRefs": ["Ownership", "Cleanup"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/home--as-other--state-csv__light__390.png",
+      "obligation": "S7-SPACE",
+      "modelRefs": ["Ownership", "Cleanup"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/home--state-csv__dark__1440.png",
+      "obligation": "S7-GRAPH",
+      "modelRefs": ["Ownership", "Balance"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/home--state-csv__dark__390.png",
+      "obligation": "S7-GRAPH",
+      "modelRefs": ["Ownership", "Balance"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/home--state-csv__light__1440.png",
+      "obligation": "S7-GRAPH",
+      "modelRefs": ["Ownership", "Balance"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/home--state-csv__light__390.png",
+      "obligation": "S7-GRAPH",
+      "modelRefs": ["Ownership", "Balance"]
+    },
+    {
+      "path": "apps/dashboard/e2e/search.spec.ts",
+      "obligation": "S7-WIRING",
+      "modelRefs": ["TypeOK", "Discovery"]
+    },
+    {
+      "path": "apps/dashboard/e2e/transactions.spec.ts",
+      "obligation": "S7-WIRING",
+      "modelRefs": ["TypeOK", "Discovery"]
+    },
+    {
+      "path": "apps/dashboard/package.json",
+      "obligation": "S7-WIRING",
+      "modelRefs": ["TypeOK", "Discovery"]
+    },
+    {
+      "path": "bun.lock",
+      "obligation": "S7-WIRING",
+      "modelRefs": ["TypeOK", "Discovery"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "S6-READ",
-      "modelRefs": ["TypeOK", "Visibility", "Isolation", "Coverage", "Conservation", "Response"]
-    },
-    {
-      "path": "docs/adr/0011-mcp-sdk-v2-in-hono-descriptors-oauth-contract-test.md",
-      "obligation": "S6-ACCESS",
-      "modelRefs": ["Visibility", "Isolation", "Coverage"]
+      "obligation": "S7-ROWS",
+      "modelRefs": ["TypeOK", "Discovery", "Ownership", "SingleBatch", "Balance", "Cleanup"]
     },
     {
       "path": "docs/adr/0013-sankey-allocation-balancing-flow-type-precedence.md",
-      "obligation": "S6-READ",
-      "modelRefs": ["TypeOK", "Coverage", "Isolation"]
+      "obligation": "S7-ROWS",
+      "modelRefs": ["TypeOK", "Discovery", "Ownership", "SingleBatch", "Balance", "Cleanup"]
     },
     {
       "path": "docs/product/blocks/B15.md",
-      "obligation": "S6-READ",
-      "modelRefs": ["TypeOK", "Visibility", "Isolation", "Coverage", "Conservation", "Response"]
+      "obligation": "S7-ROWS",
+      "modelRefs": ["TypeOK", "Discovery", "Ownership", "SingleBatch", "Balance", "Cleanup"]
     },
     {
-      "path": "docs/product/pending/alex-b15-s6-reports-doors-prompt.md",
-      "obligation": "S6-READ",
-      "modelRefs": ["TypeOK", "Visibility", "Isolation", "Coverage", "Conservation", "Response"]
+      "path": "docs/product/pending/alex-b15-s7-lane-smoke.md",
+      "obligation": "S7-ROWS",
+      "modelRefs": ["TypeOK", "Discovery", "Ownership", "SingleBatch", "Balance", "Cleanup"]
     },
     {
-      "path": "formal/b15-s6-reports/Reports.cfg",
-      "obligation": "S6-BALANCE",
-      "modelRefs": ["TypeOK", "Visibility", "Isolation", "Coverage", "Conservation", "Response"]
+      "path": "formal/b15-s7-lane-smoke/Smoke.cfg",
+      "obligation": "S7-ROWS",
+      "modelRefs": ["TypeOK", "Discovery", "Ownership", "SingleBatch", "Balance", "Cleanup"]
     },
     {
-      "path": "formal/b15-s6-reports/Reports.tla",
-      "obligation": "S6-BALANCE",
-      "modelRefs": ["TypeOK", "Visibility", "Isolation", "Coverage", "Conservation", "Response"]
+      "path": "formal/b15-s7-lane-smoke/Smoke.tla",
+      "obligation": "S7-ROWS",
+      "modelRefs": ["TypeOK", "Discovery", "Ownership", "SingleBatch", "Balance", "Cleanup"]
     },
     {
-      "path": "formal/b15-s6-reports/contract.md",
-      "obligation": "S6-READ",
-      "modelRefs": ["TypeOK", "Visibility", "Isolation", "Coverage", "Conservation", "Response"]
+      "path": "formal/b15-s7-lane-smoke/contract.md",
+      "obligation": "S7-ROWS",
+      "modelRefs": ["TypeOK", "Discovery", "Ownership", "SingleBatch", "Balance", "Cleanup"]
     },
     {
-      "path": "formal/b15-s6-reports/spec-drift.json",
-      "obligation": "S6-READ",
-      "modelRefs": ["TypeOK", "Visibility", "Isolation", "Coverage", "Conservation", "Response"]
+      "path": "formal/b15-s7-lane-smoke/spec-drift.json",
+      "obligation": "S7-ROWS",
+      "modelRefs": ["TypeOK", "Discovery", "Ownership", "SingleBatch", "Balance", "Cleanup"]
     },
     {
-      "path": "packages/cli/src/__snapshots__/commands.json",
-      "obligation": "S6-READ",
-      "modelRefs": ["TypeOK", "Coverage", "Isolation"]
+      "path": "packages/e2e/package.json",
+      "obligation": "S7-WIRING",
+      "modelRefs": ["TypeOK", "Discovery"]
     },
     {
-      "path": "packages/cli/src/cli.test.ts",
-      "obligation": "S6-READ",
-      "modelRefs": ["TypeOK", "Coverage", "Isolation"]
+      "path": "packages/e2e/sankey.spec.ts",
+      "obligation": "S7-ROWS",
+      "modelRefs": ["SingleBatch", "Balance", "Cleanup"]
     },
     {
-      "path": "packages/cli/src/commands.ts",
-      "obligation": "S6-READ",
-      "modelRefs": ["TypeOK", "Coverage", "Isolation"]
+      "path": "packages/e2e/sankey.test.ts",
+      "obligation": "S7-ROWS",
+      "modelRefs": ["TypeOK", "Discovery", "Ownership", "SingleBatch", "Balance", "Cleanup"]
     },
     {
-      "path": "packages/cli/src/door-usage.ts",
-      "obligation": "S6-READ",
-      "modelRefs": ["TypeOK", "Coverage", "Isolation"]
+      "path": "packages/e2e/src/db.ts",
+      "obligation": "S7-ROWS",
+      "modelRefs": ["SingleBatch", "Balance", "Cleanup"]
     },
     {
-      "path": "packages/mcp/src/guard.ts",
-      "obligation": "S6-ACCESS",
-      "modelRefs": ["Visibility", "Isolation", "Coverage"]
+      "path": "packages/e2e/src/login.ts",
+      "obligation": "S7-SPACE",
+      "modelRefs": ["Ownership", "Cleanup"]
     },
     {
-      "path": "packages/mcp/src/index.ts",
-      "obligation": "S6-ACCESS",
-      "modelRefs": ["Visibility", "Isolation", "Coverage"]
+      "path": "packages/e2e/src/space.ts",
+      "obligation": "S7-SPACE",
+      "modelRefs": ["Ownership", "Cleanup"]
     },
     {
-      "path": "packages/mcp/src/server.ts",
-      "obligation": "S6-ACCESS",
-      "modelRefs": ["Visibility", "Isolation", "Coverage"]
+      "path": "packages/e2e/tsconfig.json",
+      "obligation": "S7-WIRING",
+      "modelRefs": ["TypeOK", "Discovery"]
     },
     {
-      "path": "packages/mcp/stateless.test.ts",
-      "obligation": "S6-ACCESS",
-      "modelRefs": ["Visibility", "Isolation", "Coverage"]
-    },
-    {
-      "path": "tooling/parity/report.md",
-      "obligation": "S6-READ",
-      "modelRefs": ["TypeOK", "Coverage", "Isolation"]
+      "path": "tooling/ci/select-affected.test.ts",
+      "obligation": "S7-WIRING",
+      "modelRefs": ["TypeOK", "Discovery"]
     }
   ],
   "domain": {
     "context": "Insights and reports",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "apps/api/src/services/insights/reports.ts",
-      "symbol": "reportFigures"
+      "path": "packages/e2e/sankey.spec.ts",
+      "symbol": "csvToReports"
     },
-    "terms": ["Report", "Sankey", "Space", "Door", "Scope"],
+    "terms": ["User", "Space", "Import batch", "Report", "Sankey", "Door", "Scope"],
     "invariants": [
       {
         "name": "TypeOK",
         "modelRef": "TypeOK"
       },
       {
-        "name": "Visibility",
-        "modelRef": "Visibility"
+        "name": "Discovery",
+        "modelRef": "Discovery"
       },
       {
-        "name": "Isolation",
-        "modelRef": "Isolation"
+        "name": "Ownership",
+        "modelRef": "Ownership"
       },
       {
-        "name": "Coverage",
-        "modelRef": "Coverage"
+        "name": "SingleBatch",
+        "modelRef": "SingleBatch"
       },
       {
-        "name": "Conservation",
-        "modelRef": "Conservation"
+        "name": "Balance",
+        "modelRef": "Balance"
       },
       {
-        "name": "Response",
-        "modelRef": "Response"
+        "name": "Cleanup",
+        "modelRef": "Cleanup"
       }
     ],
     "adrs": [
@@ -215,8 +265,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b15-s6-reports/spec-drift.json",
-      "criteria": ["S6-READ", "S6-ACCESS", "S6-BALANCE"]
+      "matrix": "formal/b15-s7-lane-smoke/spec-drift.json",
+      "criteria": ["S7-WIRING", "S7-SPACE", "S7-ROWS", "S7-GRAPH"]
     }
   },
   "category": {
@@ -225,148 +275,179 @@
     },
     "objects": [
       {
-        "name": "ReportRead",
+        "name": "AllocationGraph",
         "link": {
-          "path": "apps/api/src/services/insights/reports.ts",
-          "symbol": "reportFigures"
+          "path": "packages/e2e/sankey.spec.ts",
+          "symbol": "assertAllocation"
         }
       },
       {
-        "name": "ReportBreakdown",
+        "name": "BalanceCheck",
         "link": {
-          "path": "apps/api/src/services/insights/reports.ts",
-          "symbol": "reportFigures"
+          "path": "packages/e2e/sankey.spec.ts",
+          "symbol": "assertAllocation"
         }
       }
     ],
     "arrows": [
       {
-        "name": "reportFigures",
+        "name": "assertAllocation",
         "link": {
-          "path": "apps/api/src/services/insights/reports.ts",
-          "symbol": "reportFigures"
+          "path": "packages/e2e/sankey.spec.ts",
+          "symbol": "assertAllocation"
         },
         "effects": [],
-        "from": "ReportRead",
-        "to": "ReportBreakdown"
+        "from": "AllocationGraph",
+        "to": "BalanceCheck"
       }
     ],
     "composites": [],
-    "equality": "The same allocation and report choice give equal amounts, dates, basis and coverage.",
+    "equality": "The same nodes and links give the same result for each intermediate amount and both totals.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "The projection defines no custom composition, functor or monad."
+        "reason": "The balance check defines no custom composition, functor or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "The projection defines no custom composition, functor or monad."
+        "reason": "The balance check defines no custom composition, functor or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "The projection defines no custom composition, functor or monad."
+        "reason": "The balance check defines no custom composition, functor or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "The projection defines no custom composition, functor or monad."
+        "reason": "The balance check defines no custom composition, functor or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "The projection defines no custom composition, functor or monad."
+        "reason": "The balance check defines no custom composition, functor or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "The projection defines no custom composition, functor or monad."
+        "reason": "The balance check defines no custom composition, functor or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "The projection defines no custom composition, functor or monad."
+        "reason": "The balance check defines no custom composition, functor or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "The projection defines no custom composition, functor or monad."
+        "reason": "The balance check defines no custom composition, functor or monad."
       }
     ],
-    "typedWitness": "apps/api/src/services/insights/sankey.test.ts"
+    "typedWitness": "packages/e2e/sankey.test.ts"
   },
   "abstraction": {
-    "hides": "A report uses the allocations of the current Space. One guard protects each way to read it.",
+    "hides": "The fixture owns the User, Space and file from sign-in through cleanup.",
     "callersKnow": [
-      "Supply the principal, report and period.",
-      "Read the coverage before the amounts."
+      "Register once with a lane adapter.",
+      "Compare the committed rows on both bases."
     ],
-    "deletionTest": "Each Door would calculate the figures again and apply its own visibility rule.",
+    "deletionTest": "Each caller would need to check the mail, batch and teardown order.",
     "alternatives": [
       {
-        "name": "Cut a list of links",
-        "rejectedBecause": "A node can lose an incoming or outgoing amount."
+        "name": "Share a seed Account",
+        "rejectedBecause": "A concurrent import can change the figures or block a second run."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "apps/api/src/rest/routers/mcp.ts",
-          "symbol": "hiddenToolRefusal"
+          "path": "packages/e2e/sankey.spec.ts",
+          "symbol": "registerSankey"
         },
-        "modelAction": "Dispatch"
+        "modelAction": "Register"
       },
       {
         "concrete": {
-          "path": "apps/api/src/services/insights/reports.ts",
-          "symbol": "reportFigures"
+          "path": "packages/e2e/src/login.ts",
+          "symbol": "login"
+        },
+        "modelAction": "Login"
+      },
+      {
+        "concrete": {
+          "path": "apps/dashboard/e2e/fixtures/statement.ts",
+          "symbol": "importStatement"
+        },
+        "modelAction": "Upload"
+      },
+      {
+        "concrete": {
+          "path": "packages/e2e/src/db.ts",
+          "symbol": "committedRows"
+        },
+        "modelAction": "Commit"
+      },
+      {
+        "concrete": {
+          "path": "packages/e2e/sankey.spec.ts",
+          "symbol": "csvToReports"
+        },
+        "modelAction": "Replay"
+      },
+      {
+        "concrete": {
+          "path": "packages/e2e/sankey.spec.ts",
+          "symbol": "assertAllocation"
         },
         "modelAction": "Read"
       },
       {
         "concrete": {
-          "path": "apps/api/src/mcp/limits.ts",
-          "symbol": "boundSankey"
+          "path": "apps/dashboard/e2e/fixtures/csv-space.ts",
+          "symbol": "clearVault"
         },
-        "modelAction": "Fold"
+        "modelAction": "ClearVault"
       },
       {
         "concrete": {
-          "path": "packages/mcp/src/server.ts",
-          "symbol": "moneyFlowPrompt"
+          "path": "packages/e2e/src/space.ts",
+          "symbol": "withSpace"
         },
-        "modelAction": "Answer"
+        "modelAction": "DropUser"
       }
     ],
-    "omitted": ["The wire tests cover the SDK, JSON encoding and UTF-8 byte counts."]
+    "omitted": [
+      "The selector and deploy tests cover the package graph. Playwright checks the rendered figures and refusals."
+    ]
   },
   "model": {
-    "module": "formal/b15-s6-reports/Reports.tla",
-    "config": "formal/b15-s6-reports/Reports.cfg",
+    "module": "formal/b15-s7-lane-smoke/Smoke.tla",
+    "config": "formal/b15-s7-lane-smoke/Smoke.cfg",
     "dependencies": [],
     "bounds": [
-      "Two Users, two bases, two coverage states and four possible batch partners.",
-      "Three leaves, three reductions and five size outcomes."
+      "One dashboard registration and five choices of a single changed file.",
+      "Three mail cases, two Users, two Scope choices and two bases.",
+      "One file with three valid rows, one replay and one failure at any active step."
     ],
     "fairness": [],
-    "invariants": ["TypeOK", "Visibility", "Isolation", "Coverage", "Conservation", "Response"],
+    "invariants": ["TypeOK", "Discovery", "Ownership", "SingleBatch", "Balance", "Cleanup"],
     "properties": []
   },
   "negative": {
-    "file": "formal/b15-s6-reports/Reports.tla",
-    "action": "Dispatch",
-    "original": "  /\\ decision' = IF Blocked THEN \"forbidden\" ELSE IF Missing THEN \"scope\" ELSE \"read\"",
-    "replacement": "  /\\ decision' = IF peer = \"disabled\" THEN \"forbidden\" ELSE IF Missing THEN \"scope\" ELSE \"read\"",
-    "defect": "The request ignores its own disabled tool.",
+    "file": "formal/b15-s7-lane-smoke/Smoke.tla",
+    "action": "Replay",
+    "original": "  /\\ rows' = rows /\\ stage' = \"replayed\"",
+    "replacement": "  /\\ rows' = rows + 3 /\\ stage' = \"replayed\"",
+    "defect": "A second import doubles the Transaction count.",
     "expect": {
       "kind": "invariant",
-      "name": "Visibility"
+      "name": "SingleBatch"
     }
   },
   "limits": [
-    "A fit index represents the first response that meets both size bounds. Tests measure the encoded result.",
-    "The model represents one band with two Categories. The tests check every node, link and P10 figure."
+    "The model assumes that Storage and Auth accept the teardown requests. The fixture checks each response.",
+    "One allocation represents the October CSV. The tests check each link and compare six reports on four Doors."
   ]
 }
