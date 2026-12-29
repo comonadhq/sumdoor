@@ -4,7 +4,7 @@ import { createAccount } from "@sumdoor/db/queries/accounts";
 import type { Db } from "@sumdoor/db/queries/db";
 import { absentSnapshotIds } from "@sumdoor/db/queries/fx_snapshots";
 import { getTransactionById } from "@sumdoor/db/queries/transactions";
-import { activities, categories, transactions } from "@sumdoor/db/schema";
+import { activities, categories, merchants, ruleRuns, transactions } from "@sumdoor/db/schema";
 import { inRole } from "@sumdoor/db/test/roles";
 import { projectSankeyReport } from "@sumdoor/ledger/sankey";
 import { and, eq, isNull, sql } from "drizzle-orm";
@@ -13,6 +13,7 @@ import { ADMIN_ID, OTHER_ID } from "../../../__tests__/harness";
 import { sqlstateOf } from "../../../api/errors";
 import { emit } from "../../emission";
 import { assignMerchant } from "../../enrichment/merchants";
+import { applyRule, previewRule, run as runRule } from "../../enrichment/rules";
 import { openFxStores } from "../../fx/__tests__/fx-store";
 import * as fx from "../fx";
 import { fillAbsentSnapshots, resnapshotTransactions } from "../fx";
@@ -27,6 +28,7 @@ import {
 import { budgetRows, enrichmentRows, reportRows } from "../read-contracts";
 import * as refundHistory from "../refund-history";
 import { classifyTransactions } from "../refunds";
+import { applyRuleChanges, checkRuleChanges, restoreRuleChanges } from "../rule-changes";
 import {
   checkPostedUndo,
   createTransaction,
@@ -814,6 +816,8 @@ test.each([
   "update",
   "split",
   "merchant",
+  "rule",
+  "Rule Undo",
   "link",
   "detect",
 ] as const)(
@@ -833,12 +837,12 @@ test.each([
             id: "0" + crypto.randomUUID().slice(1),
             bookedDate: "2026-11-25",
             amountMinor: 500,
-            kind: "refund",
-            flowType: "refund",
+            kind: operation === "rule" ? "standard" : "refund",
+            flowType: operation === "rule" ? "income" : "refund",
           });
           const purchase = await insertRow(owner, {
             ...row,
-            ...(operation === "merchant" ? {} : merchant),
+            ...(operation === "merchant" || operation === "rule" ? {} : merchant),
             id: "f" + crypto.randomUUID().slice(1),
             bookedDate: dayBefore,
             method: "transfer",
@@ -893,6 +897,35 @@ test.each([
                   return detectTransfers(tx, spaceId, { transactionId: purchase });
                 case "merchant":
                   return assign(tx, spaceId, purchase);
+                case "Rule Undo": {
+                  const result = await checkRuleChanges(tx, spaceId, {
+                    rows: [
+                      {
+                        id: purchase,
+                        before: { merchantId: null },
+                        after: { merchantId: merchant.merchantId },
+                      },
+                    ],
+                  });
+                  expect(result).toMatchObject({ ok: false, refusal: { reason: "undo_stale" } });
+                  return result;
+                }
+                case "rule": {
+                  const input = merchantRule(merchant.merchantId, purchase);
+                  const { previewRevision } = await previewRule(tx, spaceId, input);
+                  const { runId } = await applyRule(tx, spaceId, {
+                    ...input,
+                    previewRevision,
+                    mutationId: crypto.randomUUID(),
+                  });
+                  await tx
+                    .update(ruleRuns)
+                    .set({ status: "running" })
+                    .where(eq(ruleRuns.id, runId));
+                  const result = await runRule(tx, { spaceId, ruleRunId: runId }, applyRuleChanges);
+                  expect(result.affectedCount).toBe(2);
+                  return result;
+                }
               }
             }),
           ]);
@@ -1060,5 +1093,111 @@ test("Uppercase source IDs send each refund to the snapshot writer once", async 
       writer.mockRestore();
     }
     expect(await resnapshotTransactions(db, spaceId, [credit.toUpperCase()])).toEqual([]);
+  });
+});
+
+function merchantRule(merchantId: string, transactionId: string) {
+  return {
+    transactionIds: [transactionId],
+    draft: {
+      draftId: crypto.randomUUID(),
+      name: "Shop",
+      priority: 1,
+      effectiveFrom: dayBefore,
+      conditions: { all: [{ field: "currency" as const, values: ["EUR"] }] },
+      actions: { merchantId },
+    },
+  };
+}
+
+test("another Rule may replace Merchant evidence until a manual assignment locks it", async () => {
+  await stores.withRolledBack(async (db) => {
+    const { spaceId, accountId, currency } = await fixture(db);
+    const id = await insertRow(db, { spaceId, accountId, currency, rawDescription: "Test shop" });
+    const second = crypto.randomUUID();
+    await db
+      .insert(merchants)
+      .values({ id: second, slug: second, canonicalName: "Another shop", status: "approved" });
+    const apply = async (merchantId: string) => {
+      const { changes } = await previewRule(db, spaceId, merchantRule(merchantId, id));
+      expect(changes).toMatchObject([{ id, actions: { merchantId } }]);
+      await applyRuleChanges(db, spaceId, { runId: crypto.randomUUID(), changes });
+      expect(await getTransactionById(db, spaceId, id)).toMatchObject({
+        merchantId,
+        merchantSource: "user",
+        lockedFields: [],
+      });
+    };
+    await apply(merchant.merchantId);
+    await apply(second);
+    await assignMerchant(
+      db,
+      spaceId,
+      { transactionId: id, merchantId: merchant.merchantId, applyToSimilar: false },
+      assignRows,
+    );
+    const manual = await getTransactionById(db, spaceId, id);
+    expect(manual?.lockedFields).toContain("merchant_id");
+    expect((await previewRule(db, spaceId, merchantRule(second, id))).skipped).toEqual([
+      { id, reason: "locked" },
+    ]);
+  });
+});
+
+test("a Merchant Rule previews, writes and reverses a refund at the purchase rate", async () => {
+  await stores.withRolledBack(async (db) => {
+    const { spaceId, accountId, currency } = await fixture(db);
+    const purchase = await insertRow(db, {
+      spaceId,
+      accountId,
+      currency,
+      ...merchant,
+      bookedDate: dayBefore,
+      amountMinor: -20000,
+    });
+    const id = await insertRow(db, {
+      spaceId,
+      accountId,
+      currency,
+      amountMinor: 10000,
+      flowType: "income",
+    });
+    await resnapshotTransactions(db, spaceId, [purchase, id]);
+    const original = await storedSnapshot(db, id);
+    expect(original?.baseAmountMinor).toBe(8338);
+    const request = merchantRule(merchant.merchantId, id);
+    const { changes } = await previewRule(db, spaceId, request);
+    const snapshot = {
+      baseAmountMinor: 8358,
+      baseCurrency: "GBP",
+      fxRate: "0.8357800000",
+      fxRateDate: dayBefore,
+    };
+    expect(changes).toMatchObject([
+      {
+        id,
+        actions: { merchantId: merchant.merchantId, flowType: "refund" },
+        derived: { kind: "refund", refundOfId: purchase, snapshot },
+      },
+    ]);
+    expect(await storedSnapshot(db, id)).toEqual(original);
+    const { undo } = await applyRuleChanges(db, spaceId, { runId: crypto.randomUUID(), changes });
+    const read = async () => (await budgetRows(db, spaceId, { transactionIds: [id] }))[0];
+    expect(await read()).toMatchObject({
+      kind: "refund",
+      flowType: "refund",
+      refundOfId: purchase,
+    });
+    expect(await storedSnapshot(db, id)).toEqual(snapshot);
+    const checked = await checkRuleChanges(db, spaceId, undo);
+    if (!checked.ok) throw new Error("Undo refused");
+    await restoreRuleChanges(db, spaceId, checked.prepared);
+    expect(await getTransactionById(db, spaceId, id)).toMatchObject({
+      merchantId: null,
+      kind: "standard",
+      flowType: "income",
+    });
+    expect((await read())?.refundOfId).toBeUndefined();
+    expect(await storedSnapshot(db, id)).toEqual(original);
   });
 });

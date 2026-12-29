@@ -19,7 +19,7 @@ import { renderDailyBalances } from "../seed-daily-balances";
 
 const SEED = join(import.meta.dir, "../../../../../../packages/supabase/supabase/seed/lanes/a.sql");
 
-const OWNER_ACCOUNTS = 7 + 4;
+const OWNER_ACCOUNTS = 7 + 4 + 1;
 const OTHER_ACCOUNTS = 3 + 2;
 const database = openDatabase();
 afterAll(() => database.$client.end());

@@ -817,6 +817,15 @@ describe("privilegedProcedure", () => {
 });
 
 describe("internalProcedure", () => {
+  test("rules.run refuses a User bearer alone", async () => {
+    expect(
+      await refusal(
+        appRouter
+          .createCaller(contextFor(database, owner))
+          .rules.run({ spaceId: owner.spaceId, ruleRunId: crypto.randomUUID() }),
+      ),
+    ).toEqual(UNAUTHORIZED);
+  });
   test("runs as sumdoor_service with no actor when x-internal-key matches", async () => {
     const internal = { internalKeyPresented: "the-key", internalApiKey: "the-key" };
     expect(await callerFor(contextFor(database, null, internal)).internalSettings()).toEqual({

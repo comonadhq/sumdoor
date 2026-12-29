@@ -289,6 +289,17 @@ test("ledger.detect_transfers accepts one posted source or a Base currency rebui
     expect(schema.safeParse({ spaceId, ...extra }).success).toBe(false);
 });
 
+test("rules.apply accepts only the Space and run IDs", () => {
+  const payload = { spaceId: crypto.randomUUID(), ruleRunId: crypto.randomUUID() };
+  expect(TASK_PAYLOADS["rules.apply"].parse(payload)).toEqual(payload);
+  for (const key of ["targetIds", "description", "conditions", "actions", "previewRevision"]) {
+    expect(TASK_PAYLOADS["rules.apply"].safeParse({ ...payload, [key]: "private" }).success).toBe(
+      false,
+    );
+  }
+  expect(ROUTED_TASKS.has("rules.apply")).toBe(true);
+});
+
 test("[control:INGEST-IDS] ingest accepts only an email ID or an owned Inbox item pair", () => {
   const task = TASK_PAYLOADS["inbox.ingest"];
   const emailId = crypto.randomUUID();

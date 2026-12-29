@@ -674,3 +674,35 @@ export async function reportRows(
     ...(history.completeFrom ? { completeFrom: history.completeFrom } : {}),
   };
 }
+
+import { ruleTransactionRows } from "@sumdoor/db/queries/transactions";
+import { tags } from "@sumdoor/db/schema";
+
+export async function ruleCandidates(
+  db: Db,
+  spaceId: string,
+  { effectiveFrom, ids }: { effectiveFrom: string; ids?: readonly string[] | undefined },
+) {
+  return ruleTransactionRows(db, spaceId, ids ? { ids } : { effectiveFrom });
+}
+
+export async function ruleReferencesExist(
+  db: Db,
+  spaceId: string,
+  accountIds: string[],
+  tagIds: string[],
+) {
+  const knownAccounts = await db
+    .select({ id: accounts.id })
+    .from(accounts)
+    .where(and(eq(accounts.spaceId, spaceId), inArray(accounts.id, accountIds)));
+  const knownTags = await db
+    .select({ id: tags.id })
+    .from(tags)
+    .where(and(eq(tags.spaceId, spaceId), inArray(tags.id, tagIds)));
+  return knownAccounts.length === accountIds.length && knownTags.length === tagIds.length;
+}
+export type RuleWriter = typeof import("./rule-changes").applyRuleChanges;
+
+export { projectRuleChanges, ruleProjectionInputs } from "./rule-projection";
+export { RULE_DERIVED } from "./rule-result";

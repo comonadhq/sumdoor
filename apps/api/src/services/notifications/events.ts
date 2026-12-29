@@ -499,6 +499,15 @@ export function assertEmittable(envelope: ActivityEnvelope, events: readonly Dom
   planActivities(envelope, events);
 }
 
+export function deferredNotices(
+  envelope: ActivityEnvelope,
+  events: readonly DomainEvent[],
+): EmitNoticeInput[] {
+  return planActivities(envelope, events).planned.flatMap((item) =>
+    item.band === "notify" ? [{ ...envelope, ...item }] : [],
+  );
+}
+
 /** Writes Activities in the caller's transaction. The returned EmittedActivity[] excludes deferred notices. */
 export async function emit(
   db: Db,

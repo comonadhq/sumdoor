@@ -20,7 +20,12 @@ function range(rows: readonly Target[]) {
   };
 }
 
-export async function historyFor(db: Db, spaceId: string, targets: readonly Target[]) {
+export async function historyFor(
+  db: Db,
+  spaceId: string,
+  targets: readonly Target[],
+  projected: readonly Leg[] = [],
+) {
   const { merchants, from, to } = range(
     targets.filter((row) => row.amountMinor !== null && row.amountMinor > 0),
   );
@@ -37,7 +42,8 @@ export async function historyFor(db: Db, spaceId: string, targets: readonly Targ
         sql`${t.effectiveDate} between ${from}::date - ${REFUND_WINDOW_DAYS}::int and ${to}::date`,
       ) ?? sql`false`,
     );
-    for (const row of rows) {
+    const replaced = new Set(projected.map((row) => row.id));
+    for (const row of [...rows.filter((row) => !replaced.has(row.id)), ...projected]) {
       if (!row.merchantId) continue;
       const list = grouped.get(row.merchantId) ?? [];
       list.push(row);
