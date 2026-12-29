@@ -162,3 +162,46 @@ test("the tax check compares padded decimals without changing the printed rate",
     checkFields({ ...receipt, tax: "10", taxRate: "010.00", total: "11" }, exponents).flags,
   ).toEqual([]);
 });
+
+test.each([
+  { ...receipt, total: null, date: null },
+  answers.invoice.parse({
+    type: "invoice",
+    currency: "GBP",
+    total: null,
+    issuer: "Synthetic A",
+    invoiceDate: "2026-10-10",
+    dueDate: null,
+  }),
+])("a selective retry ignores an undefined total for $type", (first) => {
+  const retry = retryFields(first, exponents);
+  if (!retry) throw new Error("Expected missing fields");
+  const date = first.type === "receipt" ? { date: "2026-10-12" } : { dueDate: "2026-10-12" };
+  const parsed = retry.schema.safeParse({ total: undefined, ...date });
+  if (!parsed.success) throw parsed.error;
+  expect(merge(first, parsed.data, exponents)).toMatchObject({ ...first, ...date });
+});
+
+const malformed: Partial<typeof receipt>[] = [
+  { date: "2026-02-30" },
+  { merchant: " " },
+  { total: "-1.00" },
+  {
+    lineItems: [
+      { name: "paper", amount: "1" },
+      { name: "", amount: "-1" },
+    ],
+  },
+  { merchant: "Synthetic B", confidence: { merchant: 101, tax: 90 } },
+];
+
+test.each(malformed)("a valid tax survives a malformed field %j", (bad) => {
+  const first = { ...receipt, tax: null, confidence: { merchant: 80, lineItems: 80 } };
+  expect(
+    merge(first, { ...receipt, confidence: { merchant: 70 }, ...bad }, exponents),
+  ).toMatchObject({
+    ...receipt,
+    tax: "0.20",
+    confidence: { merchant: 80, tax: bad.confidence?.tax ?? 100 },
+  });
+});

@@ -3,8 +3,9 @@ import { z } from "zod";
 import { normalise } from "./extract";
 import { invoiceSchema, priorities, receiptSchema } from "./schemas";
 
+export const confidencePercent = z.int().min(0).max(100);
 const confidence = z
-  .record(z.string(), z.int().min(0).max(100))
+  .record(z.string(), confidencePercent)
   .describe("Confidence per extracted field, as an integer percent.")
   .optional();
 

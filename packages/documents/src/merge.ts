@@ -5,6 +5,7 @@ import { extractRequest } from "./extract";
 import {
   type Answer,
   answers,
+  confidencePercent,
   type Exponents,
   type Field,
   fieldsOf,
@@ -58,10 +59,22 @@ export function merge(
   const { critical, details } = priorities[type];
   const before = fieldsOf(first, exponents);
   const missing = new Set(missingFields(before));
-  const candidate = answers[type].parse({ ...first, ...next });
+  const fields = [...critical, ...details];
+  const raw: Partial<Record<Field, unknown>> = next;
+  const values: Partial<Record<Field, unknown>> = {};
+  const weights: Partial<Record<Field, number>> = {};
+  for (const field of fields) {
+    if (!Object.hasOwn(raw, field) || raw[field] === undefined) continue;
+    const parsed = patch.shape[field].safeParse(raw[field]);
+    const reported = "type" in next ? next.confidence?.[field] : undefined;
+    const weight = confidencePercent.safeParse(reported === undefined ? 100 : reported);
+    if (!parsed.success || !weight.success) continue;
+    values[field] = parsed.data;
+    weights[field] = weight.data;
+  }
+  const candidate = answers[type].parse({ ...first, ...values });
   const incoming = fieldsOf(candidate, exponents);
   const invalid = new Set(missingFields(incoming));
-  const values: Partial<Record<Field, unknown>> = next;
   const changes: Partial<Record<Field, unknown>> = {};
   const confidence = { ...first.confidence };
   if (!before.currency && incoming.currency) {
@@ -70,15 +83,15 @@ export function merge(
     changes.tax = null;
     changes.lineItems = first.lineItems?.map(({ name }) => ({ name, amount: null })) ?? null;
   }
-  for (const field of [...critical, ...details]) {
-    if (!Object.hasOwn(next, field) || invalid.has(field)) continue;
+  for (const field of fields) {
+    const weight = weights[field];
+    if (weight === undefined || invalid.has(field)) continue;
     if (
       before.currency &&
       before.currency !== incoming.currency &&
       ["total", "subtotal", "tax", "currency", "lineItems", "taxRate"].includes(field)
     )
       continue;
-    const weight = "type" in next ? (next.confidence?.[field] ?? 100) : 100;
     if (!missing.has(field) && (!("type" in next) || weight <= (first.confidence?.[field] ?? 100)))
       continue;
     changes[field] = values[field];
