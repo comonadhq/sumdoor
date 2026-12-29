@@ -55,6 +55,11 @@
       "modelRefs": ["EmailOnly", "Atomic"]
     },
     {
+      "path": "apps/api/src/__tests__/openapi.snapshot.test.ts",
+      "obligation": "INBOX-PRIVACY",
+      "modelRefs": ["OwnerOnly", "PrivateRotation", "SenderPrivacy"]
+    },
+    {
       "path": "apps/api/src/mcp/filter.test.ts",
       "obligation": "INBOX-CREATE",
       "modelRefs": ["Authorised", "Atomic", "AfterCommit"]
@@ -73,6 +78,11 @@
       "path": "apps/api/src/services/access/onboarding.ts",
       "obligation": "INBOX-FACTS",
       "modelRefs": ["EmailOnly", "Atomic"]
+    },
+    {
+      "path": "apps/api/src/services/inbox/__tests__/match.test.ts",
+      "obligation": "INBOX-CREATE",
+      "modelRefs": ["Authorised", "Atomic", "AfterCommit"]
     },
     {
       "path": "apps/api/src/services/inbox/address.ts",
@@ -373,6 +383,11 @@
       "modelRefs": ["Authorised", "Atomic", "AfterCommit"]
     },
     {
+      "path": "apps/dashboard/src/components/inbox/inbox-view.test.tsx",
+      "obligation": "INBOX-FACTS",
+      "modelRefs": ["EmailOnly", "Atomic"]
+    },
+    {
       "path": "apps/dashboard/src/components/inbox/inbox-view.tsx",
       "obligation": "INBOX-FACTS",
       "modelRefs": ["EmailOnly", "Atomic"]
@@ -381,6 +396,11 @@
       "path": "apps/dashboard/src/components/inbox/preview.tsx",
       "obligation": "INBOX-CREATE",
       "modelRefs": ["Authorised", "Atomic", "AfterCommit"]
+    },
+    {
+      "path": "apps/dashboard/src/components/inbox/senders.test.tsx",
+      "obligation": "INBOX-PRIVACY",
+      "modelRefs": ["OwnerOnly", "PrivateRotation", "SenderPrivacy"]
     },
     {
       "path": "apps/dashboard/src/components/inbox/senders.tsx",
@@ -431,6 +451,21 @@
       "path": "apps/dashboard/src/lib/search-params/inbox.ts",
       "obligation": "INBOX-FACTS",
       "modelRefs": ["EmailOnly", "Atomic"]
+    },
+    {
+      "path": "apps/dashboard/src/trpc/client.tsx",
+      "obligation": "INBOX-PRIVACY",
+      "modelRefs": ["OwnerOnly", "PrivateRotation", "SenderPrivacy"]
+    },
+    {
+      "path": "apps/dashboard/src/trpc/links.test.ts",
+      "obligation": "INBOX-PRIVACY",
+      "modelRefs": ["OwnerOnly", "PrivateRotation", "SenderPrivacy"]
+    },
+    {
+      "path": "apps/dashboard/src/trpc/links.ts",
+      "obligation": "INBOX-PRIVACY",
+      "modelRefs": ["OwnerOnly", "PrivateRotation", "SenderPrivacy"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",

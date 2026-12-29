@@ -35,7 +35,8 @@ export function Senders({
           <Input
             id="sender"
             required
-            aria-describedby="sender-hint"
+            aria-invalid={change.isError || undefined}
+            aria-describedby={change.isError ? "sender-hint sender-error" : "sender-hint"}
             value={sender}
             onChange={(e) => setSender(e.currentTarget.value)}
           />
@@ -69,7 +70,7 @@ export function Senders({
         </div>
       ))}
       {change.isError && (
-        <p role="alert" className="text-danger-ink">
+        <p id="sender-error" role="alert" className="text-danger-ink">
           {t("senderError")}
         </p>
       )}
