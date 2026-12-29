@@ -1,5 +1,6 @@
 import "./access/events";
 import "./enrichment/events";
+import "./inbox/events";
 import "./ledger/events";
 import "./platform/events";
 

@@ -1,6 +1,8 @@
 import { expect, spyOn, test } from "bun:test";
 import { crc32 } from "node:zlib";
 
+import { decodePDFRawStream, PDFArray, PDFDocument, PDFName, PDFRawStream } from "@cantoo/pdf-lib";
+
 import { checkAttachment, decodeAttachmentBase64, MAX_ATTACHMENT_BYTES } from "../attachment-file";
 import {
   gps,
@@ -12,6 +14,7 @@ import {
   taggedPng,
   taggedWebp,
 } from "./attachment-fixtures";
+import { receiptPdf } from "./pdf-fixture";
 
 function expectRejectedBeforeDecode(file: string) {
   const decode = spyOn(Buffer, "from");
@@ -134,7 +137,51 @@ test("reject forged headers and oversized dimensions before decoding, including 
   const pdf = Buffer.alloc(MAX_ATTACHMENT_BYTES, 32);
   pdf.write("%PDF-1.7\n");
   pdf.write("%%EOF", pdf.length - 5);
-  expect((await checkAttachment(pdf))?.bytes).toBe(pdf);
+  expect(await checkAttachment(pdf)).toBeNull();
+  expect(await checkAttachment(Buffer.from("....ftypheic"))).toBeNull();
+});
+
+test.each(["Type and XML", "Type", "Subtype"])(
+  "reject a page stream with indirect metadata %s",
+  async (indirect) => {
+    const pdf = await PDFDocument.create({ updateMetadata: false });
+    const { context } = pdf;
+    const names =
+      indirect === "Subtype"
+        ? { Subtype: context.register(PDFName.of("XML")) }
+        : {
+            Type: context.register(PDFName.of("Metadata")),
+            ...(indirect === "Type and XML" ? { Subtype: "XML" } : {}),
+          };
+    const stream = context.stream("<x:xmpmeta>PRIVATE-XMP</x:xmpmeta>", names);
+    pdf.addPage().node.set(PDFName.of("Extra"), context.register(stream));
+    const bytes = Buffer.from(await pdf.save({ useObjectStreams: false }));
+    expect(await checkAttachment(bytes)).toBeNull();
+  },
+);
+
+test("[control:INGEST-PDF] both pages retain their text without Info or page and catalogue XMP", async () => {
+  const original = await receiptPdf();
+  const result = await checkAttachment(original);
+  if (!result) throw new Error("missing PDF");
+  expect(result.bytes.includes("PRIVATE-XMP")).toBe(false);
+  const pdf = await PDFDocument.load(result.bytes, { updateMetadata: false });
+  expect(pdf.context.trailerInfo.Info).toBeUndefined();
+  expect(pdf.getPageCount()).toBe(2);
+  for (const [index, page] of pdf.getPages().entries()) {
+    const contents = page.node.Contents();
+    if (!(contents instanceof PDFArray)) throw new Error("missing contents");
+    const stream = contents.lookup(0, PDFRawStream);
+    const text = Buffer.from(decodePDFRawStream(stream).decode()).toString();
+    const hex = /<([A-F0-9]+)> Tj/.exec(text)?.[1];
+    expect(Buffer.from(hex ?? "", "hex").toString()).toBe("Receipt" + (index + 1));
+  }
+  expect((await checkAttachment(result.bytes))?.bytes.equals(result.bytes)).toBe(true);
+  expect(await checkAttachment(original.subarray(0, -20))).toBeNull();
+  pdf.getPage(0).node.set(PDFName.of("Contents"), pdf.context.nextRef());
+  expect(
+    await checkAttachment(Buffer.from(await pdf.save({ useObjectStreams: false }))),
+  ).toBeNull();
 });
 
 test.each([

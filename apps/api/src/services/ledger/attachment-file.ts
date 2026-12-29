@@ -1,3 +1,12 @@
+import {
+  PDFArray,
+  PDFDict,
+  PDFDocument,
+  PDFName,
+  type PDFObject,
+  PDFStream,
+} from "@cantoo/pdf-lib";
+
 import { inspectJpeg, type Orientation, PNG, png, stripJpeg, webp } from "../../utils/image-file";
 
 // Source: DS-231. Limit each side and the whole canvas before any pixel decode.
@@ -109,13 +118,63 @@ async function jpeg(bytes: Buffer) {
   return result.bytes;
 }
 
+function stripMetadata(object: PDFObject) {
+  if (object instanceof PDFArray) {
+    for (const child of object.asArray()) stripMetadata(child);
+    return;
+  }
+  const dict = object instanceof PDFStream ? object.dict : object;
+  if (!(dict instanceof PDFDict)) return;
+  dict.delete(PDFName.of("Metadata"));
+  dict.delete(PDFName.of("PieceInfo"));
+  for (const [, child] of dict.entries()) stripMetadata(child);
+}
+
+async function cleanPdf(bytes: Buffer) {
+  try {
+    const source = await PDFDocument.load(bytes, {
+      updateMetadata: false,
+      throwOnInvalidObject: true,
+    });
+    const pages = source.getPages();
+    if (!pages.length || pages.length !== source.getPageCount()) return null;
+    for (const page of pages) {
+      const ref = page.node.get(PDFName.of("Contents"));
+      if (!ref) continue;
+      const contents = source.context.lookup(ref);
+      if (contents instanceof PDFStream) continue;
+      if (!(contents instanceof PDFArray)) return null;
+      for (const part of contents.asArray()) {
+        if (!(source.context.lookup(part) instanceof PDFStream)) return null;
+      }
+    }
+    for (const [, object] of source.context.enumerateIndirectObjects()) stripMetadata(object);
+    // A fresh page tree leaves the trailer, Info, old revisions and detached streams behind.
+    const clean = await PDFDocument.create({ updateMetadata: false });
+    for (const page of await clean.copyPages(source, source.getPageIndices())) clean.addPage(page);
+    for (const [, object] of clean.context.enumerateIndirectObjects()) {
+      if (
+        object instanceof PDFStream &&
+        (clean.context.lookup(object.dict.get(PDFName.of("Type"))) === PDFName.of("Metadata") ||
+          clean.context.lookup(object.dict.get(PDFName.of("Subtype"))) === PDFName.of("XML"))
+      )
+        return null;
+    }
+    const result = Buffer.from(await clean.save({ useObjectStreams: false }));
+    return result.length <= MAX_ATTACHMENT_BYTES ? result : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function checkAttachment(bytes: Buffer) {
   if (!bytes.length || bytes.length > MAX_ATTACHMENT_BYTES) return null;
   if (
     /^%PDF-[12]\.\d\s/.test(bytes.toString("latin1", 0, 10)) &&
     /%%EOF\s*$/.test(bytes.toString("latin1", Math.max(0, bytes.length - 1024)))
   ) {
-    return { bytes, ext: "pdf", mediaType: "application/pdf" };
+    const clean = await cleanPdf(bytes);
+    return clean && { bytes: clean, ext: "pdf", mediaType: "application/pdf" };
   }
   if (bytes.subarray(0, 8).equals(PNG)) {
     const clean = png(bytes, dimensions);

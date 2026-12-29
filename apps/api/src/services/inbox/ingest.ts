@@ -1,0 +1,98 @@
+import { getInboxItem } from "@sumdoor/db/queries/inbox";
+import type { TaskPayload } from "@sumdoor/jobs";
+
+import type { Transaction } from "../../trpc/context";
+import type { WithServiceTransaction } from "../../trpc/init";
+import { spaceForInboxSlug } from "../access/read-contracts";
+import { resendCallbackByEmailId } from "../connections/read-contracts";
+import { emit } from "../emission";
+import { parseStoredDelivery, senderBlocked } from "./inbound";
+import { receiveEmail, type RequestFile } from "./receive";
+import { type Files, saveOriginal } from "./upload";
+
+export type Receiving = { key: string; request?: RequestFile };
+
+async function delivery(db: Transaction, emailId: string) {
+  const callback = await resendCallbackByEmailId(db, emailId);
+  if (!callback || callback.eventType !== "email.received") return null;
+  const event = parseStoredDelivery(callback.payload);
+  if (
+    event.kind !== "received" ||
+    event.slug !== callback.subjectRef ||
+    event.payload.data.email_id !== emailId
+  )
+    return null;
+  const space = await spaceForInboxSlug(db, event.slug);
+  if (!space || (await senderBlocked(db, space.spaceId, event.sender))) return null;
+  return { spaceId: space.spaceId, sender: event.sender, data: event.payload.data };
+}
+
+export async function ingest(
+  transact: WithServiceTransaction,
+  input: TaskPayload<"inbox.ingest">,
+  receiving: Receiving | undefined,
+  files: Files,
+) {
+  if (!input.emailId) {
+    const { spaceId, inboxItemId } = input;
+    if (
+      !spaceId ||
+      !inboxItemId ||
+      !(await transact((db) => getInboxItem(db, spaceId, inboxItemId)))
+    )
+      throw new Error("Missing Inbox item");
+    return;
+  }
+  const emailId = input.emailId;
+  const accepted = await transact((db) => delivery(db, emailId));
+  if (!accepted) return;
+  if (!receiving) throw new Error("Receiving unavailable");
+  const { spaceId, sender, data } = accepted;
+  const mail = await receiveEmail(emailId, { ...receiving, maxBytes: files.maxBytes });
+  for await (const part of mail.files) {
+    if (part.mediaType === "text/plain" && part.bytes.length > files.maxBytes)
+      throw new Error("Invalid document");
+    const file =
+      part.mediaType === "text/plain" ? { ...part, ext: "txt" } : await files.check(part.bytes);
+    if (!file || file.mediaType !== part.mediaType) throw new Error("Invalid document");
+    let rollback: ((db: Transaction) => Promise<void>) | undefined;
+    try {
+      const current = await transact(async (db) => {
+        if ((await delivery(db, emailId))?.spaceId !== spaceId) return false;
+        const saved = await saveOriginal(
+          db,
+          spaceId,
+          files.vault,
+          file,
+          {
+            source: "email",
+            sender,
+            messageId: data.message_id,
+            subject: data.subject ?? null,
+            authVerdict: mail.verdict,
+          },
+          (work) => {
+            rollback = work;
+          },
+        );
+        if (saved.event)
+          await emit(db, { actorKind: "system", door: "email", spaceId, correlationId: emailId }, [
+            saved.event,
+          ]);
+        return true;
+      });
+      if (!current) return;
+    } catch (error) {
+      if (rollback) {
+        try {
+          await transact(rollback);
+        } catch {
+          console.error(
+            JSON.stringify({ level: "error", event: "inbox_ingest_rollback_failed", emailId }),
+          );
+        }
+      }
+      throw error;
+    }
+  }
+}

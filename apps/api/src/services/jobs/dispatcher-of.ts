@@ -7,6 +7,8 @@ import {
   candidateInput,
   DECISION_PROCEDURE,
 } from "../enrichment/read-contracts";
+import type { Receiving } from "../inbox/ingest";
+import { INGEST_PROCEDURE } from "../inbox/jobs/ingest";
 import { EXPORT_PROCEDURE } from "../ledger/export-contract";
 import { RANGE_INPUT, READ_FILE } from "../ledger/import-contract";
 import { SEND_PROCEDURE } from "../notifications/jobs";
@@ -29,7 +31,12 @@ export function jobDispatcherOf(database: Database): JobDispatcher {
   return created;
 }
 
-export async function callInline(database: Database, procedure: string, input: unknown) {
+export async function callInline(
+  database: Database,
+  procedure: string,
+  input: unknown,
+  receiving?: Receiving,
+) {
   const key = crypto.randomUUID();
   const context = {
     database,
@@ -51,6 +58,12 @@ export async function callInline(database: Database, procedure: string, input: u
     case RULE_PROCEDURE: {
       const { rulesRouter } = await import("../../trpc/routers/rules");
       return rulesRouter.createCaller(context).run(TASK_PAYLOADS["rules.apply"].parse(input));
+    }
+    case INGEST_PROCEDURE: {
+      const { inboxRouter } = await import("../../trpc/routers/inbox");
+      return inboxRouter
+        .createCaller({ ...context, receiving })
+        .ingestEmail(TASK_PAYLOADS["inbox.ingest"].parse(input));
     }
     case EXPORT_PROCEDURE: {
       const { exportRouter, BUILD } = await import("../../trpc/routers/export");

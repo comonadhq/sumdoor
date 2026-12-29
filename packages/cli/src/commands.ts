@@ -340,6 +340,28 @@ export const CLI_COMMANDS = [
   },
   /* ═══ Lane C — FX, merchants, inbox & agentic (ADR 0006 D8) ═════════════════════════════════ */
   {
+    operationId: "inbox.list",
+    command: "inbox list",
+    method: "GET",
+    path: "/inbox",
+    scope: "inbox.read",
+  },
+  {
+    operationId: "inbox.upload",
+    command: "inbox upload",
+    method: "POST",
+    path: "/inbox/upload",
+    scope: "inbox.write",
+    exactlyOneOf: ["file", "uploadPath"],
+  },
+  {
+    operationId: "inbox.get",
+    command: "inbox get",
+    method: "GET",
+    path: "/inbox/{id}",
+    scope: "inbox.read",
+  },
+  {
     operationId: "merchants.reviewQueue",
     command: "merchants review-queue",
     method: "GET",

@@ -168,6 +168,28 @@
     "confirm": true
   },
   {
+    "operationId": "inbox.get",
+    "command": "inbox get",
+    "method": "GET",
+    "path": "/inbox/{id}",
+    "scope": "inbox.read"
+  },
+  {
+    "operationId": "inbox.list",
+    "command": "inbox list",
+    "method": "GET",
+    "path": "/inbox",
+    "scope": "inbox.read"
+  },
+  {
+    "operationId": "inbox.upload",
+    "command": "inbox upload",
+    "method": "POST",
+    "path": "/inbox/upload",
+    "scope": "inbox.write",
+    "exactlyOneOf": ["file", "uploadPath"]
+  },
+  {
     "operationId": "job.status",
     "command": "job status",
     "method": "GET",

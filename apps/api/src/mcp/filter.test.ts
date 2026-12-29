@@ -27,6 +27,7 @@ import { createApp } from "../app";
 import type { AuthVariables } from "../rest/middleware/auth";
 import { mcpRouter } from "../rest/routers/mcp";
 import { readMcpInstructionContext } from "../services/access/read-contracts";
+import { receiptPdf } from "../services/ledger/__tests__/pdf-fixture";
 import { ATTACHMENT_RESULT } from "../services/ledger/transaction-attachments";
 import { appRouter } from "../trpc/routers/_app";
 import { resolveMcpInstructions } from "./server";
@@ -323,6 +324,9 @@ describe("MCP route filtering, disabled_tools, 403 hidden-tool, and execution (B
       "imports_preview",
       "imports_propose_mapping",
       "imports_undo",
+      "inbox_get",
+      "inbox_list",
+      "inbox_upload",
       "job_status",
       "merchants_approve",
       "merchants_assign",
@@ -514,9 +518,7 @@ describe("MCP route filtering, disabled_tools, 403 hidden-tool, and execution (B
         scopes: ["transactions.write"],
       });
       createdKeyIds.push(key.id);
-      const pdf = Buffer.alloc(5 * 1024 * 1024, 32);
-      pdf.write("%PDF-1.7\n");
-      pdf.write("%%EOF", pdf.length - 5);
+      const pdf = await receiptPdf("Receipt", 5 * 1024 * 1024);
       const res = await app.fetch(
         mcpPost(
           {

@@ -299,3 +299,25 @@ test("rules.apply accepts only the Space and run IDs", () => {
   }
   expect(ROUTED_TASKS.has("rules.apply")).toBe(true);
 });
+
+test("[control:INGEST-IDS] ingest accepts only an email ID or an owned Inbox item pair", () => {
+  const task = TASK_PAYLOADS["inbox.ingest"];
+  const emailId = crypto.randomUUID();
+  const item = { spaceId: crypto.randomUUID(), inboxItemId: crypto.randomUUID() };
+  expect(ROUTED_TASKS.has("inbox.ingest")).toBe(true);
+  expect(task.parse({ emailId })).toEqual({ emailId });
+  expect(task.parse(item)).toEqual(item);
+  for (const input of [
+    {},
+    { emailId, ...item },
+    { spaceId: item.spaceId },
+    { inboxItemId: item.inboxItemId },
+    { emailId, spaceId: item.spaceId },
+    { emailId: "not-an-id" },
+    { emailId, url: "https://example.test" },
+    { ...item, mime: "application/pdf" },
+    { emailId, sender: "test@example.test" },
+  ]) {
+    expect(task.safeParse(input).success).toBe(false);
+  }
+});

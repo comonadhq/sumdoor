@@ -1,0 +1,100 @@
+{
+  "version": 1,
+  "specs": [
+    "formal/b19-s3-inbox-ingest/contract.md"
+  ],
+  "tests": [
+    "apps/api/src/services/inbox/__tests__/ingest.test.ts",
+    "apps/api/src/services/inbox/__tests__/receive.test.ts",
+    "apps/api/src/__tests__/inbox-doors.test.ts",
+    "apps/api/src/rest/routers/webhooks/resend-inbound.test.ts",
+    "apps/api/src/services/ledger/__tests__/attachment-file.test.ts",
+    "packages/jobs/src/payloads.test.ts",
+    "packages/db/src/queries/inbox.test.ts"
+  ],
+  "links": [
+    {
+      "criterion": "INGEST-INPUT",
+      "controls": [
+        "INGEST-BOOT",
+        "INGEST-PREVIEW",
+        "INGEST-CURRENT",
+        "INGEST-DISPATCH",
+        "INGEST-REFRESH",
+        "INGEST-SIZE",
+        "INGEST-URL",
+        "INGEST-PDF",
+        "INGEST-JOB",
+        "INGEST-IDS",
+        "INGEST-TIMEOUT",
+        "B09-S5-IMAGE",
+        "INBOUND-ONCE",
+        "INBOUND-BLOCK"
+      ]
+    },
+    {
+      "criterion": "INGEST-IDENTITY",
+      "controls": [
+        "INGEST-DOORS",
+        "INGEST-REPLAY",
+        "INGEST-RACE",
+        "INGEST-ROLLBACK",
+        "INGEST-PATH",
+        "INGEST-PROMOTE",
+        "INBOX-REUSE"
+      ]
+    },
+    {
+      "criterion": "INGEST-ACCESS",
+      "controls": [
+        "INGEST-DOORS",
+        "INGEST-PERSONAS",
+        "INGEST-REFUSE",
+        "INGEST-LARGE",
+        "INBOX-READS"
+      ]
+    }
+  ],
+  "exemptions": [
+    {
+      "control": "INBOUND-SIGNATURE",
+      "kind": "shared",
+      "reason": "The shared suite also checks earlier callback, job and file contracts."
+    },
+    {
+      "control": "INBOUND-SIZE",
+      "kind": "shared",
+      "reason": "The shared suite also checks earlier callback, job and file contracts."
+    },
+    {
+      "control": "INBOUND-DROP",
+      "kind": "shared",
+      "reason": "The shared suite also checks earlier callback, job and file contracts."
+    },
+    {
+      "control": "INBOUND-RETRY",
+      "kind": "shared",
+      "reason": "The shared suite also checks earlier callback, job and file contracts."
+    },
+    {
+      "control": "INBOUND-BOOT",
+      "kind": "shared",
+      "reason": "The shared suite also checks earlier callback, job and file contracts."
+    },
+    {
+      "control": "INBOUND-PRIVATE",
+      "kind": "shared",
+      "reason": "The shared suite also checks earlier callback, job and file contracts."
+    },
+    {
+      "control": "B04-JOBS-PAYLOADS",
+      "kind": "shared",
+      "reason": "The shared suite also checks earlier callback, job and file contracts."
+    },
+    {
+      "control": "B18-SCALARS",
+      "kind": "shared",
+      "reason": "The shared suite also checks earlier callback, job and file contracts."
+    }
+  ]
+}

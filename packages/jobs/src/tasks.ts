@@ -104,6 +104,13 @@ const LANE_B_ROUTED_TASKS: readonly TaskId[] = [
 
 /* ═══ Lane C — FX, merchants, inbox & agentic (ADR 0005 D1) ══════════════════════════════════ */
 const LANE_C_TASK_DESCRIPTORS = {
+  "inbox.ingest": {
+    id: "inbox.ingest",
+    payload: TASK_PAYLOADS["inbox.ingest"],
+    routed: true,
+    transactionMode: "explicit",
+    usesDb: true,
+  },
   "merchants.re_resolve": {
     id: "merchants.re_resolve",
     payload: TASK_PAYLOADS["merchants.re_resolve"],
@@ -163,6 +170,7 @@ const LANE_C_ROUTED_TASKS: readonly TaskId[] = [
   "ledger.export",
   "ledger.enrich",
   "merchants.re_resolve",
+  "inbox.ingest",
 ];
 
 export const TASK_DESCRIPTORS = {

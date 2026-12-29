@@ -835,41 +835,53 @@ describe("@sumdoor/cli commands, exit codes, config, and loopback auth (B05/S5, 
     expect("polluted" in {}).toBe(false);
   });
 
-  test("tx attach takes one of --file and --upload-path across flags and JSON input", async () => {
-    const argv = "node sumdoor --json --dry-run --stdin tx attach --id t1".split(" ");
-    const attach = async (flags: string[], stdin: Record<string, unknown> = {}) => {
-      const out: string[] = [];
-      const errors: string[] = [];
-      const code = await runCli([...argv, ...flags], {
-        env: { SUMDOOR_CONFIG_PATH: join(makeTempDir("sumdoor-cli-attach-"), "config.json") },
-        readStdin: async () => JSON.stringify(stdin),
-        stdout: (text) => out.push(text),
-        stderr: (text) => errors.push(text),
+  test.each(["tx attach --id t1", "inbox upload"])(
+    "%s takes one of --file and --upload-path across flags and JSON input",
+    async (command) => {
+      const argv = ("node sumdoor --json --dry-run --stdin " + command).split(" ");
+      const inbox = command === "inbox upload";
+      const attach = async (flags: string[], stdin: Record<string, unknown> = {}) => {
+        const out: string[] = [];
+        const errors: string[] = [];
+        const code = await runCli([...argv, ...flags], {
+          env: { SUMDOOR_CONFIG_PATH: join(makeTempDir("sumdoor-cli-attach-"), "config.json") },
+          readStdin: async () => JSON.stringify(stdin),
+          stdout: (text) => out.push(text),
+          stderr: (text) => errors.push(text),
+        });
+        return {
+          code,
+          output: out.length ? JSON.parse(out.join("")) : null,
+          error: errors.join(""),
+        };
+      };
+      const file = Buffer.from("%PDF-1.7\n%%EOF").toString("base64");
+      const uploadPath = "space/uploads/upload";
+      expect(
+        await attach(inbox ? ["--file", file] : ["--file", file, "--kind", "invoice"]),
+      ).toMatchObject({
+        code: EXIT_CODES.OK,
+        output: inbox
+          ? { path: "/v1/inbox/upload", body: { file } }
+          : { path: "/v1/transactions/t1/attach", body: { file, kind: "invoice" } },
       });
-      return { code, output: out.length ? JSON.parse(out.join("")) : null, error: errors.join("") };
-    };
-    const file = Buffer.from("%PDF-1.7\n%%EOF").toString("base64");
-    const uploadPath = "space/uploads/upload";
-    expect(await attach(["--file", file, "--kind", "invoice"])).toMatchObject({
-      code: EXIT_CODES.OK,
-      output: { path: "/v1/transactions/t1/attach", body: { file, kind: "invoice" } },
-    });
-    expect(await attach(["--upload-path", uploadPath])).toMatchObject({
-      code: EXIT_CODES.OK,
-      output: { body: { uploadPath } },
-    });
-    for (const result of [
-      await attach(["--kind", "invoice"]),
-      await attach(["--file", file, "--upload-path", uploadPath]),
-      await attach(["--file", file], { uploadPath }),
-    ]) {
-      expect(result).toEqual({
-        code: EXIT_CODES.USAGE,
-        output: null,
-        error: "Provide exactly one of --file and --upload-path\n",
+      expect(await attach(["--upload-path", uploadPath])).toMatchObject({
+        code: EXIT_CODES.OK,
+        output: { body: { uploadPath } },
       });
-    }
-  });
+      for (const result of [
+        await attach(inbox ? [] : ["--kind", "invoice"]),
+        await attach(["--file", file, "--upload-path", uploadPath]),
+        await attach(["--file", file], { uploadPath }),
+      ]) {
+        expect(result).toEqual({
+          code: EXIT_CODES.USAGE,
+          output: null,
+          error: "Provide exactly one of --file and --upload-path\n",
+        });
+      }
+    },
+  );
 
   test("a flag inside value changes its own field of the --stdin JSON and leaves the other fields", async () => {
     const set =

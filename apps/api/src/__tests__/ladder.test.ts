@@ -15,7 +15,7 @@ import { sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { afterPrivilegedMutation } from "../api/after-mutation";
-import { type ErrorBody, errorBody } from "../api/errors";
+import { doorError, type ErrorBody, errorBody } from "../api/errors";
 import type { ApiKeyPrincipal, OAuthPrincipal, SpacePrincipal } from "../api/resolve-principal";
 import { rlsContextStatement } from "../api/roles";
 import { createApp } from "../app";
@@ -467,6 +467,29 @@ describe("spaceProcedure", () => {
 });
 
 describe("a rung that wraps next() in a transaction", () => {
+  test("a failed rollback callback preserves the refusal and runs the remaining callbacks", async () => {
+    const order: number[] = [];
+    const caller = router({
+      conflict: spaceProcedure.mutation(({ ctx }) => {
+        ctx.onRollback(() => order.push(1));
+        ctx.onRollbackInTransaction(async () => {
+          order.push(2);
+          throw new Error("private cleanup detail");
+        });
+        throw doorError({ code: "CONFLICT", reason: "write_conflict" });
+      }),
+    }).createCaller(contextFor(database, owner));
+    const { code, reason } = await refusal(caller.conflict());
+    expect({ code, reason, order }).toEqual({
+      code: "CONFLICT",
+      reason: "write_conflict",
+      order: [2, 1],
+    });
+    expect(errorLog.mock.calls).toEqual([
+      [JSON.stringify({ level: "error", event: "rollback_callback_failed" })],
+    ]);
+  });
+
   test("a spaceProcedure that throws after its write leaves the row as it was", async () => {
     const before = await fullNameOf(database, OWNER_ID);
     const caller = callerFor(contextFor(database, owner));
