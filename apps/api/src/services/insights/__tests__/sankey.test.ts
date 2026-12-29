@@ -9,8 +9,9 @@ import { systemCategoryBySlug } from "../../enrichment/read-contracts";
 import { openRecomputeStores } from "../../ledger/__tests__/recompute-commits";
 import { insertInBase } from "../../ledger/__tests__/recompute-fixture";
 import { insertRow } from "../../ledger/__tests__/snapshot-fixture";
+import { reportRows } from "../../ledger/read-contracts";
 import { linkPair } from "../../ledger/transfers";
-import { readSankey } from "../read-contracts";
+import { buildSankey, readSankey } from "../read-contracts";
 
 const stores = openRecomputeStores(1);
 const api = openDatabase();
@@ -20,6 +21,56 @@ afterAll(async () => {
   await stores.close();
   await api.$client.end();
 });
+
+async function completeHistory(spaceId: string) {
+  await stores.owner.execute(sql`update public.accounts set history_complete_from = ${period.from}
+    where space_id = ${spaceId}`);
+}
+
+test.each(["accrual", "cash"] as const)(
+  "I3b_sankey_balances [control:B15-HELD] a held row with only skipped rows is unavailable on %s",
+  async (basis) => {
+    await stores.withCommittedSpace("EUR", "EUR", async (space) => {
+      const { spaceId, accountId, currency } = space;
+      await insertRow(stores.owner, {
+        spaceId,
+        accountId,
+        currency,
+        status: "needs_review",
+        amountMinor: null,
+      });
+      const { account } = await createAccount(stores.owner, spaceId, {
+        name: "Other",
+        currency,
+        kind: basis === "cash" ? "credit_card" : "checking",
+        classification: basis === "cash" ? "liability" : "asset",
+      });
+      const other = { ...space, accountId: account.id };
+      if (basis === "cash") {
+        await insertInBase(stores.owner, other, { amountMinor: -100 });
+      } else {
+        const outflowId = await insertInBase(stores.owner, space, { amountMinor: -100 });
+        const inflowId = await insertInBase(stores.owner, other, { amountMinor: 100 });
+        await stores.owner.transaction((db) => linkPair(db, spaceId, { outflowId, inflowId }));
+      }
+      await completeHistory(spaceId);
+      const query = { ...period, basis };
+      const source = await reportRows(stores.jobs, spaceId, query);
+      if (source.state !== "partial") throw new Error(source.state);
+      const report = buildSankey(source.data, {
+        held: source.data.coverage.heldIds.length,
+        reason: "needs_review",
+      });
+      const read = await readSankey(stores.jobs, spaceId, query);
+      const coverage = { status: "not_available", countedRows: 0, omittedRows: 1 };
+      expect({ read, report }).toMatchObject({
+        read: { state: "not_available", reason: "needs_review", coverage },
+        report: { coverage, summary: null, nodes: [], links: [], impliedFxCostMinor: null },
+      });
+      expect("data" in read).toBe(false);
+    });
+  },
+);
 
 test("I3b_sankey_balances [control:B15-SPACE] only the owner and the addressed job read the report", async () => {
   await stores.withCommittedSpace("EUR", "EUR", async (space) => {

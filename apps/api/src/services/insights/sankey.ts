@@ -17,7 +17,15 @@ export function buildSankey(query: SankeyQuery, omissions?: { reason: Gap; held:
     coverage.omittedRows += omissions.held;
     if (!coverage.reasons.includes(omissions.reason)) coverage.reasons.push(omissions.reason);
     coverage.reasons.sort();
-    if (coverage.status === "complete") coverage.status = "partial";
+    if (coverage.omittedRows > 0 && coverage.countedRows === 0) {
+      coverage.status = "not_available";
+      projection.nodes = [];
+      projection.links = [];
+      projection.summary = null;
+      projection.impliedFxCostMinor = null;
+    } else {
+      coverage.status = "partial";
+    }
   }
   return SANKEY.report.parse(projection);
 }
