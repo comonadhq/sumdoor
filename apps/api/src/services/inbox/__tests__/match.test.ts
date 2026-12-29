@@ -9,6 +9,8 @@ import {
   inboxBlocklist,
   inboxItems,
   matchSuggestions as suggestions,
+  notificationDeliveries,
+  notificationSettings,
   transactions,
 } from "@sumdoor/db/schema";
 import { and, eq, sql } from "drizzle-orm";
@@ -26,8 +28,11 @@ import { openDatabase, userPrincipal } from "../../../__tests__/harness";
 import { rlsContextStatement } from "../../../api/roles";
 import { dispatchConsumers, type DomainEvent } from "../../emission";
 import { jobDispatcherOf } from "../../jobs/dispatcher-of";
+import { importJobContext } from "../../ledger/__tests__/import-context";
 import { openRecomputeStores } from "../../ledger/__tests__/recompute-commits";
 import { insertRow, mintAccount } from "../../ledger/__tests__/snapshot-fixture";
+import { fileHash } from "../../ledger/import-contract";
+import { run as importCsv } from "../../ledger/jobs/import-csv";
 import { defaultActivityRegistry } from "../../notifications/registry";
 import { run } from "../jobs/match";
 import { withInboxWrite } from "../match";
@@ -426,6 +431,62 @@ test("[control:MATCH-ACCESS] deny foreign pairs, a Platform Admin and read-only 
   });
 }, 30000);
 
+test("[control:MATCH-HISTORY] CSV history creates proposals without notices or deliveries", async () => {
+  const { spaceId, accountId, document, add } = await fixture();
+  const type = "receipt_match_suggested";
+  await db.insert(notificationSettings).values([
+    { spaceId, type, channel: "email", enabled: true },
+    { spaceId, type, channel: "push", enabled: true },
+  ]);
+  const deliveries = () =>
+    db
+      .select({ channel: notificationDeliveries.channel })
+      .from(notificationDeliveries)
+      .innerJoin(activities, eq(activities.id, notificationDeliveries.activityId))
+      .where(and(eq(activities.spaceId, spaceId), eq(activities.type, type)))
+      .orderBy(notificationDeliveries.channel);
+  const id = await document();
+  const csv = Buffer.from("Day,Memo,Amount,Unit\n2026-10-30,Synthetic Mill,-10.00,EUR\n");
+  const importBatchId = crypto.randomUUID();
+  await createImportBatch(db, spaceId, {
+    id: importBatchId,
+    accountId,
+    filePath: `${spaceId}/imports/${importBatchId}.csv`,
+    fileSha256: fileHash(csv),
+    source: "csv",
+    signage: "outflow_negative",
+    mapping: {
+      date: "Day",
+      description: "Memo",
+      amount: "Amount",
+      currency: "Unit",
+      date_format: "ymd",
+      decimal_separator: "point",
+      header_line: 1,
+      delimiter: "comma",
+      encoding: "utf-8",
+    },
+  });
+  const ctx = importJobContext(api, stores.jobs, async () => ({
+    file: csv.toString("base64"),
+    nextOffset: null,
+  }));
+  expect(await importCsv({ importBatchId }, ctx)).toMatchObject({ imported: 1 });
+  expect(await openSuggestionsForItem(db, spaceId, id)).toHaveLength(1);
+  await one(id, type);
+  expect(await audit(id, type, "notify")).toHaveLength(0);
+  expect(await deliveries()).toEqual([]);
+
+  await add({ importBatchId });
+  const transactionId = await add({ manual: true });
+  dataOf(await doors.call("rest", start(id)));
+  expect(await audit(id, type)).toHaveLength(3);
+  expect(await one(id, type, "notify")).toMatchObject({
+    payload: { suggestions: [{ transactionId }] },
+  });
+  expect(await deliveries()).toEqual([{ channel: "email" }, { channel: "push" }]);
+});
+
 test("[control:MATCH-IMPORT] undo expires only removed rows and restore rechecks them once per cycle", async () => {
   const { spaceId, accountId, document, add } = await fixture();
   const batch = await createImportBatch(db, spaceId, {
@@ -508,8 +569,8 @@ test("[control:MATCH-IMPORT] undo expires only removed rows and restore rechecks
       expect(await openSuggestionsForItem(db, spaceId, later)).toEqual([]);
     }
   }
-  expect(await audit(id, "receipt_match_suggested", "notify")).toHaveLength(2);
-  expect(await audit(earlier, "receipt_match_suggested", "notify")).toHaveLength(1);
+  expect(await audit(id, "receipt_match_suggested", "notify")).toHaveLength(0);
+  expect(await audit(earlier, "receipt_match_suggested", "notify")).toHaveLength(0);
 });
 
 test("[control:MATCH-MEMORY] the Space remembers decisions across documents and reuses a calibrated window", async () => {

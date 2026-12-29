@@ -47,6 +47,7 @@
       "criterion": "MATCH-REPLAY",
       "controls": [
         "MATCH-IMPORT",
+        "MATCH-HISTORY",
         "MATCH-RECOVERY"
       ]
     }

@@ -119,6 +119,7 @@ export async function inboxMatchCandidates(db: Db, spaceId: string, query: Inbox
   const rows = await db
     .select({
       id: tx.id,
+      imported: sql<boolean>`${tx.importBatchId} is not null`,
       name: title,
       date: tx.effectiveDate,
       amountMinor: tx.amountMinor,

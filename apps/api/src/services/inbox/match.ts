@@ -211,11 +211,11 @@ async function proposals(
   return scores
     .filter((row) => row.matchType !== null)
     .slice(0, CANDIDATES.limit - openCount)
-    .map((row) => ({
-      inboxItemId,
-      row,
-      similarity: candidates.find((candidate) => candidate.id === row.id)?.similarity ?? 0,
-    }));
+    .map((row) => {
+      const candidate = candidates.find((candidate) => candidate.id === row.id);
+      if (!candidate) throw new Error("Missing scored Transaction");
+      return { inboxItemId, row, similarity: candidate.similarity, imported: candidate.imported };
+    });
 }
 
 async function expireStaleSuggestions(
@@ -325,7 +325,7 @@ export async function match(db: Db, spaceId: string, search: Search) {
   );
   const changed = new Set<string>();
   const taken = new Set<string>();
-  for (const { inboxItemId, row } of ranked) {
+  for (const { inboxItemId, row, imported } of ranked) {
     const { id: transactionId, matchType, evidence, ...scores } = row;
     if (!matchType || taken.has(transactionId)) continue;
     const [inserted] = await db
@@ -347,6 +347,7 @@ export async function match(db: Db, spaceId: string, search: Search) {
     const { confidence, ...signals } = scores;
     events.push({
       event: "receipt.match_suggested",
+      noticeSource: { origin: imported ? "import" : "live" },
       keyParts: [inboxItemId, transactionId],
       payload: { inboxItemId, suggestions: [{ transactionId, confidence, scores: signals }] },
       undo: null,

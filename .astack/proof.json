@@ -299,6 +299,16 @@
       "modelRefs": ["EligibleOnly", "Stable", "ExplicitLink"]
     },
     {
+      "path": "packages/notifications/src/policy.test.ts",
+      "obligation": "MATCH-REPLAY",
+      "modelRefs": ["EligibleOnly", "Stable", "ExplicitLink"]
+    },
+    {
+      "path": "packages/notifications/src/policy.ts",
+      "obligation": "MATCH-REPLAY",
+      "modelRefs": ["EligibleOnly", "Stable", "ExplicitLink"]
+    },
+    {
       "path": "packages/notifications/src/registry.ts",
       "obligation": "MATCH-DECISION",
       "modelRefs": ["ExplicitLink", "SingleLink", "EligibleOnly"]
