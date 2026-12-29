@@ -4,11 +4,12 @@ import { sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { RULES_RESULT } from "../services/enrichment/rule-contract";
-import { jobDispatcherOf } from "../services/jobs/dispatcher-of";
+import { createJobDispatcher } from "../services/jobs/dispatch";
+import { callInline } from "../services/jobs/dispatcher-of";
 import { TRANSACTIONS_READ } from "../services/ledger/transactions";
 import { SUGGESTIONS } from "../services/ledger/transfer-reads";
 import { dataOf, DOORS, type FourDoors, openFourDoors } from "./four-doors";
-import { asServiceRole, DATABASE_URL, openDatabase, OWNER_ID, spaceIdOf } from "./harness";
+import { asServiceRole, DATABASE_URL, loginAs, openDatabase, OWNER_ID, spaceIdOf } from "./harness";
 
 const request = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("fares"), runId: z.uuid() }),
@@ -32,7 +33,7 @@ if (import.meta.main) {
   if (!["localhost", "127.0.0.1"].includes(new URL(DATABASE_URL).hostname))
     throw new Error("Expected a local lane");
 
-  const database = openDatabase();
+  const database = openDatabase(loginAs("sumdoor_api", "sumdoor_api"));
   const doors = await openFourDoors(database, undefined, {
     server: new URL(`http://localhost:${PORT}`),
   });
@@ -61,8 +62,13 @@ if (import.meta.main) {
       );
       console.log(JSON.stringify([...run.appliedIds, ...run.skipped.map((row) => row.id)]));
     } else {
+      const dispatcher = createJobDispatcher({
+        database,
+        env: {},
+        callApi: (procedure, payload) => callInline(database, procedure, payload),
+      });
       for (const transactionId of input.ids) {
-        const receipt = await jobDispatcherOf(database).dispatchNow("ledger.detect_transfers", {
+        const receipt = await dispatcher.dispatchNow("ledger.detect_transfers", {
           spaceId,
           transactionId,
         });
