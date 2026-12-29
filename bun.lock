@@ -280,6 +280,17 @@
         "oxc-parser": "catalog:",
       },
     },
+    "packages/inbox": {
+      "name": "@sumdoor/inbox",
+      "version": "0.0.0",
+      "dependencies": {
+        "@sumdoor/ledger": "workspace:*",
+      },
+      "devDependencies": {
+        "@sumdoor/tsconfig": "workspace:*",
+        "@types/bun": "catalog:",
+      },
+    },
     "packages/jobs": {
       "name": "@sumdoor/jobs",
       "version": "0.0.0",
@@ -1165,6 +1176,8 @@
     "@sumdoor/i18n": ["@sumdoor/i18n@workspace:packages/i18n"],
 
     "@sumdoor/import": ["@sumdoor/import@workspace:packages/import"],
+
+    "@sumdoor/inbox": ["@sumdoor/inbox@workspace:packages/inbox"],
 
     "@sumdoor/jobs": ["@sumdoor/jobs@workspace:packages/jobs"],
 
