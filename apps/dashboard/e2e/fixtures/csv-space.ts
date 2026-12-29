@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { expect, type Page } from "@playwright/test";
 import type { Smoke, User } from "@sumdoor/e2e/sankey";
+import { SOURCE_LOCALE } from "@sumdoor/i18n/locales";
 import { z } from "zod";
 
 import { lane } from "../lane";
@@ -45,7 +46,7 @@ export const spaces = {
     const owner = id(user.id);
     return id(
       sql(`begin;
-      update public.users set onboarded_at=now(), locale='en-GB', timezone='Etc/UTC' where id='${owner}';
+      update public.users set onboarded_at=now(), locale='${SOURCE_LOCALE}', timezone='Etc/UTC' where id='${owner}';
       with owned as (
         update public.spaces set base_currency='EUR',home_country='IE' where owner_id='${owner}' returning id
       )

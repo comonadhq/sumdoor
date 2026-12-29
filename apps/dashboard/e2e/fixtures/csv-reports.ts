@@ -4,6 +4,7 @@ import { join } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Locator, type Page } from "@playwright/test";
 import { assertAllocation, type Rows } from "@sumdoor/e2e/sankey";
+import { SOURCE_LOCALE } from "@sumdoor/i18n/locales";
 import { z } from "zod";
 
 import { lane, REPO_ROOT } from "../lane";
@@ -83,7 +84,7 @@ async function twin(chart: Locator, values: { amountMinor: number }[]) {
   await chart.locator("summary").click();
   const rows = chart.locator('[data-slot="data-table-twin"] tbody tr');
   await expect(rows).toHaveCount(values.length);
-  const euro = new Intl.NumberFormat("en-GB", { style: "currency", currency: "EUR" });
+  const euro = new Intl.NumberFormat(SOURCE_LOCALE, { style: "currency", currency: "EUR" });
   await expect(rows).toContainText(values.map(({ amountMinor }) => euro.format(amountMinor / 100)));
   await chart.locator("summary").click();
 }
