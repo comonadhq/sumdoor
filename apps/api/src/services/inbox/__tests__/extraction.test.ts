@@ -25,6 +25,7 @@ import corpus from "../../../../../../packages/documents/goldens/cascade-labels.
 import profile from "../../../../../../packages/documents/goldens/cascade-profile.json";
 import {
   ADMIN_ID,
+  contextFor,
   loginAs,
   type MintedUser,
   mintUser,
@@ -36,6 +37,7 @@ import {
 } from "../../../__tests__/harness";
 import { asService, rlsContextStatement } from "../../../api/roles";
 import type { WithServiceTransaction } from "../../../trpc/init";
+import { profileRouter } from "../../../trpc/routers/profile";
 import { ActivityConsumerFailureError } from "../../emission";
 import {
   createGuardedExplicitContext,
@@ -51,7 +53,7 @@ import { ingest } from "../ingest";
 import { run as runIngest } from "../jobs/ingest";
 import { invoiceGroup, invoicesForBackfill } from "../read-contracts";
 import { receiveEmail } from "../receive";
-import { originalPath } from "../upload";
+import { originalPath, type Vault } from "../upload";
 
 const db = openDatabase();
 const jobs = openDatabase(loginAs("sumdoor_jobs", "sumdoor_jobs"));
@@ -65,6 +67,10 @@ let user: MintedUser, spaceId: string;
 beforeAll(async () => {
   user = await mintUser("extract-" + crypto.randomUUID() + "@sumdoor.localhost");
   spaceId = await spaceIdOf(db, user.id);
+  const caller = profileRouter.createCaller(contextFor(db, userPrincipal(user.id, spaceId)));
+  const profile = await caller.update({ homeCountry: "GB", baseCurrency: "GBP" });
+  expect(profile.onboardedAt).not.toBeNull();
+  expect(profile.space.homeCountry).toBe("GB");
 });
 afterAll(async () => {
   try {
@@ -209,14 +215,11 @@ test.each(["XXX", "ZZZ"])(
   },
 );
 
-for (const [role, run] of [
-  ["sumdoor_service", transact],
-  ["sumdoor_jobs", job],
-] as const) {
+for (const path of ["direct", "worker"] as const) {
   test.each(["other", "statement"] as const)(
-    `[control:EXTRACT-STOP] ${role} archives %s after classification and keeps the preview`,
+    `[control:EXTRACT-STOP] ${path} archives %s after classification and keeps the preview`,
     async (type) => {
-      const bytes = Buffer.from(`Synthetic ${role} ${type}`);
+      const bytes = Buffer.from(`Synthetic ${path} ${type}`);
       const { id, original } = await save(bytes);
       const provider = fakeProvider([
         goldenSchema.parse({
@@ -225,15 +228,24 @@ for (const [role, run] of [
         }),
       ]);
       const calls: string[] = [];
-      const result = await extractInboxDocument(run, id, vault, {
+      const model: ExtractionProvider = {
         extract: (call) => {
           calls.push(call.role);
           return provider.extract(call);
         },
-      });
-      expect(result).toEqual({ kind: "archived", type });
+      };
+      if (path === "worker") {
+        await runUpload(id, model);
+        await runUpload(id, model);
+      } else {
+        expect(await extractInboxDocument(transact, id, vault, model)).toEqual({
+          kind: "archived",
+          type,
+        });
+        expect(await extractInboxDocument(transact, id, vault, model)).toEqual({ kind: "skipped" });
+      }
       expect(calls).toEqual(["fast"]);
-      expect(await run((tx) => getInboxItem(tx, spaceId, id.inboxItemId))).toMatchObject({
+      expect(await read(id.inboxItemId)).toMatchObject({
         type,
         status: "archived",
         amountMinor: null,
@@ -241,7 +253,6 @@ for (const [role, run] of [
         lineItems: null,
       });
       expect(await vault.read(original)).toEqual(bytes);
-      expect(await extractInboxDocument(run, id, vault, provider)).toEqual({ kind: "skipped" });
     },
   );
 }
@@ -561,7 +572,7 @@ test("missing bytes and invalid UTF-8 are invalid originals", async () => {
 test("[control:EXTRACT-ACCESS] check Space, path and bytes before model access, even for jobs", async () => {
   const text = "Synthetic checked original";
   const { id, original } = await save(Buffer.from(text));
-  const provider = fake({ type: "text", text }, receipt);
+  const provider = fake({ type: "text", text }, { ...receipt, merchant: "SQ *BLUE TIT CAFE" });
   const reads: string[] = [];
   const reader = {
     read: async (path: string) => {
@@ -571,9 +582,7 @@ test("[control:EXTRACT-ACCESS] check Space, path and bytes before model access, 
   };
   for (const person of [OTHER_ID, ADMIN_ID]) {
     const foreign = await spaceIdOf(db, person);
-    expect(await extractInboxDocument(job, { ...id, spaceId: foreign }, reader, provider)).toEqual({
-      kind: "skipped",
-    });
+    await runUpload({ ...id, spaceId: foreign }, provider, reader);
   }
   for (const path of [
     crypto.randomUUID() + original.slice(spaceId.length),
@@ -587,12 +596,15 @@ test("[control:EXTRACT-ACCESS] check Space, path and bytes before model access, 
     ).toEqual({ kind: "processing", reason: "invalid_original" });
   }
   expect(reads).toEqual([]);
-  expect(
-    await extractInboxDocument(job, id, { read: async () => Buffer.from("changed") }, provider),
-  ).toEqual({ kind: "processing", reason: "invalid_original" });
-  expect(await extractInboxDocument(job, id, reader, provider)).toMatchObject({
-    kind: "extracted",
-    fields: { total: 462 },
+  await expect(
+    runUpload(id, provider, { read: async () => Buffer.from("changed") }),
+  ).rejects.toThrow("invalid_original");
+  await runUpload(id, provider, reader);
+  expect(await read(id.inboxItemId)).toMatchObject({
+    status: "pending",
+    amountMinor: 462,
+    merchantGuess: "Blue Tit",
+    extracted: { merchantEvidence: { resolved: true, canonicalName: "Blue Tit" } },
   });
   expect(reads).toEqual([original]);
 });
@@ -668,9 +680,7 @@ const uploadFiles = { vault, maxBytes: 1024, check: async () => null };
 function runUpload(
   id: { spaceId: string; inboxItemId: string },
   provider: ExtractionProvider,
-  triggerChildrenAndWait: JobChildWaiter = async () => {
-    throw new Error("Unexpected child");
-  },
+  options: { triggerChildrenAndWait?: JobChildWaiter; read?: Vault["read"] } = {},
 ) {
   return runIngest(
     id,
@@ -682,10 +692,17 @@ function runUpload(
       triggerTask: async () => {
         throw new Error("Unexpected task");
       },
-      triggerChildrenAndWait,
+      triggerChildrenAndWait:
+        options.triggerChildrenAndWait ??
+        (async () => {
+          throw new Error("Unexpected child");
+        }),
       callApi: async (procedure, input) => {
         expect([procedure, input]).toEqual(["inbox.ingestEmail", id]);
-        const result = await ingest(transact, id, undefined, uploadFiles, provider);
+        const files = options.read
+          ? { ...uploadFiles, vault: { ...uploadFiles.vault, read: options.read } }
+          : uploadFiles;
+        const result = await ingest(transact, id, undefined, files, provider);
         expect(result).toEqual({ spaceId: id.spaceId, itemIds: [id.inboxItemId] });
         return result;
       },
@@ -728,14 +745,14 @@ test.each(["success", "retry", "standalone"])(
     });
     try {
       if (scenario === "retry") {
-        await expect(runUpload(id, provider, wait)).rejects.toBeInstanceOf(
-          ActivityConsumerFailureError,
-        );
+        await expect(
+          runUpload(id, provider, { triggerChildrenAndWait: wait }),
+        ).rejects.toBeInstanceOf(ActivityConsumerFailureError);
         expect(children).toHaveLength(1);
       }
       if (scenario === "standalone")
         await extractInboxDocument(transact, id, vault, provider, { triggerChildrenAndWait: wait });
-      else await runUpload(id, provider, wait);
+      else await runUpload(id, provider, { triggerChildrenAndWait: wait });
       const [first] = children;
       if (!first) throw new Error("Missing child task");
       expect(first).toEqual({
@@ -901,7 +918,7 @@ test.each([1, 2, 3, 4, 5])(
     expect(await audit(id.inboxItemId)).toEqual([]);
     await Promise.all([
       ingest(transact, id, undefined, uploadFiles, provider),
-      ingest(job, id, undefined, uploadFiles, provider),
+      runUpload(id, provider),
     ]);
     expect(await read(id.inboxItemId)).toMatchObject({
       status: "pending",
@@ -923,14 +940,14 @@ test("[control:CASCADE-SPACE] jobs and backfill keep both invoice identities in 
       { ...invoice, invoiceNumber: "SYN-GROUP" },
       "invoice",
     );
-    await ingest(job, id, undefined, uploadFiles, provider);
+    await runUpload(id, provider);
     await transact((tx) =>
       tx
         .update(inboxItems)
         .set({ status: "matched" })
         .where(and(eq(inboxItems.id, id.inboxItemId), eq(inboxItems.spaceId, spaceId))),
     );
-    await ingest(job, id, undefined, uploadFiles, provider);
+    await runUpload(id, provider);
     expect((await read(id.inboxItemId))?.status).toBe("matched");
     expect(await audit(id.inboxItemId)).toHaveLength(1);
   }
