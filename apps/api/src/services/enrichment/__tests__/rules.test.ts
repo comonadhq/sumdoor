@@ -23,6 +23,7 @@ import {
   type SeededPersonas,
 } from "@sumdoor/db/test/roles";
 import { and, eq } from "drizzle-orm";
+import superjson from "superjson";
 
 import { dispatchConsumers } from "../../emission";
 import { createGuardedExplicitContext, defaultConsoleJobLogger } from "../../jobs/context";
@@ -32,7 +33,7 @@ import { budgetRows } from "../../ledger/read-contracts";
 import { defaultActivityRegistry } from "../../notifications/registry";
 import { undoActivity } from "../../notifications/undo";
 import { endUnfinishedRun, run as worker } from "../jobs/apply";
-import { RULE_APPLY, RULE_PREVIEW, RULE_PREVIEW_RESULT } from "../rule-contract";
+import { RULE_APPLY, RULE_PREVIEW, RULE_PREVIEW_RESULT, RULE_UPDATE } from "../rule-contract";
 import { applyRule, createRule, listRules, previewRule, run, updateRule } from "../rules";
 
 let store: RoleTestDb;
@@ -289,18 +290,60 @@ test("uppercase category.deleted deactivates only matching definitions, replay a
     expect(saved.find((r) => r.priority === 2)?.active).toBe(true);
   }));
 
+async function approvedMerchant(db: Db) {
+  const id = crypto.randomUUID();
+  await inRole(db, { role: "sumdoor_service" }, async (tx) => {
+    await tx.insert(merchants).values({ id, slug: id, canonicalName: id, status: "approved" });
+  });
+  return id;
+}
+
+for (const retired of [true, false])
+  test(
+    "Rule update ignores undefined superjson fields on " + (retired ? "deactivation" : "rename"),
+    () =>
+      withOwner(async (db, spaceId) => {
+        const merchantId = await approvedMerchant(db);
+        const { name, priority, effectiveFrom } = draft;
+        const condition = { field: "amountMinor", currency: "EUR", max: 100 } as const;
+        const { rule } = await createRule(db, spaceId, {
+          name,
+          priority,
+          effectiveFrom,
+          conditions: { all: [condition] },
+          actions: { merchantId },
+        });
+        if (retired)
+          await inRole(db, { role: "sumdoor_service" }, async (tx) => {
+            await tx
+              .update(merchants)
+              .set({ status: "retired" })
+              .where(eq(merchants.id, merchantId));
+          });
+        const patch = retired ? { active: false } : { name: "Renamed" };
+        const input = superjson.serialize({
+          id: rule.id,
+          ...patch,
+          actions: { ...rule.actions, displayName: undefined },
+          conditions: { all: [{ ...condition, min: undefined }] },
+        });
+        const result = await updateRule(
+          db,
+          spaceId,
+          RULE_UPDATE.parse(superjson.deserialize(input)),
+        );
+        expect(result.events[0]?.payload).toEqual({ ruleId: rule.id, fields: Object.keys(patch) });
+        expect(result.rule).toStrictEqual({ ...rule, ...patch });
+        expect((await listRules(db, spaceId)).rules.find((r) => r.id === rule.id)).toStrictEqual(
+          result.rule,
+        );
+      }),
+  );
+
 for (const mode of ["active flag", "rename", "full definition"] as const)
   test("Rule deactivation with a retired Merchant using the " + mode, () =>
     withOwner(async (db, spaceId) => {
-      const merchantId = crypto.randomUUID();
-      await inRole(db, { role: "sumdoor_service" }, async (tx) => {
-        await tx.insert(merchants).values({
-          id: merchantId,
-          slug: merchantId,
-          canonicalName: merchantId,
-          status: "approved",
-        });
-      });
+      const merchantId = await approvedMerchant(db);
       const { name, priority, effectiveFrom, conditions } = draft;
       const { rule } = await createRule(db, spaceId, {
         name,

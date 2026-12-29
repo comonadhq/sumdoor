@@ -8,6 +8,14 @@ import { z } from "zod";
 
 import { RULE_DERIVED } from "../ledger/read-contracts";
 
+function omitUndefined<T extends object>(fields: T) {
+  const result = { ...fields };
+  for (const key in result) {
+    if (result[key] === undefined) delete result[key];
+  }
+  return result;
+}
+
 const id = z.guid().toLowerCase();
 const ids = z
   .array(id)
@@ -35,6 +43,7 @@ const condition = z.discriminatedUnion("field", [
       min: z.int().optional(),
       max: z.int().optional(),
     })
+    .overwrite(omitUndefined)
     .refine(({ min, max }) =>
       min === undefined ? max !== undefined : max === undefined || min <= max,
     ),
@@ -48,12 +57,14 @@ const changes = z.strictObject({
   addTagIds: ids.optional(),
   removeTagIds: ids.optional(),
 });
-const actions = changes.refine(
-  (value) =>
-    Object.values(value).some((v) => v !== undefined) &&
-    !value.addTagIds?.some((tag) => value.removeTagIds?.includes(tag)) &&
-    value.flowType !== "transfer",
-);
+const actions = changes
+  .overwrite(omitUndefined)
+  .refine(
+    (value) =>
+      Object.values(value).some((v) => v !== undefined) &&
+      !value.addTagIds?.some((tag) => value.removeTagIds?.includes(tag)) &&
+      value.flowType !== "transfer",
+  );
 const definition = z.strictObject({
   name,
   priority: z.int32(),
