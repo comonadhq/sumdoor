@@ -362,14 +362,12 @@ async function applyPlan(
       .delete(transactionTags)
       .where(and(eq(transactionTags.spaceId, spaceId), eq(transactionTags.transactionId, loserId)));
   }
-  if (loserValues.splits.length) {
+  if (movedLinks.splits.length) {
     const source = and(
       eq(transactionSplits.spaceId, spaceId),
       eq(transactionSplits.transactionId, loserId),
     );
-    if (movedLinks.splits.length)
-      await db.update(transactionSplits).set({ transactionId: canonicalId }).where(source);
-    else await db.delete(transactionSplits).where(source);
+    await db.update(transactionSplits).set({ transactionId: canonicalId }).where(source);
   }
   const moved = await moveCanonical(
     db,
@@ -460,7 +458,11 @@ async function prepareUnmerge(db: Db, spaceId: string, { payload, undo }: Change
     !pair.state.rows.some((row) => row.id === loserId && row.mergedIntoId === canonicalId)
   )
     return UNDO_STALE;
-  return { ok: true, prepared: { ...pair, before: parsed.data.merge.before } } as const;
+  const { before } = parsed.data.merge;
+  const splits = new Map(pair.state.splits.map((row) => [row.id, row]));
+  if (before.splits.some((row) => splits.get(row.id)?.categoryId !== row.categoryId))
+    return UNDO_STALE;
+  return { ok: true, prepared: { ...pair, before, splits } } as const;
 }
 
 type Prepared = Extract<Awaited<ReturnType<typeof checkMergeUndo>>, { ok: true }>["prepared"];
@@ -471,7 +473,7 @@ async function restorePair(
   spaceId: string,
   { payload: { canonicalId, loserId, candidateId } }: Change,
   hooks: WriteHooks,
-  { before, state, locked }: Prepared,
+  { before, state, locked, splits }: Prepared,
 ) {
   const ids = [canonicalId, loserId];
   await moveLedgerAttachments(db, spaceId, canonicalId, loserId, before.attachments);
@@ -510,13 +512,14 @@ async function restorePair(
     .where(and(eq(transactionTags.spaceId, spaceId), inArray(transactionTags.transactionId, ids)));
   if (before.tags.length)
     await db.insert(transactionTags).values(before.tags.map((row) => ({ ...row, spaceId })));
-  await db
-    .delete(transactionSplits)
-    .where(
-      and(eq(transactionSplits.spaceId, spaceId), inArray(transactionSplits.transactionId, ids)),
-    );
-  if (before.splits.length)
-    await db.insert(transactionSplits).values(before.splits.map((row) => ({ ...row, spaceId })));
+  for (const { id, transactionId, flowType } of before.splits) {
+    const current = splits.get(id);
+    if (current?.transactionId === transactionId && current.flowType === flowType) continue;
+    await db
+      .update(transactionSplits)
+      .set({ transactionId, flowType })
+      .where(and(eq(transactionSplits.spaceId, spaceId), eq(transactionSplits.id, id)));
+  }
   await withLedgerWrite(db, spaceId, async (write) => {
     for (const { id, ...values } of before.decisions) {
       const current = state.decisions.find((row) => row.id === id);

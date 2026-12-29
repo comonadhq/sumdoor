@@ -1,5 +1,6 @@
 import { afterAll, expect, test } from "bun:test";
 
+import { listSplitsByTransaction } from "@sumdoor/db/queries/splits";
 import { getTransactionById } from "@sumdoor/db/queries/transactions";
 import { transferPairs } from "@sumdoor/db/queries/transfers";
 import {
@@ -16,8 +17,10 @@ import { eq, sql } from "drizzle-orm";
 import { openDatabase, userPrincipal } from "../../../__tests__/harness";
 import { rlsContextStatement } from "../../../api/roles";
 import { emit } from "../../emission";
+import { createCategory, deleteCategory } from "../../enrichment/categories";
 import { undoActivity } from "../../notifications/undo";
 import { confirmMerge, detectDuplicates, dismissDuplicate, previewMerge } from "../duplicates";
+import { reportRows } from "../read-contracts";
 import { linkPair } from "../transfers";
 import { openRecomputeStores } from "./recompute-commits";
 import { insertInBase, type MintedAccount } from "./recompute-fixture";
@@ -641,5 +644,42 @@ test("a Merchant assignment carries its unlocked display name and Undo restores 
     expect(await read()).toMatchObject(expected);
     await undo(confirmed.id);
     expect(await read()).toMatchObject({ merchantId: null, displayName: "Old name" });
+  });
+});
+
+test("a hidden Split protects its Category until Undo without entering reports", async () => {
+  await stores.withCommittedSpace("EUR", "EUR", async (space) => {
+    const { spaceId } = space;
+    const { canonicalId, loserId, preview, merge, undo } = await fixture(space);
+    const created = await owner(space, (write) =>
+      createCategory(write, spaceId, { name: "Only on the hidden Split" }),
+    );
+    if (!created.ok) throw new Error("Missing Category");
+    const categoryId = created.category.id;
+    const part = { spaceId, currency: "EUR", amountMinor: -1000 };
+    await db.insert(splits).values([
+      { ...part, transactionId: canonicalId },
+      { ...part, transactionId: loserId, categoryId },
+    ]);
+    const read = () => listSplitsByTransaction(db, spaceId, loserId);
+    const before = await read();
+    const seen = await preview();
+    if (!seen.ok) throw new Error("Missing Split preview");
+    const confirmed = await merge(seen.result.effect);
+    expect(await read()).toEqual([]);
+    for (const basis of ["cash", "accrual"] as const) {
+      const report = await reportRows(db, spaceId, { from: "2026-10-01", to: "2026-10-31", basis });
+      if (report.state !== "ready" && report.state !== "partial") throw new Error("Missing report");
+      expect(report.data.rows).toMatchObject([
+        { id: canonicalId, splits: [{ amountMinor: -1000, categoryId: null }] },
+      ]);
+    }
+    const deletion = await owner(space, (write) => deleteCategory(write, spaceId, categoryId));
+    expect((await undo(confirmed.id)).result.type).toBe("duplicate_merged");
+    expect(deletion).toEqual({
+      ok: false,
+      refusal: { code: "CONFLICT", reason: "category_in_use" },
+    });
+    expect(await read()).toEqual(before);
   });
 });
