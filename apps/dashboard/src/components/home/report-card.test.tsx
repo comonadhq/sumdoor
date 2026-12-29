@@ -124,3 +124,17 @@ for (const id of ["money_flow", "cash_flow", "spending_by_category", "month_on_m
     expect(html).not.toContain('data-slot="report-bar"');
   });
 }
+
+for (const [id, title] of [
+  ["money_flow", "Money flow"],
+  ["cash_flow", "Cash flow"],
+  ["spending_by_category", "Spending by category"],
+  ["month_on_month", "Month on month"],
+] as const) {
+  test(`[control:HOME-CHART] ${title} names its figure and table`, async () => {
+    const html = await serverCard(id);
+    expect(html.match(/<figure[^>]*aria-label="([^"]+)"/)?.[1]).toBe(title);
+    expect(html).toContain(`aria-label="Data table: ${title}"`);
+    expect(html).toContain(`<span class="sr-only">${title}</span>`);
+  });
+}

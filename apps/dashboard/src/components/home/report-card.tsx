@@ -20,7 +20,7 @@ import { calendarDate } from "../accounts/history-start";
 import { LoadFailed } from "../accounts/load-failed";
 import { useNodeName } from "../reports/flow-nodes";
 import type { ReportWidgetId } from "../widgets/registry";
-import { useHomePeriod } from "./home-grid";
+import { useHomeCard } from "./home-grid";
 import { flowColour, MiniFlow } from "./mini-flow";
 
 type Reports = inferRouterOutputs<AppRouter>["reports"];
@@ -144,10 +144,12 @@ const subscribeToNothing = () => () => {};
 
 function FiguresView({
   id,
+  title,
   current,
   previous,
 }: {
   id: ReportWidgetId;
+  title: string;
   current: Read;
   previous?: Read;
 }) {
@@ -176,7 +178,7 @@ function FiguresView({
         <p className="text-sm">{t("reports.sankey.empty")}</p>
       )}
       {rows.length > 0 && (
-        <figure data-report-id={id} aria-label={t("reports.flow.allocation")} className="space-y-2">
+        <figure data-report-id={id} aria-label={title} className="space-y-2">
           <div className={graph ? "grid items-center gap-3 md:grid-cols-2" : undefined}>
             {graph && <MiniFlow graph={graph} hydrated={hydrated} />}
             <ul className="space-y-1 text-xs">
@@ -227,7 +229,7 @@ function FiguresView({
             locale={locale}
             compact
             sign="negative"
-            summary={t("reports.flow.allocation")}
+            summary={title}
             signedLabel={(value) => t("ui.amount.signed", value)}
             heading={t("reports.sankey.table")}
             columns={{
@@ -246,7 +248,7 @@ function FiguresView({
 }
 
 export function ReportCard({ id }: { id: ReportWidgetId }) {
-  const { period, choose } = useHomePeriod();
+  const { title, period, choose } = useHomeCard();
   const t = useTranslations();
   const trpc = useTRPC();
   const input = { period };
@@ -310,7 +312,7 @@ export function ReportCard({ id }: { id: ReportWidgetId }) {
           message={t("reports.home.failed")}
         />
       ) : current ? (
-        <FiguresView id={id} current={current} previous={previous} />
+        <FiguresView id={id} title={title} current={current} previous={previous} />
       ) : (
         <Skeleton className="h-28" aria-label={t("ui.loading")} />
       )}

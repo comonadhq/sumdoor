@@ -44,13 +44,14 @@ interface Card extends HomeDefault {
   slot: ReactNode;
 }
 
-const PeriodContext = createContext<{
+const CardContext = createContext<{
+  title: string;
   period: HomePeriod;
   choose: (period: HomePeriod) => void;
 } | null>(null);
 
-export function useHomePeriod() {
-  const value = useContext(PeriodContext);
+export function useHomeCard() {
+  const value = useContext(CardContext);
   if (!value) throw new Error("Missing Home grid");
   return value;
 }
@@ -144,11 +145,15 @@ function SortableCard({
           </Button>
         </div>
       )}
-      <PeriodContext.Provider
-        value={{ period: item.period ?? "month", choose: (period) => update({ period }) }}
+      <CardContext.Provider
+        value={{
+          title: card.title,
+          period: item.period ?? "month",
+          choose: (period) => update({ period }),
+        }}
       >
         {card.slot}
-      </PeriodContext.Provider>
+      </CardContext.Provider>
     </div>
   );
 }
