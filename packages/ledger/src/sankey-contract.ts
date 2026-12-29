@@ -148,6 +148,7 @@ export interface SankeyRow extends CandidateRow, SankeySplit {
   readonly snapshot: FxSnapshot;
   readonly splits?: readonly SankeySplit[];
   readonly purchaseId?: string | null;
+  readonly refundFxDeltaMinor?: number | null;
   readonly lockedFields?: readonly string[];
 }
 

@@ -13,7 +13,7 @@ import { ENRICHMENT_FIELDS, visibleTransactionsWhere } from "@sumdoor/db/queries
 import { type Leg, transferPairs, transferRows } from "@sumdoor/db/queries/transfers";
 import { accounts, transactions, transactionSplits, transfers } from "@sumdoor/db/schema";
 import { TRANSFER_KINDS } from "@sumdoor/db/vocabularies";
-import { ABSENT_FX_SNAPSHOT, type DatedRate, type FxSnapshot } from "@sumdoor/ledger/fx";
+import { type DatedRate } from "@sumdoor/ledger/fx";
 import type { SankeyQuery, SankeyRow, SankeyTransfer } from "@sumdoor/ledger/sankey";
 import type { Read, Reason } from "@sumdoor/permissions/read";
 import { and, asc, between, eq, gt, inArray, isNull, lt, or, sql } from "drizzle-orm";
@@ -22,6 +22,8 @@ import { z } from "zod";
 import { baseCurrency as activeCurrency } from "../access/read-contracts";
 import { lookupRate } from "../fx/rate-read";
 import { NO_CURRENCY } from "./accounts";
+import { refundDateAmounts, storedSnapshot } from "./fx";
+import { creditsAfter, purchasesFor } from "./refund-history";
 
 export {
   countAccounts as accountCount,
@@ -97,7 +99,21 @@ export async function enrichmentRows(
 ) {
   const target =
     "categoryId" in source
-      ? eq(transactions.categoryId, source.categoryId)
+      ? or(
+          eq(transactions.categoryId, source.categoryId),
+          inArray(
+            transactions.id,
+            db
+              .select({ id: transactionSplits.transactionId })
+              .from(transactionSplits)
+              .where(
+                and(
+                  eq(transactionSplits.spaceId, spaceId),
+                  eq(transactionSplits.categoryId, source.categoryId),
+                ),
+              ),
+          ),
+        )
       : "importBatchId" in source
         ? eq(transactions.importBatchId, source.importBatchId)
         : eq(transactions.id, source.transactionId);
@@ -293,6 +309,7 @@ export async function budgetRows(
       kind: transactions.kind,
       flowType: transactions.flowType,
       categoryId: transactions.categoryId,
+      merchantId: transactions.merchantId,
       transferId: transactions.transferId,
       counterpartAccountId: sql<string | null>`(select c.account_id from public.transactions c
       where c.space_id=transactions.space_id and c.transfer_id=transactions.transfer_id and c.id<>transactions.id
@@ -314,21 +331,31 @@ export async function budgetRows(
     spaceId,
     rows.map((row) => row.id),
   );
-  return rows.flatMap(({ amountMinor, currency, counterpartAccountId, transferId, ...row }) =>
-    amountMinor === null
-      ? []
-      : [
-          {
-            ...row,
-            amount: { amountMinor, currency },
-            splits: parts(row.id).map(({ id, amountMinor, categoryId }) => ({
-              id,
-              amountMinor,
-              categoryId,
-            })),
-            ...(transferId && counterpartAccountId ? { transferId, counterpartAccountId } : {}),
-          },
-        ],
+  const matches = await purchasesFor(db, spaceId, rows);
+  return rows.flatMap(
+    ({
+      amountMinor,
+      currency,
+      counterpartAccountId,
+      transferId,
+      merchantId: _merchantId,
+      ...row
+    }) =>
+      amountMinor === null
+        ? []
+        : [
+            {
+              ...row,
+              ...(matches.has(row.id) ? { refundOfId: matches.get(row.id)?.id } : {}),
+              amount: { amountMinor, currency },
+              splits: parts(row.id).map(({ id, amountMinor, categoryId }) => ({
+                id,
+                amountMinor,
+                categoryId,
+              })),
+              ...(transferId && counterpartAccountId ? { transferId, counterpartAccountId } : {}),
+            },
+          ],
   );
 }
 
@@ -376,6 +403,8 @@ type ReportRow = SankeyRow & {
   transferId: string | null;
   inPeriod: boolean;
   spendOrIncome: boolean;
+  refundOfId?: string;
+  refundFxDeltaMinor?: number | null;
   sankeyNode?: "cash_unallocated";
 };
 type ReportPair = SankeyTransfer & {
@@ -396,12 +425,6 @@ type ReportData = Omit<SankeyQuery, "rows" | "transfers"> & {
     completeFrom: string | null;
   };
 };
-
-function snapshotOf({ baseAmountMinor, baseCurrency, fxRate, fxRateDate }: Leg): FxSnapshot {
-  return baseAmountMinor === null || !baseCurrency || !fxRate || !fxRateDate
-    ? ABSENT_FX_SNAPSHOT
-    : { baseAmountMinor, baseCurrency, fxRate, fxRateDate };
-}
 
 function estimateOf(pair: SankeyTransfer, out: Leg, incoming: Leg, code: string): Daily {
   if (out.currency === incoming.currency) return { state: "empty" };
@@ -469,6 +492,26 @@ export async function reportRows(
     guard,
   );
   const all = new Map([...selected, ...extra].map((row) => [row.id, row]));
+  const matches = await purchasesFor(db, spaceId, [...all.values()]);
+  const purchases = new Map([...matches.values()].map((row) => [row.id, row]));
+  const prior = (await creditsAfter(db, spaceId, [...purchases.values()], "match")).filter(
+    (row) => row.effectiveDate < from && !all.has(row.id),
+  );
+  for (const [id, purchase] of await purchasesFor(db, spaceId, prior)) {
+    if (purchases.has(purchase.id)) matches.set(id, purchase);
+  }
+  const lineage = [...purchases.keys(), ...matches.keys()].filter((id) => !all.has(id));
+  if (lineage.length) {
+    for (const row of await transferRows(db, spaceId, inArray(transactions.id, lineage), guard))
+      all.set(row.id, row);
+  }
+  const credits = [...all.values()].filter((row) => matches.has(row.id));
+  const atDate = await refundDateAmounts(
+    db,
+    baseCurrency,
+    credits.map((row) => ({ ...row, authorizedDate: row.effectiveDate })),
+  );
+  const values = new Map(credits.map((row, index) => [row.id, atDate[index] ?? null]));
   const splits = await splitsFor(db, spaceId, [...all.keys()]);
   const cashCategory = [...all.values()].some((row) => row.method === "card_atm")
     ? await (await import("../enrichment/read-contracts")).systemCategoryBySlug(db, "cash")
@@ -502,8 +545,14 @@ export async function reportRows(
       if (inPeriod) heldIds.push(id);
       continue;
     }
-    const snapshot = snapshotOf(row);
-    if (inPeriod && !row.countsInBase) missing++;
+    const snapshot = storedSnapshot(row);
+    const purchase = matches.get(id);
+    const atRefund = values.get(id) ?? null;
+    const refundFxDeltaMinor =
+      atRefund === null || snapshot.baseAmountMinor === null || !row.countsInBase
+        ? null
+        : atRefund - snapshot.baseAmountMinor;
+    if (inPeriod && (!row.countsInBase || (purchase && refundFxDeltaMinor === null))) missing++;
     rows.push({
       id,
       spaceId,
@@ -524,13 +573,15 @@ export async function reportRows(
       lockedFields,
       snapshot,
       inPeriod,
-      purchaseId: null,
+      purchaseId: purchase?.id ?? null,
+      ...(purchase ? { refundOfId: purchase.id, refundFxDeltaMinor } : {}),
       ...(kind === "standard" && row.method === "card_atm" && categoryId === cashCategory
         ? { sankeyNode: "cash_unallocated" as const }
         : {}),
       spendOrIncome:
         inPeriod &&
         !hidden.has(kind) &&
+        kind !== "refund" &&
         flowType !== "transfer" &&
         flowType !== "savings_investment" &&
         flowType !== "loan_principal" &&

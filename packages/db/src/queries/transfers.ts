@@ -26,7 +26,7 @@ export function transferRows(
   db: Db,
   spaceId: string,
   filter: SQL,
-  options: { lock?: boolean; baseCurrency?: string } = {},
+  options: { lock?: boolean; baseCurrency?: string; includeHidden?: boolean } = {},
 ) {
   const query = db
     .select({
@@ -75,14 +75,26 @@ export function transferRows(
     .innerJoin(accounts, and(eq(accounts.spaceId, t.spaceId), eq(accounts.id, t.accountId)))
     .innerJoin(currencies, eq(currencies.code, t.currency))
     .leftJoin(wallets, and(eq(wallets.spaceId, t.spaceId), eq(wallets.id, accounts.walletId)))
-    .where(and(eq(t.spaceId, spaceId), visibleTransactionsWhere(), filter))
+    .where(
+      and(
+        eq(t.spaceId, spaceId),
+        options.includeHidden ? undefined : visibleTransactionsWhere(),
+        filter,
+      ),
+    )
     .orderBy(asc(t.id));
   return options.lock ? query.for("update", { of: t }) : query;
 }
 
 export type Leg = Awaited<ReturnType<typeof transferRows>>[number];
 
-export function detectionRows(db: Db, spaceId: string, source: PostedSource, windowDays: number) {
+export function detectionRows(
+  db: Db,
+  spaceId: string,
+  source: PostedSource,
+  windowDays: number,
+  lock = true,
+) {
   const target =
     "transactionId" in source
       ? sql`s.id=${source.transactionId}`
@@ -96,7 +108,7 @@ export function detectionRows(db: Db, spaceId: string, source: PostedSource, win
     and s.merged_into_id is null and s.superseded_by_id is null and s.removed_at is null
     and ${t.effectiveDate} between s.effective_date - ${radius}::int and s.effective_date + ${radius}::int
   )`,
-    { lock: true },
+    { lock },
   );
 }
 

@@ -1,4 +1,3 @@
-import { deriveFlowType } from "@sumdoor/categories";
 import { getAccountById, moveAccountHistoryEarlier } from "@sumdoor/db/queries/accounts";
 import type { Db } from "@sumdoor/db/queries/db";
 import {
@@ -18,6 +17,7 @@ import {
   type NewTransaction,
   TRANSACTIONS_INSERT_ROWS_PER_STATEMENT,
 } from "@sumdoor/db/queries/transactions";
+import type { AccountClassification } from "@sumdoor/db/vocabularies";
 import { batchMapping, type ImportRow, parseImport, replayCsv } from "@sumdoor/import";
 import type { TaskPayload } from "@sumdoor/jobs";
 import { snapshotDate, snapshotKey } from "@sumdoor/ledger/balances";
@@ -36,6 +36,7 @@ import {
   RANGE_OUTPUT,
   READ_FILE,
 } from "../import-contract";
+import { initialClassification } from "../refunds";
 
 export { IMPORT_DURATION_SECONDS } from "../import-contract";
 
@@ -64,7 +65,12 @@ async function bufferFile(batchId: string, ctx: ExplicitJobContext) {
   throw new Error("Import file too large");
 }
 
-async function insertChunk(db: Db, batch: ImportBatchRow, rows: readonly ImportRow[]) {
+async function insertChunk(
+  db: Db,
+  batch: ImportBatchRow,
+  rows: readonly ImportRow[],
+  classification: AccountClassification,
+) {
   const { spaceId, accountId, id: importBatchId } = batch;
   const snapshots = await snapshotBaseOfRows(
     db,
@@ -98,15 +104,7 @@ async function insertChunk(db: Db, batch: ImportBatchRow, rows: readonly ImportR
       manual: false,
       synthetic: false,
       fingerprint: fingerprint({ ...row, accountId }),
-      flowType: deriveFlowType({
-        amountMinor,
-        kind: "standard",
-        categoryFlowTypeDefault: null,
-        series: null,
-        providerCategory: null,
-        providerMode: null,
-        flowTypeOverride: null,
-      }),
+      ...initialClassification(amountMinor, classification, null),
     };
   });
   return insertTransactions(db, spaceId, values);
@@ -174,7 +172,7 @@ async function load(
       IMPORT_ROW.parse(row);
       if (!earliest || row.bookedDate < earliest) earliest = row.bookedDate;
     }
-    postedIds.push(...(await insertChunk(db, batch, parsed.rows)));
+    postedIds.push(...(await insertChunk(db, batch, parsed.rows, account.classification)));
   }
   signal.throwIfAborted();
   if (earliest) await moveAccountHistoryEarlier(db, spaceId, accountId, earliest);

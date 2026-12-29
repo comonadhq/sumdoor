@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "B19/S1 — Inbox documents have one stable same-Space identity",
-  "base": "1f883566b3084ac0b54753e91ea1530627e128a7",
+  "base": "b17794599f9ef53ecd9bba2f942d41dfd3ca9672",
   "scope": [
     {
       "path": ".astack/proof.json",
