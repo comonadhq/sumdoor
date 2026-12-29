@@ -4,7 +4,7 @@ import { isDeepStrictEqual } from "node:util";
 
 import { PDFDocument } from "@cantoo/pdf-lib";
 import { createOrReuseInboxItem, getInboxItem } from "@sumdoor/db/queries/inbox";
-import { activities, transactions } from "@sumdoor/db/schema";
+import { activities, inboxItems, transactions } from "@sumdoor/db/schema";
 import { classificationSchema, classifyRequest, extractRequest } from "@sumdoor/documents";
 import { retryFields, smartRequest } from "@sumdoor/documents/merge";
 import { answers, quality, SMART_THRESHOLD } from "@sumdoor/documents/quality";
@@ -31,8 +31,9 @@ import {
   OTHER_ID,
   OWNER_ID,
   spaceIdOf,
+  userPrincipal,
 } from "../../../__tests__/harness";
-import { asService } from "../../../api/roles";
+import { asService, rlsContextStatement } from "../../../api/roles";
 import type { WithServiceTransaction } from "../../../trpc/init";
 import { jpeg, lossless, png } from "../../ledger/__tests__/attachment-fixtures";
 import { attachmentStorage } from "../../ledger/transaction-attachments";
@@ -40,6 +41,7 @@ import { registerActivityConsumer } from "../../notifications/events";
 import { inboxProvider } from "../env";
 import { extractInboxDocument } from "../extraction";
 import { ingest } from "../ingest";
+import { invoiceGroup, invoicesForBackfill } from "../read-contracts";
 import { receiveEmail } from "../receive";
 import { originalPath } from "../upload";
 
@@ -811,6 +813,63 @@ test.each([1, 2, 3, 4, 5])(
     expect(await audit(id.inboxItemId)).toHaveLength(1);
   },
 );
+
+test("[control:CASCADE-SPACE] jobs and backfill keep both invoice identities in the owning Space", async () => {
+  const ids: string[] = [];
+  for (const part of ["A", "B"]) {
+    const text = "Synthetic related invoice " + part;
+    const { id } = await save(Buffer.from(text));
+    ids.push(id.inboxItemId);
+    const provider = fake(
+      { type: "text", text },
+      { ...invoice, invoiceNumber: "SYN-GROUP" },
+      "invoice",
+    );
+    await ingest(job, id, undefined, uploadFiles, provider);
+    await transact((tx) =>
+      tx
+        .update(inboxItems)
+        .set({ status: "matched" })
+        .where(and(eq(inboxItems.id, id.inboxItemId), eq(inboxItems.spaceId, spaceId))),
+    );
+    await ingest(job, id, undefined, uploadFiles, provider);
+    expect((await read(id.inboxItemId))?.status).toBe("matched");
+    expect(await audit(id.inboxItemId)).toHaveLength(1);
+  }
+  const group = ids.sort().map((inboxItemId) => ({ inboxItemId }));
+  const due = group.map((row) => ({
+    ...row,
+    invoiceNumber: "SYN-GROUP",
+    amountMinor: 4625,
+    currency: "KWD",
+    date: "2026-09-01",
+    dueDate: "2026-09-30",
+    merchantGuess: null,
+    status: "matched",
+  }));
+  expect(await job((tx) => invoiceGroup(tx, spaceId, "SYN-GROUP"))).toEqual(group);
+  expect(await job((tx) => invoicesForBackfill(tx, spaceId))).toEqual(expect.arrayContaining(due));
+  for (const person of [user.id, OTHER_ID, ADMIN_ID]) {
+    const own = await spaceIdOf(db, person);
+    const allowed = person === user.id;
+    await db.transaction(async (tx) => {
+      await tx.execute(
+        rlsContextStatement(userPrincipal(person, own, person === ADMIN_ID ? "aal2" : "aal1")),
+      );
+      expect(await invoiceGroup(tx, spaceId, "SYN-GROUP")).toEqual(allowed ? group : []);
+      const facts = await invoicesForBackfill(tx, spaceId);
+      expect(facts).toEqual(allowed ? expect.arrayContaining(due) : []);
+    });
+    if (!allowed) {
+      expect(await job((tx) => invoiceGroup(tx, own, "SYN-GROUP"))).toEqual([]);
+      expect(
+        (await job((tx) => invoicesForBackfill(tx, own))).some((row) =>
+          ids.includes(row.inboxItemId),
+        ),
+      ).toBe(false);
+    }
+  }
+});
 
 test("[control:CASCADE-MERCHANT] the resolved canonical name and evidence come from the owner Space", async () => {
   const owner = await spaceIdOf(db, OWNER_ID);
