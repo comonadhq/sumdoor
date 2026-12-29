@@ -34,6 +34,11 @@
       "modelRefs": ["CheckedFirst", "Durable", "Provenance", "DistinctEvents"]
     },
     {
+      "path": "apps/api/src/__tests__/ladder.test.ts",
+      "obligation": "INGEST-ACCESS",
+      "modelRefs": ["CheckedFirst", "Durable", "Provenance", "DistinctEvents"]
+    },
+    {
       "path": "apps/api/src/app.ts",
       "obligation": "INGEST-INPUT",
       "modelRefs": ["CheckedFirst", "Provenance"]

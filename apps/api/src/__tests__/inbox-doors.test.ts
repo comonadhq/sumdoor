@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, expect, test } from "bun:test";
+import { afterAll, beforeAll, expect, spyOn, test } from "bun:test";
 import { createHash } from "node:crypto";
 
 import {
@@ -224,6 +224,39 @@ test("[control:INGEST-REFUSE] refuse forged provenance, invalid files, ambiguous
   expect(await vault.read(uploadPath)).toEqual(jpeg);
 });
 
+async function expectIngestFailure(
+  run: () => Promise<unknown>,
+  id: { emailId: string } | { inboxItemId: string },
+) {
+  const log = spyOn(console, "error").mockImplementation(() => {});
+  try {
+    await expect(run()).rejects.toMatchObject({
+      code: "SERVICE_UNAVAILABLE",
+      cause: { doorError: { reason: "ingest_unavailable" } },
+    });
+    expect(log.mock.calls).toEqual([
+      [
+        JSON.stringify({
+          level: "error",
+          event: "inbox_ingest_failed",
+          reason: "ingest_unavailable",
+          ...id,
+        }),
+      ],
+    ]);
+  } finally {
+    log.mockRestore();
+  }
+}
+
+test("a missing upload logs only the Inbox item ID and a fixed reason", async () => {
+  const inboxItemId = crypto.randomUUID();
+  await expectIngestFailure(
+    () => callInline(db, "inbox.ingestEmail", { spaceId: owner.spaceId, inboxItemId }),
+    { inboxItemId },
+  );
+});
+
 test("[control:INGEST-REPLAY] recover a committed callback, promote an upload and reuse the first file on retry", async () => {
   const address = await asService(db, "read only", (tx) => currentInboxAddress(tx, owner.spaceId));
   if (!address) throw new Error("missing address");
@@ -287,7 +320,7 @@ test("[control:INGEST-REPLAY] recover a committed callback, promote an upload an
         },
       },
     );
-  await expect(retry()).rejects.toThrow();
+  await expectIngestFailure(retry, { emailId });
   const received = async () => (await rows()).filter((row) => row.messageId === messageId);
   expect(await received()).toEqual([
     {

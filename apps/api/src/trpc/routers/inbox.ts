@@ -147,12 +147,24 @@ export const inboxRouter = router({
   ingestEmail: explicitInternalProcedure
     .input(TASK_PAYLOADS["inbox.ingest"])
     .mutation(async ({ ctx, input }) => {
-      if (input.emailId && !ctx.receiving)
-        throw doorError({ code: "SERVICE_UNAVAILABLE", reason: "ingest_unavailable" });
+      const unavailable = () => {
+        const reason = "ingest_unavailable";
+        console.error(
+          JSON.stringify({
+            level: "error",
+            event: "inbox_ingest_failed",
+            reason,
+            emailId: input.emailId,
+            inboxItemId: input.inboxItemId,
+          }),
+        );
+        return doorError({ code: "SERVICE_UNAVAILABLE", reason });
+      };
+      if (input.emailId && !ctx.receiving) throw unavailable();
       try {
         await ingest(ctx.withServiceTransaction, input, ctx.receiving, files());
       } catch {
-        throw doorError({ code: "SERVICE_UNAVAILABLE", reason: "ingest_unavailable" });
+        throw unavailable();
       }
       return input;
     }),
