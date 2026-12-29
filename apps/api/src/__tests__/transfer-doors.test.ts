@@ -288,6 +288,42 @@ for (const door of DOORS)
     await other.user.drop();
   }, 30000);
 
+test("MCP retries a truncated Transfer list without skipping pairs", async () => {
+  const owner = await doors.mintPerson("transfer-pages", home);
+  try {
+    const { spaceId } = owner;
+    const bearer = await doors.mintKey(owner, ["transfers.read"]);
+    const expected: string[] = [];
+    for (let i = 0; i < 52; i++) {
+      const { suggestionId } = await createPair(spaceId);
+      const event = await asService(database, "read write", (db) =>
+        confirmPair(db, spaceId, { suggestionId }),
+      );
+      expected.push(LINKED.parse(event.payload).transferId);
+    }
+    expected.sort();
+    const list = async (input: Record<string, unknown>) =>
+      dataOf(await doors.call("mcp", { procedure: "transfers.list", bearer, input }));
+    expect(await list({})).toMatchObject({
+      nextAfterId: null,
+      meta: { truncated: true, hint: expect.stringContaining("smaller limit") },
+    });
+
+    const limit = 20;
+    const ids: string[] = [];
+    let afterId: string | undefined;
+    for (let offset = 0; offset < expected.length; offset += limit) {
+      const page = TRANSFER_PAGE.parse(await list({ limit, afterId }));
+      ids.push(...page.items.map(({ id }) => id));
+      expect(page.nextAfterId).toBe(expected[offset + limit - 1] ?? null);
+      afterId = page.nextAfterId ?? undefined;
+    }
+    expect(ids).toEqual(expected);
+  } finally {
+    await owner.user.drop();
+  }
+}, 30000);
+
 test("[control:B14-REFUSE] reject a suggestion once and refuse stale acceptance on every Door", async () => {
   const owner = await doors.mintPerson("proposal", home);
   try {

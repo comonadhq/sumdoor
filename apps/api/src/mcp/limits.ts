@@ -6,6 +6,7 @@ const TRUNCATION_HINT_WITH_CURSOR =
   "Result truncated to fit the MCP response limit. Narrow filters or repeat with a smaller limit.";
 const TRUNCATION_HINT_WITHOUT_CURSOR =
   "Result truncated to fit the MCP response limit. Narrow filters to retrieve fewer rows.";
+const CURSOR_KEYS = ["nextCursor", "nextAfterId"] as const;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -13,8 +14,9 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function holdsNextCursor(value: unknown): boolean {
   if (!isRecord(value)) return false;
-  if (Object.hasOwn(value, "nextCursor")) return true;
-  return isRecord(value.data) && Object.hasOwn(value.data, "nextCursor");
+  return CURSOR_KEYS.some(
+    (key) => Object.hasOwn(value, key) || (isRecord(value.data) && Object.hasOwn(value.data, key)),
+  );
 }
 
 function truncationMeta(value: unknown, returnedItems: number) {
@@ -152,7 +154,11 @@ type NestedList = {
 };
 
 function clearedCursor(record: Record<string, unknown>) {
-  return Object.hasOwn(record, "nextCursor") ? { nextCursor: null } : {};
+  const cleared: Record<string, null> = {};
+  for (const key of CURSOR_KEYS) {
+    if (Object.hasOwn(record, key)) cleared[key] = null;
+  }
+  return cleared;
 }
 
 function listsOf(parent: Record<string, unknown>): readonly NestedList[] {

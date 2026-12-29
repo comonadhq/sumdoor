@@ -39,6 +39,16 @@
       "modelRefs": ["TypeOK", "SpaceBound"]
     },
     {
+      "path": "apps/api/src/mcp/limits.test.ts",
+      "obligation": "S7-PAIRS",
+      "modelRefs": ["TypeOK", "PairVisibility"]
+    },
+    {
+      "path": "apps/api/src/mcp/limits.ts",
+      "obligation": "S7-PAIRS",
+      "modelRefs": ["TypeOK", "PairVisibility"]
+    },
+    {
       "path": "apps/api/src/mcp/tools.snapshot.json",
       "obligation": "S7-PAIRS",
       "modelRefs": ["TypeOK", "PairVisibility", "ConfirmOnce", "SameDeletion", "SpaceBound"]

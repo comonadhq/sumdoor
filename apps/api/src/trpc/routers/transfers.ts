@@ -42,7 +42,7 @@ export const transfersRouter = router({
         tool: "transfers_list",
         title: "List Transfers",
         description:
-          "Read both legs, fees, evidence and the FX estimate in Transfer ID order. Filter by id, accountId, kind or status. Pass nextAfterId as afterId for the next page.",
+          "Read both legs, fees, evidence and the FX estimate in Transfer ID order. Filter by id, accountId, kind or status. If the result is truncated, repeat the request with a smaller limit. Pass nextAfterId as afterId for the next page.",
         readOnlyHint: true,
         destructiveHint: false,
         idempotentHint: true,
