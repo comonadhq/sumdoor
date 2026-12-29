@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "B19/S3 Ingest preserves originals and reuses documents",
-  "base": "6cb125a2331ec9d7cc5cd605d8b293a8f1ec7de2",
+  "base": "b233e0c4e36c39b894f559e22aea9a467f510479",
   "scope": [
     {
       "path": ".astack/proof.json",
