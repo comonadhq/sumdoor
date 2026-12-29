@@ -117,7 +117,17 @@ async function readBody(response: Response, type: string, bound: number) {
 
 export async function receiveEmail(
   emailId: string,
-  { key, maxBytes, request = fetch }: { key: string; maxBytes: number; request?: RequestFile },
+  {
+    key,
+    maxBytes,
+    request = fetch,
+    onAttachmentFailure,
+  }: {
+    key: string;
+    maxBytes: number;
+    request?: RequestFile;
+    onAttachmentFailure?: (error: unknown) => void;
+  },
 ) {
   const root = "https://api.resend.com/emails/receiving/" + z.uuid().parse(emailId);
   const signal = AbortSignal.timeout(RECEIVE_MS);
@@ -170,28 +180,36 @@ export async function receiveEmail(
     }
     throw new Error("Too many redirects");
   }
+  async function attachment(file: Attachment) {
+    if (!types.has(file.content_type) || file.size > maxBytes)
+      throw new Error("Invalid attachment");
+    let bytes = await download(file);
+    if (!bytes) {
+      const refreshed = (await list()).find((entry) => entry.id === file.id);
+      if (
+        !refreshed ||
+        refreshed.content_type !== file.content_type ||
+        refreshed.size !== file.size
+      )
+        throw new Error("Attachment changed");
+      bytes = await download(refreshed);
+    }
+    if (!bytes) throw new Error("Attachment unavailable");
+    return { bytes, mediaType: file.content_type };
+  }
   const message = mail.parse(await get(""));
   if (message.id !== emailId) throw new Error("Mismatched email");
   async function* documents() {
     let found = false;
     for (const file of await list()) {
       if (file.content_type !== "application/pdf" && file.size < EMAIL_IMAGE_BYTES) continue;
-      if (!types.has(file.content_type) || file.size > maxBytes)
-        throw new Error("Invalid attachment");
-      let bytes = await download(file);
-      if (!bytes) {
-        const refreshed = (await list()).find((entry) => entry.id === file.id);
-        if (
-          !refreshed ||
-          refreshed.content_type !== file.content_type ||
-          refreshed.size !== file.size
-        )
-          throw new Error("Attachment changed");
-        bytes = await download(refreshed);
-      }
-      if (!bytes) throw new Error("Attachment unavailable");
       found = true;
-      yield { bytes, mediaType: file.content_type };
+      try {
+        yield await attachment(file);
+      } catch (error) {
+        if (!onAttachmentFailure) throw error;
+        onAttachmentFailure(error);
+      }
     }
     if (!found) {
       const text = preview(message);

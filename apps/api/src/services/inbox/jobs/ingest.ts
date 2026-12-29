@@ -8,7 +8,11 @@ import { deferredNotices, emitNotice } from "../../notifications/events";
 
 export const INGEST_PROCEDURE = "inbox.ingestEmail";
 export const ingestResult = z
-  .strictObject({ spaceId: z.guid(), itemIds: z.array(z.guid()) })
+  .strictObject({
+    spaceId: z.guid(),
+    itemIds: z.array(z.guid()),
+    failedCount: z.int().positive().optional(),
+  })
   .nullable();
 
 export function receiptEnvelope(spaceId: string, inboxItemId: string) {
@@ -36,10 +40,19 @@ export function receiptEvent(row: Receipt, extractedHash: string): DomainEvent {
   };
 }
 
+export function canDeliver(
+  row: Delivery,
+): row is NonNullable<Delivery> & { extractedHash: string } {
+  return (
+    row?.status === "pending" &&
+    (row.type === "receipt" || row.type === "invoice") &&
+    !!row.extractedHash
+  );
+}
+
 async function deliver(spaceId: string, row: Delivery, ctx: ExplicitJobContext) {
   ctx.signal.throwIfAborted();
-  if (row?.status !== "pending" || (row.type !== "receipt" && row.type !== "invoice")) return;
-  if (!row.extractedHash) return;
+  if (!canDeliver(row)) return;
   const envelope = receiptEnvelope(spaceId, row.id);
   const events = [receiptEvent(row, z.hash("sha256").parse(row.extractedHash))];
   const notices = deferredNotices(envelope, events);
@@ -71,9 +84,18 @@ export async function run(payload: TaskPayload<"inbox.ingest">, ctx: ExplicitJob
     (result.spaceId !== spaceId || result.itemIds.length !== 1 || result.itemIds[0] !== inboxItemId)
   )
     throw new Error("Unexpected Inbox item");
+  let failure: Error | undefined;
   for (const id of result.itemIds) {
     ctx.signal.throwIfAborted();
-    const row = await ctx.withTransaction((db) => inboxDelivery(db, result.spaceId, id));
-    await deliver(result.spaceId, row, ctx);
+    try {
+      const row = await ctx.withTransaction((db) => inboxDelivery(db, result.spaceId, id));
+      await deliver(result.spaceId, row, ctx);
+    } catch (error) {
+      ctx.signal.throwIfAborted();
+      failure ??=
+        error instanceof ActivityConsumerFailureError ? error : new Error("delivery_unavailable");
+    }
   }
+  if (failure) throw failure;
+  if (result.failedCount) throw new Error("ingest_unavailable");
 }

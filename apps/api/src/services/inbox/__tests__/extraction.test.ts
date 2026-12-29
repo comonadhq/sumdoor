@@ -3,8 +3,13 @@ import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 
 import { PDFDocument } from "@cantoo/pdf-lib";
-import { createOrReuseInboxItem, getInboxItem } from "@sumdoor/db/queries/inbox";
-import { activities, inboxItems, transactions } from "@sumdoor/db/schema";
+import { createOrReuseInboxItem, getInboxItem, inboxItemByPath } from "@sumdoor/db/queries/inbox";
+import {
+  activities,
+  inboxItems,
+  providerWebhooksInPrivate,
+  transactions,
+} from "@sumdoor/db/schema";
 import { classificationSchema, classifyRequest, extractRequest } from "@sumdoor/documents";
 import { retryFields, smartRequest } from "@sumdoor/documents/merge";
 import { answers, quality, SMART_THRESHOLD } from "@sumdoor/documents/quality";
@@ -16,7 +21,7 @@ import {
   fakeProvider,
   goldenSchema,
 } from "@sumdoor/llm";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { getResolvedPDFJS } from "unpdf";
 import { z } from "zod";
 
@@ -38,10 +43,13 @@ import {
 import { asService, rlsContextStatement } from "../../../api/roles";
 import type { WithServiceTransaction } from "../../../trpc/init";
 import { profileRouter } from "../../../trpc/routers/profile";
+import { currentInboxAddress } from "../../access/read-contracts";
+import { providerCallbackKey, storeProviderCallback } from "../../connections/write-contracts";
 import { ActivityConsumerFailureError } from "../../emission";
 import {
   createGuardedExplicitContext,
   createRecordedTransaction,
+  type InternalApiCaller,
   type JobChildWaiter,
 } from "../../jobs/context";
 import { jpeg, lossless, png } from "../../ledger/__tests__/attachment-fixtures";
@@ -49,13 +57,15 @@ import { attachmentStorage } from "../../ledger/transaction-attachments";
 import { registerActivityConsumer } from "../../notifications/events";
 import { inboxProvider } from "../env";
 import { extractInboxDocument } from "../extraction";
-import { ingest } from "../ingest";
+import { ingest, type Receiving } from "../ingest";
 import { run as runIngest } from "../jobs/ingest";
 import { invoiceGroup, invoicesForBackfill } from "../read-contracts";
 import { receiveEmail } from "../receive";
-import { originalPath, type Vault } from "../upload";
+import { type Files, originalPath, type Vault } from "../upload";
 
 const db = openDatabase();
+const maintenance = openDatabase(loginAs("postgres", "postgres"));
+const callbackKeys: string[] = [];
 const jobs = openDatabase(loginAs("sumdoor_jobs", "sumdoor_jobs"));
 const transact: WithServiceTransaction = (work) => asService(db, "read write", work);
 const job: WithServiceTransaction = (run) => jobs.transaction(run);
@@ -74,11 +84,15 @@ beforeAll(async () => {
 });
 afterAll(async () => {
   try {
+    await maintenance
+      .delete(providerWebhooksInPrivate)
+      .where(inArray(providerWebhooksInPrivate.idempotencyKey, callbackKeys));
     for (const path of stored) await vault.remove(path);
   } finally {
     await user?.drop();
     await db.$client.end();
     await jobs.$client.end();
+    await maintenance.$client.end();
   }
 });
 
@@ -675,39 +689,55 @@ const audit = (inboxItemId: string) =>
         ),
       ),
   );
-const uploadFiles = { vault, maxBytes: 1024, check: async () => null };
+const uploadFiles: Files = { vault, maxBytes: 1024, check: async () => null };
+
+function workerContext(
+  correlationId: string,
+  callApi: InternalApiCaller,
+  triggerChildrenAndWait: JobChildWaiter = async () => {
+    throw new Error("Unexpected child");
+  },
+) {
+  return createGuardedExplicitContext({
+    correlationId,
+    runTransaction: createRecordedTransaction({ transact: job, correlationId }),
+    signal: new AbortController().signal,
+    log: { info: () => {}, error: () => {} },
+    triggerTask: async () => {
+      throw new Error("Unexpected task");
+    },
+    triggerChildrenAndWait,
+    callApi,
+  });
+}
 
 function runUpload(
   id: { spaceId: string; inboxItemId: string },
   provider: ExtractionProvider,
   options: { triggerChildrenAndWait?: JobChildWaiter; read?: Vault["read"] } = {},
 ) {
-  return runIngest(
-    id,
-    createGuardedExplicitContext({
-      correlationId: crypto.randomUUID(),
-      runTransaction: createRecordedTransaction({ transact: job, correlationId: id.inboxItemId }),
-      signal: new AbortController().signal,
-      log: { info: () => {}, error: () => {} },
-      triggerTask: async () => {
-        throw new Error("Unexpected task");
-      },
-      triggerChildrenAndWait:
-        options.triggerChildrenAndWait ??
-        (async () => {
-          throw new Error("Unexpected child");
-        }),
-      callApi: async (procedure, input) => {
-        expect([procedure, input]).toEqual(["inbox.ingestEmail", id]);
-        const files = options.read
-          ? { ...uploadFiles, vault: { ...uploadFiles.vault, read: options.read } }
-          : uploadFiles;
-        const result = await ingest(transact, id, undefined, files, provider);
-        expect(result).toEqual({ spaceId: id.spaceId, itemIds: [id.inboxItemId] });
-        return result;
-      },
+  const callApi: InternalApiCaller = async (procedure, input) => {
+    expect([procedure, input]).toEqual(["inbox.ingestEmail", id]);
+    const files = options.read
+      ? { ...uploadFiles, vault: { ...uploadFiles.vault, read: options.read } }
+      : uploadFiles;
+    const result = await ingest(transact, id, undefined, files, provider);
+    expect(result).toEqual({ spaceId: id.spaceId, itemIds: [id.inboxItemId] });
+    return result;
+  };
+  return runIngest(id, workerContext(id.inboxItemId, callApi, options.triggerChildrenAndWait));
+}
+
+function registerMatch() {
+  return registerActivityConsumer({
+    event: "receipt.extracted",
+    kind: "task",
+    id: "inbox.match",
+    payload: ({ envelope, event }) => ({
+      spaceId: envelope.spaceId,
+      inboxItemId: event.payload.inboxItemId,
     }),
-  );
+  });
 }
 
 test.each(["success", "retry", "standalone"])(
@@ -734,15 +764,7 @@ test.each(["success", "retry", "standalone"])(
         failedEntityIds: [],
       };
     };
-    const stop = registerActivityConsumer({
-      event: "receipt.extracted",
-      kind: "task",
-      id: "inbox.match",
-      payload: ({ envelope, event }) => ({
-        spaceId: envelope.spaceId,
-        inboxItemId: event.payload.inboxItemId,
-      }),
-    });
+    const stop = registerMatch();
     try {
       if (scenario === "retry") {
         await expect(
@@ -766,6 +788,200 @@ test.each(["success", "retry", "standalone"])(
       expect(await audit(id.inboxItemId)).toHaveLength(1);
     } finally {
       stop();
+    }
+  },
+);
+
+async function mailDocument(name: string) {
+  const bytes = await pdfWith(name);
+  const mediaType = "application/pdf";
+  const path = originalPath(spaceId, { bytes, mediaType, ext: "pdf" });
+  const data = bytes.toString("base64");
+  return {
+    bytes,
+    path,
+    data,
+    model: fake({ type: "document", mediaType, data }, receipt),
+    row: () => transact((tx) => inboxItemByPath(tx, spaceId, path)),
+    metadata: {
+      id: crypto.randomUUID(),
+      content_type: mediaType,
+      size: bytes.length,
+      download_url: "https://cdn.resend.app/" + crypto.randomUUID(),
+    },
+  };
+}
+
+async function recordEmail(emailId: string) {
+  await transact(async (tx) => {
+    const address = await currentInboxAddress(tx, spaceId);
+    if (!address) throw new Error("Missing address");
+    await storeProviderCallback(tx, {
+      provider: "resend",
+      subjectRef: address.inboxSlug,
+      eventType: "email.received",
+      senderKey: emailId,
+      payload: {
+        type: "email.received",
+        data: {
+          email_id: emailId,
+          message_id: emailId,
+          from: "mail@example.test",
+          to: [address.inboxSlug + "@inbox.sumdoor.com"],
+        },
+      },
+    });
+    callbackKeys.push(providerCallbackKey("resend", emailId));
+  });
+}
+
+test.each([
+  { failure: "refusal", position: "last" },
+  { failure: "refusal", position: "first" },
+  { failure: "missing original", position: "last" },
+  { failure: "download", position: "last" },
+  { failure: "download", position: "first" },
+  { failure: "task failure", position: "first" },
+  { failure: "failed inline consumer", position: "first" },
+])(
+  "receipt.extracted reaches both consumers despite a $failure on the $position attachment",
+  async ({ failure, position }) => {
+    const consumerFailed = failure === "task failure" || failure === "failed inline consumer";
+    const emailId = crypto.randomUUID();
+    await recordEmail(emailId);
+    const good = await mailDocument("Good " + emailId);
+    const sibling = await mailDocument("Retry " + emailId);
+    const documents = position === "first" ? [sibling, good] : [good, sibling];
+    let failing = true;
+    let goodCalls = 0;
+    const provider: ExtractionProvider = {
+      extract: async (call) => {
+        const part = call.request.parts[0];
+        if (part?.type === "document" && part.data === good.data) {
+          goodCalls++;
+          return good.model.extract(call);
+        }
+        if (failing && failure === "refusal") return { ok: false, refusal: "unavailable" };
+        return sibling.model.extract(call);
+      },
+    };
+    const receiving: Receiving = {
+      key: "synthetic",
+      request: async (url) => {
+        if (url.endsWith(emailId)) return Response.json({ id: emailId });
+        if (url.endsWith("/attachments"))
+          return Response.json({ data: documents.map((d) => d.metadata) });
+        const doc = documents.find((d) => d.metadata.download_url === url);
+        if (!doc || (failing && failure === "download" && doc === sibling))
+          return new Response(null, { status: 503 });
+        return new Response(new Uint8Array(doc.bytes), {
+          headers: { "content-type": "application/pdf" },
+        });
+      },
+    };
+    const files: Files = {
+      maxBytes: 10_000,
+      check: async (bytes) => ({ bytes, mediaType: "application/pdf", ext: "pdf" }),
+      vault: {
+        ...uploadFiles.vault,
+        read: async (path) =>
+          failing && failure === "missing original" && path === sibling.path
+            ? null
+            : uploadFiles.vault.read(path),
+        store: async (path, file) => {
+          await uploadFiles.vault.store(path, file);
+          stored.add(path);
+        },
+      },
+    };
+    const children: ChildSpec[] = [];
+    const inline: string[] = [];
+    const responses: unknown[] = [];
+    const wait: JobChildWaiter = async (batch) => {
+      children.push(...batch);
+      if (failing && failure === "task failure" && children.length === 1) throw new Error("Retry");
+      return {
+        outcomes: [{ entityId: spaceId, ok: true, runId: "match", output: {} }],
+        failedEntityIds: [],
+      };
+    };
+    const callApi: InternalApiCaller = async (procedure, input) => {
+      expect([procedure, input]).toEqual(["inbox.ingestEmail", { emailId }]);
+      const result = await ingest(transact, { emailId }, receiving, files, provider);
+      responses.push(result);
+      return result;
+    };
+    const runEmail = () => runIngest({ emailId }, workerContext(emailId, callApi, wait));
+    const stopTask = registerMatch();
+    const stopInline = registerActivityConsumer({
+      event: "receipt.extracted",
+      kind: "inline",
+      id: "test.mail",
+      async run({ event }) {
+        inline.push(z.guid().parse(event.payload.inboxItemId));
+        if (failing && failure === "failed inline consumer" && inline.length === 1)
+          throw new Error("Retry");
+      },
+    });
+    try {
+      if (consumerFailed)
+        await expect(runEmail()).rejects.toBeInstanceOf(ActivityConsumerFailureError);
+      else await expect(runEmail()).rejects.toThrow();
+      expect(children).toHaveLength(consumerFailed ? 2 : 1);
+      const ready = await good.row();
+      if (!ready) throw new Error("Missing healthy attachment");
+      expect(ready.status).toBe("pending");
+      expect(await audit(ready.id)).toHaveLength(1);
+      const first = children.at(-1);
+      if (!first) throw new Error("Missing child task");
+      expect(first).toEqual({
+        id: "inbox.match",
+        entityId: spaceId,
+        payload: { spaceId, inboxItemId: ready.id },
+        idempotencyKey: expect.stringMatching(/^inbox\.match:[a-f0-9-]+:[a-f0-9]{64}$/),
+      });
+      expect(inline.at(-1)).toBe(ready.id);
+      const other = await sibling.row();
+      if (consumerFailed) {
+        if (!other) throw new Error("Missing first attachment");
+        expect(inline).toEqual([other.id, ready.id]);
+      } else {
+        expect(responses).toEqual([{ spaceId, itemIds: [ready.id], failedCount: 1 }]);
+        if (failure === "download") expect(other).toBeNull();
+        else {
+          if (!other) throw new Error("Missing failed attachment");
+          expect(other.status).toBe("processing");
+          expect(await vault.read(sibling.path)).toEqual(sibling.bytes);
+          expect(await audit(other.id)).toHaveLength(0);
+          await expect(runEmail()).rejects.toThrow("ingest_unavailable");
+          expect(children).toEqual([first, first]);
+        }
+      }
+      failing = false;
+      if (failure === "refusal" && position === "last" && other) {
+        await runUpload({ spaceId, inboxItemId: other.id }, provider, {
+          triggerChildrenAndWait: wait,
+        });
+        expect(inline.at(-1)).toBe(other.id);
+        expect(children.at(-1)?.payload).toEqual({ spaceId, inboxItemId: other.id });
+      }
+      const previous = children.splice(0);
+      inline.length = 0;
+      await runEmail();
+      const recovered = await sibling.row();
+      if (!recovered) throw new Error("Missing recovered attachment");
+      expect(recovered.status).toBe("pending");
+      const ids = position === "first" ? [recovered.id, ready.id] : [ready.id, recovered.id];
+      expect(inline).toEqual(ids);
+      expect(children.map((child) => child.payload)).toEqual(
+        ids.map((inboxItemId) => ({ spaceId, inboxItemId })),
+      );
+      for (const child of previous) expect(children).toContainEqual(child);
+      expect(goodCalls).toBe(4);
+      for (const id of ids) expect(await audit(id)).toHaveLength(1);
+    } finally {
+      stopInline();
+      stopTask();
     }
   },
 );
