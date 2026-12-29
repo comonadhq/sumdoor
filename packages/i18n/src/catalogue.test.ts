@@ -221,6 +221,14 @@ describe("i18n catalogue gate (ADR 0023 D2, D5, D8) [control:i18n-catalogue]", (
     expect(enGB.shell.addData.body).not.toMatch(/\bW\d+\b|\bB\d+\b/i);
   });
 
+  test.each([
+    [1, "1 of 1 account synced."],
+    [2, "1 of 2 accounts synced."],
+  ] as const)("Flow coverage uses the account total of %i", (total, expected) => {
+    const t = createTranslator({ locale: "en-GB", messages: enGB, namespace: "reports.flow" });
+    expect(t("accounts", { covered: 1, total })).toBe(expected);
+  });
+
   test("locales.json satisfies manifest schema invariants and rejects planted invalid manifests", () => {
     expect(LOCALES_MANIFEST_SCHEMA.safeParse(manifestJson).success).toBe(true);
 

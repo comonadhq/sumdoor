@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import { card, facts, february, pair, row } from "./__tests__/report-fixture";
 import { resolvePeriod } from "./basis";
+import { drillRows } from "./reports";
 import { buildSankey } from "./sankey";
 
 describe("I3b_sankey_balances", () => {
@@ -98,6 +99,8 @@ describe("I3_hidden_kinds_never_spend", () => {
     expect(
       cash.links.find((link) => link.source === "band:essential_regular")?.transactionIds,
     ).toEqual(["a", "pay"]);
+    const link = cash.links.find((edge) => edge.source === "band:essential_regular");
+    expect(drillRows(rows, link?.transactionIds ?? []).map((row) => row.id)).toEqual(["a"]);
     expect(buildSankey(facts(rows, { transfers, period: february, basis: "cash" }))).toMatchObject({
       summary: null,
       coverage: { status: "not_available", reasons: ["statement_gap"] },

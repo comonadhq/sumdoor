@@ -826,8 +826,15 @@ describe("packages/db/src/queries/transactions.ts", () => {
         .returning({ id: transactions.id });
       if (txn === undefined) throw new Error("expected transaction");
 
+      const [category] = await tx
+        .select({ id: categories.id })
+        .from(categories)
+        .where(eq(categories.slug, "groceries"))
+        .limit(1);
+      if (!category) throw new Error("Missing Groceries");
       await tx.insert(transactionSplits).values([
         {
+          categoryId: category.id,
           spaceId: personas.owner.spaceId,
           transactionId: txn.id,
           amountMinor: -7000,
@@ -842,8 +849,17 @@ describe("packages/db/src/queries/transactions.ts", () => {
           currency: "EUR",
           flowType: "discretionary_irregular",
           note: "Breakfast",
+          categoryId: category.id,
         },
       ]);
+      const filters = { accountId, categoryId: [category.id] };
+      const listed = await listTransactions(tx, personas.owner.spaceId, { filters });
+      expect(listed.items.map((row) => row.id)).toEqual([txn.id]);
+      const searched = await searchTransactions(tx, personas.owner.spaceId, {
+        filters,
+        query: "HOTEL",
+      });
+      expect(searched.items.map((row) => row.id)).toEqual([txn.id]);
 
       const tagSuffix = crypto.randomUUID().slice(0, 8);
       const workTagName = `Work-${tagSuffix}`;

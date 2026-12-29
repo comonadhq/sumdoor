@@ -8,12 +8,24 @@ import { useRealtime } from "../hooks/use-realtime";
 import { useSyncStatus } from "../hooks/use-sync-status";
 import { useTRPC } from "../trpc/client";
 
+export function reportsChanged(spaceId: string, event: SpaceBroadcastEvent) {
+  const source = event.record?.space_id;
+  return (
+    (source === undefined || source === spaceId) &&
+    ((event.table === "activities" && event.op === "INSERT") ||
+      event.table === "spaces" ||
+      event.table === "base_currency_runs")
+  );
+}
+
 export function RealtimeBridge({ spaceId }: { readonly spaceId: string }) {
   const queryClient = useQueryClient();
   const trpc = useTRPC();
 
   const handleBroadcastEvent = useCallback(
     (event: SpaceBroadcastEvent) => {
+      if (reportsChanged(spaceId, event))
+        void queryClient.invalidateQueries(trpc.reports.pathFilter());
       if (event.table === "inbox_items" || event.table === "match_suggestions") {
         void queryClient.invalidateQueries(trpc.inbox.list.pathFilter());
         void queryClient.invalidateQueries(trpc.inbox.get.pathFilter());
@@ -33,7 +45,7 @@ export function RealtimeBridge({ spaceId }: { readonly spaceId: string }) {
         void queryClient.invalidateQueries({ queryKey: trpc.profile.get.queryKey() });
       }
     },
-    [queryClient, trpc],
+    [queryClient, trpc, spaceId],
   );
 
   const { status, lastEvent } = useRealtime(spaceId, handleBroadcastEvent);

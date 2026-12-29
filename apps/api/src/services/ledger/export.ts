@@ -17,7 +17,7 @@ import { minorToDecimal } from "@sumdoor/ledger/money";
 import { Zip, ZipDeflate, ZipPassThrough } from "fflate";
 import { z } from "zod";
 
-import { categoriesByIds } from "../enrichment/read-contracts";
+import { categoriesByIds, matchingPrivateNames } from "../enrichment/read-contracts";
 import { refused } from "./accounts";
 import { exportDeadline } from "./export-contract";
 import { vault } from "./export-storage";
@@ -67,7 +67,7 @@ export async function selectExport(db: Db, spaceId: string, input: z.output<type
       const page =
         query === undefined
           ? await listTransactions(db, spaceId, options)
-          : await searchTransactions(db, spaceId, { ...options, query });
+          : await searchTransactions(db, spaceId, { ...options, query, matchingPrivateNames });
       for (const { id } of page.items) found.add(id);
       if (found.size > MAX_ROWS)
         return refused({ code: "CONFLICT", reason: "selection_too_large" });

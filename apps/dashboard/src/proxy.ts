@@ -56,9 +56,11 @@ function routeResponse(route: ProxyRoute, request: NextRequest): NextResponse {
     case "rewrite": {
       const target = request.nextUrl.clone();
       target.pathname = route.pathname;
-      // A second refresh drops the opener from Next's history cache if the server renders
-      // the sheet as a different page. The browser keeps the sheet URL for nuqs.
-      if (request.nextUrl.pathname === "/accounts") removeSheetParams(target.searchParams);
+      // Keep one server route for the sheet and its opener so closing after reload stays in place.
+      // The browser keeps the full URL for nuqs.
+      if (request.nextUrl.pathname === "/accounts" || request.nextUrl.pathname === "/flow") {
+        removeSheetParams(target.searchParams);
+      }
       return NextResponse.rewrite(target, { request: { headers: forwardedPathHeaders(request) } });
     }
     case "sign-in": {

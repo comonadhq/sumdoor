@@ -3,6 +3,13 @@ import { describe, expect, test } from "bun:test";
 import { parseSpaceBroadcastEvent, spaceChannelTopic } from "@sumdoor/supabase/realtime";
 
 describe("realtime broadcast event parsing [control:realtime-broadcast]", () => {
+  test("an Activity needs only the operation and row key", () => {
+    expect(
+      parseSpaceBroadcastEvent({
+        payload: { table: "activities", operation: "INSERT", id: "row" },
+      }),
+    ).toEqual({ table: "activities", op: "INSERT", id: "row" });
+  });
   test("formats the private per-Space channel topic", () => {
     expect(spaceChannelTopic("00000000-0000-4000-8000-000000000001")).toBe(
       "space:00000000-0000-4000-8000-000000000001",

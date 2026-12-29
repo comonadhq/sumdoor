@@ -187,6 +187,7 @@ export type TransactionFilters = {
   readonly status?: OneOrMore<TransactionStatus>;
   readonly kind?: OneOrMore<TransactionKind>;
   readonly flowType?: OneOrMore<FlowType>;
+  readonly categoryId?: OneOrMore<string>;
   readonly tagId?: OneOrMore<string>;
   readonly importBatchId?: string;
   readonly synthetic?: boolean;
@@ -451,6 +452,17 @@ function buildFilterConditions(spaceId: string, filters: TransactionFilters | un
   if (filters.flowType !== undefined) {
     const flowTypes = wordsOf(filters.flowType, FLOW_TYPE_SET, "flowType");
     conditions.push(inArray(transactions.flowType, flowTypes));
+  }
+  if (filters.categoryId !== undefined) {
+    const ids = valuesOf(filters.categoryId, "categoryId").map((id) =>
+      assertUuid(id, "invalid_filter", "categoryId"),
+    );
+    conditions.push(sql`(${inArray(transactions.categoryId, ids)} or exists (
+      select 1 from ${transactionSplits}
+      where ${transactionSplits.spaceId} = ${spaceId}
+        and ${transactionSplits.transactionId} = ${transactions.id}
+        and ${inArray(transactionSplits.categoryId, ids)}
+    ))`);
   }
   if (filters.tagId !== undefined) {
     const tagIds = valuesOf(filters.tagId, "tagId").map((value) =>

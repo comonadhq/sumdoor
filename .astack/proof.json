@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "B21/S1 Separate Provider identity and pending links from duplicate proposals",
-  "base": "93860d761cbefbdb7240debb86d9139c21ce8dca",
+  "base": "e1a935e643c6a655dfda57e1d00bb4265c4e388d",
   "scope": [
     {
       "path": ".astack/proof.json",

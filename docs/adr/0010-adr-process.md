@@ -171,6 +171,9 @@ The matrix in `formal/b19-s7-retention/spec-drift.json` links each criterion to 
 For B15/S3 (#403), `formal/b15-s3-sankey/Chart.tla` and `formal/b15-s3-sankey/Chart.cfg` test `TypeOK`, `Privacy`, `Parity`, `Roving` and `Motion`.
 The matrix in `formal/b15-s3-sankey/spec-drift.json` links each criterion to its tests.
 
+For B15/S4 (#404), `formal/b15-s4-flow/Flow.tla` and `formal/b15-s4-flow/Flow.cfg` check `TypeOK`, `Privacy`, `Identity`, `ReadBack`, `Drill` and `Category`.
+The matrix in `formal/b15-s4-flow/spec-drift.json` links each criterion to its tests.
+
 For B21/S1 (#726), `formal/b21-s1-pure-scorer/DuplicateScorer.tla` and `formal/b21-s1-pure-scorer/DuplicateScorer.cfg` check `Isolation`, `Precedence`, `ReviewFloor`, `Symmetry` and `Separation`.
 The matrix in `formal/b21-s1-pure-scorer/spec-drift.json` links each criterion to its tests.
 
@@ -945,6 +948,11 @@ They use structural equality and introduce no custom composition, functor, or mo
 > Equal inputs give equal rows. The function defines no custom composition, functor or monad.
 > The typed witness is `packages/ui/src/sankey.test.tsx`.
 
+> **Note 2026-12-29, B15/S4, report query (#404)**
+> In `apps/dashboard/src/lib/search-params/flow.ts`, `flowQuery` maps `FlowParams` to a `ReportQuery` without effects.
+> The same period and basis give the same query. The function defines no custom composition, functor or monad.
+> The typed witness is `apps/dashboard/src/lib/search-params/flow.test.ts`.
+
 > **Note 2026-12-29, B21/S1, duplicate scoring (#726)**
 > In `packages/matching/src/dedup.ts`, `scoreDuplicateCandidate` maps two rows, rules and optional dismissed pairs to one `DuplicateOutcome`.
 > Swapping rows preserves each proposal and its evidence. The function defines no custom composition, functor or monad.
@@ -1606,6 +1614,12 @@ ADR 0026 remains Proposed. Its planned procedure is a checked candidate rather t
 > `Hydrate` adds the graph to the table. `Toggle` applies the mask to both. `Navigate` moves focus or changes the selection.
 > `Period` chooses the motion for a new graph. An exposed table value violates `Privacy`.
 > See `formal/b15-s3-sankey/contract.md` for the criteria.
+
+> **Note 2026-12-29, B15/S4, Flow navigation (#404)**
+> `Navigate` models `movePeriod` and `Select` preserves the result of `flowQuery`.
+> `Inspect` covers `readFlow` and `drillRows`. If the Door omits the second Scope check, it violates `Privacy`.
+> `Refresh` follows `reportsChanged`. `Filter` selects the Categories in `transactionsQuery`.
+> See `formal/b15-s4-flow/contract.md` for the criteria.
 
 > **Note 2026-12-29, B21/S1, pending and review pairs (#726)**
 > `Score` represents `scoreDuplicateCandidate` and `pendingLink`. `Assign` models how `assignPendingLinks` treats a tie or changed amount.
