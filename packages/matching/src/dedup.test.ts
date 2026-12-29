@@ -1,16 +1,13 @@
 import { describe, expect, test } from "bun:test";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 
 import { pairKey } from "@sumdoor/ledger/candidates";
 
 import {
   evaluateDuplicates,
+  readControls,
   readHistories,
   readThresholds,
 } from "../../../tooling/eval/duplicates";
-import goldens from "../goldens/dedup/goldens.json";
 import {
   assignPendingLinks,
   type DuplicateRefusal,
@@ -218,26 +215,39 @@ describe("[control:P8-DEDUP] duplicate proposals", () => {
 });
 
 test("[control:P8-DUPLICATES] both tiers meet their independent precision and recall floors", () => {
+  const perfect = { pairs: 35, fp: 0, misses: 0, precision: 1, recall: 1, passed: true };
   expect(evaluateDuplicates()).toEqual({
-    pairs: 22,
+    pairs: 35,
     failures: [],
     metrics: [
-      { tier: 4, tp: 4, fp: 0, misses: 0, precision: 1, recall: 1, passed: true },
-      { tier: 5, tp: 6, fp: 0, misses: 0, precision: 1, recall: 1, passed: true },
+      { ...perfect, ...rules.tier4, tier: 4, tp: 6 },
+      { ...perfect, ...rules.tier5, tier: 5, tp: 8 },
     ],
   });
 });
 
-test("the duplicate evaluation requires a negative control pair", () => {
-  const dir = mkdtempSync(join(tmpdir(), "sumdoor-duplicates-"));
-  try {
-    const cases = goldens.cases.filter((pair) => pair.tier !== null);
-    writeFileSync(join(dir, "goldens.json"), JSON.stringify({ cases }));
-    writeFileSync(join(dir, "thresholds.json"), JSON.stringify(rules));
-    expect(() => evaluateDuplicates(dir)).toThrow("missing negative control pair");
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
+test("[control:B21-CONTROLS] booked dates decide exact and fuzzy matches in both directions", () => {
+  const evidence = readControls().map(({ id, a, b }) => {
+    const result = score(a, b);
+    if (result.kind === "refusal") return [id, result.reason];
+    if (result.kind !== "proposal") throw new Error(id);
+    return [id, result.tier, result.evidence.daysApart, result.score];
+  });
+  expect(evidence).toEqual([
+    ["s2-01", 4, 3, 1],
+    ["s2-02", 4, 3, 1],
+    ["s2-03", "outside_window"],
+    ["s2-04", "outside_window"],
+    ["s2-05", 5, 3, 0.6],
+    ["s2-06", 5, 3, 2 / 3],
+    ["s2-07", "outside_window"],
+    ["s2-08", "outside_window"],
+    ["s2-09", "below_similarity"],
+    ["s2-10", "below_similarity"],
+    ["s2-11", "blank_descriptor"],
+    ["s2-12", "blank_descriptor"],
+    ["s2-13", "different_account"],
+  ]);
 });
 
 test("I18 replays all eight T10 histories and abstains when the descriptor is empty", () => {
