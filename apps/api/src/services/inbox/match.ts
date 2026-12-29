@@ -33,7 +33,7 @@ import {
   lockInboxTransactions,
   removedImportRows,
 } from "../ledger/read-contracts";
-import { mergedMerchantWinner } from "../notifications/read-contracts";
+import { mergedMerchantWinners } from "../notifications/read-contracts";
 
 export async function withInboxWrite<T>(db: Db, spaceId: string, work: (write: Db) => Promise<T>) {
   const [role] = await db.execute(sql`select current_user='authenticated' as scoped`);
@@ -212,26 +212,27 @@ async function proposals(
   if (await inboxLink(db, spaceId, inboxItemId, "any")) return [];
   const { candidates, base } = await inboxMatchCandidates(db, spaceId, query);
   const evidence = merchant.safeParse(item.extracted).data?.merchantEvidence;
-  const winner = evidence?.merchantId
-    ? await mergedMerchantWinner(db, spaceId, evidence.merchantId)
-    : undefined;
-  const facts = candidates
-    .filter((row) => ids.includes(row.id))
-    .map((row) => {
-      const memory = profile.memory.get(
-        JSON.stringify([normaliseMatchName(name), normaliseMatchName(row.name)]),
-      );
-      const sameMerchant =
-        !!evidence &&
-        !!row.merchantId &&
-        (row.merchantId === evidence.merchantId || row.merchantId === winner);
-      return {
-        ...row,
-        knownMerchant: sameMerchant,
-        activeAlias: sameMerchant && aliasSources.has(evidence.source),
-        ...(memory && { memory }),
-      };
-    });
+  const selected = candidates.filter((row) => ids.includes(row.id));
+  const merchantIds = evidence?.merchantId
+    ? [evidence.merchantId, ...selected.flatMap((row) => row.merchantId ?? [])]
+    : [];
+  const winners = await mergedMerchantWinners(db, spaceId, [...new Set(merchantIds)]);
+  const resolve = (id: string) => winners.get(id) ?? id;
+  const facts = selected.map((row) => {
+    const memory = profile.memory.get(
+      JSON.stringify([normaliseMatchName(name), normaliseMatchName(row.name)]),
+    );
+    const sameMerchant =
+      !!evidence?.merchantId &&
+      !!row.merchantId &&
+      resolve(row.merchantId) === resolve(evidence.merchantId);
+    return {
+      ...row,
+      knownMerchant: sameMerchant,
+      activeAlias: sameMerchant && aliasSources.has(evidence.source),
+      ...(memory && { memory }),
+    };
+  });
   const { floors } = profile;
   const scores = rankMatches(
     type,

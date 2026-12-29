@@ -286,6 +286,36 @@ test("[control:B18-EVIDENCE] Inbox keeps the original receipt evidence and recog
   });
 }, 15000);
 
+test("a new receipt scores a locked loser like the winner after merge", async () => {
+  await fixture(async (input, { spaceId }) => {
+    const { locked, movable } = await payments(spaceId, input.loserId, 2);
+    await retireAndQueue(input);
+    await jobs.dispatchNow("merchants.apply_merge", input);
+    const { inboxItemId } = await receiptFor(spaceId, input.winnerId);
+    await admin
+      .update(inboxItems)
+      .set({ merchantGuess: "Synthetic Grove" })
+      .where(eq(inboxItems.id, inboxItemId));
+    await jobs.dispatchNow("inbox.match", { spaceId, inboxItemId });
+    const matches = await admin
+      .select()
+      .from(matchSuggestions)
+      .where(eq(matchSuggestions.inboxItemId, inboxItemId));
+    const winner = matches.find((row) => row.transactionId === movable[0]);
+    const original = matches.find((row) => row.transactionId === locked);
+    if (!winner) throw new Error("Missing winner match");
+    expect(original).toMatchObject({
+      evidence: { knownMerchant: true, activeAlias: true },
+      confidence: winner.confidence,
+      nameScore: winner.nameScore,
+    });
+    expect((await merchantRows(spaceId)).find((row) => row.id === locked)).toMatchObject({
+      merchantId: input.loserId,
+      lockedFields: ["merchant_id"],
+    });
+  });
+}, 15000);
+
 async function mergedSpaces(loserId: string) {
   const rows = await admin
     .select({ spaceId: activities.spaceId, band: activities.band })

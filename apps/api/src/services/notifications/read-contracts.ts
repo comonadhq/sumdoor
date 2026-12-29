@@ -127,10 +127,6 @@ export async function mergedMerchantWinners(db: Db, spaceId: string, ids: string
   return new Map(rows.map(({ loserId, winnerId }) => [loserId, winnerId]));
 }
 
-export async function mergedMerchantWinner(db: Db, spaceId: string, loserId: string) {
-  return (await mergedMerchantWinners(db, spaceId, [loserId])).get(loserId);
-}
-
 export function mergeBatches(
   db: Db,
   loserId: string,
