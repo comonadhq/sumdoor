@@ -16,6 +16,7 @@ import { connection } from "next/server";
 import { canAccessDesignSystem } from "../../../../components/design-system/access";
 import { CategoryPickerDemo } from "../../../../components/design-system/category-picker-demo";
 import { GalleryInteractiveSections } from "../../../../components/design-system/gallery-client";
+import { SankeyGallery } from "../../../../components/design-system/sankey-gallery";
 import { TableDemo } from "../../../../components/design-system/table-demo";
 import {
   DEMO_TABLE_DEFAULTS,
@@ -123,6 +124,8 @@ export default async function DesignSystemPage() {
         </div>
         <ThemeToggle />
       </header>
+
+      <SankeyGallery />
 
       <section aria-labelledby="gallery-brand-heading" className="space-y-4">
         <h2 id="gallery-brand-heading" className="text-base font-medium">

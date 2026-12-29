@@ -36,6 +36,9 @@ export interface DataTableTwinProps {
   readonly summary: string;
   readonly signedLabel: AmountProps["signedLabel"];
   readonly sign?: AmountProps["sign"];
+  readonly mask?: boolean;
+  readonly maskedLabel?: string;
+  readonly compact?: boolean;
   readonly defaultOpen?: boolean;
   readonly heading?: string;
   readonly columns?: DataTableTwinColumns;
@@ -47,10 +50,25 @@ export function DataTableTwin({
   summary,
   signedLabel,
   sign,
+  mask,
+  maskedLabel,
+  compact,
   defaultOpen = false,
   heading = "Data table",
   columns = DEFAULT_DATA_TABLE_TWIN_COLUMNS,
 }: DataTableTwinProps) {
+  if (mask && !maskedLabel) throw new Error("A masked chart requires an accessible name");
+  const first = series[0];
+  const shared =
+    compact &&
+    first &&
+    series.every(
+      (row) =>
+        row.date === first.date &&
+        row.currency.code === first.currency.code &&
+        row.basis === first.basis &&
+        row.source === first.source,
+    );
   return (
     <details
       data-slot="data-table-twin"
@@ -67,34 +85,60 @@ export function DataTableTwin({
       </summary>
       <div className="border-t border-border">
         <Table containerLabel={`${heading}: ${summary}`}>
-          <caption className="sr-only">{summary}</caption>
+          <caption
+            className={
+              shared ? "caption-top px-3 py-2 text-left text-xs text-muted-foreground" : "sr-only"
+            }
+          >
+            <span className="sr-only">{summary}</span>
+            {shared && (
+              <>
+                {" "}
+                {columns.date} <span className="font-mono tabular-nums">{first.date}</span> ·{" "}
+                {first.currency.code} · {first.basis} · {first.source}
+              </>
+            )}
+          </caption>
           <TableHeader>
             <TableRow>
-              <TableHead>{columns.date}</TableHead>
+              {!shared && <TableHead>{columns.date}</TableHead>}
               <TableHead>{columns.series}</TableHead>
               <TableHead className="text-right">{columns.value}</TableHead>
-              <TableHead>{columns.currency}</TableHead>
-              <TableHead>{columns.basis}</TableHead>
-              <TableHead>{columns.source}</TableHead>
+              {!shared && (
+                <>
+                  <TableHead>{columns.currency}</TableHead>
+                  <TableHead>{columns.basis}</TableHead>
+                  <TableHead>{columns.source}</TableHead>
+                </>
+              )}
             </TableRow>
           </TableHeader>
           <TableBody>
             {series.map((row) => (
               <TableRow key={row.id}>
-                <TableCell className="font-mono text-xs tabular-nums">{row.date}</TableCell>
-                <TableCell>{row.name}</TableCell>
+                {!shared && (
+                  <TableCell className="font-mono text-xs tabular-nums">{row.date}</TableCell>
+                )}
+                <TableCell className={shared ? "whitespace-normal break-words" : undefined}>
+                  {row.name}
+                </TableCell>
                 <TableCell className="text-right">
                   <Amount
                     amountMinor={row.amountMinor}
                     currency={row.currency}
                     locale={locale}
+                    {...(mask && maskedLabel ? { mask: true, maskedLabel } : { mask: false })}
                     sign={sign}
                     signedLabel={signedLabel}
                   />
                 </TableCell>
-                <TableCell className="font-mono text-xs">{row.currency.code}</TableCell>
-                <TableCell className="text-xs text-muted-foreground">{row.basis}</TableCell>
-                <TableCell className="text-xs text-muted-foreground">{row.source}</TableCell>
+                {!shared && (
+                  <>
+                    <TableCell className="font-mono text-xs">{row.currency.code}</TableCell>
+                    <TableCell className="text-xs text-muted-foreground">{row.basis}</TableCell>
+                    <TableCell className="text-xs text-muted-foreground">{row.source}</TableCell>
+                  </>
+                )}
               </TableRow>
             ))}
           </TableBody>

@@ -167,6 +167,9 @@ The matrix in `formal/b15-s2-rollups/spec-drift.json` links each criterion to it
 For B19/S7 (#447), `formal/b19-s7-retention/Retention.tla` and `formal/b19-s7-retention/Retention.cfg` check `TypeOK`, `ScopedRead`, `Confirmed`, `PreserveLink`, `FilesFirst`, `AuditOnce` and `OnlyPending`.
 The matrix in `formal/b19-s7-retention/spec-drift.json` links each criterion to its tests.
 
+For B15/S3 (#403), `formal/b15-s3-sankey/Chart.tla` and `formal/b15-s3-sankey/Chart.cfg` test `TypeOK`, `Privacy`, `Parity`, `Roving` and `Motion`.
+The matrix in `formal/b15-s3-sankey/spec-drift.json` links each criterion to its tests.
+
 #### Category composition
 
 For Session bookkeeping, `checkSessionLog` maps parsed documents and readonly commit history to ordered diagnostics without effects.
@@ -933,6 +936,11 @@ They use structural equality and introduce no custom composition, functor, or mo
 > The same Space and path give the same result. The function defines no custom composition, functor or monad.
 > The typed witness is `apps/api/src/__tests__/inbox-doors.test.ts`.
 
+> **Note 2026-12-29, B15/S3, Sankey rows (#403)**
+> In `packages/ui/src/sankey/view.ts`, `flowSeries` maps report data and display choices to ordered rows.
+> Equal inputs give equal rows. The function defines no custom composition, functor or monad.
+> The typed witness is `packages/ui/src/sankey.test.tsx`.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
@@ -1582,6 +1590,11 @@ ADR 0026 remains Proposed. Its planned procedure is a checked candidate rather t
 > `downloadDocument` implements `Download`. The function `deleteInboxItem` implements `BeginDelete`, `Interrupt` and `Commit`.
 > `removeDocumentFiles` implements `Remove`. The daily job `run` implements `Sweep`.
 > A commit that leaves a file violates `FilesFirst`. See `formal/b19-s7-retention/contract.md` for the bounds.
+
+> **Note 2026-12-29, B15/S3, chart visibility (#403)**
+> `Hydrate` adds the graph to the table. `Toggle` applies the mask to both. `Navigate` moves focus or changes the selection.
+> `Period` chooses the motion for a new graph. An exposed table value violates `Privacy`.
+> See `formal/b15-s3-sankey/contract.md` for the criteria.
 
 #### Verification
 

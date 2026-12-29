@@ -65,8 +65,11 @@ export interface ChartShellProps<T extends ChartDatum = ChartDatum> {
   readonly locale: string;
   readonly signedLabel: AmountProps["signedLabel"];
   readonly sign?: AmountProps["sign"];
+  readonly mask?: boolean;
+  readonly maskedLabel?: string;
   readonly heightPx?: number;
   readonly defaultTwinOpen?: boolean;
+  readonly compactTwin?: boolean;
   readonly twinHeading?: string;
   readonly twinColumns?: DataTableTwinColumns;
   readonly className?: string;
@@ -82,8 +85,11 @@ export function ChartShell<T extends ChartDatum = ChartDatum>({
   locale,
   signedLabel,
   sign,
+  mask,
+  maskedLabel,
   heightPx = 240,
   defaultTwinOpen = false,
+  compactTwin,
   twinHeading,
   twinColumns,
   className,
@@ -116,7 +122,10 @@ export function ChartShell<T extends ChartDatum = ChartDatum>({
         summary={summary}
         signedLabel={signedLabel}
         sign={sign}
+        mask={mask}
+        maskedLabel={maskedLabel}
         defaultOpen={defaultTwinOpen}
+        compact={compactTwin}
         heading={twinHeading}
         columns={twinColumns}
       />

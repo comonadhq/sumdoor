@@ -1,340 +1,187 @@
 {
   "version": 1,
-  "change": "B19/S7 Confirm Inbox deletion and preserve linked documents",
-  "base": "4096dce98eb393e19970281f3d57fcd90025ec74",
+  "change": "B15/S3 Both Sankey renderers honour one accessible contract",
+  "base": "a2b3310907659278b9edc1fbf39af0e97db23148",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "INBOX-REMOVE",
-      "modelRefs": [
-        "ScopedRead",
-        "Confirmed",
-        "PreserveLink",
-        "FilesFirst",
-        "AuditOnce",
-        "OnlyPending"
-      ]
+      "obligation": "FLOW-DATA",
+      "modelRefs": ["TypeOK", "Parity"]
     },
     {
-      "path": "apps/api/package.json",
-      "obligation": "INBOX-AGE",
-      "modelRefs": ["OnlyPending"]
+      "path": "NOTICE.md",
+      "obligation": "FLOW-DATA",
+      "modelRefs": ["TypeOK", "Parity"]
     },
     {
-      "path": "apps/api/src/__snapshots__/openapi.json",
-      "obligation": "DOCUMENT-READ",
-      "modelRefs": ["ScopedRead"]
+      "path": "apps/dashboard/e2e/design-gallery.spec.ts",
+      "obligation": "FLOW-FOCUS",
+      "modelRefs": ["Roving"]
     },
     {
-      "path": "apps/api/src/__tests__/four-doors.ts",
-      "obligation": "DOCUMENT-READ",
-      "modelRefs": ["ScopedRead"]
+      "path": "apps/dashboard/e2e/sankey-gallery.spec.ts",
+      "obligation": "FLOW-FOCUS",
+      "modelRefs": ["Roving"]
     },
     {
-      "path": "apps/api/src/__tests__/inbox-doors.test.ts",
-      "obligation": "INBOX-REMOVE",
-      "modelRefs": [
-        "ScopedRead",
-        "Confirmed",
-        "PreserveLink",
-        "FilesFirst",
-        "AuditOnce",
-        "OnlyPending"
-      ]
+      "path": "apps/dashboard/e2e/screens/design-system__dark__1440.png",
+      "obligation": "FLOW-DATA",
+      "modelRefs": ["TypeOK", "Parity"]
     },
     {
-      "path": "apps/api/src/api/translate.test.ts",
-      "obligation": "DOCUMENT-READ",
-      "modelRefs": ["ScopedRead"]
+      "path": "apps/dashboard/e2e/screens/design-system__dark__390.png",
+      "obligation": "FLOW-DATA",
+      "modelRefs": ["TypeOK", "Parity"]
     },
     {
-      "path": "apps/api/src/api/translate.ts",
-      "obligation": "DOCUMENT-READ",
-      "modelRefs": ["ScopedRead"]
+      "path": "apps/dashboard/e2e/screens/design-system__light__1440.png",
+      "obligation": "FLOW-DATA",
+      "modelRefs": ["TypeOK", "Parity"]
     },
     {
-      "path": "apps/api/src/mcp/filter.test.ts",
-      "obligation": "INBOX-REMOVE",
-      "modelRefs": ["Confirmed", "PreserveLink", "FilesFirst", "AuditOnce"]
+      "path": "apps/dashboard/e2e/screens/design-system__light__390.png",
+      "obligation": "FLOW-DATA",
+      "modelRefs": ["TypeOK", "Parity"]
     },
     {
-      "path": "apps/api/src/mcp/tools.snapshot.json",
-      "obligation": "DOCUMENT-READ",
-      "modelRefs": ["ScopedRead"]
+      "path": "apps/dashboard/src/app/[locale]/(app)/design-system/page.tsx",
+      "obligation": "FLOW-DATA",
+      "modelRefs": ["TypeOK", "Parity"]
     },
     {
-      "path": "apps/api/src/rest/v1.test.ts",
-      "obligation": "DOCUMENT-READ",
-      "modelRefs": ["ScopedRead"]
+      "path": "apps/dashboard/src/components/design-system/sankey-gallery.tsx",
+      "obligation": "FLOW-FOCUS",
+      "modelRefs": ["Roving"]
     },
     {
-      "path": "apps/api/src/rest/v1.ts",
-      "obligation": "DOCUMENT-READ",
-      "modelRefs": ["ScopedRead"]
-    },
-    {
-      "path": "apps/api/src/services/inbox/__tests__/documents.test.ts",
-      "obligation": "INBOX-REMOVE",
-      "modelRefs": ["FilesFirst"]
-    },
-    {
-      "path": "apps/api/src/services/inbox/__tests__/match.test.ts",
-      "obligation": "INBOX-REMOVE",
-      "modelRefs": ["Confirmed", "PreserveLink", "FilesFirst", "AuditOnce"]
-    },
-    {
-      "path": "apps/api/src/services/inbox/delete.ts",
-      "obligation": "INBOX-REMOVE",
-      "modelRefs": ["Confirmed", "PreserveLink", "FilesFirst", "AuditOnce"]
-    },
-    {
-      "path": "apps/api/src/services/inbox/documents.ts",
-      "obligation": "DOCUMENT-READ",
-      "modelRefs": ["ScopedRead"]
-    },
-    {
-      "path": "apps/api/src/services/inbox/events.ts",
-      "obligation": "INBOX-REMOVE",
-      "modelRefs": ["Confirmed", "PreserveLink", "FilesFirst", "AuditOnce"]
-    },
-    {
-      "path": "apps/api/src/services/inbox/jobs/no-match-sweep.ts",
-      "obligation": "INBOX-AGE",
-      "modelRefs": ["OnlyPending"]
-    },
-    {
-      "path": "apps/api/src/services/inbox/read-contracts.ts",
-      "obligation": "INBOX-REMOVE",
-      "modelRefs": ["Confirmed", "PreserveLink", "FilesFirst", "AuditOnce"]
-    },
-    {
-      "path": "apps/api/src/services/jobs/inline-bodies.ts",
-      "obligation": "INBOX-AGE",
-      "modelRefs": ["OnlyPending"]
-    },
-    {
-      "path": "apps/api/src/trpc/routers/_app.ts",
-      "obligation": "INBOX-REMOVE",
-      "modelRefs": ["Confirmed", "PreserveLink", "FilesFirst", "AuditOnce"]
-    },
-    {
-      "path": "apps/api/src/trpc/routers/documents.ts",
-      "obligation": "DOCUMENT-READ",
-      "modelRefs": ["ScopedRead"]
-    },
-    {
-      "path": "apps/api/src/trpc/routers/inbox.ts",
-      "obligation": "INBOX-REMOVE",
-      "modelRefs": ["Confirmed", "PreserveLink", "FilesFirst", "AuditOnce"]
-    },
-    {
-      "path": "apps/jobs/src/queues.test.ts",
-      "obligation": "INBOX-AGE",
-      "modelRefs": ["OnlyPending"]
-    },
-    {
-      "path": "apps/jobs/src/tasks/inbox/no-match-sweep.ts",
-      "obligation": "INBOX-AGE",
-      "modelRefs": ["OnlyPending"]
-    },
-    {
-      "path": "apps/jobs/src/tasks/tasks.test.ts",
-      "obligation": "INBOX-AGE",
-      "modelRefs": ["OnlyPending"]
-    },
-    {
-      "path": "docs/DEPLOYMENT.md",
-      "obligation": "INBOX-AGE",
-      "modelRefs": ["OnlyPending"]
+      "path": "bun.lock",
+      "obligation": "FLOW-DATA",
+      "modelRefs": ["TypeOK", "Parity"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "INBOX-REMOVE",
-      "modelRefs": ["Confirmed", "PreserveLink", "FilesFirst", "AuditOnce"]
+      "obligation": "FLOW-DATA",
+      "modelRefs": ["TypeOK", "Parity"]
     },
     {
-      "path": "docs/adr/0022-every-table-declares-its-retention-and-a-space-leaves-through-one-erasure-saga.md",
-      "obligation": "INBOX-REMOVE",
-      "modelRefs": ["Confirmed", "PreserveLink", "FilesFirst", "AuditOnce"]
+      "path": "docs/adr/0013-sankey-allocation-balancing-flow-type-precedence.md",
+      "obligation": "FLOW-DATA",
+      "modelRefs": ["TypeOK", "Parity"]
     },
     {
-      "path": "docs/adr/0031-inbox-addresses-remain-reserved-after-retirement.md",
-      "obligation": "INBOX-SECURITY",
-      "modelRefs": ["Confirmed"]
+      "path": "docs/product/blocks/B15.md",
+      "obligation": "FLOW-DATA",
+      "modelRefs": ["TypeOK", "Parity"]
     },
     {
-      "path": "docs/product/blocks/B19.md",
-      "obligation": "INBOX-REMOVE",
-      "modelRefs": [
-        "ScopedRead",
-        "Confirmed",
-        "PreserveLink",
-        "FilesFirst",
-        "AuditOnce",
-        "OnlyPending"
-      ]
+      "path": "docs/product/pending/alex-b15-s3-sankey-renderers.md",
+      "obligation": "FLOW-DATA",
+      "modelRefs": ["TypeOK", "Parity"]
     },
     {
-      "path": "docs/product/domain/events.md",
-      "obligation": "INBOX-REMOVE",
-      "modelRefs": ["Confirmed", "PreserveLink", "FilesFirst", "AuditOnce"]
+      "path": "formal/b15-s3-sankey/Chart.cfg",
+      "obligation": "FLOW-DATA",
+      "modelRefs": ["TypeOK", "Parity"]
     },
     {
-      "path": "docs/product/pending/alex-b19-s7-doors-retention.md",
-      "obligation": "INBOX-REMOVE",
-      "modelRefs": ["Confirmed", "PreserveLink", "FilesFirst", "AuditOnce"]
+      "path": "formal/b15-s3-sankey/Chart.tla",
+      "obligation": "FLOW-DATA",
+      "modelRefs": ["TypeOK", "Parity"]
     },
     {
-      "path": "formal/b19-s7-retention/Retention.cfg",
-      "obligation": "INBOX-REMOVE",
-      "modelRefs": [
-        "ScopedRead",
-        "Confirmed",
-        "PreserveLink",
-        "FilesFirst",
-        "AuditOnce",
-        "OnlyPending"
-      ]
+      "path": "formal/b15-s3-sankey/contract.md",
+      "obligation": "FLOW-DATA",
+      "modelRefs": ["TypeOK", "Parity"]
     },
     {
-      "path": "formal/b19-s7-retention/Retention.tla",
-      "obligation": "INBOX-REMOVE",
-      "modelRefs": [
-        "ScopedRead",
-        "Confirmed",
-        "PreserveLink",
-        "FilesFirst",
-        "AuditOnce",
-        "OnlyPending"
-      ]
+      "path": "formal/b15-s3-sankey/spec-drift.json",
+      "obligation": "FLOW-DATA",
+      "modelRefs": ["TypeOK", "Parity"]
     },
     {
-      "path": "formal/b19-s7-retention/contract.md",
-      "obligation": "INBOX-REMOVE",
-      "modelRefs": [
-        "ScopedRead",
-        "Confirmed",
-        "PreserveLink",
-        "FilesFirst",
-        "AuditOnce",
-        "OnlyPending"
-      ]
+      "path": "packages/i18n/messages/en-GB/reports.json",
+      "obligation": "FLOW-DATA",
+      "modelRefs": ["TypeOK", "Parity"]
     },
     {
-      "path": "formal/b19-s7-retention/spec-drift.json",
-      "obligation": "INBOX-REMOVE",
-      "modelRefs": [
-        "ScopedRead",
-        "Confirmed",
-        "PreserveLink",
-        "FilesFirst",
-        "AuditOnce",
-        "OnlyPending"
-      ]
+      "path": "packages/i18n/src/namespaces.ts",
+      "obligation": "FLOW-DATA",
+      "modelRefs": ["TypeOK", "Parity"]
     },
     {
-      "path": "packages/cli/src/__snapshots__/commands.json",
-      "obligation": "DOCUMENT-READ",
-      "modelRefs": ["ScopedRead"]
+      "path": "packages/ui/package.json",
+      "obligation": "FLOW-DATA",
+      "modelRefs": ["TypeOK", "Parity"]
     },
     {
-      "path": "packages/cli/src/cli.test.ts",
-      "obligation": "DOCUMENT-READ",
-      "modelRefs": ["ScopedRead"]
+      "path": "packages/ui/src/charts/chart-shell.tsx",
+      "obligation": "FLOW-PRIVACY",
+      "modelRefs": ["Privacy", "Parity"]
     },
     {
-      "path": "packages/cli/src/commands.ts",
-      "obligation": "DOCUMENT-READ",
-      "modelRefs": ["ScopedRead"]
+      "path": "packages/ui/src/charts/charts.test.tsx",
+      "obligation": "FLOW-PRIVACY",
+      "modelRefs": ["Privacy", "Parity"]
     },
     {
-      "path": "packages/cli/src/door-usage.ts",
-      "obligation": "DOCUMENT-READ",
-      "modelRefs": ["ScopedRead"]
+      "path": "packages/ui/src/charts/data-table-twin.tsx",
+      "obligation": "FLOW-PRIVACY",
+      "modelRefs": ["Privacy", "Parity"]
     },
     {
-      "path": "packages/db/src/vocabularies.test.ts",
-      "obligation": "INBOX-AGE",
-      "modelRefs": ["OnlyPending"]
+      "path": "packages/ui/src/sankey.test.tsx",
+      "obligation": "FLOW-PRIVACY",
+      "modelRefs": ["Privacy", "Parity"]
     },
     {
-      "path": "packages/db/src/vocabularies.ts",
-      "obligation": "INBOX-AGE",
-      "modelRefs": ["OnlyPending"]
+      "path": "packages/ui/src/sankey/index.tsx",
+      "obligation": "FLOW-FOCUS",
+      "modelRefs": ["Roving"]
     },
     {
-      "path": "packages/i18n/messages/en-GB/inbox.json",
-      "obligation": "INBOX-REMOVE",
-      "modelRefs": ["Confirmed", "PreserveLink", "FilesFirst", "AuditOnce"]
+      "path": "packages/ui/src/sankey/layouts.tsx",
+      "obligation": "FLOW-MOTION",
+      "modelRefs": ["Motion"]
     },
     {
-      "path": "packages/jobs/src/ids.ts",
-      "obligation": "INBOX-AGE",
-      "modelRefs": ["OnlyPending"]
+      "path": "packages/ui/src/sankey/view.ts",
+      "obligation": "FLOW-DATA",
+      "modelRefs": ["TypeOK", "Parity"]
     },
     {
-      "path": "packages/jobs/src/payloads.test.ts",
-      "obligation": "INBOX-AGE",
-      "modelRefs": ["OnlyPending"]
-    },
-    {
-      "path": "packages/jobs/src/payloads.ts",
-      "obligation": "INBOX-AGE",
-      "modelRefs": ["OnlyPending"]
-    },
-    {
-      "path": "packages/jobs/src/tasks.ts",
-      "obligation": "INBOX-AGE",
-      "modelRefs": ["OnlyPending"]
-    },
-    {
-      "path": "packages/permissions/src/portal-only.ts",
-      "obligation": "DOCUMENT-READ",
-      "modelRefs": ["ScopedRead"]
-    },
-    {
-      "path": "tooling/boundaries.test.ts",
-      "obligation": "INBOX-REMOVE",
-      "modelRefs": ["Confirmed", "PreserveLink", "FilesFirst", "AuditOnce"]
-    },
-    {
-      "path": "tooling/parity/report.md",
-      "obligation": "DOCUMENT-READ",
-      "modelRefs": ["ScopedRead"]
+      "path": "packages/ui/src/styles/classes.test.ts",
+      "obligation": "FLOW-DATA",
+      "modelRefs": ["TypeOK", "Parity"]
     }
   ],
   "domain": {
-    "context": "Inbox and documents",
+    "context": "Insights and reports",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "apps/api/src/services/inbox/delete.ts",
-      "symbol": "deleteInboxItem"
+      "path": "packages/ui/src/sankey/view.ts",
+      "symbol": "flowSeries"
     },
-    "terms": ["Inbox item", "Attachment", "Space", "Activity", "Door"],
+    "terms": ["Sankey", "Allocation band", "Minor units"],
     "invariants": [
       {
-        "name": "ScopedRead",
-        "modelRef": "ScopedRead"
+        "name": "TypeOK",
+        "modelRef": "TypeOK"
       },
       {
-        "name": "Confirmed",
-        "modelRef": "Confirmed"
+        "name": "Privacy",
+        "modelRef": "Privacy"
       },
       {
-        "name": "PreserveLink",
-        "modelRef": "PreserveLink"
+        "name": "Parity",
+        "modelRef": "Parity"
       },
       {
-        "name": "FilesFirst",
-        "modelRef": "FilesFirst"
+        "name": "Roving",
+        "modelRef": "Roving"
       },
       {
-        "name": "AuditOnce",
-        "modelRef": "AuditOnce"
-      },
-      {
-        "name": "OnlyPending",
-        "modelRef": "OnlyPending"
+        "name": "Motion",
+        "modelRef": "Motion"
       }
     ],
     "adrs": [
@@ -344,8 +191,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b19-s7-retention/spec-drift.json",
-      "criteria": ["DOCUMENT-READ", "INBOX-REMOVE", "INBOX-AGE", "INBOX-SECURITY"]
+      "matrix": "formal/b15-s3-sankey/spec-drift.json",
+      "criteria": ["FLOW-DATA", "FLOW-PRIVACY", "FLOW-FOCUS", "FLOW-MOTION"]
     }
   },
   "category": {
@@ -354,168 +201,145 @@
     },
     "objects": [
       {
-        "name": "SpacePath",
+        "name": "SankeyInput",
         "link": {
-          "path": "apps/api/src/services/inbox/read-contracts.ts",
-          "symbol": "ownsDocumentPath"
+          "path": "packages/ui/src/sankey/view.ts",
+          "symbol": "flowSeries"
         }
       },
       {
-        "name": "Ownership",
+        "name": "ChartRows",
         "link": {
-          "path": "apps/api/src/services/inbox/read-contracts.ts",
-          "symbol": "ownsDocumentPath"
+          "path": "packages/ui/src/sankey/view.ts",
+          "symbol": "flowSeries"
         }
       }
     ],
     "arrows": [
       {
-        "name": "ownsDocumentPath",
-        "from": "SpacePath",
-        "to": "Ownership",
+        "name": "flowSeries",
         "link": {
-          "path": "apps/api/src/services/inbox/read-contracts.ts",
-          "symbol": "ownsDocumentPath"
+          "path": "packages/ui/src/sankey/view.ts",
+          "symbol": "flowSeries"
         },
-        "effects": []
+        "effects": [],
+        "from": "SankeyInput",
+        "to": "ChartRows"
       }
     ],
     "composites": [],
-    "equality": "The same Space and path produce the same ownership decision.",
+    "equality": "The same graph, words, point descriptions and mask produce identical ordered rows.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "The path predicate has no custom composition, functor or monad."
+        "reason": "The projection defines no custom composition, functor or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "The path predicate has no custom composition, functor or monad."
+        "reason": "The projection defines no custom composition, functor or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "The path predicate has no custom composition, functor or monad."
+        "reason": "The projection defines no custom composition, functor or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "The path predicate has no custom composition, functor or monad."
+        "reason": "The projection defines no custom composition, functor or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "The path predicate has no custom composition, functor or monad."
+        "reason": "The projection defines no custom composition, functor or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "The path predicate has no custom composition, functor or monad."
+        "reason": "The projection defines no custom composition, functor or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "The path predicate has no custom composition, functor or monad."
+        "reason": "The projection defines no custom composition, functor or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "The path predicate has no custom composition, functor or monad."
+        "reason": "The projection defines no custom composition, functor or monad."
       }
     ],
-    "typedWitness": "apps/api/src/__tests__/inbox-doors.test.ts"
+    "typedWitness": "packages/ui/src/sankey.test.tsx"
   },
   "abstraction": {
-    "hides": "The service locks the item, checks the link and removes the objects through Storage before deleting the row.",
+    "hides": "One projection sets the labels, amounts and drill targets for both layouts and the table.",
     "callersKnow": [
-      "The caller needs the Scope for the Door.",
-      "A valid confirmation names the same item."
+      "Pass the netted graph and translated words.",
+      "Supply drill targets and respond to the selected point."
     ],
-    "deletionTest": "Every Door would have to check the link and order Storage calls before row deletion.",
+    "deletionTest": "Each layout would have to mask the same fields, keep one Tab stop and select the same target.",
     "alternatives": [
       {
-        "name": "Delete the row first",
-        "rejectedBecause": "A Storage failure would leave files without a record for retry."
+        "name": "Independent tables",
+        "rejectedBecause": "The table and the graph could disclose different amounts."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "apps/api/src/services/inbox/documents.ts",
-          "symbol": "downloadDocument"
+          "path": "packages/ui/src/sankey/index.tsx",
+          "symbol": "Chart"
         },
-        "modelAction": "Download"
+        "modelAction": "Hydrate"
       },
       {
         "concrete": {
-          "path": "apps/api/src/services/inbox/delete.ts",
-          "symbol": "deleteInboxItem"
+          "path": "packages/ui/src/sankey/index.tsx",
+          "symbol": "useMask"
         },
-        "modelAction": "BeginDelete"
+        "modelAction": "Toggle"
       },
       {
         "concrete": {
-          "path": "apps/api/src/services/inbox/documents.ts",
-          "symbol": "removeDocumentFiles"
+          "path": "packages/ui/src/sankey/view.ts",
+          "symbol": "nextStop"
         },
-        "modelAction": "Remove"
+        "modelAction": "Navigate"
       },
       {
         "concrete": {
-          "path": "apps/api/src/services/inbox/delete.ts",
-          "symbol": "deleteInboxItem"
+          "path": "packages/ui/src/sankey/layouts.tsx",
+          "symbol": "PrimaryLayout"
         },
-        "modelAction": "Interrupt"
-      },
-      {
-        "concrete": {
-          "path": "apps/api/src/services/inbox/delete.ts",
-          "symbol": "deleteInboxItem"
-        },
-        "modelAction": "Commit"
-      },
-      {
-        "concrete": {
-          "path": "apps/api/src/services/inbox/jobs/no-match-sweep.ts",
-          "symbol": "run"
-        },
-        "modelAction": "Sweep"
+        "modelAction": "Period"
       }
     ],
-    "omitted": ["Tests check the mail and the exact transport response."]
+    "omitted": ["Browser checks compare both layouts, labels, table rows and colours."]
   },
   "model": {
-    "module": "formal/b19-s7-retention/Retention.tla",
-    "config": "formal/b19-s7-retention/Retention.cfg",
+    "module": "formal/b15-s3-sankey/Chart.tla",
+    "config": "formal/b15-s3-sankey/Chart.cfg",
     "dependencies": [],
-    "bounds": ["One item, six states, two ages, two files and five independent permissions."],
+    "bounds": ["Two renderers, two nodes, one link, two mask states and two motion preferences."],
     "fairness": [],
-    "invariants": [
-      "TypeOK",
-      "ScopedRead",
-      "Confirmed",
-      "PreserveLink",
-      "FilesFirst",
-      "AuditOnce",
-      "OnlyPending"
-    ],
+    "invariants": ["TypeOK", "Privacy", "Parity", "Roving", "Motion"],
     "properties": []
   },
   "negative": {
-    "file": "formal/b19-s7-retention/Retention.tla",
-    "action": "Commit",
-    "original": "  /\\ files = {}",
-    "replacement": "  /\\ TRUE",
-    "defect": "Deletion can commit before all files have gone.",
+    "file": "formal/b15-s3-sankey/Chart.tla",
+    "action": "Toggle",
+    "original": "  /\\ twin' = hidden",
+    "replacement": "  /\\ twin' = TRUE",
+    "defect": "The table exposes an amount after the mask shortcut hides it.",
     "expect": {
       "kind": "invariant",
-      "name": "FilesFirst"
+      "name": "Privacy"
     }
   },
   "limits": [
-    "A permission represents a valid token. Tests cover expiry and wrong inputs.",
-    "The model treats the row lock as exclusive and uses two age classes. Tests run on PostgreSQL under the job role.",
-    "The model represents a committed deletion and its eventual audit together. Tests check both records and the security email."
+    "The model represents visible amounts with a Boolean. The tests check exact values and translated names.",
+    "The model covers motion choices. Browser tests check path identity and the overlap of layers."
   ]
 }
