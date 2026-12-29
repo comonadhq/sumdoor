@@ -82,6 +82,28 @@ async function lockPair(
   return { ok: true, prepared: { item, suggestion, link } } as const;
 }
 
+export async function expireCompetingSuggestions(
+  db: Db,
+  spaceId: string,
+  inboxItemId: string,
+  transactionId: string,
+) {
+  await db
+    .update(s)
+    .set({
+      status: "expired",
+      decidedAt: sql`clock_timestamp()`,
+      evidence: sql`${s.evidence} || '{"supersededByConfirm":true}'::jsonb`,
+    })
+    .where(
+      and(
+        eq(s.spaceId, spaceId),
+        eq(s.status, "open"),
+        or(eq(s.inboxItemId, inboxItemId), eq(s.transactionId, transactionId)),
+      ),
+    );
+}
+
 async function mark(db: Db, spaceId: string, change: Decision) {
   const { op, transactionId, inboxItemId, suggestionId, decisionId } = change;
   await db
@@ -92,22 +114,7 @@ async function mark(db: Db, spaceId: string, change: Decision) {
       evidence: sql`${s.evidence} || jsonb_build_object('decisionId',${decisionId}::text)`,
     })
     .where(and(eq(s.spaceId, spaceId), eq(s.id, suggestionId)));
-  if (op === "confirm") {
-    await db
-      .update(s)
-      .set({
-        status: "expired",
-        decidedAt: sql`clock_timestamp()`,
-        evidence: sql`${s.evidence} || '{"supersededByConfirm":true}'::jsonb`,
-      })
-      .where(
-        and(
-          eq(s.spaceId, spaceId),
-          eq(s.status, "open"),
-          or(eq(s.inboxItemId, inboxItemId), eq(s.transactionId, transactionId)),
-        ),
-      );
-  }
+  if (op === "confirm") await expireCompetingSuggestions(db, spaceId, inboxItemId, transactionId);
   await setMatchStatus(db, spaceId, inboxItemId, op === "confirm");
 }
 

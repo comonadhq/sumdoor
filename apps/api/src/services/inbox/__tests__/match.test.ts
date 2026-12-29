@@ -1,5 +1,6 @@
 import { afterAll, afterEach, beforeEach, expect, test } from "bun:test";
 
+import { createAccount } from "@sumdoor/db/queries/accounts";
 import { createAttachment } from "@sumdoor/db/queries/attachments";
 import { createImportBatch } from "@sumdoor/db/queries/import-batches";
 import { getInboxItem, matchHistory, openSuggestionsForItem } from "@sumdoor/db/queries/inbox";
@@ -433,6 +434,35 @@ test("[control:MATCH-BASE-FACTS] both saved snapshots must agree even when nativ
     .set({ baseCurrency: "EUR", baseAmountMinor: -1000, fxRate: "1", fxRateDate: "2026-10-30" })
     .where(eq(transactions.id, transactionId));
   expect(await visible()).toMatchObject({ suggestions: [] });
+});
+
+test("unmatch after manual creation releases the original suggestion", async () => {
+  const { id, transactionId, spaceId } = await proposedReceipt();
+  const { account } = await createAccount(db, spaceId, {
+    name: "Cash",
+    kind: "cash",
+    classification: "asset",
+    currency: "EUR",
+    manual: true,
+  });
+  const created = dataOf(
+    await doors.call(
+      "rest",
+      call("inbox.createTransaction", {
+        id,
+        accountId: account.id,
+        amountMinor: -125,
+        currency: "EUR",
+        bookedDate: "2026-10-31",
+        description: "Pencil",
+      }),
+    ),
+  );
+  expect(created).toMatchObject({ accountId: account.id });
+  expect(await openSuggestionsForItem(db, spaceId, id)).toEqual([]);
+  dataOf(await doors.call("rest", call("inbox.unmatch", { id })));
+  const fresh = MATCH_READ.parse(dataOf(await doors.call("rest", start(id))));
+  expect(fresh.suggestions).toMatchObject([{ transactionId }]);
 });
 
 test("[control:MATCH-ALTERNATIVE] unmatch releases only the alternative that the owner never chose", async () => {

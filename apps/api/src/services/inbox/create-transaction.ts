@@ -1,10 +1,9 @@
 import type { Db } from "@sumdoor/db/queries/db";
 import { lockInboxItem, lockMatching, setMatchStatus } from "@sumdoor/db/queries/inbox";
-import { matchSuggestions } from "@sumdoor/db/schema";
-import { and, eq, sql } from "drizzle-orm";
 
 import type { DomainEvent } from "../emission";
 import { type CreateTransactionFromInbox, inboxLink } from "../ledger/read-contracts";
+import { expireCompetingSuggestions } from "./decisions";
 import { withInboxWrite } from "./match";
 
 export const INBOX_TRANSACTION_SCOPE = "transactions.write";
@@ -31,16 +30,7 @@ export function createFromItem(
     const created = await create(write, spaceId, input, hooks);
     if (!created.ok) return created;
 
-    await write
-      .update(matchSuggestions)
-      .set({ status: "expired", decidedAt: sql`clock_timestamp()` })
-      .where(
-        and(
-          eq(matchSuggestions.spaceId, spaceId),
-          eq(matchSuggestions.inboxItemId, item.id),
-          eq(matchSuggestions.status, "open"),
-        ),
-      );
+    await expireCompetingSuggestions(write, spaceId, item.id, created.result.id);
     await setMatchStatus(write, spaceId, item.id, true);
     const event: DomainEvent = {
       event: "inbox.transaction_created",
