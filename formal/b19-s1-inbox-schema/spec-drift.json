@@ -1,0 +1,213 @@
+{
+  "version": 1,
+  "specs": [
+    "formal/b19-s1-inbox-schema/contract.md"
+  ],
+  "tests": [
+    "apps/api/src/services/ledger/__tests__/inbox-attachments.test.ts",
+    "packages/db/src/queries/inbox.test.ts",
+    "packages/supabase/supabase/tests/inbox.test.sql",
+    "tooling/boundaries.test.ts",
+    "packages/db/src/vocabularies.test.ts"
+  ],
+  "links": [
+    {
+      "criterion": "INBOX-ORIGINAL",
+      "controls": [
+        "INBOX-IDENTITY",
+        "INBOX-REUSE",
+        "INBOX-RETENTION",
+        "B10-VOCABULARIES",
+        "B07-VOCABULARIES"
+      ]
+    },
+    {
+      "criterion": "INBOX-SPACE",
+      "controls": [
+        "INBOX-RLS",
+        "INBOX-BROADCAST",
+        "INBOX-READS",
+        "INBOX-OWNERS",
+        "B07-S8-CROSS-CONTEXT-TREE",
+        "B07-S8-CROSS-CONTEXT-MAP",
+        "S551-OWNERS",
+        "S551-TABLES"
+      ]
+    },
+    {
+      "criterion": "INBOX-LEDGER",
+      "controls": [
+        "INBOX-LINK",
+        "INBOX-DETACH",
+        "INBOX-OWNERS"
+      ]
+    }
+  ],
+  "exemptions": [
+    {
+      "control": "B07-S2-VOCABULARIES",
+      "kind": "shared",
+      "reason": "The shared vocabulary and boundary suites also cover other contexts."
+    },
+    {
+      "control": "B07-S3-VOCABULARIES",
+      "kind": "shared",
+      "reason": "The shared vocabulary and boundary suites also cover other contexts."
+    },
+    {
+      "control": "B07-S4-BOUNDARY-MONEY",
+      "kind": "shared",
+      "reason": "The shared vocabulary and boundary suites also cover other contexts."
+    },
+    {
+      "control": "B07-S4-BOUNDARY-PURE",
+      "kind": "shared",
+      "reason": "The shared vocabulary and boundary suites also cover other contexts."
+    },
+    {
+      "control": "B07-S8-CROSS-CONTEXT-FORMS",
+      "kind": "shared",
+      "reason": "The shared vocabulary and boundary suites also cover other contexts."
+    },
+    {
+      "control": "B07-S8-CROSS-CONTEXT-PLANTED",
+      "kind": "shared",
+      "reason": "The shared vocabulary and boundary suites also cover other contexts."
+    },
+    {
+      "control": "B08-S1-EMISSION-MODULE",
+      "kind": "shared",
+      "reason": "The shared vocabulary and boundary suites also cover other contexts."
+    },
+    {
+      "control": "B08-S2-KIND-CONTRACTS",
+      "kind": "shared",
+      "reason": "The shared vocabulary and boundary suites also cover other contexts."
+    },
+    {
+      "control": "B08-S4-INSIGHTS-CONTRACTS",
+      "kind": "shared",
+      "reason": "The shared vocabulary and boundary suites also cover other contexts."
+    },
+    {
+      "control": "B10-S5-GLOBALS",
+      "kind": "shared",
+      "reason": "The shared vocabulary and boundary suites also cover other contexts."
+    },
+    {
+      "control": "B11-BOUNDARY",
+      "kind": "shared",
+      "reason": "The shared vocabulary and boundary suites also cover other contexts."
+    },
+    {
+      "control": "B12-S2-EMISSION-ENTRY",
+      "kind": "shared",
+      "reason": "The shared vocabulary and boundary suites also cover other contexts."
+    },
+    {
+      "control": "B16b-PURE",
+      "kind": "shared",
+      "reason": "The shared vocabulary and boundary suites also cover other contexts."
+    },
+    {
+      "control": "B18-OWNERSHIP",
+      "kind": "shared",
+      "reason": "The shared vocabulary and boundary suites also cover other contexts."
+    },
+    {
+      "control": "B18-PURE",
+      "kind": "shared",
+      "reason": "The shared vocabulary and boundary suites also cover other contexts."
+    },
+    {
+      "control": "CALLBACK-OWNER",
+      "kind": "shared",
+      "reason": "The shared vocabulary and boundary suites also cover other contexts."
+    },
+    {
+      "control": "CALLBACK-WRITER",
+      "kind": "shared",
+      "reason": "The shared vocabulary and boundary suites also cover other contexts."
+    },
+    {
+      "control": "P8-BOUNDARY",
+      "kind": "shared",
+      "reason": "The shared vocabulary and boundary suites also cover other contexts."
+    },
+    {
+      "control": "S551-ADMIT",
+      "kind": "shared",
+      "reason": "The shared vocabulary and boundary suites also cover other contexts."
+    },
+    {
+      "control": "S551-ASSIGNMENTS",
+      "kind": "shared",
+      "reason": "The shared vocabulary and boundary suites also cover other contexts."
+    },
+    {
+      "control": "S551-CONTRACTS",
+      "kind": "shared",
+      "reason": "The shared vocabulary and boundary suites also cover other contexts."
+    },
+    {
+      "control": "S551-DEFAULTS",
+      "kind": "shared",
+      "reason": "The shared vocabulary and boundary suites also cover other contexts."
+    },
+    {
+      "control": "S551-FIXTURES",
+      "kind": "shared",
+      "reason": "The shared vocabulary and boundary suites also cover other contexts."
+    },
+    {
+      "control": "S551-LOADERS",
+      "kind": "shared",
+      "reason": "The shared vocabulary and boundary suites also cover other contexts."
+    },
+    {
+      "control": "S551-NAMESPACES",
+      "kind": "shared",
+      "reason": "The shared vocabulary and boundary suites also cover other contexts."
+    },
+    {
+      "control": "S551-PATHS",
+      "kind": "shared",
+      "reason": "The shared vocabulary and boundary suites also cover other contexts."
+    },
+    {
+      "control": "S551-QUERIES",
+      "kind": "shared",
+      "reason": "The shared vocabulary and boundary suites also cover other contexts."
+    },
+    {
+      "control": "S551-SCOPES",
+      "kind": "shared",
+      "reason": "The shared vocabulary and boundary suites also cover other contexts."
+    },
+    {
+      "control": "T27-EMISSION-ADMITTED",
+      "kind": "shared",
+      "reason": "The shared vocabulary and boundary suites also cover other contexts."
+    },
+    {
+      "control": "T27-EMISSION-NARROW",
+      "kind": "shared",
+      "reason": "The shared vocabulary and boundary suites also cover other contexts."
+    },
+    {
+      "control": "T27-EMISSION-REFUSED",
+      "kind": "shared",
+      "reason": "The shared vocabulary and boundary suites also cover other contexts."
+    },
+    {
+      "control": "T27-EMISSION-TREE",
+      "kind": "shared",
+      "reason": "The shared vocabulary and boundary suites also cover other contexts."
+    },
+    {
+      "control": "T42-ACCESS",
+      "kind": "shared",
+      "reason": "The shared vocabulary and boundary suites also cover other contexts."
+    }
+  ]
+}

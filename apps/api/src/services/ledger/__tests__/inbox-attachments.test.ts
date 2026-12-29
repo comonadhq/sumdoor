@@ -78,7 +78,7 @@ test("[control:INBOX-LINK] Ledger reads the trusted original and only an exact u
   });
 });
 
-test("[control:INBOX-DETACH] a linked file at a manual path is refused before Storage, while a manual file retains Undo", async () => {
+test("[control:INBOX-DETACH] toAttachmentSnapshot supplies removal Undo only for manual files, even at the same path", async () => {
   const { spaceId } = personas.owner;
   await helper.withRolledBackRole({ role: "sumdoor_service" }, async (db) => {
     const input = {
@@ -89,6 +89,10 @@ test("[control:INBOX-DETACH] a linked file at a manual path is refused before St
     const linked = await createAttachment(db, spaceId, { ...input, inboxItemId });
     if (!linked) throw new Error("expected an Inbox link");
     const id = linked.attachment.id;
+    expect(linked.events[0].payload.diff).toEqual([
+      { field: "attachments", old: null, new: { id, path: input.path, kind: input.kind } },
+    ]);
+    expect(linked.events[0].undo).toBeNull();
     expect(await prepareAttachmentRemoval(db, spaceId, transactionId, id)).toEqual({
       ok: false,
       refusal: { code: "FORBIDDEN" },

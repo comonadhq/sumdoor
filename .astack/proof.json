@@ -1,144 +1,253 @@
 {
   "version": 1,
-  "change": "S0 — Shared provider_webhooks callback store for B19/S2 and B13/S4",
-  "base": "9932669054330c1d36281dbec754518dcd999967",
+  "change": "B19/S1 — Inbox documents have one stable same-Space identity",
+  "base": "c79c08815a72134ce67cb178ee7e872f7ec22975",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "CALLBACK-ONCE",
-      "modelRefs": ["ServiceOnly", "StoreOnce", "ResendOnly"]
+      "obligation": "INBOX-ORIGINAL",
+      "modelRefs": ["StableIdentity", "SameSpace", "SingleLink", "ManualUndo"]
     },
     {
-      "path": "apps/api/src/services/connections/__tests__/write-contracts.test.ts",
-      "obligation": "CALLBACK-ONCE",
-      "modelRefs": ["ServiceOnly", "StoreOnce", "ResendOnly"]
+      "path": "apps/api/src/services/inbox/read-contracts.ts",
+      "obligation": "INBOX-LEDGER",
+      "modelRefs": ["SameSpace", "SingleLink", "ManualUndo"]
     },
     {
-      "path": "apps/api/src/services/connections/read-contracts.ts",
-      "obligation": "CALLBACK-LOOKUP",
-      "modelRefs": ["ServiceOnly", "ResendOnly"]
+      "path": "apps/api/src/services/ledger/__tests__/inbox-attachments.test.ts",
+      "obligation": "INBOX-LEDGER",
+      "modelRefs": ["SameSpace", "SingleLink", "ManualUndo"]
     },
     {
-      "path": "apps/api/src/services/connections/write-contracts.ts",
-      "obligation": "CALLBACK-ONCE",
-      "modelRefs": ["ServiceOnly", "StoreOnce"]
+      "path": "apps/api/src/services/ledger/transaction-attachments.ts",
+      "obligation": "INBOX-LEDGER",
+      "modelRefs": ["SameSpace", "SingleLink", "ManualUndo"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/write-contracts.ts",
+      "obligation": "INBOX-LEDGER",
+      "modelRefs": ["SameSpace", "SingleLink", "ManualUndo"]
     },
     {
       "path": "docs/PRIVACY.md",
-      "obligation": "CALLBACK-ACCESS",
-      "modelRefs": ["ServiceOnly"]
-    },
-    {
-      "path": "docs/adr/0008-providers-behind-banking-interface-v2-salt-edge-partner-primary-plaid-sandbox-first.md",
-      "obligation": "CALLBACK-ACCESS",
-      "modelRefs": ["ServiceOnly", "StoreOnce"]
+      "obligation": "INBOX-ORIGINAL",
+      "modelRefs": ["StableIdentity", "SameSpace"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "CALLBACK-ONCE",
-      "modelRefs": ["ServiceOnly", "StoreOnce", "ResendOnly"]
+      "obligation": "INBOX-ORIGINAL",
+      "modelRefs": ["StableIdentity", "SameSpace"]
     },
     {
-      "path": "docs/product/blocks/B13.md",
-      "obligation": "CALLBACK-ACCESS",
-      "modelRefs": ["ServiceOnly", "StoreOnce"]
+      "path": "docs/adr/0022-every-table-declares-its-retention-and-a-space-leaves-through-one-erasure-saga.md",
+      "obligation": "INBOX-ORIGINAL",
+      "modelRefs": ["StableIdentity", "SameSpace"]
+    },
+    {
+      "path": "docs/adr/0031-inbox-addresses-remain-reserved-after-retirement.md",
+      "obligation": "INBOX-ORIGINAL",
+      "modelRefs": ["StableIdentity", "SameSpace"]
     },
     {
       "path": "docs/product/blocks/B19.md",
-      "obligation": "CALLBACK-LOOKUP",
-      "modelRefs": ["ServiceOnly", "StoreOnce", "ResendOnly"]
+      "obligation": "INBOX-ORIGINAL",
+      "modelRefs": ["StableIdentity", "SameSpace", "SingleLink", "ManualUndo"]
     },
     {
       "path": "docs/product/domain/context-map.md",
-      "obligation": "CALLBACK-ACCESS",
-      "modelRefs": ["ServiceOnly"]
+      "obligation": "INBOX-SPACE",
+      "modelRefs": ["SameSpace"]
     },
     {
-      "path": "docs/product/pending/alex-s0-provider-webhooks.md",
-      "obligation": "CALLBACK-ACCESS",
-      "modelRefs": ["ServiceOnly", "StoreOnce", "ResendOnly"]
+      "path": "docs/product/domain/model.md",
+      "obligation": "INBOX-ORIGINAL",
+      "modelRefs": ["StableIdentity", "SameSpace", "SingleLink", "ManualUndo"]
     },
     {
-      "path": "formal/s0-provider-webhooks/Callbacks.cfg",
-      "obligation": "CALLBACK-ONCE",
-      "modelRefs": ["ServiceOnly", "StoreOnce", "ResendOnly"]
+      "path": "docs/product/pending/alex-b19-s1-inbox-schema.md",
+      "obligation": "INBOX-ORIGINAL",
+      "modelRefs": ["StableIdentity", "SameSpace", "SingleLink", "ManualUndo"]
     },
     {
-      "path": "formal/s0-provider-webhooks/Callbacks.tla",
-      "obligation": "CALLBACK-ONCE",
-      "modelRefs": ["ServiceOnly", "StoreOnce", "ResendOnly"]
+      "path": "formal/b19-s1-inbox-schema/Inbox.cfg",
+      "obligation": "INBOX-ORIGINAL",
+      "modelRefs": ["StableIdentity", "SameSpace", "SingleLink", "ManualUndo"]
     },
     {
-      "path": "formal/s0-provider-webhooks/contract.md",
-      "obligation": "CALLBACK-ONCE",
-      "modelRefs": ["ServiceOnly", "StoreOnce", "ResendOnly"]
+      "path": "formal/b19-s1-inbox-schema/Inbox.tla",
+      "obligation": "INBOX-ORIGINAL",
+      "modelRefs": ["StableIdentity", "SameSpace", "SingleLink", "ManualUndo"]
     },
     {
-      "path": "formal/s0-provider-webhooks/spec-drift.json",
-      "obligation": "CALLBACK-ONCE",
-      "modelRefs": ["ServiceOnly", "StoreOnce", "ResendOnly"]
+      "path": "formal/b19-s1-inbox-schema/contract.md",
+      "obligation": "INBOX-ORIGINAL",
+      "modelRefs": ["StableIdentity", "SameSpace", "SingleLink", "ManualUndo"]
     },
     {
-      "path": "packages/db/src/schema/private.ts",
-      "obligation": "CALLBACK-ACCESS",
-      "modelRefs": ["ServiceOnly", "StoreOnce"]
+      "path": "formal/b19-s1-inbox-schema/spec-drift.json",
+      "obligation": "INBOX-ORIGINAL",
+      "modelRefs": ["StableIdentity", "SameSpace", "SingleLink", "ManualUndo"]
+    },
+    {
+      "path": "packages/db/src/queries/attachments.ts",
+      "obligation": "INBOX-LEDGER",
+      "modelRefs": ["SameSpace", "SingleLink", "ManualUndo"]
+    },
+    {
+      "path": "packages/db/src/queries/inbox.test.ts",
+      "obligation": "INBOX-ORIGINAL",
+      "modelRefs": ["StableIdentity", "SameSpace"]
+    },
+    {
+      "path": "packages/db/src/queries/inbox.ts",
+      "obligation": "INBOX-ORIGINAL",
+      "modelRefs": ["StableIdentity", "SameSpace"]
+    },
+    {
+      "path": "packages/db/src/queries/transactions.timing.test.ts",
+      "obligation": "INBOX-SPACE",
+      "modelRefs": ["SameSpace", "SingleLink"]
+    },
+    {
+      "path": "packages/db/src/schema/inbox_blocklist.ts",
+      "obligation": "INBOX-SPACE",
+      "modelRefs": ["SameSpace"]
+    },
+    {
+      "path": "packages/db/src/schema/inbox_items.ts",
+      "obligation": "INBOX-ORIGINAL",
+      "modelRefs": ["StableIdentity", "SameSpace"]
+    },
+    {
+      "path": "packages/db/src/schema/index.ts",
+      "obligation": "INBOX-ORIGINAL",
+      "modelRefs": ["StableIdentity", "SameSpace", "SingleLink", "ManualUndo"]
+    },
+    {
+      "path": "packages/db/src/schema/match_suggestions.ts",
+      "obligation": "INBOX-SPACE",
+      "modelRefs": ["SameSpace", "SingleLink"]
+    },
+    {
+      "path": "packages/db/src/schema/transaction_details.ts",
+      "obligation": "INBOX-LEDGER",
+      "modelRefs": ["SameSpace", "SingleLink", "ManualUndo"]
+    },
+    {
+      "path": "packages/db/src/test/database.test.ts",
+      "obligation": "INBOX-ORIGINAL",
+      "modelRefs": ["StableIdentity", "SameSpace", "SingleLink", "ManualUndo"]
     },
     {
       "path": "packages/db/src/vocabularies.test.ts",
-      "obligation": "CALLBACK-ONCE",
-      "modelRefs": ["StoreOnce"]
+      "obligation": "INBOX-ORIGINAL",
+      "modelRefs": ["StableIdentity", "SameSpace"]
     },
     {
       "path": "packages/db/src/vocabularies.ts",
-      "obligation": "CALLBACK-ONCE",
-      "modelRefs": ["StoreOnce"]
+      "obligation": "INBOX-ORIGINAL",
+      "modelRefs": ["StableIdentity", "SameSpace"]
     },
     {
-      "path": "packages/supabase/supabase/migrations/20261228220000_provider_webhooks.sql",
-      "obligation": "CALLBACK-ACCESS",
-      "modelRefs": ["ServiceOnly", "StoreOnce"]
+      "path": "packages/supabase/src/types/db.generated.ts",
+      "obligation": "INBOX-ORIGINAL",
+      "modelRefs": ["StableIdentity", "SameSpace", "SingleLink", "ManualUndo"]
     },
     {
-      "path": "packages/supabase/supabase/schemas/22_provider_webhooks.sql",
-      "obligation": "CALLBACK-ACCESS",
-      "modelRefs": ["ServiceOnly", "StoreOnce"]
+      "path": "packages/supabase/supabase/migrations/20261229003000_attachments_inbox.sql",
+      "obligation": "INBOX-LEDGER",
+      "modelRefs": ["SameSpace", "SingleLink", "ManualUndo"]
+    },
+    {
+      "path": "packages/supabase/supabase/migrations/20261229003100_inbox_items.sql",
+      "obligation": "INBOX-ORIGINAL",
+      "modelRefs": ["StableIdentity", "SameSpace"]
+    },
+    {
+      "path": "packages/supabase/supabase/migrations/20261229003200_match_suggestions.sql",
+      "obligation": "INBOX-SPACE",
+      "modelRefs": ["SameSpace", "SingleLink"]
+    },
+    {
+      "path": "packages/supabase/supabase/migrations/20261229003300_inbox_blocklist.sql",
+      "obligation": "INBOX-SPACE",
+      "modelRefs": ["SameSpace"]
+    },
+    {
+      "path": "packages/supabase/supabase/schemas/17_attachments_inbox.sql",
+      "obligation": "INBOX-LEDGER",
+      "modelRefs": ["SameSpace", "SingleLink", "ManualUndo"]
+    },
+    {
+      "path": "packages/supabase/supabase/schemas/65_inbox_items.sql",
+      "obligation": "INBOX-ORIGINAL",
+      "modelRefs": ["StableIdentity", "SameSpace"]
+    },
+    {
+      "path": "packages/supabase/supabase/schemas/66_match_suggestions.sql",
+      "obligation": "INBOX-SPACE",
+      "modelRefs": ["SameSpace", "SingleLink"]
+    },
+    {
+      "path": "packages/supabase/supabase/schemas/67_inbox_blocklist.sql",
+      "obligation": "INBOX-SPACE",
+      "modelRefs": ["SameSpace"]
+    },
+    {
+      "path": "packages/supabase/supabase/seed/lanes/c.sql",
+      "obligation": "INBOX-ORIGINAL",
+      "modelRefs": ["StableIdentity", "SameSpace", "SingleLink", "ManualUndo"]
+    },
+    {
+      "path": "packages/supabase/supabase/tests/attachments.test.sql",
+      "obligation": "INBOX-LEDGER",
+      "modelRefs": ["SameSpace", "SingleLink", "ManualUndo"]
+    },
+    {
+      "path": "packages/supabase/supabase/tests/inbox.test.sql",
+      "obligation": "INBOX-ORIGINAL",
+      "modelRefs": ["StableIdentity", "SameSpace"]
     },
     {
       "path": "packages/supabase/supabase/tests/personas_private.test.sql",
-      "obligation": "CALLBACK-ACCESS",
-      "modelRefs": ["ServiceOnly"]
+      "obligation": "INBOX-SPACE",
+      "modelRefs": ["SameSpace"]
     },
     {
-      "path": "packages/supabase/supabase/tests/provider_webhooks.test.sql",
-      "obligation": "CALLBACK-ACCESS",
-      "modelRefs": ["ServiceOnly", "StoreOnce"]
+      "path": "packages/supabase/supabase/tests/space_fk_cascade.test.sql",
+      "obligation": "INBOX-SPACE",
+      "modelRefs": ["SameSpace"]
     },
     {
       "path": "tooling/boundaries.test.ts",
-      "obligation": "CALLBACK-ACCESS",
-      "modelRefs": ["ServiceOnly", "StoreOnce"]
+      "obligation": "INBOX-SPACE",
+      "modelRefs": ["SameSpace"]
     }
   ],
   "domain": {
-    "context": "Connections",
+    "context": "Inbox and documents",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "apps/api/src/services/connections/write-contracts.ts",
-      "symbol": "storeProviderCallback"
+      "path": "packages/db/src/queries/inbox.ts",
+      "symbol": "createOrReuseInboxItem"
     },
-    "terms": ["Provider webhook", "Provider", "Connection", "Inbox address"],
+    "terms": ["Space", "Inbox item", "Match suggestion", "Transaction", "Attachment"],
     "invariants": [
       {
-        "name": "ServiceOnly",
-        "modelRef": "ServiceOnly"
+        "name": "StableIdentity",
+        "modelRef": "StableIdentity"
       },
       {
-        "name": "StoreOnce",
-        "modelRef": "StoreOnce"
+        "name": "SameSpace",
+        "modelRef": "SameSpace"
       },
       {
-        "name": "ResendOnly",
-        "modelRef": "ResendOnly"
+        "name": "SingleLink",
+        "modelRef": "SingleLink"
+      },
+      {
+        "name": "ManualUndo",
+        "modelRef": "ManualUndo"
       }
     ],
     "adrs": [
@@ -148,8 +257,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/s0-provider-webhooks/spec-drift.json",
-      "criteria": ["CALLBACK-ACCESS", "CALLBACK-ONCE", "CALLBACK-LOOKUP"]
+      "matrix": "formal/b19-s1-inbox-schema/spec-drift.json",
+      "criteria": ["INBOX-ORIGINAL", "INBOX-SPACE", "INBOX-LEDGER"]
     }
   },
   "category": {
@@ -158,144 +267,157 @@
     },
     "objects": [
       {
-        "name": "VerifiedSenderKey",
+        "name": "AttachmentRow",
         "link": {
-          "path": "apps/api/src/services/connections/write-contracts.ts",
-          "symbol": "providerCallbackKey"
+          "path": "packages/db/src/queries/attachments.ts",
+          "symbol": "AttachmentRow"
         }
       },
       {
-        "name": "IdempotencyKey",
+        "name": "AttachmentSnapshot",
         "link": {
-          "path": "apps/api/src/services/connections/write-contracts.ts",
-          "symbol": "providerCallbackKey"
+          "path": "packages/db/src/queries/attachments.ts",
+          "symbol": "toAttachmentSnapshot"
         }
       }
     ],
     "arrows": [
       {
-        "name": "providerCallbackKey",
-        "from": "VerifiedSenderKey",
-        "to": "IdempotencyKey",
+        "name": "toAttachmentSnapshot",
+        "from": "AttachmentRow",
+        "to": "AttachmentSnapshot",
         "link": {
-          "path": "apps/api/src/services/connections/write-contracts.ts",
-          "symbol": "providerCallbackKey"
+          "path": "packages/db/src/queries/attachments.ts",
+          "symbol": "toAttachmentSnapshot"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Two valid inputs give the same key exactly when their sender and sender key match.",
+    "equality": "Snapshots agree exactly when their Attachment ID, kind and path agree.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "Key construction defines no custom composition, functor or monad."
+        "reason": "The snapshot is a single pure projection without custom composition, functors or monads."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "Key construction defines no custom composition, functor or monad."
+        "reason": "The snapshot is a single pure projection without custom composition, functors or monads."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "Key construction defines no custom composition, functor or monad."
+        "reason": "The snapshot is a single pure projection without custom composition, functors or monads."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "Key construction defines no custom composition, functor or monad."
+        "reason": "The snapshot is a single pure projection without custom composition, functors or monads."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "Key construction defines no custom composition, functor or monad."
+        "reason": "The snapshot is a single pure projection without custom composition, functors or monads."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "Key construction defines no custom composition, functor or monad."
+        "reason": "The snapshot is a single pure projection without custom composition, functors or monads."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "Key construction defines no custom composition, functor or monad."
+        "reason": "The snapshot is a single pure projection without custom composition, functors or monads."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "Key construction defines no custom composition, functor or monad."
+        "reason": "The snapshot is a single pure projection without custom composition, functors or monads."
       }
     ],
-    "typedWitness": "apps/api/src/services/connections/__tests__/write-contracts.test.ts"
+    "typedWitness": "apps/api/src/services/ledger/__tests__/inbox-attachments.test.ts"
   },
   "abstraction": {
-    "hides": "Connections owns the sender prefix, the primary key conflict and the Resend payload lookup.",
+    "hides": "Inbox selects the winning original. Ledger verifies Transaction visibility and decides whether an Attachment has a manual inverse.",
     "callersKnow": [
-      "Verify the callback before the call and supply a service transaction.",
-      "Commit before dispatch. A repeat leaves the first callback intact.",
-      "Use the Resend email ID for recovery. The message ID identifies the delivery."
+      "Supply the trusted Space and the original path. Keep the same service transaction for the link and the decision.",
+      "Use the returned IDs and events. Only unmatch can reverse a confirmed link."
     ],
-    "deletionTest": "Without the contracts each caller would need the private table layout and conflict rule.",
+    "deletionTest": "Without these contracts a caller must repeat the path conflict rule, the Transaction checks and the distinction between link and file removal.",
     "alternatives": [
       {
-        "name": "Separate Inbox callback table",
-        "rejectedBecause": "A second table would duplicate the sender key rule and the retention policy."
+        "name": "One document per message",
+        "rejectedBecause": "A message can carry several files and another message can deliver the same file."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "apps/api/src/services/connections/write-contracts.ts",
-          "symbol": "storeProviderCallback"
+          "path": "packages/db/src/queries/inbox.ts",
+          "symbol": "createOrReuseInboxItem"
         },
-        "modelAction": "Store"
+        "modelAction": "Receive"
       },
       {
         "concrete": {
-          "path": "apps/api/src/services/connections/write-contracts.ts",
-          "symbol": "providerCallbackKey"
-        },
-        "modelAction": "Store"
-      },
-      {
-        "concrete": {
-          "path": "apps/api/src/services/connections/read-contracts.ts",
-          "symbol": "resendCallbackByEmailId"
+          "path": "packages/db/src/queries/inbox.ts",
+          "symbol": "inboxItemByPath"
         },
         "modelAction": "Read"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/ledger/write-contracts.ts",
+          "symbol": "linkInboxAttachment"
+        },
+        "modelAction": "Link"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/ledger/write-contracts.ts",
+          "symbol": "unlinkInboxAttachment"
+        },
+        "modelAction": "Unlink"
+      },
+      {
+        "concrete": {
+          "path": "packages/db/src/queries/attachments.ts",
+          "symbol": "createAttachment"
+        },
+        "modelAction": "Manual"
       }
     ],
     "omitted": [
-      "Source tests enforce the ownership rules. Database tests check the exact DDL, grants and role switches.",
-      "The caller verifies the signature. Dispatch, processing and erasure belong to later sessions."
+      "The SQL tests cover the grants, Broadcast, search, field shapes and retention predicates.",
+      "The import tests check the source ownership of services, tables and queries."
     ]
   },
   "model": {
-    "module": "formal/s0-provider-webhooks/Callbacks.tla",
-    "config": "formal/s0-provider-webhooks/Callbacks.cfg",
+    "module": "formal/b19-s1-inbox-schema/Inbox.tla",
+    "config": "formal/b19-s1-inbox-schema/Inbox.cfg",
     "dependencies": [],
     "bounds": [
-      "Six synthetic callbacks, three senders, three sender keys, three lookup IDs and five runtime roles."
+      "Two Spaces, four deliveries with three distinct document keys and three Transactions."
     ],
     "fairness": [],
-    "invariants": ["TypeOK", "ServiceOnly", "StoreOnce", "ResendOnly"],
+    "invariants": ["TypeOK", "StableIdentity", "SameSpace", "SingleLink", "ManualUndo"],
     "properties": []
   },
   "negative": {
-    "file": "formal/s0-provider-webhooks/Callbacks.tla",
-    "action": "Store",
-    "original": "  /\\ LET duplicate == \\E j \\in rows : Key(j) = Key(i)",
-    "replacement": "  /\\ LET duplicate == \\E j \\in rows : SenderKey[j] = SenderKey[i]",
-    "defect": "A key used by another sender incorrectly suppresses the first delivery.",
+    "file": "formal/b19-s1-inbox-schema/Inbox.tla",
+    "action": "Receive",
+    "original": "  /\\ LET found == {r \\in rows : Key(r) = Key(d)}",
+    "replacement": "  /\\ LET found == {r \\in rows : Space[r] = Space[d] /\\ Message[r] = Message[d]}",
+    "defect": "A second file in the same message would reuse the first document.",
     "expect": {
       "kind": "invariant",
-      "name": "StoreOnce"
+      "name": "StableIdentity"
     }
   },
   "limits": [
-    "One atomic insert represents the outcome after PostgreSQL arbitrates a key conflict. Integration tests exercise the two database transactions.",
-    "Receipt times and sender keys use integer ranks. Distinct bodies stand for immutable payloads. A rollback or invalid input leaves no committed row."
+    "Each committed write is atomic. PostgreSQL arbitrates concurrent writes and the transaction tests cover rollback.",
+    "A pair represents one live Attachment or open suggestion. SQL and query tests check physical IDs, decision times and retention. The model assumes visible canonical Transactions."
   ]
 }
