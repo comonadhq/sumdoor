@@ -213,6 +213,7 @@ test.each(DOORS)(
     });
     expect(refusalOf(await undo(confirmed.id)).reason).toBe("undo_stale");
     const removed = await one(id, "receipt_unmatched");
+    expect(removed.undo).toMatchObject({ transactionId, suggestionId: best.id });
     dataOf(await undo(removed.id));
     expect(refusalOf(await undo(removed.id)).reason).toBe("already_undone");
     expect(refusalOf(await undo(confirmed.id)).reason).toBe("undo_stale");
@@ -1161,6 +1162,55 @@ test("[control:MATCH-INSTANT] calibration uses the latest instant across offsets
     .set({ evidence: { calibratedAt: later } })
     .where(eq(suggestions.transactionId, transactionId));
   expect((await matchHistory(db, spaceId, 90)).previous).toEqual({ calibratedAt: later });
+});
+
+test("[control:inbox_match_audit] unmatch keeps the old evidence and Undo restores the survivor", async () => {
+  const { spaceId, add, document } = await fixture();
+  const id = await document({ date: "2026-10-01", merchantGuess: "Amazon" });
+  const from = await add({ bookedDate: "2026-10-01", rawDescription: "PENDING - AMAZON" });
+  const search = async () => MATCH_READ.parse(dataOf(await doors.call("rest", start(id))));
+  const [first] = (await search()).suggestions;
+  if (!first) throw new Error("Missing proposal");
+  const { attachmentId } = z
+    .object({ attachmentId: z.guid() })
+    .parse(
+      dataOf(await doors.call("rest", call("inbox.confirmMatch", { id, suggestionId: first.id }))),
+    );
+  const confirmed = await one(id, "receipt_matched");
+  const to = await add({ bookedDate: "2026-10-03", rawDescription: "AMAZON UK MARKETPLACE" });
+  await stores.jobs.transaction((tx) => moveCanonical(tx, spaceId, from, to, "merge"));
+
+  const result = dataOf(await doors.call("rest", call("inbox.unmatch", { id })));
+  const removed = await one(id, "receipt_unmatched");
+  const history = await db.select().from(suggestions).where(eq(suggestions.id, first.id));
+  const fresh = await search();
+  const restored = await undo(removed.id);
+  expect({
+    proposals: fresh.suggestions.length,
+    undo: restored.ok ? "restored" : restored.refusal.reason,
+  }).toEqual({ proposals: 1, undo: "restored" });
+  const direct = { inboxItemId: id, transactionId: to, suggestionId: null, attachmentId };
+  expect(result).toEqual(direct);
+  expect(removed.payload).toMatchObject(direct);
+  expect(removed.undo).toEqual({ op: "unmatch", ...direct });
+  expect(history).toMatchObject([
+    { transactionId: from, status: "expired", evidence: first.evidence },
+  ]);
+  expect(fresh.suggestions).toMatchObject([{ transactionId: to }]);
+  expect(
+    await db.select().from(suggestions).where(eq(suggestions.transactionId, to)),
+  ).toMatchObject([
+    { id: fresh.suggestions[0]?.id, status: "expired", evidence: { supersededByConfirm: true } },
+  ]);
+  expect(dataOf(await doors.call("rest", call("inbox.get", { id })))).toMatchObject({
+    status: "matched",
+    link: { transactionId: to },
+    suggestions: [],
+  });
+  expect(refusalOf(await undo(confirmed.id))).toMatchObject({
+    code: "CONFLICT",
+    reason: "undo_stale",
+  });
 });
 
 test("[control:inbox_match_audit] the same Attachment follows supersession and merge on all Doors", async () => {
