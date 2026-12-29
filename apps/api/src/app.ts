@@ -17,6 +17,7 @@ import { type AuthVariables, bearerAuth } from "./rest/middleware/auth";
 import { restRouter } from "./rest/router";
 import { mcpRouter } from "./rest/routers/mcp";
 import { oauthRouter } from "./rest/routers/oauth";
+import { resendInbound } from "./rest/routers/webhooks/resend-inbound";
 import { wellKnownRouter } from "./rest/routers/well-known";
 import { emailUnsubscribe } from "./routes/email-unsubscribe";
 import { createHealthRouter } from "./routes/health";
@@ -29,6 +30,7 @@ type AppEnv = EmailConfig &
   Parameters<typeof jwksFrom>[0] &
   Readonly<{
     INTERNAL_API_KEY?: string | undefined;
+    RESEND_WEBHOOK_SECRET?: string | undefined;
     SUMDOOR_BUILD_SHA?: string | undefined;
     SUMDOOR_ENCRYPTION_KEY?: string | undefined;
     NODE_ENV?: string | undefined;
@@ -116,6 +118,7 @@ export function createApp(deps: {
       return c.json(body, status);
     })
     .use(apiCors(env))
+    .route("/", resendInbound(database, env.RESEND_WEBHOOK_SECRET, logger))
     .use(requestId())
     .use(requestLoggerMiddleware(logger))
     .route("/", emailUnsubscribe(database, env.SUMDOOR_EMAIL_LINK_SECRET))

@@ -1435,12 +1435,8 @@ function sqlTextOf(template: AstNode, content: string, names: TableNames): strin
     .join("");
 }
 
-function checkApplicationWrites(
-  repoRoot: string,
-  problemFor: (file: string, table: string, statement: WriteStatement) => string | null,
-): string[] {
-  const violations: string[] = [];
-  const files = ["apps", "packages"]
+function applicationSources(repoRoot: string) {
+  return ["apps", "packages"]
     .map((root) => join(repoRoot, root))
     .filter((root) => existsSync(root))
     .flatMap((root) =>
@@ -1450,7 +1446,14 @@ function checkApplicationWrites(
           collectSourceFiles(join(root, entry.name, "src"), { includeTests: false }),
         ),
     );
-  for (const filePath of files) {
+}
+
+function checkApplicationWrites(
+  repoRoot: string,
+  problemFor: (file: string, table: string, statement: WriteStatement) => string | null,
+): string[] {
+  const violations: string[] = [];
+  for (const filePath of applicationSources(repoRoot)) {
     const file = relative(repoRoot, filePath).replaceAll("\\", "/");
     const content = readFileSync(filePath, "utf8");
     const parsed = parseModule(filePath, content);
@@ -3447,6 +3450,13 @@ export const refs = [leak, x, y];`,
     });
   });
 
+  test("[control:INBOUND-ENV] only the Fly API mount reads the Resend webhook secret", () => {
+    const readers = applicationSources(REPO_ROOT).filter((file) =>
+      readFileSync(file, "utf8").includes("RESEND_WEBHOOK_SECRET"),
+    );
+    expect(readers).toEqual([join(API_SRC_DIR, "app.ts")]);
+  });
+
   test("[control:CALLBACK-OWNER] other services may import the callback read but must receive the writer", () => {
     const planted = plantFiles("sumdoor-boundary-callback-", {
       "connections/write-contracts.ts": 'import { providerWebhooksInPrivate } from "@sumdoor/db";',
@@ -3454,11 +3464,13 @@ export const refs = [leak, x, y];`,
         'import { providerWebhooksInPrivate as callbacks } from "@sumdoor/db/schema";',
       "ledger/recover.ts":
         'import { resendCallbackByEmailId } from "../connections/read-contracts";',
+      "inbox/inbound.ts": 'import { storeProviderCallback } from "../connections/write-contracts";',
       "ledger/store.ts": 'import { storeProviderCallback } from "../connections/write-contracts";',
     });
     expect(crossContextReport(planted)).toEqual({
       crossings: ["ledger/recover.ts -> connections/read-contracts"],
       breaches: [
+        'inbox/inbound.ts: Inbox & Documents imports "../connections/write-contracts" of Connections, not its read-contracts.ts or events.ts',
         "ledger/read.ts: Ledger imports providerWebhooksInPrivate of Connections",
         'ledger/store.ts: Ledger imports "../connections/write-contracts" of Connections, not its read-contracts.ts or events.ts',
       ],
