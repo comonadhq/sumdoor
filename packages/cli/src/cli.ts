@@ -156,7 +156,6 @@ function queryOf(fields: Readonly<Record<string, unknown>>): string {
 }
 
 const PATH_FIELD = /\{([^}]+)\}/g;
-const BARE_POST_OPERATIONS = new Set(["activities.undo", "imports.confirm", "imports.undo"]);
 
 function doorRequest(door: CliCommandEntry, input: Readonly<Record<string, unknown>>) {
   const body = { ...input };
@@ -176,10 +175,9 @@ function doorRequest(door: CliCommandEntry, input: Readonly<Record<string, unkno
       `Provide exactly one of --${kebab(pair[0])} and --${kebab(pair[1])}`,
     );
   }
-  const isBare = Object.keys(body).length === 0;
-  if (isBare && door.method === "DELETE") return { path };
-  if (isBare && BARE_POST_OPERATIONS.has(door.operationId)) return { path, body };
-  if (isBare) {
+  if (Object.keys(body).length === 0) {
+    if (door.method === "DELETE") return { path };
+    if (door.method === "POST" && door.allowEmptyBody === true) return { path, body };
     throw new CliError(
       EXIT_CODES.USAGE,
       "Provide at least one field flag or pass JSON with --stdin",
