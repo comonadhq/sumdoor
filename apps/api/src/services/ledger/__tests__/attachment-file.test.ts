@@ -141,6 +141,25 @@ test("reject forged headers and oversized dimensions before decoding, including 
   expect(await checkAttachment(Buffer.from("....ftypheic"))).toBeNull();
 });
 
+test.each(["Type and XML", "Type", "Subtype"])(
+  "reject a page stream with indirect metadata %s",
+  async (indirect) => {
+    const pdf = await PDFDocument.create({ updateMetadata: false });
+    const { context } = pdf;
+    const names =
+      indirect === "Subtype"
+        ? { Subtype: context.register(PDFName.of("XML")) }
+        : {
+            Type: context.register(PDFName.of("Metadata")),
+            ...(indirect === "Type and XML" ? { Subtype: "XML" } : {}),
+          };
+    const stream = context.stream("<x:xmpmeta>PRIVATE-XMP</x:xmpmeta>", names);
+    pdf.addPage().node.set(PDFName.of("Extra"), context.register(stream));
+    const bytes = Buffer.from(await pdf.save({ useObjectStreams: false }));
+    expect(await checkAttachment(bytes)).toBeNull();
+  },
+);
+
 test("[control:INGEST-PDF] both pages retain their text without Info or page and catalogue XMP", async () => {
   const original = await receiptPdf();
   const result = await checkAttachment(original);

@@ -155,7 +155,8 @@ async function cleanPdf(bytes: Buffer) {
     for (const [, object] of clean.context.enumerateIndirectObjects()) {
       if (
         object instanceof PDFStream &&
-        object.dict.get(PDFName.of("Type")) === PDFName.of("Metadata")
+        (clean.context.lookup(object.dict.get(PDFName.of("Type"))) === PDFName.of("Metadata") ||
+          clean.context.lookup(object.dict.get(PDFName.of("Subtype"))) === PDFName.of("XML"))
       )
         return null;
     }
