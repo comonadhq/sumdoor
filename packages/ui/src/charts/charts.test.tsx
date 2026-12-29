@@ -110,6 +110,21 @@ describe("charts kit [control:chart-kit]", () => {
     ]);
   });
 
+  test("the compact caption separates the summary from the date heading", () => {
+    const html = renderToStaticMarkup(
+      <DataTableTwin
+        compact
+        series={SAMPLE_SERIES}
+        summary="Cash flow of £3,000.00."
+        locale="en-GB"
+        signedLabel={signedLabel}
+        columns={{ ...COLUMNS, date: "Period end" }}
+      />,
+    );
+    const caption = /<caption[^>]*>(.*?)<\/caption>/.exec(html)?.[1];
+    expect(caption?.replace(/<[^>]+>/g, "")).toContain("£3,000.00. Period end");
+  });
+
   test("ChartShell gives its twin the sign and the column names of the caller", () => {
     const shell = (props: { sign?: "negative"; twinColumns?: DataTableTwinColumns }) =>
       renderToStaticMarkup(

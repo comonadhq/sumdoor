@@ -93,6 +93,7 @@ export function DataTableTwin({
             <span className="sr-only">{summary}</span>
             {shared && (
               <>
+                {" "}
                 {columns.date} <span className="font-mono tabular-nums">{first.date}</span> ·{" "}
                 {first.currency.code} · {first.basis} · {first.source}
               </>
