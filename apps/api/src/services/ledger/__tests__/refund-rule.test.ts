@@ -3,10 +3,10 @@ import { afterAll, expect, test } from "bun:test";
 import { createAccount } from "@sumdoor/db/queries/accounts";
 import type { Db } from "@sumdoor/db/queries/db";
 import { getTransactionById } from "@sumdoor/db/queries/transactions";
-import { activities, transactions } from "@sumdoor/db/schema";
+import { activities, categories, transactions } from "@sumdoor/db/schema";
 import { inRole } from "@sumdoor/db/test/roles";
 import { projectSankeyReport } from "@sumdoor/ledger/sankey";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 
 import { ADMIN_ID, OTHER_ID } from "../../../__tests__/harness";
 import { emit } from "../../emission";
@@ -51,10 +51,20 @@ const merchant = {
   merchantSource: "exact" as const,
   merchantConfidence: 100,
 };
-const categoryId = "e08b98f2-0d0e-4559-901f-0169884d609b";
 const hooks = { requestId: crypto.randomUUID(), triggerAfterCommit: () => {} };
 
 async function fixture(db: Db) {
+  const [rent] = await db
+    .select({ id: categories.id })
+    .from(categories)
+    .where(
+      and(
+        isNull(categories.spaceId),
+        eq(categories.slug, "rent"),
+        eq(categories.flowTypeDefault, "essential_regular"),
+      ),
+    );
+  if (!rent) throw new Error("Missing global rent Category");
   const space = await mintSpace(db, "GBP");
   const accountId = await mintAccount(db, space.spaceId, "EUR");
   const { account } = await createAccount(db, space.spaceId, {
@@ -64,7 +74,7 @@ async function fixture(db: Db) {
     currency: "EUR",
     manual: true,
   });
-  return { ...space, accountId, card: account.id, currency: "EUR" };
+  return { ...space, accountId, categoryId: rent.id, card: account.id, currency: "EUR" };
 }
 
 async function assign(db: Db, spaceId: string, transactionId: string) {
@@ -96,7 +106,7 @@ test("I6_flow_type_precedence a manual liability credit needs no Merchant", asyn
 
 test("I3_hidden_kinds_never_spend [control:B14-RATE] Merchant assignment nets a debit chargeback at the purchase rate", async () => {
   await stores.withRolledBack(async (db) => {
-    const { spaceId, accountId, card, currency } = await fixture(db);
+    const { spaceId, accountId, card, currency, categoryId } = await fixture(db);
     const purchase = await insertRow(db, {
       spaceId,
       accountId: card,
@@ -221,7 +231,7 @@ test("I6_flow_type_precedence [control:B14-LOCK] fees, taxes, overrides and stru
 
 test("I3_hidden_kinds_never_spend [control:B14-SPLIT] link and unlink preserve Split identity, signs, Category, locks and total", async () => {
   await stores.withRolledBack(async (db) => {
-    const { spaceId, accountId, card, currency } = await fixture(db);
+    const { spaceId, accountId, card, currency, categoryId } = await fixture(db);
     const row = { spaceId, accountId, currency };
     const out = await insertRow(db, {
       ...row,
@@ -452,7 +462,7 @@ test("I6_flow_type_precedence [control:B14-REPLAY] assignment rollback and repla
 
 test("I6_flow_type_precedence Category and Split writes retest an existing credit", async () => {
   await stores.withRolledBack(async (db) => {
-    const { spaceId, card, currency } = await fixture(db);
+    const { spaceId, card, currency, categoryId } = await fixture(db);
     const row = {
       spaceId,
       accountId: card,
@@ -487,7 +497,7 @@ test("I6_flow_type_precedence Category and Split writes retest an existing credi
 
 test("I3_hidden_kinds_never_spend an unmatched refund nets against its Category across Merchants", async () => {
   await stores.withRolledBack(async (db) => {
-    const { spaceId, accountId, card, currency } = await fixture(db);
+    const { spaceId, accountId, card, currency, categoryId } = await fixture(db);
     const debit = await insertRow(db, {
       spaceId,
       accountId,
