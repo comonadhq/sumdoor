@@ -1476,3 +1476,33 @@ test("[control:B18-LOGOS] merge keeps winner aliases and logos, copies the priva
     if (paths.size) await vault.remove([...paths]);
   }
 }, 30000);
+
+test("merge keeps the winner's global alias first, then prefers an active alias over weight", async () => {
+  const loserId = await approvedMerchant("North Hall");
+  const winnerId = await approvedMerchant("South Hall");
+  const alias = { scope: "global", kind: "exact", merchantId: loserId } as const;
+  await admin.insert(merchantAliases).values([
+    { ...alias, pattern: "Hall", status: "rejected", weight: 10 },
+    { ...alias, pattern: "Hall", status: "active", weight: 1 },
+    { ...alias, pattern: "Studio", status: "active", weight: 10 },
+    { ...alias, pattern: "Studio", merchantId: winnerId, status: "rejected", weight: 1 },
+  ]);
+  await withLocalTotpUser("governance", async ({ enrolTotp }) => {
+    dataOf(
+      await doors.confirmed("trpc", {
+        procedure: "merchants.merge",
+        bearer: await enrolTotp(),
+        input: { loserId, winnerId },
+      }),
+    );
+  });
+  const aliases = await admin
+    .select()
+    .from(merchantAliases)
+    .where(inArray(merchantAliases.merchantId, [loserId, winnerId]))
+    .orderBy(merchantAliases.pattern);
+  expect(aliases).toMatchObject([
+    { merchantId: winnerId, pattern: "Hall", status: "active", weight: 1 },
+    { merchantId: winnerId, pattern: "Studio", status: "rejected", weight: 1 },
+  ]);
+}, 15000);

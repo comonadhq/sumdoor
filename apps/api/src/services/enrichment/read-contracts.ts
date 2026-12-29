@@ -481,7 +481,7 @@ export function duplicateAliasIds(loserId: string, winnerId: string, scope: "spa
   return sql`select id from (
     select id, row_number() over (
       partition by space_id, kind, pattern, provider, country
-      order by (merchant_id = ${winnerId}) desc, weight desc, id
+      order by (merchant_id = ${winnerId}) desc, (status = 'active') desc, weight desc, id
     ) as position
     from public.merchant_aliases
     where scope = ${scope} and merchant_id in (${loserId}, ${winnerId})
