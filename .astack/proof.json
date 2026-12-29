@@ -1,88 +1,98 @@
 {
   "version": 1,
-  "change": "S0 — Scale CI test shards to 4 unit and 6 DB shards",
-  "base": "6d3698dcd3e29ae6288e3c3166050f0aa92f9a44",
+  "change": "S0 private Space broadcasts send row IDs for Attachments and explicit key delivery (#439)",
+  "base": "ca9c130a5b2732f11cb5e5c1384b9c49d61e6bfc",
   "scope": [
     {
-      "path": ".*/proof.json",
-      "obligation": "DS407-PARTITION",
-      "modelRefs": ["CountParity", "InRange", "NoOmissions", "NoDuplicates", "Completion"]
-    },
-    {
-      "path": ".github/workflows/check.yml",
-      "obligation": "DS407-COUNTS",
-      "modelRefs": ["CountParity"]
+      "path": ".astack/proof.json",
+      "obligation": "RT-PAYLOAD",
+      "modelRefs": ["SingleSource", "FailClosed", "KeyOnly", "SpacePrivacy"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "DS407-PARTITION",
-      "modelRefs": ["CountParity", "InRange", "NoOmissions", "NoDuplicates", "Completion"]
+      "obligation": "RT-PAYLOAD",
+      "modelRefs": ["SingleSource", "FailClosed", "KeyOnly", "SpacePrivacy"]
     },
     {
-      "path": "docs/product/pending/alex-s0-ci-shard-scaling.md",
-      "obligation": "DS407-PLAN",
-      "modelRefs": ["CountParity"]
+      "path": "docs/product/pending/alex-s0-realtime-key-only.md",
+      "obligation": "RT-PAYLOAD",
+      "modelRefs": ["SingleSource", "FailClosed", "KeyOnly", "SpacePrivacy"]
     },
     {
-      "path": "formal/s0-ci-shard-scaling/*",
-      "obligation": "DS407-PARTITION",
-      "modelRefs": ["CountParity", "InRange", "NoOmissions", "NoDuplicates", "Completion"]
+      "path": "formal/s0-realtime-key-only/Broadcast.cfg",
+      "obligation": "RT-PAYLOAD",
+      "modelRefs": ["SingleSource", "FailClosed", "KeyOnly", "SpacePrivacy"]
     },
     {
-      "path": "tooling/ci/check-workflow.ts",
-      "obligation": "DS407-COUNTS",
-      "modelRefs": ["CountParity"]
+      "path": "formal/s0-realtime-key-only/Broadcast.tla",
+      "obligation": "RT-PAYLOAD",
+      "modelRefs": ["SingleSource", "FailClosed", "KeyOnly", "SpacePrivacy"]
     },
     {
-      "path": "tooling/ci/check-workflow.test.ts",
-      "obligation": "DS407-COUNTS",
-      "modelRefs": ["CountParity"]
+      "path": "formal/s0-realtime-key-only/contract.md",
+      "obligation": "RT-PAYLOAD",
+      "modelRefs": ["SingleSource", "FailClosed", "KeyOnly", "SpacePrivacy"]
     },
     {
-      "path": "tooling/ci/select-affected.ts",
-      "obligation": "DS407-PLAN",
-      "modelRefs": ["CountParity", "InRange"]
+      "path": "formal/s0-realtime-key-only/spec-drift.json",
+      "obligation": "RT-PAYLOAD",
+      "modelRefs": ["SingleSource", "FailClosed", "KeyOnly", "SpacePrivacy"]
     },
     {
-      "path": "tooling/ci/select-affected.test.ts",
-      "obligation": "DS407-PLAN",
-      "modelRefs": ["CountParity", "InRange"]
+      "path": "packages/supabase/supabase/migrations/20261229000400_realtime_key_only.sql",
+      "obligation": "RT-PAYLOAD",
+      "modelRefs": ["SingleSource", "FailClosed", "KeyOnly", "SpacePrivacy"]
     },
     {
-      "path": "tooling/ci/shard-tests.ts",
-      "obligation": "DS407-PARTITION",
-      "modelRefs": ["CountParity", "InRange", "NoOmissions", "NoDuplicates", "Completion"]
+      "path": "packages/supabase/supabase/schemas/09_realtime.sql",
+      "obligation": "RT-PAYLOAD",
+      "modelRefs": ["SingleSource", "FailClosed", "KeyOnly", "SpacePrivacy"]
     },
     {
-      "path": "tooling/ci/shard-tests.test.ts",
-      "obligation": "DS407-PARTITION",
-      "modelRefs": ["CountParity", "InRange", "NoOmissions", "NoDuplicates", "Completion"]
+      "path": "packages/supabase/supabase/tests/attachments.test.sql",
+      "obligation": "RT-PAYLOAD",
+      "modelRefs": ["KeyOnly"]
+    },
+    {
+      "path": "packages/supabase/supabase/tests/realtime.test.sql",
+      "obligation": "RT-VALIDATE",
+      "modelRefs": ["FailClosed", "KeyOnly", "SpacePrivacy"]
+    },
+    {
+      "path": "tooling/stack/schema-drift.fixture.ts",
+      "obligation": "RT-SOURCE",
+      "modelRefs": ["SingleSource"]
+    },
+    {
+      "path": "tooling/supabase-layout.test.ts",
+      "obligation": "RT-SOURCE",
+      "modelRefs": ["SingleSource"]
     }
   ],
   "domain": {
-    "context": "Programme gates",
+    "context": "Access and tenancy",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "tooling/ci/shard-tests.ts",
-      "symbol": "assignShards"
+      "path": "packages/supabase/supabase/schemas/09_realtime.sql",
+      "symbol": "broadcast_space_change"
     },
-    "terms": ["Gate run"],
+    "terms": ["Space", "Attachment", "Realtime"],
     "invariants": [
       {
-        "name": "CountParity",
-        "modelRef": "CountParity"
+        "name": "SingleSource",
+        "modelRef": "SingleSource"
       },
       {
-        "name": "InRange",
-        "modelRef": "InRange"
+        "name": "FailClosed",
+        "modelRef": "FailClosed"
       },
       {
-        "name": "NoOmissions",
-        "modelRef": "NoOmissions"
+        "name": "KeyOnly",
+        "modelRef": "KeyOnly"
       },
       {
-        "name": "NoDuplicates",
-        "modelRef": "NoDuplicates"
+        "name": "SpacePrivacy",
+        "modelRef": "SpacePrivacy"
       }
     ],
     "adrs": [
@@ -92,8 +102,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/s0-ci-shard-scaling/spec-drift.json",
-      "criteria": ["DS407-PLAN", "DS407-COUNTS", "DS407-PARTITION"]
+      "matrix": "formal/s0-realtime-key-only/spec-drift.json",
+      "criteria": ["RT-VALIDATE", "RT-PAYLOAD", "RT-SOURCE"]
     }
   },
   "category": {
@@ -102,153 +112,148 @@
     },
     "objects": [
       {
-        "name": "WorkflowYaml",
+        "name": "MigrationStatements",
         "link": {
-          "path": "tooling/ci/check-workflow.ts",
-          "symbol": "WorkflowYaml"
+          "path": "tooling/supabase-layout.test.ts",
+          "symbol": "realtimeAmendments"
         }
       },
       {
-        "name": "CheckWorkflowVerdict",
+        "name": "DeclarationReplacements",
         "link": {
-          "path": "tooling/ci/check-workflow.ts",
-          "symbol": "CheckWorkflowVerdict"
+          "path": "tooling/supabase-layout.test.ts",
+          "symbol": "realtimeAmendments"
         }
       }
     ],
     "arrows": [
       {
-        "name": "verifyCheckWorkflow",
-        "from": "WorkflowYaml",
-        "to": "CheckWorkflowVerdict",
+        "name": "realtimeAmendments",
+        "from": "MigrationStatements",
+        "to": "DeclarationReplacements",
         "link": {
-          "path": "tooling/ci/check-workflow.ts",
-          "symbol": "verifyCheckWorkflow"
+          "path": "tooling/supabase-layout.test.ts",
+          "symbol": "realtimeAmendments"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Structural equality covers the result and the ordered job names or violations.",
+    "equality": "Equal SQL statements in the same order produce the same declaration map or the same rejection.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "The workflow check defines no custom composition, functor or monad."
+        "reason": "The declaration map has no custom composition, functor or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "The workflow check defines no custom composition, functor or monad."
+        "reason": "The declaration map has no custom composition, functor or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "The workflow check defines no custom composition, functor or monad."
+        "reason": "The declaration map has no custom composition, functor or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "The workflow check defines no custom composition, functor or monad."
+        "reason": "The declaration map has no custom composition, functor or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "The workflow check defines no custom composition, functor or monad."
+        "reason": "The declaration map has no custom composition, functor or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "The workflow check defines no custom composition, functor or monad."
+        "reason": "The declaration map has no custom composition, functor or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "The workflow check defines no custom composition, functor or monad."
+        "reason": "The declaration map has no custom composition, functor or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "The workflow check defines no custom composition, functor or monad."
+        "reason": "The declaration map has no custom composition, functor or monad."
       }
     ],
-    "typedWitness": "tooling/ci/check-workflow.test.ts"
+    "typedWitness": "tooling/supabase-layout.test.ts"
   },
   "abstraction": {
-    "hides": "The planner supplies the pool counts. The workflow check reads both flags. The allocator ranks files by weight and appends each to a shard in its pool.",
+    "hides": "The trigger checks the mode, selects the row images and sends a private message. The layout check compares the last replacement at its original declaration.",
     "callersKnow": [
-      "The full plan uses four unit shards and six DB shards. Both flags must match.",
-      "The combined shards contain every runnable test file exactly once."
+      "Name the Space column first. Pass id second for key delivery.",
+      "Attachments always use key delivery. Clients read the row through a Door."
     ],
-    "deletionTest": "Without the count check, the static job can verify a different partition from the one the plan runs.",
+    "deletionTest": "Without the shared trigger each caller would have to enforce private routing and decide which fields to disclose.",
     "alternatives": [
       {
-        "name": "Increase the step budgets",
-        "rejectedBecause": "A slower run would pass without reducing the duration of a shard."
-      },
-      {
-        "name": "Edit only the workflow flags",
-        "rejectedBecause": "The matrices still read the old counts from the plan."
-      },
-      {
-        "name": "Run every affected pool at full size",
-        "rejectedBecause": "A small change would start jobs with no assigned files."
+        "name": "A second declaration in the Inbox schema",
+        "rejectedBecause": "A later file could overwrite the shared trigger during replay."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "tooling/ci/select-affected.ts",
-          "symbol": "buildTestPlan"
+          "path": "tooling/supabase-layout.test.ts",
+          "symbol": "realtimeAmendments"
         },
-        "modelAction": "CheckCounts"
+        "modelAction": "CheckLayout"
       },
       {
         "concrete": {
-          "path": "tooling/ci/check-workflow.ts",
-          "symbol": "verifyCheckWorkflow"
+          "path": "tooling/supabase-layout.test.ts",
+          "symbol": "checkSchemas"
         },
-        "modelAction": "CheckCounts"
+        "modelAction": "CheckLayout"
       },
       {
         "concrete": {
-          "path": "tooling/ci/shard-tests.ts",
-          "symbol": "assignShards"
+          "path": "packages/supabase/supabase/schemas/09_realtime.sql",
+          "symbol": "broadcast_space_change"
         },
-        "modelAction": "Assign"
+        "modelAction": "Validate"
+      },
+      {
+        "concrete": {
+          "path": "packages/supabase/supabase/schemas/09_realtime.sql",
+          "symbol": "broadcast_space_change"
+        },
+        "modelAction": "Send"
       }
     ],
-    "omitted": [
-      "The model starts with files in weight order. The inventory test checks the real paths, weights and pool classification."
-    ]
+    "omitted": ["Database tests check the actual JSON, role grants, SQL errors and private topic."]
   },
   "model": {
-    "module": "formal/s0-ci-shard-scaling/ShardScaling.tla",
-    "config": "formal/s0-ci-shard-scaling/ShardScaling.cfg",
+    "module": "formal/s0-realtime-key-only/Broadcast.tla",
+    "config": "formal/s0-realtime-key-only/Broadcast.cfg",
     "dependencies": [],
     "bounds": [
-      "The unit count ranges from one to five and the DB count from one to seven. This covers the old and new counts and mismatches in both directions.",
-      "Six unit files and eight DB files fill all shards and allow two more assignments in each pool."
+      "One change on one of three tables. The model covers three operations, four argument forms, two key shapes and three Space states.",
+      "Two possible declaration owners, two versions each of the function body and comment, and a public revoke flag."
     ],
-    "fairness": [
-      "Weak fairness of Next requires the count check and the finite assignment loop to make progress."
-    ],
-    "invariants": ["CountParity", "InRange", "NoOmissions", "NoDuplicates"],
-    "properties": ["Completion"]
+    "fairness": [],
+    "invariants": ["SingleSource", "FailClosed", "KeyOnly", "SpacePrivacy"],
+    "properties": []
   },
   "negative": {
-    "file": "formal/s0-ci-shard-scaling/ShardScaling.tla",
-    "action": "Assign",
-    "original": "Append(@, done[p] + 1)",
-    "replacement": "<<done[p] + 1>>",
-    "defect": "Replacing the sequence on a used shard drops the file it already holds.",
+    "file": "formal/s0-realtime-key-only/Broadcast.tla",
+    "action": "Validate",
+    "original": "request.mode \\in {\"ids\", \"extra\"}",
+    "replacement": "request.mode = \"extra\"",
+    "defect": "An unknown mode reaches delivery instead of raising 22023.",
     "expect": {
       "kind": "invariant",
-      "name": "NoOmissions"
+      "name": "FailClosed"
     }
   },
   "limits": [
-    "The model covers the full plan. Tests check the smaller affected plans and the CLI defaults.",
-    "Any shard may receive a file once all shards have one. The model checks coverage and termination. Hosted CI measures duration."
+    "One invocation represents one row. The model omits transport errors, message UUIDs and concurrent updates.",
+    "The layout check models SQL equality as a version match. The source tests change the actual statements."
   ]
 }

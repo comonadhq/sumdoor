@@ -358,7 +358,7 @@ export const PLANTS: Plant[] = [
   {
     kind: "a function comment",
     schema: "09_realtime.sql",
-    migration: REALTIME,
+    migration: "20261229000400_realtime_key_only.sql",
     rewrite: swap("Never Postgres Changes (D46).'", "Changed.'"),
     statement: /^COMMENT ON FUNCTION "private"\."broadcast_space_change"\(\) IS /,
   },
