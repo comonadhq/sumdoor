@@ -19,6 +19,11 @@
       "modelRefs": ["RejectInvalid", "IndependentFloors", "OnlyIds", "ExitStatus", "Completion"]
     },
     {
+      "path": "docs/product/pending/alex-b21-s2-dedup-goldens.md",
+      "obligation": "B21-QUALITY",
+      "modelRefs": ["IndependentFloors", "OnlyIds"]
+    },
+    {
       "path": "formal/b21-s2-dedup-goldens/*",
       "obligation": "B21-QUALITY",
       "modelRefs": ["RejectInvalid", "IndependentFloors", "OnlyIds", "ExitStatus", "Completion"]
