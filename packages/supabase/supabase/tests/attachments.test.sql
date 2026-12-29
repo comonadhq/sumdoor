@@ -10,8 +10,8 @@ select plan(29);
 select has_table('public', 'attachments', 'public.attachments exists');
 select columns_are(
   'public', 'attachments',
-  array['id', 'space_id', 'transaction_id', 'path', 'kind', 'extracted', 'line_items'],
-  'attachments has the exact 7 columns of its contract (inbox_item_id and timestamps withheld)'
+  array['id', 'space_id', 'transaction_id', 'path', 'kind', 'extracted', 'line_items', 'inbox_item_id'],
+  'attachments has the 8 columns of the Ledger and Inbox contracts'
 );
 select col_is_pk('public', 'attachments', array['id'], 'attachments primary key is (id)');
 select ok(
@@ -31,7 +31,8 @@ select results_eq(
     ('path', 'the Vault path of the file'),
     ('kind', 'what the file is: a receipt, an invoice or a statement'),
     ('extracted', 'the fields extraction read from the file'),
-    ('line_items', 'the line items extraction read from the file')
+    ('line_items', 'the line items extraction read from the file'),
+    ('inbox_item_id', 'the Inbox item behind a confirmed Attachment')
   $$,
   'attachments: every column comment matches its contract purpose word for word'
 );
