@@ -22,6 +22,7 @@ import { z } from "zod";
 
 import { categoriesByIds } from "../enrichment/read-contracts";
 import { UNDO_STALE } from "./accounts";
+import { derivedFlow } from "./classification";
 import { storedSnapshot } from "./fx";
 import {
   type ProjectedChange,
@@ -254,7 +255,7 @@ async function refundsMatchUndo(
     if (!change && !saved.kind && !saved.snapshot && row.kind !== "refund") continue;
     if ((change?.derived?.kind ?? row.kind) !== (saved.kind ?? row.kind)) return false;
     const restoreStandardFlow =
-      saved.kind === "standard" && saved.flowType !== undefined && saved.flowType !== "transfer";
+      saved.kind === "standard" && (saved.flowType ?? row.flowType) !== "transfer";
     if (
       (!restoreStandardFlow &&
         (change?.actions.flowType ?? row.flowType) !== (saved.flowType ?? row.flowType)) ||
@@ -299,14 +300,18 @@ export async function checkRuleChanges(db: Db, spaceId: string, data: unknown) {
     const keys = Object.keys(change.after).map((key) =>
       key.replace(/[A-Z]/g, (c) => "_" + c.toLowerCase()),
     );
+    const flowProtected =
+      row.flowTypeOverride !== null ||
+      row.lockedFields.includes("flow_type") ||
+      row.lockedFields.includes("flow_type_override");
     if (
       row.lockedFields.some(
         (key) => keys.includes(key) || (key === "tags" && change.after.tagIds),
       ) ||
-      ((change.after.flowType || change.after.splitFlows) &&
-        (row.flowTypeOverride !== null ||
-          row.lockedFields.includes("flow_type") ||
-          row.lockedFields.includes("flow_type_override"))) ||
+      ((change.after.flowType || change.after.splitFlows) && flowProtected) ||
+      (change.after.kind === "refund" &&
+        !flowProtected &&
+        row.flowType !== derivedFlow(row, null)) ||
       (change.after.snapshot &&
         TRANSACTION_FX_SNAPSHOT_COLUMNS.some((key) => row.lockedFields.includes(key))) ||
       (change.after.splitFlows && row.splitsStale)

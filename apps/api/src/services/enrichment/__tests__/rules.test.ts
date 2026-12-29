@@ -684,8 +684,16 @@ async function purchaseRule(...args: Parameters<typeof purchaseFixture>) {
   return { ...request, ...fixture };
 }
 
-for (const moved of ["purchase", "credit"] as const)
-  test("Rule Undo restores a prior credit Flow type after a Rule moves the " + moved, () =>
+for (const [moved, flowType, edit] of [
+  ["purchase", "discretionary_irregular"],
+  ["credit", "discretionary_irregular"],
+  ["purchase", "refund"],
+  ["credit", "refund"],
+  ["purchase", "refund", "transfer"],
+  ["credit", "refund", "income"],
+] as const) {
+  const outcome = edit ? "rejects a later change to " + edit : "restores " + flowType;
+  test(`Rule Undo after a prior credit Flow type and a ${moved} move ${outcome}`, () =>
     withOwner(async (db, spaceId) => {
       const { read, purchase, credit, from, to } = await purchaseFixture(db, spaceId, "to");
       const first = await requestRule(db, spaceId, {
@@ -693,7 +701,7 @@ for (const moved of ["purchase", "credit"] as const)
           ...draft,
           draftId: crypto.randomUUID(),
           conditions: { all: [{ field: "flowType", values: ["income"] }] },
-          actions: { flowType: "discretionary_irregular" },
+          actions: { flowType },
         },
         transactionIds: [credit],
       });
@@ -702,7 +710,7 @@ for (const moved of ["purchase", "credit"] as const)
       expect(before).toEqual({
         merchantId: from,
         kind: "standard",
-        flowType: "discretionary_irregular",
+        flowType,
         refundOfId: null,
         snapshot: creditRate,
       });
@@ -728,11 +736,21 @@ for (const moved of ["purchase", "credit"] as const)
         snapshot: purchaseRate,
       });
       expect(await creditRow()).toMatchObject({ merchantId });
+      if (edit) {
+        await db.update(transactions).set({ flowType: edit }).where(eq(transactions.id, credit));
+        const edited = await read();
+        await expect(second.undo()).rejects.toMatchObject({
+          cause: { doorError: { code: "CONFLICT", reason: "undo_stale" } },
+        });
+        expect(await read()).toEqual(edited);
+        expect(await creditRow()).toMatchObject({ merchantId, flowType: edit });
+        return;
+      }
       await second.undo();
       expect(await read()).toEqual(before);
       expect(await creditRow()).toMatchObject(original);
-    }),
-  );
+    }));
+}
 
 for (const direction of ["loses", "gains"] as const) {
   const loses = direction === "loses";
