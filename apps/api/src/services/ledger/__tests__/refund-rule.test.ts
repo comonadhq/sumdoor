@@ -877,3 +877,70 @@ test.each([
   },
   10000,
 );
+
+test.each(["earlier", "later", "smaller"] as const)(
+  "A refund follows its new match when the purchase is %s",
+  async (edit) => {
+    await stores.withRolledBack(async (db) => {
+      const { spaceId, accountId, card, currency } = await fixture(db);
+      const row = { spaceId, accountId, currency, ...merchant };
+      const purchase = await insertRow(db, { ...row, bookedDate: dayBefore });
+      const alternative =
+        edit === "earlier" ? await insertRow(db, { ...row, bookedDate: "2026-10-28" }) : undefined;
+      const credit = await insertRow(db, {
+        ...row,
+        accountId: card,
+        kind: "refund",
+        flowType: "refund",
+        amountMinor: 1000,
+      });
+      await resnapshotTransactions(db, spaceId, [
+        purchase,
+        credit,
+        ...(alternative ? [alternative] : []),
+      ]);
+      expect(await storedSnapshot(db, credit)).toMatchObject({
+        fxRateDate: dayBefore,
+        fxRate: "0.8357800000",
+      });
+      const patch =
+        edit === "smaller"
+          ? { amountMinor: -999 }
+          : { bookedDate: edit === "earlier" ? "2026-10-20" : "2026-10-31" };
+      await db.update(transactions).set(patch).where(eq(transactions.id, purchase));
+      const changes = await resnapshotTransactions(db, spaceId, [purchase]);
+      expect(await storedSnapshot(db, credit)).toMatchObject(
+        alternative
+          ? { fxRateDate: "2026-10-28", fxRate: "0.8378500000", baseAmountMinor: 838 }
+          : { fxRateDate: date, fxRate: "0.8338000000", baseAmountMinor: 834 },
+      );
+      expect(changes.map((event) => event.keyParts[0])).toEqual([purchase, credit]);
+      expect(await resnapshotTransactions(db, spaceId, [purchase])).toEqual([]);
+    });
+  },
+);
+
+test("A refund can lose a purchase that had no snapshot before the edit", async () => {
+  await stores.withRolledBack(async (db) => {
+    const { spaceId, accountId, currency } = await fixture(db);
+    const row = { spaceId, accountId, currency, ...merchant };
+    const purchase = await insertRow(db, { ...row, bookedDate: dayBefore });
+    const credit = await insertRow(db, {
+      ...row,
+      amountMinor: 1000,
+      kind: "refund",
+      flowType: "refund",
+    });
+    await resnapshotTransactions(db, spaceId, [credit]);
+    expect(await storedSnapshot(db, credit)).toEqual(NO_SNAPSHOT);
+    await db
+      .update(transactions)
+      .set({ bookedDate: "2026-10-31" })
+      .where(eq(transactions.id, purchase));
+    await resnapshotTransactions(db, spaceId, [purchase]);
+    expect(await storedSnapshot(db, credit)).toMatchObject({
+      fxRateDate: date,
+      baseAmountMinor: 834,
+    });
+  });
+});

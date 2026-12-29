@@ -4,7 +4,7 @@ import { lockSnapshotInputs } from "@sumdoor/db/queries/fx_snapshots";
 import { type Leg, transferRows } from "@sumdoor/db/queries/transfers";
 import { transactions as t } from "@sumdoor/db/schema";
 import { PURCHASE_WINDOW_DAYS, refundHistory } from "@sumdoor/ledger/refunds";
-import { and, eq, gt, inArray, isNull, lt, sql } from "drizzle-orm";
+import { and, eq, gt, inArray, isNull, lt, or, sql } from "drizzle-orm";
 
 import { doorError } from "../../api/errors";
 
@@ -61,26 +61,44 @@ export async function purchasesFor(db: Db, spaceId: string, targets: readonly Ta
   return purchases;
 }
 
+type CreditSearch = "classify" | "match" | "edit";
+
 export async function creditsAfter(
   db: Db,
   spaceId: string,
-  targets: readonly Target[],
-  mode: "classify" | "match",
+  targets: readonly (Target & Pick<Leg, "fxRateDate">)[],
+  mode: CreditSearch,
   otherMerchants: readonly string[] = [],
 ) {
-  const { merchants, from, to } = range(
-    targets.filter((row) => row.amountMinor !== null && row.amountMinor < 0),
-  );
+  const outflows = targets.filter((row) => row.amountMinor !== null && row.amountMinor < 0);
+  const { merchants, from, to } = range(outflows);
   if (!from || !to || (!merchants.length && !otherMerchants.length)) return [];
-  const days = mode === "match" ? PURCHASE_WINDOW_DAYS : REFUND_WINDOW_DAYS;
+  const days = mode === "classify" ? REFUND_WINDOW_DAYS : PURCHASE_WINDOW_DAYS;
+  const window = (start: string, end: string) =>
+    sql`${t.effectiveDate} between ${start}::date and ${end}::date + ${days}::int`;
+  const priorDates =
+    mode === "edit"
+      ? outflows
+          .flatMap((row) =>
+            row.fxRateDate && row.fxRateDate !== row.effectiveDate ? [row.fxRateDate] : [],
+          )
+          .sort()
+      : [];
+  const earliest = priorDates[0];
+  const latest = priorDates.at(-1);
+  const missing = mode === "edit" && outflows.some((row) => row.fxRateDate === null);
   return transferRows(
     db,
     spaceId,
     and(
       inArray(t.merchantId, [...new Set([...merchants, ...otherMerchants])]),
       gt(t.amountMinor, 0),
-      mode === "match" ? eq(t.kind, "refund") : inArray(t.kind, ["standard", "refund"]),
-      sql`${t.effectiveDate} between ${from}::date and ${to}::date + ${days}::int`,
+      mode === "classify" ? inArray(t.kind, ["standard", "refund"]) : eq(t.kind, "refund"),
+      or(
+        window(from, to),
+        earliest && latest ? window(earliest, latest) : undefined,
+        missing ? isNull(t.fxRateDate) : undefined,
+      ),
     ) ?? sql`false`,
   );
 }
@@ -96,7 +114,7 @@ export async function lockRefundInputs(
   db: Db,
   spaceId: string,
   ids: readonly string[],
-  mode: "classify" | "match",
+  mode: CreditSearch,
   otherMerchants: readonly string[] = [],
 ) {
   const sources = await purchaseInputs(db, spaceId, ids);
@@ -127,6 +145,7 @@ export function purchaseInputs(db: Db, spaceId: string, ids: readonly string[]) 
       currency: t.currency,
       kind: t.kind,
       effectiveDate: t.effectiveDate,
+      fxRateDate: t.fxRateDate,
     })
     .from(t)
     .where(and(eq(t.spaceId, spaceId), inArray(t.id, [...ids])));

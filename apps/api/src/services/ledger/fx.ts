@@ -177,7 +177,7 @@ export async function resnapshotTransactions(
   ids: readonly [string, ...string[]],
 ): Promise<readonly DomainEvent[]> {
   const base = await holdBaseCurrency(db, spaceId);
-  const { inputs: rows, candidates } = await lockRefundInputs(db, spaceId, ids, "match");
+  const { inputs: rows, candidates } = await lockRefundInputs(db, spaceId, ids, "edit");
   const found = new Set(rows.map((row) => row.id));
   const missing = ids.filter((id) => !found.has(id));
   if (missing.length > 0) {
@@ -280,7 +280,9 @@ async function writeConverted(
   const credits = rows.filter((row) => row.kind === "refund");
   const ordinary = rows.filter((row) => row.kind !== "refund");
   await write(ordinary, ordinary);
-  if (purchases.length && candidates.length) {
+  if (operation === "edit") {
+    credits.push(...candidates.filter(isSnapshotUnlocked));
+  } else if (purchases.length && candidates.length) {
     const matched = await purchasesFor(db, spaceId, candidates);
     const changed = new Set(purchases.map((row) => row.id));
     for (const row of candidates) {

@@ -37,6 +37,7 @@ export async function lockSnapshotInputs(db: Db, spaceId: string, ids: readonly 
       kind: transactions.kind,
       merchantId: transactions.merchantId,
       effectiveDate: transactions.effectiveDate,
+      fxRateDate: transactions.fxRateDate,
       currency: transactions.currency,
       authorizedDate: transactions.authorizedDate,
       bookedDate: transactions.bookedDate,

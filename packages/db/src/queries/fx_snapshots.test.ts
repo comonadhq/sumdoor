@@ -107,6 +107,7 @@ describe("packages/db/src/queries/fx_snapshots.ts", () => {
         kind: "standard" as const,
         merchantId: null,
         effectiveDate: "2026-04-01",
+        fxRateDate: null,
         amountMinor: -500,
         currency: "EUR",
         authorizedDate: null,
@@ -121,7 +122,13 @@ describe("packages/db/src/queries/fx_snapshots.ts", () => {
           effectiveDate: "2026-03-31",
           baseAmountMinor: null,
         },
-        { ...inputs, id: second, baseAmountMinor: -420, lockedFields: ["fx_rate"] },
+        {
+          ...inputs,
+          id: second,
+          fxRateDate: SNAPSHOT.fxRateDate,
+          baseAmountMinor: -420,
+          lockedFields: ["fx_rate"],
+        },
         { ...inputs, id: hidden, baseAmountMinor: null },
       ].sort((a, b) => (a.id < b.id ? -1 : 1));
       expect(await lockSnapshotInputs(tx, spaceId, [second, hidden, first])).toEqual(expected);
