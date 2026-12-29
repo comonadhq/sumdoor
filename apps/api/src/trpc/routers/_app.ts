@@ -6,6 +6,7 @@ import { accountsRouter } from "./accounts";
 import { activitiesRouter } from "./activities";
 import { categoriesRouter } from "./categories";
 import { developerRouter } from "./developer";
+import { documentsRouter } from "./documents";
 import { exportRouter } from "./export";
 import { fxRouter } from "./fx";
 import { importsRouter } from "./imports";
@@ -57,6 +58,7 @@ export const appRouter = router({
   notifications: notificationsRouter,
   /* lane: C */
   inbox: inboxRouter,
+  documents: documentsRouter,
   onboarding: onboardingRouter,
   merchants: merchantsRouter,
 });

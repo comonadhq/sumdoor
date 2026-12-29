@@ -191,6 +191,13 @@ test.each(DOORS)(
       .parse(dataOf(await doors.call(door, confirm)));
     await read(attachmentId);
     expect(refusalOf(await doors.call("rest", confirm)).code).toBe("CONFLICT");
+    expect(
+      refusalOf(await doors.call(door, call("inbox.delete", { id }, owner.jwt))),
+    ).toMatchObject({
+      code: "CONFLICT",
+      reason: "unmatch_required",
+    });
+    await read(attachmentId);
     const confirmed = await one(id, "receipt_matched");
     const notice = await one(id, "receipt_matched", "notify");
     expect(notice.undo).toBeNull();

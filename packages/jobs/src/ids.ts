@@ -28,6 +28,7 @@ export const LANE_C_TASK_IDS = [
   "merchants.re_resolve",
   "inbox.ingest",
   "inbox.match",
+  "inbox.no_match_sweep",
 ] as const;
 
 export const TASK_IDS = [

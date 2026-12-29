@@ -101,6 +101,27 @@
     "scope": "categories.write"
   },
   {
+    "operationId": "documents.download",
+    "command": "inbox download-document",
+    "method": "GET",
+    "path": "/documents/{id}/download",
+    "scope": "documents.read"
+  },
+  {
+    "operationId": "documents.get",
+    "command": "inbox get-document",
+    "method": "GET",
+    "path": "/documents/{id}",
+    "scope": "documents.read"
+  },
+  {
+    "operationId": "documents.list",
+    "command": "inbox list-documents",
+    "method": "GET",
+    "path": "/documents",
+    "scope": "documents.read"
+  },
+  {
     "operationId": "export.transactions",
     "command": "export transactions",
     "method": "POST",
@@ -197,6 +218,14 @@
     "scope": "inbox.write",
     "allowEmptyBody": true,
     "confirm": false
+  },
+  {
+    "operationId": "inbox.delete",
+    "command": "inbox delete",
+    "method": "DELETE",
+    "path": "/inbox/{id}",
+    "scope": "inbox.write",
+    "confirm": true
   },
   {
     "operationId": "inbox.get",

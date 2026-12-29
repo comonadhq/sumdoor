@@ -211,6 +211,7 @@ export const enrichmentRun = z
 export type EnrichmentRun = z.infer<typeof enrichmentRun>;
 
 const LANE_C_TASK_PAYLOADS = {
+  "inbox.no_match_sweep": z.object({}),
   "inbox.match": z
     .strictObject({ spaceId: jobUuid(), inboxItemId: jobUuid().optional(), ...postedSource })
     .refine(

@@ -196,6 +196,8 @@ A Category restore leaves matching Rules inactive.
 | `inbox.transaction_created` | Inbox · `inbox.createTransaction` on a manual Account · B19/S6 | `inboxItemId`, `transactionId`, `accountId` | Ledger links the original before it sends `transaction.posted` after commit. Ledger checks the Attachment before Undo (DS-317). | `inbox_transaction_created` (audit · 4, no Undo) | `inboxItemId` |
 | `inbox.sender_block_changed` | Inbox · `inbox.setSenderBlock` · B19/S6 | `blockId`, `blocked` | Keep the address and the reason out of the Activity. A repeat without a change emits no event. | `inbox_sender_block_changed` (audit · 4, no Undo) | `blockId` + change ID |
 | `inbox.address_rotated` | Inbox · `inbox.rotateAddress` · B19/S6 | `rotatedAt` | Notifications sends the locked security email to the owner. Omit both addresses and their hashes (ADR 0031 D3). | `inbox_address_rotated` (audit · 4 and notify · 2, both without Undo) | `spaceId` + `rotatedAt` |
+| `inbox.deleted` | Inbox · `inbox.delete` after confirmation · B19/S7 | `inboxItemId` | Refuse a linked Attachment. Remove the files through Storage before the row. | `inbox_deleted` (audit · 4, no Undo) | `inboxItemId` |
+| `inbox.no_match` | Inbox · daily `inbox.no_match_sweep` · B19/S7 | `inboxItemId` | Change only a locked item that remains pending at 90 days. Keep the files for review. B31 applies retention. | `inbox_no_match` (audit · 4, no Undo) | `inboxItemId` |
 
 ### 2.12 Insights
 

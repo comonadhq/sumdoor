@@ -477,6 +477,8 @@ export const LANE_C_ACTIVITY_TYPES = [
   "inbox_transaction_created",
   "inbox_sender_block_changed",
   "inbox_address_rotated",
+  "inbox_deleted",
+  "inbox_no_match",
 ] as const;
 export type LaneCActivityType = (typeof LANE_C_ACTIVITY_TYPES)[number];
 

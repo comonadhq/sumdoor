@@ -1,317 +1,340 @@
 {
   "version": 1,
-  "change": "B15/S2 Rollups preserve the derive-on-read answer",
-  "base": "8e4025747e90773ad7a120200c8b28fabe04c3ad",
+  "change": "B19/S7 Confirm Inbox deletion and preserve linked documents",
+  "base": "4096dce98eb393e19970281f3d57fcd90025ec74",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "MONTH-READ",
-      "modelRefs": ["Fresh", "Equivalent", "OwnSpace"]
+      "obligation": "INBOX-REMOVE",
+      "modelRefs": [
+        "ScopedRead",
+        "Confirmed",
+        "PreserveLink",
+        "FilesFirst",
+        "AuditOnce",
+        "OnlyPending"
+      ]
     },
     {
       "path": "apps/api/package.json",
-      "obligation": "MONTH-EVENT",
-      "modelRefs": ["Atomic", "Retry"]
+      "obligation": "INBOX-AGE",
+      "modelRefs": ["OnlyPending"]
     },
     {
-      "path": "apps/api/src/services/emission.ts",
-      "obligation": "MONTH-EVENT",
-      "modelRefs": ["Atomic", "Retry"]
+      "path": "apps/api/src/__snapshots__/openapi.json",
+      "obligation": "DOCUMENT-READ",
+      "modelRefs": ["ScopedRead"]
     },
     {
-      "path": "apps/api/src/services/enrichment/__tests__/category-undo.test.ts",
-      "obligation": "MONTH-READ",
-      "modelRefs": ["Fresh", "Equivalent", "OwnSpace"]
+      "path": "apps/api/src/__tests__/four-doors.ts",
+      "obligation": "DOCUMENT-READ",
+      "modelRefs": ["ScopedRead"]
     },
     {
-      "path": "apps/api/src/services/enrichment/__tests__/enrich.test.ts",
-      "obligation": "MONTH-READ",
-      "modelRefs": ["Fresh", "Equivalent", "OwnSpace"]
+      "path": "apps/api/src/__tests__/inbox-doors.test.ts",
+      "obligation": "INBOX-REMOVE",
+      "modelRefs": [
+        "ScopedRead",
+        "Confirmed",
+        "PreserveLink",
+        "FilesFirst",
+        "AuditOnce",
+        "OnlyPending"
+      ]
     },
     {
-      "path": "apps/api/src/services/enrichment/__tests__/rules.test.ts",
-      "obligation": "MONTH-READ",
-      "modelRefs": ["Fresh", "Equivalent", "OwnSpace"]
+      "path": "apps/api/src/api/translate.test.ts",
+      "obligation": "DOCUMENT-READ",
+      "modelRefs": ["ScopedRead"]
     },
     {
-      "path": "apps/api/src/services/insights/__tests__/rollup.test.ts",
-      "obligation": "MONTH-WRITE",
-      "modelRefs": ["Atomic", "Retry", "OwnSpace"]
+      "path": "apps/api/src/api/translate.ts",
+      "obligation": "DOCUMENT-READ",
+      "modelRefs": ["ScopedRead"]
     },
     {
-      "path": "apps/api/src/services/insights/events.ts",
-      "obligation": "MONTH-EVENT",
-      "modelRefs": ["Atomic", "Retry"]
+      "path": "apps/api/src/mcp/filter.test.ts",
+      "obligation": "INBOX-REMOVE",
+      "modelRefs": ["Confirmed", "PreserveLink", "FilesFirst", "AuditOnce"]
     },
     {
-      "path": "apps/api/src/services/insights/jobs/rollup.ts",
-      "obligation": "MONTH-WRITE",
-      "modelRefs": ["Atomic", "Retry", "OwnSpace"]
+      "path": "apps/api/src/mcp/tools.snapshot.json",
+      "obligation": "DOCUMENT-READ",
+      "modelRefs": ["ScopedRead"]
     },
     {
-      "path": "apps/api/src/services/insights/monthly.ts",
-      "obligation": "MONTH-READ",
-      "modelRefs": ["Fresh", "Equivalent", "OwnSpace"]
+      "path": "apps/api/src/rest/v1.test.ts",
+      "obligation": "DOCUMENT-READ",
+      "modelRefs": ["ScopedRead"]
     },
     {
-      "path": "apps/api/src/services/insights/reports.ts",
-      "obligation": "MONTH-READ",
-      "modelRefs": ["Fresh", "Equivalent", "OwnSpace"]
+      "path": "apps/api/src/rest/v1.ts",
+      "obligation": "DOCUMENT-READ",
+      "modelRefs": ["ScopedRead"]
     },
     {
-      "path": "apps/api/src/services/insights/sankey.ts",
-      "obligation": "MONTH-READ",
-      "modelRefs": ["Fresh", "Equivalent", "OwnSpace"]
+      "path": "apps/api/src/services/inbox/__tests__/documents.test.ts",
+      "obligation": "INBOX-REMOVE",
+      "modelRefs": ["FilesFirst"]
+    },
+    {
+      "path": "apps/api/src/services/inbox/__tests__/match.test.ts",
+      "obligation": "INBOX-REMOVE",
+      "modelRefs": ["Confirmed", "PreserveLink", "FilesFirst", "AuditOnce"]
+    },
+    {
+      "path": "apps/api/src/services/inbox/delete.ts",
+      "obligation": "INBOX-REMOVE",
+      "modelRefs": ["Confirmed", "PreserveLink", "FilesFirst", "AuditOnce"]
+    },
+    {
+      "path": "apps/api/src/services/inbox/documents.ts",
+      "obligation": "DOCUMENT-READ",
+      "modelRefs": ["ScopedRead"]
+    },
+    {
+      "path": "apps/api/src/services/inbox/events.ts",
+      "obligation": "INBOX-REMOVE",
+      "modelRefs": ["Confirmed", "PreserveLink", "FilesFirst", "AuditOnce"]
+    },
+    {
+      "path": "apps/api/src/services/inbox/jobs/no-match-sweep.ts",
+      "obligation": "INBOX-AGE",
+      "modelRefs": ["OnlyPending"]
+    },
+    {
+      "path": "apps/api/src/services/inbox/read-contracts.ts",
+      "obligation": "INBOX-REMOVE",
+      "modelRefs": ["Confirmed", "PreserveLink", "FilesFirst", "AuditOnce"]
     },
     {
       "path": "apps/api/src/services/jobs/inline-bodies.ts",
-      "obligation": "MONTH-EVENT",
-      "modelRefs": ["Atomic", "Retry"]
+      "obligation": "INBOX-AGE",
+      "modelRefs": ["OnlyPending"]
     },
     {
-      "path": "apps/api/src/services/jobs/run-events.test.ts",
-      "obligation": "MONTH-EVENT",
-      "modelRefs": ["Atomic", "Retry"]
+      "path": "apps/api/src/trpc/routers/_app.ts",
+      "obligation": "INBOX-REMOVE",
+      "modelRefs": ["Confirmed", "PreserveLink", "FilesFirst", "AuditOnce"]
     },
     {
-      "path": "apps/api/src/services/ledger/__tests__/recompute-fixture.ts",
-      "obligation": "MONTH-EVENT",
-      "modelRefs": ["Atomic", "Retry"]
+      "path": "apps/api/src/trpc/routers/documents.ts",
+      "obligation": "DOCUMENT-READ",
+      "modelRefs": ["ScopedRead"]
     },
     {
-      "path": "apps/api/src/services/ledger/__tests__/retry-snapshots.test.ts",
-      "obligation": "MONTH-READ",
-      "modelRefs": ["Fresh", "Equivalent", "OwnSpace"]
+      "path": "apps/api/src/trpc/routers/inbox.ts",
+      "obligation": "INBOX-REMOVE",
+      "modelRefs": ["Confirmed", "PreserveLink", "FilesFirst", "AuditOnce"]
     },
     {
-      "path": "apps/api/src/services/ledger/read-contracts.ts",
-      "obligation": "MONTH-READ",
-      "modelRefs": ["Fresh", "Equivalent", "OwnSpace"]
+      "path": "apps/jobs/src/queues.test.ts",
+      "obligation": "INBOX-AGE",
+      "modelRefs": ["OnlyPending"]
     },
     {
-      "path": "apps/api/src/services/notifications/consumers.test.ts",
-      "obligation": "MONTH-EVENT",
-      "modelRefs": ["Atomic", "Retry"]
-    },
-    {
-      "path": "apps/api/src/services/notifications/events.ts",
-      "obligation": "MONTH-EVENT",
-      "modelRefs": ["Atomic", "Retry"]
-    },
-    {
-      "path": "apps/api/src/services/notifications/registry.ts",
-      "obligation": "MONTH-EVENT",
-      "modelRefs": ["Atomic", "Retry"]
-    },
-    {
-      "path": "apps/api/src/services/platform/__tests__/merchants.test.ts",
-      "obligation": "MONTH-READ",
-      "modelRefs": ["Fresh", "Equivalent", "OwnSpace"]
-    },
-    {
-      "path": "apps/jobs/src/tasks/insights/rollup.ts",
-      "obligation": "MONTH-READ",
-      "modelRefs": ["Fresh", "Equivalent", "OwnSpace"]
+      "path": "apps/jobs/src/tasks/inbox/no-match-sweep.ts",
+      "obligation": "INBOX-AGE",
+      "modelRefs": ["OnlyPending"]
     },
     {
       "path": "apps/jobs/src/tasks/tasks.test.ts",
-      "obligation": "MONTH-EVENT",
-      "modelRefs": ["Atomic", "Retry"]
+      "obligation": "INBOX-AGE",
+      "modelRefs": ["OnlyPending"]
     },
     {
-      "path": "apps/jobs/src/trigger-context.test.ts",
-      "obligation": "MONTH-EVENT",
-      "modelRefs": ["Atomic", "Retry"]
-    },
-    {
-      "path": "docs/PRIVACY.md",
-      "obligation": "MONTH-WRITE",
-      "modelRefs": ["Atomic", "Retry", "OwnSpace"]
+      "path": "docs/DEPLOYMENT.md",
+      "obligation": "INBOX-AGE",
+      "modelRefs": ["OnlyPending"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "MONTH-READ",
-      "modelRefs": ["Fresh", "Equivalent", "OwnSpace"]
+      "obligation": "INBOX-REMOVE",
+      "modelRefs": ["Confirmed", "PreserveLink", "FilesFirst", "AuditOnce"]
     },
     {
-      "path": "docs/adr/0012-multi-market-base-currency-effective-date-seeds.md",
-      "obligation": "MONTH-READ",
-      "modelRefs": ["Fresh", "Equivalent", "OwnSpace"]
+      "path": "docs/adr/0022-every-table-declares-its-retention-and-a-space-leaves-through-one-erasure-saga.md",
+      "obligation": "INBOX-REMOVE",
+      "modelRefs": ["Confirmed", "PreserveLink", "FilesFirst", "AuditOnce"]
     },
     {
-      "path": "docs/adr/0013-sankey-allocation-balancing-flow-type-precedence.md",
-      "obligation": "MONTH-READ",
-      "modelRefs": ["Fresh", "Equivalent", "OwnSpace"]
+      "path": "docs/adr/0031-inbox-addresses-remain-reserved-after-retirement.md",
+      "obligation": "INBOX-SECURITY",
+      "modelRefs": ["Confirmed"]
     },
     {
-      "path": "docs/product/blocks/B15.md",
-      "obligation": "MONTH-READ",
-      "modelRefs": ["Fresh", "Equivalent", "OwnSpace"]
+      "path": "docs/product/blocks/B19.md",
+      "obligation": "INBOX-REMOVE",
+      "modelRefs": [
+        "ScopedRead",
+        "Confirmed",
+        "PreserveLink",
+        "FilesFirst",
+        "AuditOnce",
+        "OnlyPending"
+      ]
     },
     {
       "path": "docs/product/domain/events.md",
-      "obligation": "MONTH-EVENT",
-      "modelRefs": ["Atomic", "Retry"]
+      "obligation": "INBOX-REMOVE",
+      "modelRefs": ["Confirmed", "PreserveLink", "FilesFirst", "AuditOnce"]
     },
     {
-      "path": "docs/product/domain/model.md",
-      "obligation": "MONTH-READ",
-      "modelRefs": ["Fresh", "Equivalent", "OwnSpace"]
+      "path": "docs/product/pending/alex-b19-s7-doors-retention.md",
+      "obligation": "INBOX-REMOVE",
+      "modelRefs": ["Confirmed", "PreserveLink", "FilesFirst", "AuditOnce"]
     },
     {
-      "path": "docs/product/pending/alex-b15-s2-rollups.md",
-      "obligation": "MONTH-READ",
-      "modelRefs": ["Fresh", "Equivalent", "OwnSpace"]
+      "path": "formal/b19-s7-retention/Retention.cfg",
+      "obligation": "INBOX-REMOVE",
+      "modelRefs": [
+        "ScopedRead",
+        "Confirmed",
+        "PreserveLink",
+        "FilesFirst",
+        "AuditOnce",
+        "OnlyPending"
+      ]
     },
     {
-      "path": "formal/b15-s2-rollups/Rollup.cfg",
-      "obligation": "MONTH-READ",
-      "modelRefs": ["Fresh", "Equivalent", "OwnSpace"]
+      "path": "formal/b19-s7-retention/Retention.tla",
+      "obligation": "INBOX-REMOVE",
+      "modelRefs": [
+        "ScopedRead",
+        "Confirmed",
+        "PreserveLink",
+        "FilesFirst",
+        "AuditOnce",
+        "OnlyPending"
+      ]
     },
     {
-      "path": "formal/b15-s2-rollups/Rollup.tla",
-      "obligation": "MONTH-READ",
-      "modelRefs": ["Fresh", "Equivalent", "OwnSpace"]
+      "path": "formal/b19-s7-retention/contract.md",
+      "obligation": "INBOX-REMOVE",
+      "modelRefs": [
+        "ScopedRead",
+        "Confirmed",
+        "PreserveLink",
+        "FilesFirst",
+        "AuditOnce",
+        "OnlyPending"
+      ]
     },
     {
-      "path": "formal/b15-s2-rollups/contract.md",
-      "obligation": "MONTH-READ",
-      "modelRefs": ["Fresh", "Equivalent", "OwnSpace"]
+      "path": "formal/b19-s7-retention/spec-drift.json",
+      "obligation": "INBOX-REMOVE",
+      "modelRefs": [
+        "ScopedRead",
+        "Confirmed",
+        "PreserveLink",
+        "FilesFirst",
+        "AuditOnce",
+        "OnlyPending"
+      ]
     },
     {
-      "path": "formal/b15-s2-rollups/spec-drift.json",
-      "obligation": "MONTH-READ",
-      "modelRefs": ["Fresh", "Equivalent", "OwnSpace"]
+      "path": "packages/cli/src/__snapshots__/commands.json",
+      "obligation": "DOCUMENT-READ",
+      "modelRefs": ["ScopedRead"]
     },
     {
-      "path": "packages/db/__tests__/invariants/I14_no_resurrection.test.ts",
-      "obligation": "MONTH-WRITE",
-      "modelRefs": ["Atomic", "Retry", "OwnSpace"]
+      "path": "packages/cli/src/cli.test.ts",
+      "obligation": "DOCUMENT-READ",
+      "modelRefs": ["ScopedRead"]
     },
     {
-      "path": "packages/db/src/queries/rollups.ts",
-      "obligation": "MONTH-RANGE",
-      "modelRefs": ["TypeOK"]
+      "path": "packages/cli/src/commands.ts",
+      "obligation": "DOCUMENT-READ",
+      "modelRefs": ["ScopedRead"]
     },
     {
-      "path": "packages/db/src/schema/index.ts",
-      "obligation": "MONTH-WRITE",
-      "modelRefs": ["Atomic", "Retry", "OwnSpace"]
-    },
-    {
-      "path": "packages/db/src/schema/rollups.ts",
-      "obligation": "MONTH-WRITE",
-      "modelRefs": ["Atomic", "Retry", "OwnSpace"]
+      "path": "packages/cli/src/door-usage.ts",
+      "obligation": "DOCUMENT-READ",
+      "modelRefs": ["ScopedRead"]
     },
     {
       "path": "packages/db/src/vocabularies.test.ts",
-      "obligation": "MONTH-WRITE",
-      "modelRefs": ["Atomic", "Retry", "OwnSpace"]
+      "obligation": "INBOX-AGE",
+      "modelRefs": ["OnlyPending"]
     },
     {
       "path": "packages/db/src/vocabularies.ts",
-      "obligation": "MONTH-WRITE",
-      "modelRefs": ["Atomic", "Retry", "OwnSpace"]
+      "obligation": "INBOX-AGE",
+      "modelRefs": ["OnlyPending"]
+    },
+    {
+      "path": "packages/i18n/messages/en-GB/inbox.json",
+      "obligation": "INBOX-REMOVE",
+      "modelRefs": ["Confirmed", "PreserveLink", "FilesFirst", "AuditOnce"]
     },
     {
       "path": "packages/jobs/src/ids.ts",
-      "obligation": "MONTH-EVENT",
-      "modelRefs": ["Atomic", "Retry"]
+      "obligation": "INBOX-AGE",
+      "modelRefs": ["OnlyPending"]
     },
     {
       "path": "packages/jobs/src/payloads.test.ts",
-      "obligation": "MONTH-EVENT",
-      "modelRefs": ["Atomic", "Retry"]
+      "obligation": "INBOX-AGE",
+      "modelRefs": ["OnlyPending"]
     },
     {
       "path": "packages/jobs/src/payloads.ts",
-      "obligation": "MONTH-EVENT",
-      "modelRefs": ["Atomic", "Retry"]
+      "obligation": "INBOX-AGE",
+      "modelRefs": ["OnlyPending"]
     },
     {
       "path": "packages/jobs/src/tasks.ts",
-      "obligation": "MONTH-EVENT",
-      "modelRefs": ["Atomic", "Retry"]
+      "obligation": "INBOX-AGE",
+      "modelRefs": ["OnlyPending"]
     },
     {
-      "path": "packages/ledger/src/sankey.ts",
-      "obligation": "MONTH-READ",
-      "modelRefs": ["Fresh", "Equivalent", "OwnSpace"]
-    },
-    {
-      "path": "packages/supabase/src/types/db.generated.ts",
-      "obligation": "MONTH-WRITE",
-      "modelRefs": ["Atomic", "Retry", "OwnSpace"]
-    },
-    {
-      "path": "packages/supabase/supabase/migrations/20261229141000_rollups.sql",
-      "obligation": "MONTH-WRITE",
-      "modelRefs": ["Atomic", "Retry", "OwnSpace"]
-    },
-    {
-      "path": "packages/supabase/supabase/schemas/60_rollups.sql",
-      "obligation": "MONTH-WRITE",
-      "modelRefs": ["Atomic", "Retry", "OwnSpace"]
-    },
-    {
-      "path": "packages/supabase/supabase/seed/lanes/a.sql",
-      "obligation": "MONTH-WRITE",
-      "modelRefs": ["Atomic", "Retry", "OwnSpace"]
-    },
-    {
-      "path": "packages/supabase/supabase/tests/purpose.test.sql",
-      "obligation": "MONTH-WRITE",
-      "modelRefs": ["Atomic", "Retry", "OwnSpace"]
-    },
-    {
-      "path": "packages/supabase/supabase/tests/retention.test.sql",
-      "obligation": "MONTH-WRITE",
-      "modelRefs": ["Atomic", "Retry", "OwnSpace"]
-    },
-    {
-      "path": "packages/supabase/supabase/tests/rollups.test.sql",
-      "obligation": "MONTH-WRITE",
-      "modelRefs": ["Atomic", "Retry", "OwnSpace"]
-    },
-    {
-      "path": "packages/supabase/supabase/tests/space_fk_cascade.test.sql",
-      "obligation": "MONTH-WRITE",
-      "modelRefs": ["Atomic", "Retry", "OwnSpace"]
+      "path": "packages/permissions/src/portal-only.ts",
+      "obligation": "DOCUMENT-READ",
+      "modelRefs": ["ScopedRead"]
     },
     {
       "path": "tooling/boundaries.test.ts",
-      "obligation": "MONTH-READ",
-      "modelRefs": ["Fresh", "Equivalent", "OwnSpace"]
+      "obligation": "INBOX-REMOVE",
+      "modelRefs": ["Confirmed", "PreserveLink", "FilesFirst", "AuditOnce"]
+    },
+    {
+      "path": "tooling/parity/report.md",
+      "obligation": "DOCUMENT-READ",
+      "modelRefs": ["ScopedRead"]
     }
   ],
   "domain": {
-    "context": "Insights and reports",
+    "context": "Inbox and documents",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "apps/api/src/services/insights/monthly.ts",
-      "symbol": "monthGroups"
+      "path": "apps/api/src/services/inbox/delete.ts",
+      "symbol": "deleteInboxItem"
     },
-    "terms": ["Sankey", "Space", "Transaction", "Flow type", "Minor units"],
+    "terms": ["Inbox item", "Attachment", "Space", "Activity", "Door"],
     "invariants": [
       {
-        "name": "OwnSpace",
-        "modelRef": "OwnSpace"
+        "name": "ScopedRead",
+        "modelRef": "ScopedRead"
       },
       {
-        "name": "Fresh",
-        "modelRef": "Fresh"
+        "name": "Confirmed",
+        "modelRef": "Confirmed"
       },
       {
-        "name": "Equivalent",
-        "modelRef": "Equivalent"
+        "name": "PreserveLink",
+        "modelRef": "PreserveLink"
       },
       {
-        "name": "Atomic",
-        "modelRef": "Atomic"
+        "name": "FilesFirst",
+        "modelRef": "FilesFirst"
       },
       {
-        "name": "Retry",
-        "modelRef": "Retry"
+        "name": "AuditOnce",
+        "modelRef": "AuditOnce"
+      },
+      {
+        "name": "OnlyPending",
+        "modelRef": "OnlyPending"
       }
     ],
     "adrs": [
@@ -321,8 +344,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b15-s2-rollups/spec-drift.json",
-      "criteria": ["MONTH-READ", "MONTH-WRITE", "MONTH-EVENT", "MONTH-RANGE"]
+      "matrix": "formal/b19-s7-retention/spec-drift.json",
+      "criteria": ["DOCUMENT-READ", "INBOX-REMOVE", "INBOX-AGE", "INBOX-SECURITY"]
     }
   },
   "category": {
@@ -331,133 +354,168 @@
     },
     "objects": [
       {
-        "name": "MonthlyFacts",
+        "name": "SpacePath",
         "link": {
-          "path": "apps/api/src/services/insights/monthly.ts",
-          "symbol": "monthGroups"
+          "path": "apps/api/src/services/inbox/read-contracts.ts",
+          "symbol": "ownsDocumentPath"
         }
       },
       {
-        "name": "MonthlyContributions",
+        "name": "Ownership",
         "link": {
-          "path": "apps/api/src/services/insights/monthly.ts",
-          "symbol": "monthGroups"
+          "path": "apps/api/src/services/inbox/read-contracts.ts",
+          "symbol": "ownsDocumentPath"
         }
       }
     ],
     "arrows": [
       {
-        "name": "monthGroups",
+        "name": "ownsDocumentPath",
+        "from": "SpacePath",
+        "to": "Ownership",
         "link": {
-          "path": "apps/api/src/services/insights/monthly.ts",
-          "symbol": "monthGroups"
+          "path": "apps/api/src/services/inbox/read-contracts.ts",
+          "symbol": "ownsDocumentPath"
         },
-        "effects": [],
-        "from": "MonthlyFacts",
-        "to": "MonthlyContributions"
+        "effects": []
       }
     ],
     "composites": [],
-    "equality": "One basis, Base currency and ordered set of source facts gives identical signed groups.",
+    "equality": "The same Space and path produce the same ownership decision.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "The projection defines no custom composition, functor or monad."
+        "reason": "The path predicate has no custom composition, functor or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "The projection defines no custom composition, functor or monad."
+        "reason": "The path predicate has no custom composition, functor or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "The projection defines no custom composition, functor or monad."
+        "reason": "The path predicate has no custom composition, functor or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "The projection defines no custom composition, functor or monad."
+        "reason": "The path predicate has no custom composition, functor or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "The projection defines no custom composition, functor or monad."
+        "reason": "The path predicate has no custom composition, functor or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "The projection defines no custom composition, functor or monad."
+        "reason": "The path predicate has no custom composition, functor or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "The projection defines no custom composition, functor or monad."
+        "reason": "The path predicate has no custom composition, functor or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "The projection defines no custom composition, functor or monad."
+        "reason": "The path predicate has no custom composition, functor or monad."
       }
     ],
-    "typedWitness": "apps/api/src/services/insights/__tests__/rollup.test.ts"
+    "typedWitness": "apps/api/src/__tests__/inbox-doors.test.ts"
   },
   "abstraction": {
-    "hides": "Insights retains signed groups and verifies the revision before it balances the selected period.",
+    "hides": "The service locks the item, checks the link and removes the objects through Storage before deleting the row.",
     "callersKnow": [
-      "Supply a Space and an inclusive period.",
-      "Request reuse only for complete months."
+      "The caller needs the Scope for the Door.",
+      "A valid confirmation names the same item."
     ],
-    "deletionTest": "Callers would need to check the scope, coverage, basis, currency and freshness of each group.",
+    "deletionTest": "Every Door would have to check the link and order Storage calls before row deletion.",
     "alternatives": [
       {
-        "name": "Use the display revision",
-        "rejectedBecause": "The job cannot read Merchant names that the User sees."
+        "name": "Delete the row first",
+        "rejectedBecause": "A Storage failure would leave files without a record for retry."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "apps/api/src/services/insights/monthly.ts",
-          "symbol": "cachedContributions"
+          "path": "apps/api/src/services/inbox/documents.ts",
+          "symbol": "downloadDocument"
         },
-        "modelAction": "Read"
+        "modelAction": "Download"
       },
       {
         "concrete": {
-          "path": "apps/api/src/services/insights/jobs/rollup.ts",
+          "path": "apps/api/src/services/inbox/delete.ts",
+          "symbol": "deleteInboxItem"
+        },
+        "modelAction": "BeginDelete"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/inbox/documents.ts",
+          "symbol": "removeDocumentFiles"
+        },
+        "modelAction": "Remove"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/inbox/delete.ts",
+          "symbol": "deleteInboxItem"
+        },
+        "modelAction": "Interrupt"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/inbox/delete.ts",
+          "symbol": "deleteInboxItem"
+        },
+        "modelAction": "Commit"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/inbox/jobs/no-match-sweep.ts",
           "symbol": "run"
         },
-        "modelAction": "Replace"
+        "modelAction": "Sweep"
       }
     ],
-    "omitted": [
-      "Database tests check grants, the lock and transaction rollback. Report tests compare the complete JSON."
-    ]
+    "omitted": ["Tests check the mail and the exact transport response."]
   },
   "model": {
-    "module": "formal/b15-s2-rollups/Rollup.tla",
-    "config": "formal/b15-s2-rollups/Rollup.cfg",
+    "module": "formal/b19-s7-retention/Retention.tla",
+    "config": "formal/b19-s7-retention/Retention.cfg",
     "dependencies": [],
-    "bounds": ["Two source revisions, three initial states, seven Boolean facts and two attempts."],
+    "bounds": ["One item, six states, two ages, two files and five independent permissions."],
     "fairness": [],
-    "invariants": ["TypeOK", "OwnSpace", "Fresh", "Equivalent", "Atomic", "Retry"],
+    "invariants": [
+      "TypeOK",
+      "ScopedRead",
+      "Confirmed",
+      "PreserveLink",
+      "FilesFirst",
+      "AuditOnce",
+      "OnlyPending"
+    ],
     "properties": []
   },
   "negative": {
-    "file": "formal/b15-s2-rollups/Rollup.tla",
-    "action": "Read",
-    "original": "  /\\ LET hit == Eligible /\\ Current",
-    "replacement": "  /\\ LET hit == Eligible",
-    "defect": "A stale or missing group passes the read guard.",
+    "file": "formal/b19-s7-retention/Retention.tla",
+    "action": "Commit",
+    "original": "  /\\ files = {}",
+    "replacement": "  /\\ TRUE",
+    "defect": "Deletion can commit before all files have gone.",
     "expect": {
       "kind": "invariant",
-      "name": "Fresh"
+      "name": "FilesFirst"
     }
   },
   "limits": [
-    "The two revisions stand for different exact amounts. Service tests exercise the safe integer bound and graph IDs.",
-    "The model orders attempts by the Space lock. Database tests race the two job roles."
+    "A permission represents a valid token. Tests cover expiry and wrong inputs.",
+    "The model treats the row lock as exclusive and uses two age classes. Tests run on PostgreSQL under the job role.",
+    "The model represents a committed deletion and its eventual audit together. Tests check both records and the security email."
   ]
 }

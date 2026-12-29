@@ -280,6 +280,16 @@ describe("MCP route filtering, disabled_tools, 403 hidden-tool, and execution (B
     ]);
     for (const { scopes, disabledTools, expected } of [
       {
+        scopes: ["documents.read"],
+        disabledTools: [],
+        expected: ["documents_download", "documents_get", "documents_list"],
+      },
+      {
+        scopes: ["documents.read"],
+        disabledTools: ["documents_download"],
+        expected: ["documents_get", "documents_list"],
+      },
+      {
         scopes: ["transfers.read"],
         disabledTools: [],
         expected: ["transfers_list", "transfers_suggestions"],
@@ -325,6 +335,9 @@ describe("MCP route filtering, disabled_tools, 403 hidden-tool, and execution (B
       "categories_delete",
       "categories_list",
       "categories_update",
+      "documents_download",
+      "documents_get",
+      "documents_list",
       "export_transactions",
       "fx_rates_convert",
       "fx_rates_get",
@@ -338,6 +351,7 @@ describe("MCP route filtering, disabled_tools, 403 hidden-tool, and execution (B
       "inbox_confirm_match",
       "inbox_create_transaction",
       "inbox_decline_match",
+      "inbox_delete",
       "inbox_get",
       "inbox_list",
       "inbox_match",

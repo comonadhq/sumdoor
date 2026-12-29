@@ -3,8 +3,10 @@
   "activity": {
     "created": "You created a transaction from a document.",
     "declined": "You declined the suggestion.",
+    "deleted": "You deleted the document and its files.",
     "expired": "The match suggestion expired.",
     "matched": "You confirmed the match.",
+    "noMatch": "The document had no match after 90 days.",
     "sender": "You changed your blocked senders.",
     "suggested": "Sumdoor suggested a match.",
     "unmatched": "You removed the link to the document."
@@ -24,6 +26,7 @@
   "createHint": "Enter a signed amount to create a transaction and attach this document.",
   "dateUnknown": "Date unavailable",
   "decline": "Decline",
+  "deleteEffect": "Permanently delete this Inbox item and all its files?",
   "document": "Document",
   "documents": "Documents",
   "drop": "Drop a receipt or invoice here",

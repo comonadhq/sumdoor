@@ -438,6 +438,29 @@ describe("@sumdoor/cli commands, exit codes, config, and loopback auth (B05/S5, 
       ]);
     });
 
+    test("Inbox document flags select a page or original and delete replays the challenge", async () => {
+      const base = "https://api.sumdoor.test/v1";
+      const page = await run(["inbox", "list-documents", "--after", "cursor"]);
+      expect(page.sent).toMatchObject([{ method: "GET", url: base + "/documents?after=cursor" }]);
+      for (const [verb, suffix] of [
+        ["get-document", ""],
+        ["download-document", "/download"],
+      ] as const) {
+        const read = await run(["inbox", verb, "--id", "doc"]);
+        expect(read.sent).toMatchObject([{ method: "GET", url: base + "/documents/doc" + suffix }]);
+      }
+      const del = await run(["inbox", "delete", "--id", "doc", "--yes"], { challenge: true });
+      expect(del.sent).toEqual(
+        [null, "the-token"].map((token) => ({
+          method: "DELETE",
+          url: base + "/inbox/doc",
+          body: undefined,
+          token,
+        })),
+      );
+      expect((await run(["inbox", "delete"])).exitCode).toBe(EXIT_CODES.USAGE);
+    });
+
     test("Inbox rotation needs no flags and the sender control preserves false", async () => {
       expect((await run(["inbox", "rotate-address"])).sent).toMatchObject([
         { url: "https://api.sumdoor.test/v1/inbox/rotate-address", method: "POST", body: "{}" },

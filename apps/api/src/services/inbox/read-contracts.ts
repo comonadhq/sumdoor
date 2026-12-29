@@ -7,7 +7,7 @@ import {
 } from "@sumdoor/db/queries/inbox";
 import { inboxItems } from "@sumdoor/db/schema";
 import { MATCH_TYPES } from "@sumdoor/db/vocabularies";
-import { and, eq } from "drizzle-orm";
+import { and, arrayOverlaps, eq, ne } from "drizzle-orm";
 import { z } from "zod";
 
 import { inboxDocumentBase, inboxLink } from "../ledger/read-contracts";
@@ -22,9 +22,47 @@ export async function hasEmailedItem(db: Db, spaceId: string) {
   return item !== undefined;
 }
 
+export function ownsDocumentPath(spaceId: string, path: string) {
+  const prefix = spaceId.toLowerCase() + "/inbox/";
+  return (
+    path.startsWith(prefix) &&
+    path
+      .slice(prefix.length)
+      .split("/")
+      .every((part) => /^[a-zA-Z0-9_-][a-zA-Z0-9._-]*$/.test(part))
+  );
+}
+
+export async function documentFilesOwned(
+  db: Db,
+  spaceId: string,
+  item: Pick<typeof inboxItems.$inferSelect, "spaceId" | "id" | "filePaths">,
+) {
+  if (item.spaceId !== spaceId || !item.filePaths.every((path) => ownsDocumentPath(spaceId, path)))
+    return false;
+  const [shared] = await db
+    .select({ id: inboxItems.id })
+    .from(inboxItems)
+    .where(
+      and(
+        eq(inboxItems.spaceId, spaceId),
+        ne(inboxItems.id, item.id),
+        arrayOverlaps(inboxItems.filePaths, item.filePaths),
+      ),
+    )
+    .limit(1);
+  return !shared;
+}
+
 export async function inboxAttachmentSource(db: Db, spaceId: string, inboxItemId: string) {
   const item = await lockInboxItem(db, spaceId, inboxItemId);
-  if (!item || !item.type || item.type === "other") return null;
+  if (
+    !item ||
+    !item.type ||
+    item.type === "other" ||
+    !(await documentFilesOwned(db, spaceId, item))
+  )
+    return null;
   const [path] = item.filePaths;
   if (!path) throw new Error("Inbox original is missing");
   return {

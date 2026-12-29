@@ -5,6 +5,7 @@ import { z } from "zod";
 
 import { fixtureRouter } from "../__tests__/fixtures/router";
 import { privateProcedure, router } from "../trpc/init";
+import { documentsRouter } from "../trpc/routers/documents";
 import { buildRegistry, type Door } from "./registry";
 import { mcpDescriptors, objectShapeOf, openApiDocument, restInput } from "./translate";
 
@@ -338,6 +339,15 @@ describe("restInput with numbers and repeated parameters", () => {
 });
 
 describe("openApiDocument", () => {
+  test("[control:DOCUMENT-OPENAPI] the binary response explains the signed URL deviation", () => {
+    const registry = buildRegistry(router({ documents: documentsRouter }));
+    const spec = openApiDocument(registry, "https://api.example.test");
+    expect(spec.paths["/v1/documents/{id}/download"]?.get?.responses["200"]).toEqual({
+      description: expect.stringContaining("signed URL"),
+      content: { "application/octet-stream": { schema: { type: "string", format: "binary" } } },
+    });
+  });
+
   const document = openApiDocument(doors, "https://api.example.test");
 
   test("validates as OpenAPI 3.1, and the validator refuses it without info [control:O-valid]", async () => {
