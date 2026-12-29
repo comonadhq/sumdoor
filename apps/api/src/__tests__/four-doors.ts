@@ -55,6 +55,7 @@ type Call = {
   readonly bearer: string;
   readonly procedure: string;
   readonly input?: Input | undefined;
+  readonly emptyBody?: boolean;
   readonly requestId?: string | undefined;
   readonly confirmToken?: string | undefined;
 };
@@ -236,7 +237,7 @@ export async function openFourDoors(
         ...headersOf(call),
         ...(call.confirmToken === undefined ? {} : { [CONFIRM_TOKEN_HEADER]: call.confirmToken }),
       },
-      body: rest.method === "GET" ? null : JSON.stringify(body),
+      body: rest.method === "GET" || call.emptyBody ? null : JSON.stringify(body),
     });
     const text = await res.text();
     if (res.ok) return { ok: true, data: JSON.parse(text) };

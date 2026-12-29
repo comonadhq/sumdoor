@@ -39,6 +39,9 @@ export function Checklist() {
       case "ai_client":
         todo.push({ id, title: t("aiClient.title") });
         break;
+      case "inbox_address":
+        todo.push({ id, title: t("inboxAddress.title") });
+        break;
       default: {
         const unhandled: never = id;
         return unhandled;

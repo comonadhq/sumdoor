@@ -438,6 +438,23 @@ describe("@sumdoor/cli commands, exit codes, config, and loopback auth (B05/S5, 
       ]);
     });
 
+    test("Inbox rotation needs no flags and the sender control preserves false", async () => {
+      expect((await run(["inbox", "rotate-address"])).sent).toMatchObject([
+        { url: "https://api.sumdoor.test/v1/inbox/rotate-address", method: "POST", body: "{}" },
+      ]);
+      const sent = await run([
+        "inbox",
+        "set-sender-block",
+        "--sender-pattern",
+        "@shop.test",
+        "--blocked",
+        "false",
+      ]);
+      expect(sent.sent).toMatchObject([
+        { method: "PUT", body: JSON.stringify({ senderPattern: "@shop.test", blocked: false }) },
+      ]);
+    });
+
     test.each(["match", "unmatch", "decline-match"])(
       "[control:MATCH-CLI] %s sends the ID alone",
       async (verb) => {

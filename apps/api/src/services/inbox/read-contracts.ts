@@ -5,11 +5,22 @@ import {
   openSuggestionForTransaction,
   openSuggestionsForItem,
 } from "@sumdoor/db/queries/inbox";
+import { inboxItems } from "@sumdoor/db/schema";
 import { MATCH_TYPES } from "@sumdoor/db/vocabularies";
+import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 
 import { inboxDocumentBase, inboxLink } from "../ledger/read-contracts";
 import { currentMatchFacts } from "./match";
+
+export async function hasEmailedItem(db: Db, spaceId: string) {
+  const [item] = await db
+    .select({ id: inboxItems.id })
+    .from(inboxItems)
+    .where(and(eq(inboxItems.spaceId, spaceId), eq(inboxItems.source, "email")))
+    .limit(1);
+  return item !== undefined;
+}
 
 export async function inboxAttachmentSource(db: Db, spaceId: string, inboxItemId: string) {
   const item = await lockInboxItem(db, spaceId, inboxItemId);

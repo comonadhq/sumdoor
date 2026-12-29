@@ -13,6 +13,7 @@ import { useTRPC } from "../../trpc/client";
 import { API_URL } from "../../trpc/links";
 import { LoadFailed } from "../accounts/load-failed";
 import { ADD_DATA_OPTIONS } from "../add-data/registry";
+import { OnboardingAddress } from "../inbox/address";
 
 const MCP_URL = new URL("/mcp", API_URL).href;
 const CONNECTOR_HELP =
@@ -77,17 +78,18 @@ function FirstData({ detail }: { readonly detail: string | undefined }) {
   );
 }
 
-type StepProps = { readonly id: "first_data" | "ai_client" };
+export type StepProps = { readonly id: "first_data" | "ai_client" | "inbox_address" };
 
 function NextStep({ id, done }: StepProps & { readonly done: boolean }) {
   const t = useTranslations("onboarding");
-  const first = id === "first_data";
+  const next = {
+    first_data: "/onboarding?step=ai_client",
+    ai_client: "/onboarding?step=inbox_address",
+    inbox_address: "/",
+  }[id];
   return (
-    <Button
-      variant={done ? "default" : "outline"}
-      render={<Link replace href={first ? "/onboarding?step=ai_client" : "/"} />}
-    >
-      {done ? (first ? t("continue") : t("finish")) : t("skip")}
+    <Button variant={done ? "default" : "outline"} render={<Link replace href={next} />}>
+      {done ? (id === "inbox_address" ? t("finish") : t("continue")) : t("skip")}
     </Button>
   );
 }
@@ -120,10 +122,18 @@ export function OptionalStep({ id }: StepProps) {
         </div>
         <div className="space-y-1">
           <h1 className="text-xl font-semibold tracking-tight">
-            {first ? t("firstData.title") : t("aiClient.title")}
+            {first
+              ? t("firstData.title")
+              : id === "ai_client"
+                ? t("aiClient.title")
+                : t("inboxAddress.title")}
           </h1>
           <p className="text-sm text-muted-foreground">
-            {first ? t("firstData.description") : t("aiClient.description")}
+            {first
+              ? t("firstData.description")
+              : id === "ai_client"
+                ? t("aiClient.description")
+                : t("inboxAddress.description")}
           </p>
         </div>
         {isLoadingError ? (
@@ -136,6 +146,8 @@ export function OptionalStep({ id }: StepProps) {
           <Skeleton className="h-36" />
         ) : first ? (
           <FirstData detail={bank?.state === "not_enabled" ? bank.detail : undefined} />
+        ) : id === "inbox_address" ? (
+          <OnboardingAddress />
         ) : (
           <AiClient />
         )}

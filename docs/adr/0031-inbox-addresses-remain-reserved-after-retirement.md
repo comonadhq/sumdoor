@@ -5,7 +5,7 @@
 - **Deciders:** Alex (owner)
 - **Implements:** D68, DZ-81, DS-74, DS-78, DS-187
 - **Builds on:** 0009 (private functions and grants), 0010 (decision process), 0022 (purpose and retention)
-- **Landed:** in part · B19 — T42 (#392) implements §D1 and §D2 and the Access contracts and event fields of §D3. B19/S1 adds document identity and Attachment links while address assignment stays with Access. B19/S2 routes mail only to the current address under §D3. B19/S6–S8 cover the UI, Doors and notice under §D4.
+- **Landed:** in part · B19 — T42 (#392) implements §D1 and §D2 and the Access contracts and event fields of §D3. B19/S1 adds document identity and Attachment links while address assignment stays with Access. B19/S2 routes mail only to the current address under §D3. B19/S6 tests §D3 on all four Doors in `inbox-actions.test.ts`. Only the owner at AAL2 can confirm a rotation. Both Activities carry only `rotatedAt` and have no Undo. The audit and the email omit both addresses and their hashes. B19/S7 tests delivery under §D4.
 - **Context:** `Access` · `Inbox & Documents`
 
 ## Context

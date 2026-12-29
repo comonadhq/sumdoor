@@ -161,7 +161,7 @@ export const TRANSACTION_DETAIL = TRANSACTION.extend({
       name: z.string(),
       path: z.string(),
       kind: z.enum(ATTACHMENT_KINDS),
-      inboxItemId: z.guid().optional(),
+      inboxItemId: z.guid().nullable(),
     }),
   ),
 });
@@ -578,7 +578,7 @@ async function detailOf(db: Db, spaceId: string, row: TransactionDetail) {
     })),
     tags: row.tags.map(({ id, name }) => ({ id, name })),
     attachments: row.attachments.map(({ id, path, kind, inboxItemId }) => ({
-      ...(inboxItemId && { inboxItemId }),
+      inboxItemId,
       id,
       path,
       name: path.slice(path.lastIndexOf("/") + 1),

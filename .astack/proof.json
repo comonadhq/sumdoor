@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "B15/S2 Rollups preserve the derive-on-read answer",
-  "base": "e0ff3e42ea78c01062a042be6b3c6d9b213eb252",
+  "base": "8e4025747e90773ad7a120200c8b28fabe04c3ad",
   "scope": [
     {
       "path": ".astack/proof.json",

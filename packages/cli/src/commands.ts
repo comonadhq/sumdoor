@@ -391,6 +391,36 @@ export const CLI_COMMANDS = [
   },
   /* ═══ Lane C — FX, merchants, inbox & agentic (ADR 0006 D8) ═════════════════════════════════ */
   {
+    operationId: "inbox.address",
+    command: "inbox address",
+    method: "GET",
+    path: "/inbox/address",
+    scope: "inbox.read",
+  },
+  {
+    operationId: "inbox.rotateAddress",
+    command: "inbox rotate-address",
+    method: "POST",
+    path: "/inbox/rotate-address",
+    scope: "inbox.write",
+    allowEmptyBody: true,
+    confirm: true,
+  },
+  {
+    operationId: "inbox.createTransaction",
+    command: "inbox create-transaction",
+    method: "POST",
+    path: "/inbox/{id}/create-transaction",
+    scope: "inbox.write",
+  },
+  {
+    operationId: "inbox.setSenderBlock",
+    command: "inbox set-sender-block",
+    method: "PUT",
+    path: "/inbox/sender-block",
+    scope: "inbox.write",
+  },
+  {
     operationId: "inbox.list",
     command: "inbox list",
     method: "GET",

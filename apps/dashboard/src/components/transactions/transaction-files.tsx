@@ -14,8 +14,10 @@ import { Input } from "@sumdoor/ui/components/input";
 import { cn, focusRing } from "@sumdoor/ui/lib/utils";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
+import Link from "next/link";
 import { useRef, useState } from "react";
 
+import { INBOX_PREVIEW } from "../../lib/search-params/inbox";
 import { useTRPC } from "../../trpc/client";
 import { readDoorErrorData } from "./bulk-bar";
 import type { TransactionDetail } from "./door-types";
@@ -68,6 +70,7 @@ type Confirmation = { attachmentId: string; confirmToken: string; effect: string
 
 export function TransactionFiles({ transaction }: { readonly transaction: TransactionDetail }) {
   const t = useTranslations("ledger.transactions.files");
+  const inbox = useTranslations();
   const trpc = useTRPC();
   const { data: profile } = useQuery(trpc.profile.get.queryOptions());
   const input = useRef<HTMLInputElement>(null);
@@ -156,20 +159,31 @@ export function TransactionFiles({ transaction }: { readonly transaction: Transa
       ) : null}
       {transaction.attachments.map((file, index) => (
         <div key={file.id} className="flex items-center justify-between gap-2">
-          <AttachmentLink
-            file={file}
-            index={index + 1}
-            removing={detach.isPending && confirmation?.attachmentId === file.id}
-          />
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={detach.isPending}
-            onClick={() => remove(file.id)}
-          >
-            {t("remove")}
-          </Button>
+          {file.inboxItemId ? (
+            <Button
+              variant="link"
+              render={<Link href={`/inbox?sheet=${INBOX_PREVIEW}&id=${file.inboxItemId}`} />}
+            >
+              {inbox("inbox.openOriginal")}
+            </Button>
+          ) : (
+            <>
+              <AttachmentLink
+                file={file}
+                index={index + 1}
+                removing={detach.isPending && confirmation?.attachmentId === file.id}
+              />
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={detach.isPending}
+                onClick={() => remove(file.id)}
+              >
+                {t("remove")}
+              </Button>
+            </>
+          )}
         </div>
       ))}
       {detach.isError && !confirmation ? (

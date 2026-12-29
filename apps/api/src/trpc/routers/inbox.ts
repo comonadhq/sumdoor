@@ -2,10 +2,15 @@ import { INBOX_SOURCES, INBOX_STATUSES, INBOX_TYPES } from "@sumdoor/db/vocabula
 import { TASK_PAYLOADS } from "@sumdoor/jobs";
 import { z } from "zod";
 
-import { afterMutation } from "../../api/after-mutation";
+import { afterMutation, afterPrivilegedMutation } from "../../api/after-mutation";
 import { doorError } from "../../api/errors";
+import { requireScope } from "../../api/scope";
 import { spaceOwnerId } from "../../services/access/read-contracts";
-import { decideMatch } from "../../services/inbox/decisions";
+import { rotateInboxAddress } from "../../services/access/write-contracts";
+import { addressOf, readAddress, rotationEffect } from "../../services/inbox/address";
+import { SENDER_BLOCK, setSenderBlock } from "../../services/inbox/blocklist";
+import { createFromItem, INBOX_TRANSACTION_SCOPE } from "../../services/inbox/create-transaction";
+import { decideMatch, unmatchItem } from "../../services/inbox/decisions";
 import { ingest } from "../../services/inbox/ingest";
 import { ingestResult } from "../../services/inbox/jobs/ingest";
 import { match, withInboxWrite } from "../../services/inbox/match";
@@ -26,13 +31,20 @@ import {
   attachmentStorage,
   oneAttachment,
 } from "../../services/ledger/transaction-attachments";
-import { linkInboxAttachment, unlinkInboxAttachment } from "../../services/ledger/write-contracts";
-import { explicitInternalProcedure, router, spaceProcedure } from "../init";
+import { TRANSACTION_DETAIL } from "../../services/ledger/transactions";
+import {
+  CREATE_FROM_INBOX,
+  createTransactionFromInbox,
+  linkInboxAttachment,
+  unlinkInboxAttachment,
+} from "../../services/ledger/write-contracts";
+import { explicitInternalProcedure, privilegedProcedure, router, spaceProcedure } from "../init";
 
 const item = z.object({
   id: z.guid(),
   source: z.enum(INBOX_SOURCES),
   receivedAt: z.string(),
+  filePaths: z.array(z.string()),
   status: z.enum(INBOX_STATUSES),
   type: z.enum(INBOX_TYPES).nullable(),
   messageId: z.string().nullable(),
@@ -77,6 +89,115 @@ const decisionResult = z.object({
 });
 const writers = { linkInboxAttachment, unlinkInboxAttachment };
 export const inboxRouter = router({
+  address: spaceProcedure
+    .meta({
+      scope: "inbox.read",
+      rest: { method: "GET", path: "/inbox/address", summary: "Read the current Inbox address" },
+      mcp: {
+        tool: "inbox_address",
+        title: "Read Inbox address",
+        description: "Read the current forwarding address for your Inbox.",
+        ...read,
+      },
+    })
+    .input(z.strictObject({}).default({}))
+    .output(z.object({ address: z.email() }))
+    .query(async ({ ctx }) => {
+      const result = await readAddress(ctx.db, ctx.principal.spaceId);
+      if (!result) throw doorError({ code: "FORBIDDEN" });
+      return result;
+    }),
+  rotateAddress: privilegedProcedure
+    .meta({
+      scope: "inbox.write",
+      rest: {
+        method: "POST",
+        path: "/inbox/rotate-address",
+        summary: "Replace the current Inbox address",
+      },
+      mcp: {
+        tool: "inbox_rotate_address",
+        title: "Replace Inbox address",
+        description:
+          "Permanently retire the current address. Requires the owner's AAL2 session and a confirmToken.",
+        ...write,
+        destructiveHint: true,
+        confirm: true,
+      },
+    })
+    .input(z.strictObject({}).default({}))
+    .output(z.object({ address: z.email() }))
+    .mutation(async ({ ctx }) => {
+      const { spaceId, userId } = ctx.principal;
+      if ((await spaceOwnerId(ctx.db, spaceId)) !== userId) throw doorError({ code: "FORBIDDEN" });
+      ctx.confirmation.confirm(rotationEffect());
+      const rotated = await rotateInboxAddress(ctx.db, spaceId);
+      if (!rotated) throw doorError({ code: "FORBIDDEN" });
+      await afterPrivilegedMutation(
+        ctx,
+        { targetKind: "space", targetId: spaceId, before: null, after: rotated.event.payload },
+        [rotated.event],
+      );
+      return addressOf(rotated);
+    }),
+  createTransaction: spaceProcedure
+    .meta({
+      scope: "inbox.write",
+      rest: {
+        method: "POST",
+        path: "/inbox/{id}/create-transaction",
+        summary: "Create and link a manual Transaction",
+      },
+      mcp: {
+        tool: "inbox_create_transaction",
+        title: "Create a transaction from a document",
+        description:
+          "Create a transaction on a manual Account and attach the Inbox original. Requires inbox.write and transactions.write. Supply a signed amount in minor units. Account names require accounts.read.",
+        ...write,
+      },
+    })
+    .use(({ ctx, next }) => {
+      requireScope(ctx.principal, INBOX_TRANSACTION_SCOPE);
+      return next();
+    })
+    .input(CREATE_FROM_INBOX)
+    .output(TRANSACTION_DETAIL)
+    .mutation(async ({ ctx, input }) => {
+      const created = await createFromItem(
+        ctx.db,
+        ctx.principal.spaceId,
+        input,
+        { requestId: ctx.requestId, triggerAfterCommit: ctx.triggerAfterCommit },
+        createTransactionFromInbox,
+      );
+      if (!created.ok) throw doorError(created.refusal);
+      afterMutation(ctx, created.events);
+      return created.result;
+    }),
+  setSenderBlock: spaceProcedure
+    .meta({
+      scope: "inbox.write",
+      rest: {
+        method: "PUT",
+        path: "/inbox/sender-block",
+        summary: "Block or allow an Inbox sender",
+      },
+      mcp: {
+        tool: "inbox_set_sender_block",
+        title: "Change a sender block",
+        description:
+          "Block or allow a sender by email address or @domain. Read blocked senders with inbox_list.",
+        ...write,
+        idempotentHint: true,
+      },
+    })
+    .input(SENDER_BLOCK)
+    .output(z.object({ senderPattern: z.string(), blocked: z.boolean() }))
+    .mutation(async ({ ctx, input }) => {
+      const changed = await setSenderBlock(ctx.db, ctx.principal.spaceId, input);
+      afterMutation(ctx, changed.events);
+      return changed.result;
+    }),
   list: spaceProcedure
     .meta({
       scope: "inbox.read",
@@ -257,9 +378,9 @@ export const inboxRouter = router({
       },
     })
     .input(z.strictObject({ id: z.guid() }))
-    .output(decisionResult)
+    .output(decisionResult.extend({ suggestionId: z.guid().nullable() }))
     .mutation(async ({ ctx, input }) => {
-      const result = await decideMatch(ctx.db, ctx.principal.spaceId, "unmatch", input, writers);
+      const result = await unmatchItem(ctx.db, ctx.principal.spaceId, input, writers);
       if (!result.ok) throw doorError(result.refusal);
       afterMutation(ctx, result.events);
       return result.result;

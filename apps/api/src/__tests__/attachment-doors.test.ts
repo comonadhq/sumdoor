@@ -489,6 +489,7 @@ test.each(["file", "uploadPath"])(
       paths.add(path);
       expect((await readAll()).find((file) => file.id === attachmentId)).toEqual({
         id: attachmentId,
+        inboxItemId: null,
         name,
         path,
         kind,
