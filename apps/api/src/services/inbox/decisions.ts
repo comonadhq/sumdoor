@@ -41,7 +41,6 @@ const directUnmatch = z.strictObject({
   attachmentId: z.guid(),
 });
 const inverseDecision = z.union([decision, directUnmatch]);
-type Decision = z.output<typeof decision>;
 const eventName = {
   confirm: "receipt.match_confirmed",
   decline: "receipt.match_declined",
@@ -76,7 +75,11 @@ async function lockPair(
   if (!suggestion && action === "unmatch" && item.status === "matched")
     return { ...stale, directItemId: item.id };
   if (!suggestion || choices.length !== 1 || suggestion.status !== status) return stale;
-  const { transactionId } = suggestion;
+  const transactionId =
+    action === "unmatch"
+      ? (await inboxLink(db, spaceId, item.id))?.transactionId
+      : suggestion.transactionId;
+  if (!transactionId) return stale;
   await lockInboxTransactions(db, spaceId, [transactionId]);
   const link = await inboxLink(db, spaceId, item.id, status === "confirmed" ? "lock" : "any");
   if (status === "confirmed") {
@@ -125,8 +128,9 @@ export async function expireCompetingSuggestions(
   }
 }
 
-async function mark(db: Db, spaceId: string, change: Decision) {
-  const { op, transactionId, inboxItemId, suggestionId, decisionId } = change;
+async function mark(db: Db, spaceId: string, op: Action, suggestion: Prepared["suggestion"]) {
+  const { transactionId, inboxItemId, id: suggestionId } = suggestion;
+  const decisionId = crypto.randomUUID();
   await db
     .update(s)
     .set({
@@ -137,6 +141,7 @@ async function mark(db: Db, spaceId: string, change: Decision) {
     .where(and(eq(s.spaceId, spaceId), eq(s.id, suggestionId)));
   if (op === "confirm") await expireCompetingSuggestions(db, spaceId, inboxItemId, transactionId);
   await setMatchStatus(db, spaceId, inboxItemId, op === "confirm");
+  return decisionId;
 }
 
 type Prepared = Extract<Awaited<ReturnType<typeof lockPair>>, { ok: true }>["prepared"];
@@ -184,8 +189,8 @@ async function apply(
   if (op !== "decline" && !attachment) return stale;
   const attachmentId = attachment?.attachmentId ?? null;
   const result = { ...pair, suggestionId, attachmentId };
-  const undo = { op, ...result, decisionId: crypto.randomUUID() };
-  await mark(db, spaceId, undo);
+  const decisionId = await mark(db, spaceId, op, suggestion);
+  const undo = { op, ...result, decisionId };
   const receipt = receiptEvent(op, result, undo, item.lineItems, reason);
   return {
     ok: true as const,
@@ -197,16 +202,18 @@ async function apply(
 export async function unmatchItem(db: Db, spaceId: string, input: Input, writers: InboxWriters) {
   return withInboxWrite(db, spaceId, async (write) => {
     const locked = await lockPair(write, spaceId, input, "confirmed", "unmatch");
-    if (locked.ok) return apply(write, spaceId, "unmatch", locked.prepared, writers);
-    if (!("directItemId" in locked)) return locked;
-    const inboxItemId = locked.directItemId;
-    const link = await inboxLink(write, spaceId, inboxItemId);
+    if (!locked.ok && !("directItemId" in locked)) return locked;
+    const inboxItemId = locked.ok ? locked.prepared.item.id : locked.directItemId;
+    const link = locked.ok ? locked.prepared.link : await inboxLink(write, spaceId, inboxItemId);
     if (!link) return stale;
-    await lockInboxTransactions(write, spaceId, [link.transactionId]);
+    if (locked.ok && link.transactionId === locked.prepared.suggestion.transactionId)
+      return apply(write, spaceId, "unmatch", locked.prepared, writers);
+    if (!locked.ok) await lockInboxTransactions(write, spaceId, [link.transactionId]);
     const pair = { inboxItemId, ...link };
     const removed = await writers.unlinkInboxAttachment(write, spaceId, pair);
     if (!removed) return stale;
-    await setMatchStatus(write, spaceId, inboxItemId);
+    if (locked.ok) await mark(write, spaceId, "unmatch", locked.prepared.suggestion);
+    else await setMatchStatus(write, spaceId, inboxItemId);
     const result = { ...pair, suggestionId: null };
     const event = receiptEvent("unmatch", result, { op: "unmatch", ...result });
     return { ok: true as const, result, events: [...removed.events, event] };

@@ -20,7 +20,7 @@ import { rotateInboxAddress } from "../services/access/write-contracts";
 import { storeProviderCallback } from "../services/connections/write-contracts";
 import * as documents from "../services/inbox/documents";
 import { run as sweep } from "../services/inbox/jobs/no-match-sweep";
-import { ownsDocumentPath } from "../services/inbox/read-contracts";
+import { getInboxItem, ownsDocumentPath } from "../services/inbox/read-contracts";
 import { createRecordedTransaction } from "../services/jobs/context";
 import { callInline } from "../services/jobs/dispatcher-of";
 import {
@@ -212,6 +212,13 @@ test("[control:INGEST-PERSONAS] other Users and the Platform Admin cannot read t
   expect(
     await jobs.select({ id: inboxItems.id }).from(inboxItems).where(eq(inboxItems.id, id)),
   ).toEqual([{ id }]);
+  expect(await getInboxItem(jobs, owner.spaceId, id)).toMatchObject({ id });
+  expect(await getInboxItem(jobs, other.spaceId, id)).toBeNull();
+  await expect(
+    jobs.execute(sql`select 1 from private.inbox_address_reservations`).execute(),
+  ).rejects.toMatchObject({
+    cause: { code: "42501" },
+  });
   await expect(caller.inbox.ingestEmail({ emailId: crypto.randomUUID() })).rejects.toMatchObject({
     code: "UNAUTHORIZED",
   });
@@ -544,6 +551,10 @@ test("[control:DOCUMENT-DOORS] the original has identical non-text bytes on REST
   expect(firstPage.next).toBe(first.id);
   const token = await doors.mintKey(owner, ["documents.read"]);
   for (const door of DOORS) {
+    expect(
+      refusalOf(await doors.call(door, { bearer: token, procedure: "inbox.get", input: { id } }))
+        .code,
+    ).toMatch(/SCOPE_REQUIRED|FORBIDDEN/);
     const get = { bearer: owner.jwt, procedure: "documents.get", input: { id } };
     const detail = dataOf(await doors.call(door, get));
     expect(detail).toMatchObject({ id, type: "receipt", status: "pending", amountMinor: null });
@@ -711,21 +722,63 @@ test("[control:INBOX-RETRY] refuse foreign and shared paths before deletion, the
   expect(await vault.read(shared.path)).toEqual(png);
 });
 
-test("[control:INBOX-ERASURE] Space cleanup removes nested objects and replays without touching a neighbour", async () => {
+test("[control:INBOX-ERASURE] [control:inbox_vault_erasure] retry a partial Vault removal before the Space cascade and keep both reservations", async () => {
   const person = await doors.mintPerson("erase-inbox", home);
+  const { spaceId } = person;
+  let erased = false;
   try {
-    const { path } = await original(person);
-    const nested = person.spaceId + "/overrides/logos/a.png";
+    const before = await asService(db, "read only", (tx) => currentInboxAddress(tx, spaceId));
+    const after = await asService(db, "read write", (tx) => rotateInboxAddress(tx, spaceId));
+    if (!before || !after) throw new Error("Missing rotation");
+    const reservations = async () => {
+      const [row] = await admin.execute(sql`select count(*)::int as n
+        from private.inbox_address_reservations
+        where slug_hash in (extensions.digest(${before.inboxSlug}, 'sha256'), extensions.digest(${after.inboxSlug}, 'sha256'))`);
+      return row?.n;
+    };
+    expect(await reservations()).toBe(2);
+    const { id, path } = await original(person);
+    const nested = spaceId + "/overrides/logos/a.png";
     const neighbour = await original(owner);
+    const neighbourRow = await getInboxItem(admin, owner.spaceId, neighbour.id);
+    expect(neighbourRow).toMatchObject({ id: neighbour.id });
     await vault.store(nested, { bytes: png, mediaType: "image/png", ext: "png" });
     objects.add(nested);
-    await documents.eraseSpaceDocuments(person.spaceId);
-    await documents.eraseSpaceDocuments(person.spaceId);
-    expect(await vault.read(path)).toBeNull();
-    expect(await vault.read(nested)).toBeNull();
+    let deletes = 0;
+    const request = globalThis.fetch;
+    const fault = spyOn(globalThis, "fetch").mockImplementation(
+      Object.assign(
+        async (...[url, init]: Parameters<typeof fetch>) => {
+          if (init?.method === "DELETE" && ++deletes === 2)
+            return Response.json({ message: "Synthetic failure" }, { status: 503 });
+          return request(url, init);
+        },
+        { preconnect: request.preconnect },
+      ),
+    );
+    try {
+      await expect(documents.eraseSpaceDocuments(spaceId)).rejects.toThrow("Vault removal failed");
+    } finally {
+      fault.mockRestore();
+    }
+    const remaining = () => Promise.all([vault.read(path), vault.read(nested)]);
+    expect((await remaining()).filter(Boolean)).toEqual([png]);
+    expect(await getInboxItem(admin, spaceId, id)).toMatchObject({ filePaths: [path] });
+    await documents.eraseSpaceDocuments(spaceId);
+    await documents.eraseSpaceDocuments(spaceId);
+    expect(await remaining()).toEqual([null, null]);
+    expect(await getInboxItem(admin, spaceId, id)).toMatchObject({ id });
+    await person.user.drop();
+    erased = true;
+    expect(await getInboxItem(admin, spaceId, id)).toBeNull();
+    expect(await reservations()).toBe(2);
+    expect(await getInboxItem(admin, owner.spaceId, neighbour.id)).toEqual(neighbourRow);
     expect(await vault.read(neighbour.path)).toEqual(png);
   } finally {
-    await person.user.drop();
+    if (!erased) {
+      await documents.eraseSpaceDocuments(spaceId);
+      await person.user.drop();
+    }
   }
 });
 

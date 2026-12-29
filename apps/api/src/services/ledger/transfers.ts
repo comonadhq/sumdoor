@@ -16,6 +16,7 @@ import {
   transferRows,
 } from "@sumdoor/db/queries/transfers";
 import {
+  attachments,
   rejectedTransfers as refusals,
   transactions as t,
   transfers as p,
@@ -552,6 +553,14 @@ export async function moveCanonical(
   await classifyTransactions(db, spaceId, [next.id], { locked });
   await refreshPurchaseCredits(db, spaceId, [from], locked);
   await moveRejections(db, spaceId, from, to);
+  const onSource = and(eq(attachments.spaceId, spaceId), eq(attachments.transactionId, from));
+  const existing = await db.select({ id: attachments.id }).from(attachments).where(onSource);
+  const moved = await db
+    .update(attachments)
+    .set({ transactionId: to })
+    .where(onSource)
+    .returning({ id: attachments.id });
+  if (moved.length !== existing.length) throw new Error("Incomplete canonical Attachment move");
   await db
     .update(suggestions)
     .set({ status: "rejected" })
