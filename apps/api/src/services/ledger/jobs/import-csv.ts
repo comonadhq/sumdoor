@@ -248,7 +248,7 @@ export async function run(payload: Payload, ctx: ExplicitJobContext) {
     }
     const { counts, snapshot } = result;
     if (snapshot) await refreshBalances(importBatchId, ctx, snapshot);
-    ctx.log.info({ event: "ledger.import_csv.completed", ids: { importBatchId, ...counts } });
+    ctx.log.info({ event: "ledger.import_csv.completed", ids: { importBatchId } });
     return counts;
   } catch {
     try {

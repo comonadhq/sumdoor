@@ -72,6 +72,7 @@ select set_eq(
     'account_balances_daily.account_balances_daily_space_id_fkey → spaces:cascade',
     'valuations.valuations_space_id_fkey → spaces:cascade',
     'transactions.transactions_space_id_fkey → spaces:cascade',
+    'duplicate_candidates.duplicate_candidates_space_id_fkey → spaces:cascade',
     'transfers.transfers_space_id_fkey → spaces:cascade',
     'transfer_suggestions.transfer_suggestions_space_id_fkey → spaces:cascade',
     'rejected_transfers.rejected_transfers_space_id_fkey → spaces:cascade',

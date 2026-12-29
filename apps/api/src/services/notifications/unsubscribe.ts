@@ -52,7 +52,7 @@ export function signSubscription(
 
 export function canUnsubscribe(type: string) {
   const row = NOTIFICATION_DEFINITIONS.get(type);
-  return row?.class === "service" && row.email !== "never";
+  return row?.class === "service" && row.email !== "never" && !row.inAppOnly;
 }
 
 export function verifySubscription(secret: string | undefined, token: string) {

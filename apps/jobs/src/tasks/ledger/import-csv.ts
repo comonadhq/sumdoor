@@ -31,7 +31,10 @@ export const importCsvTask = schemaTask({
   maxDuration: IMPORT_DURATION_SECONDS,
   retry: { maxAttempts: 1 },
   run: (payload, { signal, ctx }) =>
-    runTriggerExplicitBody(depsOf(ctx.run.id, signal), (job) => run(payload, job)),
+    runTriggerExplicitBody(depsOf(ctx.run.id, signal), async (job) => {
+      await run(payload, job);
+      return { importBatchId: payload.importBatchId };
+    }),
   onFailure: ({ payload, ctx }) => endAfterFailure(payload, ctx.run.id),
   onCancel: ({ payload, ctx }) => endAfterFailure(payload, ctx.run.id),
 });

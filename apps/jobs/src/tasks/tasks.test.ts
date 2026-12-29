@@ -12,6 +12,7 @@ import { ingestTask } from "./inbox/ingest";
 import { matchTask } from "./inbox/match";
 import { noMatchSweepTask } from "./inbox/no-match-sweep";
 import { rollupTask } from "./insights/rollup";
+import { detectDuplicatesTask } from "./ledger/detect-duplicates";
 import { detectTransfersTask } from "./ledger/detect-transfers";
 import { exportTask } from "./ledger/export";
 import { importCsvTask } from "./ledger/import-csv";
@@ -49,6 +50,7 @@ test("each registered task id has one Trigger task that carries it (ADR 0005 D1)
     applyTask,
     rollupTask,
     importCsvTask,
+    detectDuplicatesTask,
     notificationDispatchTask,
     notificationDeliverTask,
     retrySnapshotsTask,
@@ -64,4 +66,20 @@ test("each registered task id has one Trigger task that carries it (ADR 0005 D1)
     noMatchSweepTask,
   ];
   expect(tasks.map(({ id }) => id)).toEqual([...TASK_IDS]);
+});
+
+test("duplicate detection uses the shared database queue", async () => {
+  const register = spyOn(resourceCatalog, "registerTaskMetadata");
+  try {
+    const freshModule = "./ledger/detect-duplicates.ts?registration";
+    await import(freshModule);
+    expect(register).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: "ledger.detect_duplicates",
+        concurrency: expect.objectContaining({ limits: ["db"] }),
+      }),
+    );
+  } finally {
+    register.mockRestore();
+  }
 });

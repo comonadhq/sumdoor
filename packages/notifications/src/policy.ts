@@ -35,7 +35,7 @@ type Override = { readonly channel: Channel; readonly enabled: boolean };
 
 export function changeCell(row: NotificationDefinition, channel: Channel, enabled: boolean | null) {
   const value = row[channel];
-  if (row.class === "legal" || value === "locked_on" || value === "never")
+  if (row.inAppOnly || row.class === "legal" || value === "locked_on" || value === "never")
     return { kind: "refused", code: "BAD_REQUEST", reason: "locked" } as const;
   if (enabled === null || enabled === (value === "on")) return { kind: "delete" } as const;
   return { kind: "set", enabled } as const;
@@ -47,6 +47,7 @@ export function channelEnabled(
   overrides: readonly Override[],
 ): boolean {
   const value = row[channel];
+  if (row.inAppOnly) return false;
   if (row.class === "legal") return channel === "email";
   if (value === "locked_on" || value === "never") return value === "locked_on";
   return overrides.find((cell) => cell.channel === channel)?.enabled ?? value === "on";
@@ -68,6 +69,17 @@ export type NoticeSource = {
 
 function local(at: number, timeZone: string) {
   return Temporal.Instant.fromEpochMilliseconds(at).toZonedDateTimeISO(timeZone);
+}
+
+export function noticeKey(
+  row: NotificationDefinition,
+  key: string,
+  payload: DeliveryContext["payload"],
+  at: number,
+  timeZone: string,
+) {
+  if (!row.inAppOnly || !row.combine) return key;
+  return `${row.combine.key(payload)}:${local(at, timeZone).toPlainDate()}`;
 }
 
 export function isNews(

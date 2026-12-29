@@ -145,7 +145,11 @@ describe("[control:B12-S2-RUN-DATA] a failed run gives Trigger no SQL and no val
         "Failed query: update transactions set amount_minor = -6382173 for user@example.com";
       const batchWaiter: TriggerBatchWaiter = async (taskIdentifier) => {
         calls.push(taskIdentifier);
-        if (taskIdentifier === "ledger.enrich" || taskIdentifier === "ledger.detect_transfers")
+        if (
+          taskIdentifier === "ledger.enrich" ||
+          taskIdentifier === "ledger.detect_transfers" ||
+          taskIdentifier === "ledger.detect_duplicates"
+        )
           return { id: "batch", runs: [{ ok: true, id: "child", taskIdentifier, output: null }] };
         return {
           id: "batch",
@@ -166,10 +170,10 @@ describe("[control:B12-S2-RUN-DATA] a failed run gives Trigger no SQL and no val
       });
       const inline = registerActivityConsumer({
         event: "transaction.posted",
-        id: "ledger.detect_duplicates",
+        id: "recurring.detect",
         kind: "inline",
         run: async () => {
-          calls.push("ledger.detect_duplicates");
+          calls.push("recurring.detect");
           throw Object.assign(new Error(privateText), { name: "PostgresError", code: "22003" });
         },
       });
@@ -210,10 +214,11 @@ describe("[control:B12-S2-RUN-DATA] a failed run gives Trigger no SQL and no val
           "ledger.enrich",
           "ledger.detect_transfers",
           "ledger.detect_duplicates",
+          "recurring.detect",
         ]);
         const failures = [
           { event: "profile.home_country_changed", consumerId: "ledger.snapshot_balances" },
-          { event: "transaction.posted", consumerId: "ledger.detect_duplicates" },
+          { event: "transaction.posted", consumerId: "recurring.detect" },
         ].map(({ event, consumerId }) => ({
           event,
           consumerId,

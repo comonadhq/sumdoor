@@ -445,7 +445,7 @@ test("a row lock in an unseen Space uses the Transaction id after ANALYZE on 22 
     // Start with fresh index pages even after the 50k fixture. Rollback restores the seed and its indexes.
     await tx.execute(
       sql`truncate public.transactions, public.transaction_tags, public.transaction_splits, public.attachments,
-        public.match_suggestions, public.transfers, public.transfer_suggestions, public.rejected_transfers`,
+        public.match_suggestions, public.transfers, public.transfer_suggestions, public.rejected_transfers, public.duplicate_candidates`,
     );
     const prefix = crypto.randomUUID();
     await tx.execute(sql`
