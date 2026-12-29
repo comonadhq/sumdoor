@@ -29,6 +29,7 @@ export const PORTAL_ONLY = [
   },
 
   /* ═══ Lane A — ledger & rhythm (ADR 0006 D4) ══════════════════════════════════════════════════ */
+  { procedure: "rules.run", kind: "portal_only", reason: "jobs → API only", lands: "B14" },
 
   /* ═══ Lane B — connections & budgets (ADR 0006 D4) ════════════════════════════════════════════ */
 

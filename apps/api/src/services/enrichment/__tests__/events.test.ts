@@ -42,3 +42,24 @@ describe("apps/api/src/services/enrichment/events.ts", () => {
     }
   });
 });
+
+import { ENRICHMENT_LANE_A_EVENT_REGISTRATIONS } from "../events";
+
+test("Rule audits have stable keys except for distinct edits", () => {
+  expect(ENRICHMENT_LANE_A_EVENT_REGISTRATIONS.map((row) => row.event)).toEqual([
+    "rule.created",
+    "rule.updated",
+    "rule.apply_requested",
+    "rule.applied",
+  ]);
+  for (const { event } of ENRICHMENT_LANE_A_EVENT_REGISTRATIONS) {
+    expect(defaultActivityRegistry.get(event)).toEqual({
+      event,
+      includeCorrelationIdInKey: event === "rule.updated",
+      activities: [{ type: event.replace(".", "_"), band: "audit", priority: 4 }],
+    });
+  }
+  expect(defaultActivityRegistry.consumersFor("transaction.posted").map((c) => c.id)).not.toContain(
+    "rules.apply",
+  );
+});

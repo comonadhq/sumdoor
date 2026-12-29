@@ -293,8 +293,22 @@ export const LANE_A_ACTIVITY_TYPES = [
   "transfer_rejected",
   "transfer_unlinked",
   "activity_undone",
+  "rule_created",
+  "rule_updated",
+  "rule_apply_requested",
+  "rule_applied",
 ] as const;
 export type LaneAActivityType = (typeof LANE_A_ACTIVITY_TYPES)[number];
+
+export const RULE_FAILURE_CODES = vocabulary(
+  ["dispatch_failed", "stale_preview", "execution_failed", "cancelled", "aborted"],
+  "public.rule_runs.failure_code",
+);
+export const RULE_RUN_STATUSES = vocabulary(
+  ["pending", "running", "completed", "failed"],
+  "public.rule_runs.status",
+);
+export type RuleRunStatus = (typeof RULE_RUN_STATUSES)[number];
 
 export const TRANSFER_KINDS = vocabulary(
   ["transfer", "cc_payment", "cash_advance", "balance_transfer", "loan_payment", "cash_withdrawal"],

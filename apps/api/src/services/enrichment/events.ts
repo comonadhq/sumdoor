@@ -150,3 +150,80 @@ registerActivityConsumer({
     if (fields.includes("flowTypeDefault")) await categoryChanged(envelope, categoryId, runtime);
   },
 });
+
+import { findRun, lockRuleOrder, orderedRules, runWhere } from "@sumdoor/db/queries/rules";
+import { ruleRuns, rules } from "@sumdoor/db/schema";
+import { LANE_A_ACTIVITY_TYPES, type LaneAActivityType } from "@sumdoor/db/vocabularies";
+import { and, eq, inArray } from "drizzle-orm";
+
+import { checkRuleChanges, restoreRuleChanges } from "../ledger/events";
+import { RULE } from "./rule-contract";
+
+const tRules = createServerTranslator({ locale: SOURCE_LOCALE, namespace: "rules" });
+export const ENRICHMENT_LANE_A_EVENT_REGISTRATIONS = [
+  { event: "rule.created", activities: [{ type: "rule_created", band: "audit", priority: 4 }] },
+  {
+    event: "rule.updated",
+    includeCorrelationIdInKey: true,
+    activities: [{ type: "rule_updated", band: "audit", priority: 4 }],
+  },
+  {
+    event: "rule.apply_requested",
+    activities: [{ type: "rule_apply_requested", band: "audit", priority: 4 }],
+  },
+  {
+    event: "rule.applied",
+    activities: [{ type: "rule_applied", band: "audit", priority: 4 }],
+    handler: defineUndo({
+      requiredScope: "rules.write",
+      schema: z.object({ undo: z.object({ ruleRunId: z.guid() }) }),
+      effect: () => tRules("undoEffect"),
+      async check(db, spaceId, { undo }) {
+        const row = await findRun(db, spaceId, undo.ruleRunId, true);
+        return checkRuleChanges(db, spaceId, row?.undo);
+      },
+      async inverse(db, spaceId, { undo }, _hooks, prepared) {
+        await restoreRuleChanges(db, spaceId, prepared);
+        await db.update(ruleRuns).set({ undo: null }).where(runWhere(spaceId, undo.ruleRunId));
+        return { ok: true, events: [] };
+      },
+    }),
+  },
+] as const satisfies readonly EventRegistration<LaneAActivityType>[];
+registerActivityEvents(LANE_A_ACTIVITY_TYPES, ENRICHMENT_LANE_A_EVENT_REGISTRATIONS);
+
+registerActivityConsumer({
+  event: "category.deleted",
+  id: "rules.deactivate",
+  kind: "inline",
+  async run({ envelope: { spaceId }, event }, runtime) {
+    const categoryId = z.guid().parse(event.payload.categoryId);
+    await runtime.transact(async (db) => {
+      await lockRuleOrder(db, spaceId);
+      const matches = (await orderedRules(db, spaceId)).filter((row) => {
+        if (!row.active) return false;
+        const { actions, conditions } = RULE.pick({ actions: true, conditions: true }).parse({
+          actions: row.actions,
+          conditions: row.conditions,
+        });
+        return (
+          actions.categoryId === categoryId ||
+          conditions.all.some((c) => c.field === "categoryId" && c.values.includes(categoryId))
+        );
+      });
+      if (matches.length)
+        await db
+          .update(rules)
+          .set({ active: false })
+          .where(
+            and(
+              eq(rules.spaceId, spaceId),
+              inArray(
+                rules.id,
+                matches.map((row) => row.id),
+              ),
+            ),
+          );
+    });
+  },
+});

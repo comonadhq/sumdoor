@@ -1,6 +1,7 @@
 import type { Database } from "@sumdoor/db";
 import { TASK_PAYLOADS } from "@sumdoor/jobs";
 
+import { RULE_PROCEDURE } from "../enrichment/jobs/apply";
 import {
   CANDIDATE_PROCEDURE,
   candidateInput,
@@ -46,6 +47,10 @@ export async function callInline(database: Database, procedure: string, input: u
       return notificationsRouter
         .createCaller(context)
         .send(TASK_PAYLOADS["notifications.deliver"].parse(input));
+    }
+    case RULE_PROCEDURE: {
+      const { rulesRouter } = await import("../../trpc/routers/rules");
+      return rulesRouter.createCaller(context).run(TASK_PAYLOADS["rules.apply"].parse(input));
     }
     case EXPORT_PROCEDURE: {
       const { exportRouter, BUILD } = await import("../../trpc/routers/export");

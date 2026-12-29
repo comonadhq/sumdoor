@@ -12,6 +12,7 @@ import { LOCALE } from "../../../../../locale";
 const SETTINGS_TABS: readonly { readonly href: string; readonly key: MessageKey }[] = [
   { href: "/settings/general", key: "settings.tabs.general" },
   { href: "/settings/appearance", key: "settings.tabs.appearance" },
+  { href: "/settings/rules", key: "settings.tabs.rules" },
   { href: "/settings/notifications", key: "settings.tabs.notifications" },
   { href: "/settings/developer", key: "settings.tabs.developer" },
   { href: "/settings/security", key: "settings.tabs.security" },

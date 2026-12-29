@@ -301,6 +301,10 @@ describe("@sumdoor/cli commands, exit codes, config, and loopback auth (B05/S5, 
         fetch: async (url, init) => {
           const token = new Headers(init?.headers).get("sumdoor-confirm-token");
           sent.push({ url: String(url), method: init?.method, body: init?.body, token });
+          if (String(url).endsWith("/rules/preview")) {
+            expect(new Headers(init?.headers).get("authorization")).toBe("Bearer the-key");
+            return Response.json({ affectedCount: 212 });
+          }
           if (challenge && token === null) {
             return Response.json(
               { code: "CONFIRM_REQUIRED", reason: "Confirm this change" },
@@ -313,6 +317,23 @@ describe("@sumdoor/cli commands, exit codes, config, and loopback auth (B05/S5, 
       return { exitCode, sent, stdout: stdout.join(""), stderr: stderr.join("") };
     }
 
+    test("Rules dry runs send a draft only for preview and keep it out of the URL", async () => {
+      const stdin = JSON.stringify({ draft: { name: "Fare" } });
+      const preview = await run(["rules", "preview", "--stdin", "--dry-run", "--json"], { stdin });
+      expect(preview.exitCode).toBe(EXIT_CODES.OK);
+      expect(preview.sent).toEqual([
+        {
+          url: "https://api.sumdoor.test/v1/rules/preview",
+          method: "POST",
+          body: stdin,
+          token: null,
+        },
+      ]);
+      expect(JSON.parse(preview.stdout)).toEqual({ affectedCount: 212 });
+      const apply = await run(["rules", "apply-rule", "--stdin", "--dry-run", "--json"], { stdin });
+      expect(apply.exitCode).toBe(EXIT_CODES.OK);
+      expect(apply.sent).toEqual([]);
+    });
     test.each([
       ["activities", "activities"],
       ["import", "imports"],

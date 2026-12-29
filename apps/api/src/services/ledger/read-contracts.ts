@@ -674,3 +674,44 @@ export async function reportRows(
     ...(history.completeFrom ? { completeFrom: history.completeFrom } : {}),
   };
 }
+
+import {
+  lockVisibleTransactionsByIds,
+  ruleTransactionRows,
+} from "@sumdoor/db/queries/transactions";
+import { tags } from "@sumdoor/db/schema";
+
+export async function ruleCandidates(
+  db: Db,
+  spaceId: string,
+  {
+    effectiveFrom,
+    ids,
+    lock,
+  }: { effectiveFrom: string; ids?: readonly string[] | undefined; lock?: boolean },
+) {
+  const [first, ...rest] = ids ?? [];
+  if (lock && first) {
+    const locked = await lockVisibleTransactionsByIds(db, spaceId, [first, ...rest]);
+    if (!locked.ok) return [];
+  }
+  return ruleTransactionRows(db, spaceId, effectiveFrom, ids);
+}
+
+export async function ruleReferencesExist(
+  db: Db,
+  spaceId: string,
+  accountIds: string[],
+  tagIds: string[],
+) {
+  const knownAccounts = await db
+    .select({ id: accounts.id })
+    .from(accounts)
+    .where(and(eq(accounts.spaceId, spaceId), inArray(accounts.id, accountIds)));
+  const knownTags = await db
+    .select({ id: tags.id })
+    .from(tags)
+    .where(and(eq(tags.spaceId, spaceId), inArray(tags.id, tagIds)));
+  return knownAccounts.length === accountIds.length && knownTags.length === tagIds.length;
+}
+export type RuleWriter = typeof import("./rule-changes").applyRuleChanges;

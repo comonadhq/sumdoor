@@ -60,6 +60,8 @@ select set_eq(
     'private.oauth_tokens.oauth_tokens_user_id_fkey → users:cascade',
     'private.oauth_tokens.oauth_tokens_space_id_fkey → spaces:cascade',
     'private.saltedge_customers.saltedge_customers_space_id_fkey → spaces:cascade',
+    'rules.rules_space_id_fkey → spaces:cascade',
+    'rule_runs.rule_runs_space_id_fkey → spaces:cascade',
     'categories.categories_space_id_fkey → spaces:cascade',
     'merchant_aliases.merchant_aliases_space_id_fkey → spaces:cascade',
     'merchant_submissions.merchant_submissions_space_id_fkey → spaces:cascade',

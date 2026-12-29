@@ -2,19 +2,25 @@ import type { Db } from "@sumdoor/db/queries/db";
 import { exportStatus } from "@sumdoor/db/queries/exports";
 import { getImportBatchById } from "@sumdoor/db/queries/import-batches";
 import { jobSpace, recomputeStatus } from "@sumdoor/db/queries/job-status";
-import { BASE_CURRENCY_RUN_STATUSES, IMPORT_BATCH_STATUSES } from "@sumdoor/db/vocabularies";
+import {
+  BASE_CURRENCY_RUN_STATUSES,
+  IMPORT_BATCH_STATUSES,
+  RULE_RUN_STATUSES,
+} from "@sumdoor/db/vocabularies";
 import { z } from "zod";
 
+import { ruleRunSpace, ruleRunStatus } from "../enrichment/read-contracts";
 import { type Refused, refused } from "./accounts";
 import { exportAvailability } from "./export-contract";
 import { vault } from "./export-storage";
 import { importStatus } from "./import-contract";
 
 export const JOB_INPUT = z.strictObject({
-  kind: z.enum(["export", "import", "recompute"]),
+  kind: z.enum(["export", "import", "recompute", "rule_run"]),
   id: z.guid(),
 });
 export const JOB_STATUS = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("rule_run"), status: z.enum(RULE_RUN_STATUSES) }),
   z.object({
     kind: z.literal("export"),
     status: z.enum(IMPORT_BATCH_STATUSES),
@@ -33,7 +39,9 @@ export const JOB_STATUS = z.discriminatedUnion("kind", [
   }),
 ]);
 
-export const spaceOfJob = jobSpace;
+export function spaceOfJob(db: Db, { kind, id }: z.output<typeof JOB_INPUT>) {
+  return kind === "rule_run" ? ruleRunSpace(db, id) : jobSpace(db, { kind, id });
+}
 
 const absent = refused({ code: "FORBIDDEN" });
 const unavailable = refused({ code: "SERVICE_UNAVAILABLE", reason: "storage_unavailable" });
@@ -44,6 +52,10 @@ export async function readJob(
   { kind, id }: z.output<typeof JOB_INPUT>,
 ): Promise<Refused | { ok: true; data: z.output<typeof JOB_STATUS> }> {
   switch (kind) {
+    case "rule_run": {
+      const status = await ruleRunStatus(db, spaceId, id);
+      return status ? { ok: true, data: { kind, status } } : absent;
+    }
     case "import": {
       const batch = await getImportBatchById(db, spaceId, id);
       return batch

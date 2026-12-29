@@ -1163,6 +1163,131 @@ export type Database = {
           },
         ]
       }
+      rule_runs: {
+        Row: {
+          action_codes: string[]
+          affected_count: number
+          applied_ids: string[]
+          at: string
+          created_at: string
+          failure_code: string | null
+          id: string
+          mutation_id: string
+          preview_revision: string
+          request_hash: string
+          rule_id: string
+          skipped: Json
+          space_id: string
+          status: string
+          target_ids: string[]
+          undo: Json | null
+          updated_at: string
+        }
+        Insert: {
+          action_codes?: string[]
+          affected_count?: number
+          applied_ids?: string[]
+          at?: string
+          created_at?: string
+          failure_code?: string | null
+          id?: string
+          mutation_id: string
+          preview_revision: string
+          request_hash: string
+          rule_id: string
+          skipped?: Json
+          space_id: string
+          status: string
+          target_ids: string[]
+          undo?: Json | null
+          updated_at?: string
+        }
+        Update: {
+          action_codes?: string[]
+          affected_count?: number
+          applied_ids?: string[]
+          at?: string
+          created_at?: string
+          failure_code?: string | null
+          id?: string
+          mutation_id?: string
+          preview_revision?: string
+          request_hash?: string
+          rule_id?: string
+          skipped?: Json
+          space_id?: string
+          status?: string
+          target_ids?: string[]
+          undo?: Json | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rule_runs_space_id_fkey"
+            columns: ["space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rule_runs_space_id_rule_id_fkey"
+            columns: ["space_id", "rule_id"]
+            isOneToOne: false
+            referencedRelation: "rules"
+            referencedColumns: ["space_id", "id"]
+          },
+        ]
+      }
+      rules: {
+        Row: {
+          actions: Json
+          active: boolean
+          conditions: Json
+          created_at: string
+          deleted_at: string | null
+          effective_from: string
+          id: string
+          name: string
+          priority: number
+          space_id: string
+          updated_at: string
+        }
+        Insert: {
+          actions: Json
+          active?: boolean
+          conditions: Json
+          created_at?: string
+          deleted_at?: string | null
+          effective_from: string
+          id?: string
+          name: string
+          priority: number
+          space_id: string
+          updated_at?: string
+        }
+        Update: {
+          actions?: Json
+          active?: boolean
+          conditions?: Json
+          created_at?: string
+          deleted_at?: string | null
+          effective_from?: string
+          id?: string
+          name?: string
+          priority?: number
+          space_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rules_space_id_fkey"
+            columns: ["space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       space_merchant_overrides: {
         Row: {
           created_at: string

@@ -1,5 +1,6 @@
 // Source: ADR 0006 D8 & D9; B05 Contracts › CLI. Replaced by OpenAPI generator in B25.
 export type CliCommandEntry = Readonly<{
+  readonly readOnly?: boolean;
   readonly operationId: string;
   readonly command: string;
   readonly method: "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
@@ -224,6 +225,42 @@ export const CLI_COMMANDS = [
     confirm: true,
   },
 
+  {
+    operationId: "rules.list",
+    command: "rules list",
+    method: "GET",
+    path: "/rules",
+    scope: "rules.read",
+  },
+  {
+    operationId: "rules.create",
+    command: "rules create",
+    method: "POST",
+    path: "/rules",
+    scope: "rules.write",
+  },
+  {
+    operationId: "rules.update",
+    command: "rules update",
+    method: "PATCH",
+    path: "/rules/{id}",
+    scope: "rules.write",
+  },
+  {
+    operationId: "rules.preview",
+    command: "rules preview",
+    method: "POST",
+    path: "/rules/preview",
+    scope: "rules.read",
+    readOnly: true,
+  },
+  {
+    operationId: "rules.applyRule",
+    command: "rules apply-rule",
+    method: "POST",
+    path: "/rules/apply",
+    scope: "rules.write",
+  },
   /* ═══ Lane B — connections & budgets (ADR 0006 D8) ══════════════════════════════════════════ */
   {
     operationId: "categories.list",
@@ -273,6 +310,7 @@ export const CLI_COMMANDS = [
   },
   {
     operationId: "imports.proposeMapping",
+    readOnly: true,
     command: "import propose-mapping",
     method: "POST",
     path: "/imports/mapping",

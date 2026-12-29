@@ -3,6 +3,7 @@ import { expect, spyOn, test } from "bun:test";
 import { TASK_IDS } from "@sumdoor/jobs";
 import { resourceCatalog } from "@trigger.dev/core/v3";
 
+import { applyTask } from "./enrichment/apply";
 import { enrichTask } from "./enrichment/enrich";
 import { reResolveTask } from "./enrichment/re-resolve";
 import { fxDailyTask } from "./fx/daily";
@@ -40,6 +41,7 @@ test("each registered task id has one Trigger task that carries it (ADR 0005 D1)
     snapshotBalancesTask,
     snapshotBalancesDailyTask,
     detectTransfersTask,
+    applyTask,
     importCsvTask,
     notificationDispatchTask,
     notificationDeliverTask,

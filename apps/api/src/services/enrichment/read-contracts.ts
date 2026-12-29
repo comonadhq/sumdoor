@@ -485,3 +485,14 @@ export async function resolutionSourceFor(
     canonicalName: merchant.canonicalName,
   };
 }
+
+import { runWhere } from "@sumdoor/db/queries/rules";
+import { ruleRuns } from "@sumdoor/db/schema";
+export { ruleRunSpace } from "@sumdoor/db/queries/rules";
+export async function ruleRunStatus(db: Db, spaceId: string, id: string) {
+  const [row] = await db
+    .select({ status: ruleRuns.status })
+    .from(ruleRuns)
+    .where(runWhere(spaceId, id));
+  return row?.status;
+}

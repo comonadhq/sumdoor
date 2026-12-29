@@ -2480,3 +2480,56 @@ export async function applyMerchantProposals(
     return outcome;
   });
 }
+
+export async function ruleTransactionRows(
+  db: Db,
+  spaceId: string,
+  effectiveFrom: string,
+  ids?: readonly string[],
+) {
+  const candidates = await db
+    .select()
+    .from(transactions)
+    .where(
+      combineAnd([
+        eq(transactions.spaceId, spaceId),
+        visibleTransactionsWhere(),
+        gte(transactions.effectiveDate, effectiveFrom),
+        ...(ids ? [inArray(transactions.id, ids)] : []),
+      ]),
+    )
+    .orderBy(asc(transactions.id));
+  const selected = candidates.map((row) => row.id);
+  if (!selected.length) return [];
+  const linked = await db
+    .select()
+    .from(transactionTags)
+    .where(
+      combineAnd([
+        eq(transactionTags.spaceId, spaceId),
+        inArray(transactionTags.transactionId, selected),
+      ]),
+    )
+    .orderBy(asc(transactionTags.tagId));
+  const parts = await db
+    .select()
+    .from(transactionSplits)
+    .where(
+      combineAnd([
+        eq(transactionSplits.spaceId, spaceId),
+        inArray(transactionSplits.transactionId, selected),
+      ]),
+    )
+    .orderBy(asc(transactionSplits.id));
+  const tagsById = new Map<string, typeof linked>();
+  for (const link of linked)
+    tagsById.set(link.transactionId, [...(tagsById.get(link.transactionId) ?? []), link]);
+  const partsById = new Map<string, typeof parts>();
+  for (const part of parts)
+    partsById.set(part.transactionId, [...(partsById.get(part.transactionId) ?? []), part]);
+  return candidates.map((row) => ({
+    ...row,
+    tagIds: tagsById.get(row.id)?.map((link) => link.tagId) ?? [],
+    splits: partsById.get(row.id) ?? [],
+  }));
+}

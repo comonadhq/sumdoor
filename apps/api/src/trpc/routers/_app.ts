@@ -15,6 +15,7 @@ import { notificationsRouter } from "./notifications";
 import { onboardingRouter } from "./onboarding";
 import { profileRouter } from "./profile";
 import { reportsRouter } from "./reports";
+import { rulesRouter } from "./rules";
 import { searchRouter } from "./search";
 import { tagsRouter } from "./tags";
 import { transactionsRouter } from "./transactions";
@@ -46,6 +47,7 @@ export const appRouter = router({
   search: searchRouter,
   activities: activitiesRouter,
   export: exportRouter,
+  rules: rulesRouter,
   job: jobRouter,
   /* lane: B */
   imports: importsRouter,

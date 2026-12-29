@@ -17,6 +17,8 @@ export * from "./merchants";
 export * from "./notification_deliveries";
 export * from "./notification_settings";
 export * from "./private";
+export * from "./rule_runs";
+export * from "./rules";
 export * from "./space_merchant_overrides";
 export * from "./spaces";
 export * from "./transaction_details";
