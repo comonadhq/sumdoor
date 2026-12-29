@@ -1,7 +1,11 @@
 export {
-  DUPLICATE_WINDOW_DAYS,
-  MIN_DESCRIPTOR_SIMILARITY,
+  assignPendingLinks,
   scoreDuplicateCandidate,
   type DuplicateCandidate,
+  type DuplicateIdentity,
+  type DuplicateOutcome,
+  type DuplicateRefusal,
   type DuplicateRow,
+  type DuplicateRules,
+  type PendingCarry,
 } from "./dedup";

@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "B18/S9 Merchant merge preserves every dependent reference",
-  "base": "e1a935e643c6a655dfda57e1d00bb4265c4e388d",
+  "base": "f99a2978ddb312201e2be1ed7fb79b511d696e86",
   "scope": [
     {
       "path": ".astack/proof.json",
@@ -137,11 +137,6 @@
       "path": "apps/jobs/src/trigger-context.test.ts",
       "obligation": "MERGE-REPLAY",
       "modelRefs": ["Locks", "Replay"]
-    },
-    {
-      "path": "docs/product/blocks/B15.md",
-      "obligation": "MERGE-STATE",
-      "modelRefs": ["Storage", "Retirement"]
     },
     {
       "path": "docs/product/blocks/B18.md",
@@ -287,7 +282,7 @@
             "file": "docs/adr/0010-adr-process.md",
             "decision": "D4"
           },
-          "integratedAt": "e1a935e643c6a655dfda57e1d00bb4265c4e388d",
+          "integratedAt": "f99a2978ddb312201e2be1ed7fb79b511d696e86",
           "proofRecord": "formal/b18-s9-merchant-merge/contract.md"
         }
       },
@@ -300,7 +295,7 @@
             "file": "docs/adr/0010-adr-process.md",
             "decision": "D4"
           },
-          "integratedAt": "e1a935e643c6a655dfda57e1d00bb4265c4e388d",
+          "integratedAt": "f99a2978ddb312201e2be1ed7fb79b511d696e86",
           "proofRecord": "formal/b18-s9-merchant-merge/contract.md"
         }
       }
