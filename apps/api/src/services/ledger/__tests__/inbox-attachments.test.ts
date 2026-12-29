@@ -41,6 +41,7 @@ test("[control:INBOX-LINK] Ledger reads the trusted original and only an exact u
     });
     const { attachmentId } = linked;
     const file = await getAttachmentById(db, spaceId, attachmentId);
+    if (!file) throw new Error("missing linked Attachment");
     expect(file).toMatchObject({
       ...pair,
       path: `${spaceId}/inbox/coffee.pdf`,
@@ -65,7 +66,7 @@ test("[control:INBOX-LINK] Ledger reads the trusted original and only an exact u
     });
     expect(await getAttachmentById(db, spaceId, attachmentId)).toBeNull();
     expect(await unlinkInboxAttachment(db, spaceId, linked)).toBeNull();
-    expect((await inboxAttachmentSource(db, spaceId, inboxItemId))?.path).toBe(file?.path);
+    expect((await inboxAttachmentSource(db, spaceId, inboxItemId))?.path).toBe(file.path);
     expect(await linkInboxAttachment(db, spaceId, pair)).not.toBeNull();
   });
   await helper.withRolledBackRole({ role: "sumdoor_service" }, async (db) => {

@@ -96,7 +96,8 @@ test("[control:INBOX-READS] the sender and suggestion lookups require a Space un
         expect(await hasSenderBlock(db, other.spaceId, sender)).toBe(false);
         expect((await inboxItemByPath(db, owner.spaceId, path))?.id).toBe(itemId);
         const open = await openSuggestionForTransaction(db, owner.spaceId, transactionId);
-        expect(open?.inboxItemId).toBe(itemId);
+        if (!open) throw new Error("missing open suggestion");
+        expect(open.inboxItemId).toBe(itemId);
         expect(await openSuggestionsForItem(db, owner.spaceId, itemId)).toEqual([open]);
         expect(await openSuggestionForTransaction(db, other.spaceId, transactionId)).toBeNull();
         expect(await openSuggestionsForItem(db, other.spaceId, itemId)).toEqual([]);
