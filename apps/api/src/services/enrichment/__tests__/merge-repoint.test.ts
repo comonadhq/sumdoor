@@ -1,6 +1,7 @@
 import { afterAll, expect, test } from "bun:test";
 
 import { createAccount } from "@sumdoor/db/queries/accounts";
+import { listRollups } from "@sumdoor/db/queries/rollups";
 import {
   activities,
   inboxItems,
@@ -10,7 +11,7 @@ import {
   rules,
   transactions,
 } from "@sumdoor/db/schema";
-import { TASK_PAYLOADS } from "@sumdoor/jobs";
+import { type ChildSpec, TASK_PAYLOADS } from "@sumdoor/jobs";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 
@@ -25,9 +26,11 @@ import {
 import { withLocalTotpUser } from "../../../__tests__/local-totp";
 import { router, superAdminProcedure } from "../../../trpc/init";
 import { rulesRouter } from "../../../trpc/routers/rules";
+import { ActivityConsumerFailureError } from "../../emission";
 import { createInlineExplicitContext } from "../../jobs/context";
 import { callInline, jobDispatcherOf } from "../../jobs/dispatcher-of";
 import { runMerge } from "../../jobs/enrichment";
+import { insertInBase } from "../../ledger/__tests__/recompute-fixture";
 import {
   insertRow,
   mintAccount,
@@ -789,3 +792,79 @@ test.each(["with", "without"] as const)(
   },
   30000,
 );
+
+test("[control:B18-ROLLUP] retry repairs a failed rollup after the last merge page commits", async () => {
+  await fixture(async (input, { spaceId }) => {
+    const accountId = await mintAccount(admin, spaceId, "EUR");
+    await admin.execute(
+      sql`update public.accounts set history_complete_from = '2026-01-01' where id = ${accountId}`,
+    );
+    const id = await insertInBase(
+      admin,
+      { accountId, spaceId, currency: "EUR" },
+      {
+        merchantId: input.loserId,
+        merchantSource: "exact",
+        merchantConfidence: 100,
+      },
+    );
+    const groups = async () => (await listRollups(admin, spaceId)).map((row) => row.merchantId);
+    const audits = () =>
+      admin
+        .select({ type: activities.type, id: activities.id })
+        .from(activities)
+        .where(eq(activities.spaceId, spaceId))
+        .orderBy(activities.id);
+    await jobs.dispatchNow("analytics.rollup", { spaceId });
+    expect(await groups()).toEqual([input.loserId, input.loserId]);
+    await retireAndQueue(input);
+    const deliveries: ChildSpec[] = [];
+    const run = () =>
+      runMerge(
+        input,
+        createInlineExplicitContext({
+          database: api,
+          correlationId: crypto.randomUUID(),
+          signal: new AbortController().signal,
+          log: { info: () => {}, error: () => {} },
+          callApi: (procedure, payload) => callInline(api, procedure, payload),
+          triggerTask: async () => {
+            throw new Error("Unexpected task");
+          },
+          triggerChildrenAndWait: async (children) => {
+            deliveries.push(...children);
+            if (deliveries.length === 1) throw new Error("Rollup unavailable");
+            return jobs.triggerChildrenAndWait(children);
+          },
+        }),
+      );
+    await expect(run()).rejects.toBeInstanceOf(ActivityConsumerFailureError);
+    expect(deliveries).toMatchObject([
+      {
+        id: "analytics.rollup",
+        payload: { spaceId },
+        idempotencyKey: expect.stringMatching(/^analytics\.rollup:/),
+      },
+    ]);
+    const [row] = await admin.select().from(transactions).where(eq(transactions.id, id));
+    expect(row?.merchantId).toBe(input.winnerId);
+    expect(await groups()).toEqual([input.loserId, input.loserId]);
+    const committed = await audits();
+    expect(committed.map((a) => a.type).sort()).toEqual([
+      "merchant_merged",
+      "rollup_rebuilt",
+      "space_created",
+      "transactions_enriched",
+    ]);
+    await run();
+    expect(await groups()).toEqual([input.winnerId, input.winnerId]);
+    const repaired = await audits();
+    expect(repaired).toHaveLength(committed.length + 1);
+    expect(repaired).toEqual(expect.arrayContaining(committed));
+    expect(repaired.filter((a) => a.type === "rollup_rebuilt")).toHaveLength(2);
+    await run();
+    expect(await audits()).toEqual(repaired);
+    expect(deliveries).toHaveLength(2);
+    expect(deliveries[1]).toEqual(deliveries[0]);
+  });
+}, 15000);

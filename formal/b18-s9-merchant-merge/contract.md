@@ -31,7 +31,11 @@ The model takes the affected Spaces as input. Live tests check which Spaces the 
 Remove the lock check from `Batch`. The negative control must violate `Locks`.
 Restore the check. Compare the state counts with the original run.
 The live tests interrupt the job after 500 writes and check the last row and replay.
-They also exercise Rules, open corrections and receipts that arrive before a Transaction.
+They also cover Rule order on locked rows, open corrections, receipt matches after Unmatch and restored Imports.
+
+The model counts writes and events. The database test covers delivery after commit.
+It stops the rollup after the last write. A retry rebuilds both bases with the same delivery key.
+A further retry sends no task and adds no audit row.
 
 ## Consequences
 

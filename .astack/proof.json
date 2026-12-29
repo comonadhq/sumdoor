@@ -69,6 +69,11 @@
       "modelRefs": ["Privacy", "Isolation"]
     },
     {
+      "path": "apps/api/src/services/inbox/events.ts",
+      "obligation": "MERGE-REPLAY",
+      "modelRefs": ["Locks", "Replay"]
+    },
+    {
       "path": "apps/api/src/services/inbox/match.ts",
       "obligation": "MERGE-REPLAY",
       "modelRefs": ["Locks", "Replay"]
@@ -77,6 +82,16 @@
       "path": "apps/api/src/services/inbox/read-contracts.ts",
       "obligation": "MERGE-PRIVATE",
       "modelRefs": ["Privacy", "Isolation"]
+    },
+    {
+      "path": "apps/api/src/services/insights/monthly.ts",
+      "obligation": "MERGE-REPLAY",
+      "modelRefs": ["Locks", "Replay"]
+    },
+    {
+      "path": "apps/api/src/services/insights/read-contracts.ts",
+      "obligation": "MERGE-REPLAY",
+      "modelRefs": ["Locks", "Replay"]
     },
     {
       "path": "apps/api/src/services/jobs/dispatcher-of.ts",
@@ -172,6 +187,11 @@
       "path": "formal/b18-s9-merchant-merge/spec-drift.json",
       "obligation": "MERGE-AUTH",
       "modelRefs": ["Authority", "Privacy"]
+    },
+    {
+      "path": "packages/categories/src/rules.ts",
+      "obligation": "MERGE-REPLAY",
+      "modelRefs": ["Locks", "Replay"]
     },
     {
       "path": "packages/cli/src/__snapshots__/commands.json",

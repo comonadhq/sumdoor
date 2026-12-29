@@ -5,7 +5,7 @@ import type {
   LaneBActivityType,
   LaneCActivityType,
 } from "@sumdoor/db/vocabularies";
-import { and, desc, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNull, ne, or, sql } from "drizzle-orm";
 
 /** Looks up edits by the first key part, the row UUID, for a creation. */
 export async function hasRowActivity(
@@ -129,4 +129,34 @@ export async function mergedMerchantWinners(db: Db, spaceId: string, ids: string
 
 export async function mergedMerchantWinner(db: Db, spaceId: string, loserId: string) {
   return (await mergedMerchantWinners(db, spaceId, [loserId])).get(loserId);
+}
+
+export function mergeBatches(
+  db: Db,
+  loserId: string,
+  winnerId: string,
+  limit: number,
+  afterId?: string,
+) {
+  return db
+    .select({
+      id: activities.id,
+      spaceId: activities.spaceId,
+      correlationId: activities.correlationId,
+      dedupKey: activities.dedupKey,
+      payload: activities.payload,
+    })
+    .from(activities)
+    .where(
+      and(
+        eq(activities.type, "transactions_enriched"),
+        eq(activities.band, "audit"),
+        eq(activities.actorKind, "system"),
+        eq(activities.door, "job"),
+        sql`${activities.dedupKey} like ${loserId + ":" + winnerId + ":%"}`,
+        afterId ? gt(activities.id, afterId) : undefined,
+      ),
+    )
+    .orderBy(asc(activities.id))
+    .limit(limit);
 }

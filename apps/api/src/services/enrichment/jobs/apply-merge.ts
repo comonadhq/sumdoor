@@ -1,8 +1,13 @@
 import type { Db } from "@sumdoor/db/queries/db";
 import type { TaskPayload } from "@sumdoor/jobs";
+import { z } from "zod";
 
+import { ActivityConsumerFailureError, dispatchConsumers } from "../../emission";
+import { needsRollup } from "../../insights/read-contracts";
 import type { ExplicitJobContext, RecordedTransaction } from "../../jobs/context";
 import {
+  affectedReportMonths,
+  ENRICHMENT_BATCH_SIZE,
   type EnrichmentRow,
   MERCHANT_COLUMNS,
   merchantSpaces,
@@ -11,7 +16,7 @@ import {
   resolutionRows,
   type RestoredImport,
 } from "../../ledger/read-contracts";
-import { mergedMerchantWinners } from "../../notifications/read-contracts";
+import { mergeBatches, mergedMerchantWinners } from "../../notifications/read-contracts";
 import { approvedMerchantsByIds } from "../../platform/read-contracts";
 import { commitPage } from "../enrich";
 import { merchantNames, MERGE_PROCEDURE, mergeSource } from "../read-contracts";
@@ -59,14 +64,60 @@ export async function restoreMergedMerchants(
   }
 }
 
+const batchPayload = z.object({ transactionIds: z.array(z.guid()) }).catchall(z.json());
+
+async function replayStaleBatches(ctx: ExplicitJobContext, loserId: string, winnerId: string) {
+  let afterId: string | undefined;
+  do {
+    ctx.signal.throwIfAborted();
+    const batches = await ctx.withTransaction((db) =>
+      mergeBatches(db, loserId, winnerId, ENRICHMENT_BATCH_SIZE, afterId),
+    );
+    for (const batch of batches) {
+      ctx.signal.throwIfAborted();
+      const { spaceId, correlationId } = batch;
+      const payload = batchPayload.parse(batch.payload);
+      const months = await ctx.withTransaction((db) =>
+        affectedReportMonths(db, spaceId, { transactionIds: payload.transactionIds }),
+      );
+      for (const month of months) {
+        ctx.signal.throwIfAborted();
+        if (!(await ctx.withTransaction((db) => needsRollup(db, spaceId, month)))) continue;
+        ctx.signal.throwIfAborted();
+        const failures = await dispatchConsumers(
+          { spaceId, correlationId, actorKind: "system", door: "job" },
+          [
+            {
+              event: "transaction.enriched",
+              keyParts: [loserId, winnerId, ...batch.dedupKey.split(":").slice(2)],
+              payload,
+              undo: null,
+            },
+          ],
+          {
+            transact: (work) => ctx.withTransaction((db) => work(db)),
+            log: ctx.log,
+            triggerChildrenAndWait: ctx.triggerChildrenAndWait,
+          },
+        );
+        if (failures.length) throw new ActivityConsumerFailureError(failures);
+        break;
+      }
+    }
+    afterId = batches.length === ENRICHMENT_BATCH_SIZE ? batches.at(-1)?.id : undefined;
+  } while (afterId);
+}
+
 export async function applyMerge(
   payload: TaskPayload<"merchants.apply_merge">,
   ctx: ExplicitJobContext,
   write: MerchantWriter,
 ) {
   const { loserId, winnerId } = payload;
+  ctx.signal.throwIfAborted();
   const winner = mergeSource.parse(await ctx.callApi(MERGE_PROCEDURE, payload));
   if (!winner) return;
+  await replayStaleBatches(ctx, loserId, winnerId);
   const spaces = await ctx.withTransaction((db) => merchantSpaces(db, loserId));
   for (const spaceId of spaces) {
     let cursor: string | undefined;

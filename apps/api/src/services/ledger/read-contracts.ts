@@ -523,6 +523,7 @@ export async function affectedReportMonths(
     toMonth?: string;
     importBatchId?: string;
     transactionId?: string;
+    transactionIds?: readonly string[];
     syncRunId?: string;
   },
 ) {
@@ -543,6 +544,7 @@ export async function affectedReportMonths(
       and(
         eq(transactions.spaceId, spaceId),
         fromMonth && toMonth ? between(month, fromMonth, toMonth) : undefined,
+        source.transactionIds ? inArray(transactions.id, source.transactionIds) : undefined,
       ),
     );
   return rows.map((row) => row.month);

@@ -40,6 +40,7 @@
       "controls": [
         "B18-REPOINT",
         "B18-EVIDENCE",
+        "B18-ROLLUP",
         "B18-MERGE-WORKER"
       ]
     }
