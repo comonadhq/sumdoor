@@ -29,7 +29,7 @@ import {
   skipsSankeyRow,
 } from "@sumdoor/ledger/sankey";
 import type { Read, Reason } from "@sumdoor/permissions/read";
-import { and, asc, between, desc, eq, gt, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, asc, between, desc, eq, exists, gt, inArray, isNull, or, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { baseCurrency as activeCurrency } from "../access/read-contracts";
@@ -219,6 +219,19 @@ export function correctionSource(db: Db, spaceId: string, id: string) {
 }
 
 export async function mergeTransactions(db: Db, loserId: string) {
+  const visible = visibleTransactionsWhere();
+  const restorable = exists(
+    db
+      .select({ id: importBatches.id })
+      .from(importBatches)
+      .where(
+        and(
+          eq(importBatches.spaceId, transactions.spaceId),
+          eq(importBatches.id, transactions.importBatchId),
+          eq(importBatches.undoneAt, transactions.removedAt),
+        ),
+      ),
+  );
   const locked = sql`${transactions.lockedFields} && array[${sql.join(
     MERCHANT_COLUMNS.map((name) => sql`${name}`),
     sql`,`,
@@ -226,13 +239,13 @@ export async function mergeTransactions(db: Db, loserId: string) {
   return db
     .select({
       spaceId: transactions.spaceId,
-      count: sql<number>`count(*)::int`,
+      count: sql<number>`count(*) filter (where ${visible})::int`,
       lockedIds: sql<
         string[]
-      >`coalesce(array_agg(${transactions.id} order by ${transactions.id}) filter (where ${locked}), '{}')`,
+      >`coalesce(array_agg(${transactions.id} order by ${transactions.id}) filter (where ${visible} and ${locked}), '{}')`,
     })
     .from(transactions)
-    .where(and(eq(transactions.merchantId, loserId), visibleTransactionsWhere()))
+    .where(and(eq(transactions.merchantId, loserId), or(visible, restorable)))
     .groupBy(transactions.spaceId);
 }
 
@@ -252,10 +265,21 @@ export async function merchantSpaces(db: Db, merchantId?: string) {
 
 // Source: B18/S6
 export const RESOLUTION_BATCH_SIZE = 500;
+export const IMPORT_RESTORED = z.object({
+  importBatchId: z.guid(),
+  restoredIds: z.array(z.guid()),
+});
+export type RestoredImport = z.output<typeof IMPORT_RESTORED>;
+
 export function resolutionRows(
   db: Db,
   spaceId: string,
-  filter: { merchantId?: string; transactionId?: string; displayName?: string },
+  filter: {
+    merchantId?: string;
+    transactionId?: string;
+    displayName?: string;
+    restored?: RestoredImport;
+  },
   afterId?: string,
 ) {
   return db
@@ -268,6 +292,12 @@ export function resolutionRows(
         filter.merchantId ? eq(transactions.merchantId, filter.merchantId) : undefined,
         filter.transactionId ? eq(transactions.id, filter.transactionId) : undefined,
         filter.displayName ? eq(transactions.displayName, filter.displayName) : undefined,
+        filter.restored
+          ? and(
+              eq(transactions.importBatchId, filter.restored.importBatchId),
+              inArray(transactions.id, filter.restored.restoredIds),
+            )
+          : undefined,
         afterId ? gt(transactions.id, afterId) : undefined,
       ),
     )

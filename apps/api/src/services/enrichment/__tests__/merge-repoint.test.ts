@@ -34,6 +34,8 @@ import {
   type MintedSpace,
   mintSpace,
 } from "../../ledger/__tests__/snapshot-fixture";
+import { CREATED } from "../../ledger/import-contract";
+import { importPath, removeImports } from "../../ledger/import-storage";
 import { merge } from "../../platform/merchants";
 import { governance } from "../merchant-governance";
 import { mergePreferenceSpaces, preferenceSpaces } from "../read-contracts";
@@ -698,4 +700,92 @@ test.each(["matched", "no_match"] as const)(
     });
   },
   15000,
+);
+
+test.each(["with", "without"] as const)(
+  "restoring an Import resolves merged Merchants %s a retained lock",
+  async (mode) => {
+    const keepLock = mode === "with";
+    await doorFixture(async (input, spaceId, call) => {
+      const accountId = await mintAccount(admin, spaceId, "EUR");
+      const csv = "Day,Memo,Amount,Unit\n2026-10-30,Apples,-1,EUR\n2026-10-31,Pears,-2,EUR";
+      const [batch] = CREATED.parse(
+        dataOf(
+          await call("imports.create", {
+            file: Buffer.from(csv).toString("base64"),
+            mapping: { date: "Day", description: "Memo", amount: "Amount", currency: "Unit" },
+            targets: [{ accountId, currency: "EUR" }],
+          }),
+        ),
+      ).batches;
+      if (!batch) throw new Error("Missing Import batch");
+      const { id } = batch;
+      try {
+        dataOf(await call("imports.confirm", { id, signage: "outflow_negative" }));
+        const rows = () =>
+          admin
+            .select({
+              id: transactions.id,
+              merchantId: transactions.merchantId,
+              displayName: transactions.displayName,
+              removedAt: transactions.removedAt,
+              lockedFields: transactions.lockedFields,
+            })
+            .from(transactions)
+            .where(eq(transactions.importBatchId, id))
+            .orderBy(transactions.id);
+        await admin
+          .update(transactions)
+          .set({
+            merchantId: input.loserId,
+            merchantSource: "normalized",
+            merchantConfidence: 90,
+            displayName: "Old Orchard",
+          })
+          .where(eq(transactions.importBatchId, id));
+        const [first, second] = await rows();
+        if (!first || !second) throw new Error("Missing imported Transactions");
+        if (keepLock)
+          await admin
+            .update(transactions)
+            .set({ lockedFields: ["merchant_id"] })
+            .where(eq(transactions.id, second.id));
+        const restoredIds = keepLock ? [first.id] : [first.id, second.id];
+        expect(dataOf(await call("imports.undo", { id }))).toMatchObject({
+          softDeletedIds: restoredIds,
+          keptForReview: keepLock ? [{ id: second.id, reason: "locked_fields" }] : [],
+        });
+        const [undo] = await admin
+          .select({ id: activities.id })
+          .from(activities)
+          .where(and(eq(activities.spaceId, spaceId), eq(activities.type, "import_undone")));
+        if (!undo) throw new Error("Missing Import Undo");
+        const before = await rows();
+        await retireAndQueue(input);
+        await jobs.dispatchNow("merchants.apply_merge", input);
+        expect(await rows()).toEqual(before);
+        expect(dataOf(await call("activities.undo", undo))).toEqual({
+          ...undo,
+          type: "import_undone",
+        });
+        const winner = { merchantId: input.winnerId, displayName: "Synthetic Orchard" };
+        expect(await rows()).toEqual([
+          { ...first, ...winner },
+          keepLock ? { ...second, lockedFields: ["merchant_id"] } : { ...second, ...winner },
+        ]);
+        const updated = await admin
+          .select({ payload: activities.payload })
+          .from(activities)
+          .where(
+            and(eq(activities.spaceId, spaceId), eq(activities.type, "transactions_enriched")),
+          );
+        expect(updated).toContainEqual({
+          payload: expect.objectContaining({ transactionIds: restoredIds }),
+        });
+      } finally {
+        await removeImports([importPath(spaceId, id)]);
+      }
+    });
+  },
+  30000,
 );

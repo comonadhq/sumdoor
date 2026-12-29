@@ -2,10 +2,10 @@ import { type EnrichmentRun, enrichmentScope, type TaskPayload } from "@sumdoor/
 
 import { enrich, refreshCategory } from "../enrichment/enrich";
 import { enrichmentEnabled } from "../enrichment/env";
-import { applyMerge } from "../enrichment/jobs/apply-merge";
+import { applyMerge, restoreMergedMerchants } from "../enrichment/jobs/apply-merge";
 import { reResolve } from "../enrichment/jobs/re-resolve";
 import { writeMerchantPatches } from "../ledger/merchant-patches";
-import { sourceSpace } from "../ledger/read-contracts";
+import { type RestoredImport, sourceSpace } from "../ledger/read-contracts";
 import type { ActivityEnvelope, ConsumerInlineRuntime } from "../notifications/events";
 import { createRecordedTransaction, type ExplicitJobContext } from "./context";
 
@@ -24,6 +24,20 @@ export async function categoryChanged(
 }
 
 export { enrichmentEnabled };
+
+export function importRestored(
+  { spaceId, correlationId, ...actor }: ActivityEnvelope,
+  source: RestoredImport,
+  runtime: ConsumerInlineRuntime,
+) {
+  return restoreMergedMerchants(
+    spaceId,
+    source,
+    correlationId,
+    createRecordedTransaction({ ...runtime, correlationId, actor }),
+    writeMerchantPatches,
+  );
+}
 
 function sourceOf(payload: TaskPayload<"ledger.enrich"> | EnrichmentRun) {
   if (payload.transactionId) return { transactionId: payload.transactionId };

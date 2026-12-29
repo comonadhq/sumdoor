@@ -68,8 +68,9 @@ registerActivityEvents(LANE_B_ACTIVITY_TYPES, ENRICHMENT_LANE_B_EVENT_REGISTRATI
 import { LANE_C_ACTIVITY_TYPES } from "@sumdoor/db/vocabularies";
 import { z } from "zod";
 
-import { categoryChanged } from "../jobs/enrichment";
+import { categoryChanged, importRestored } from "../jobs/enrichment";
 import { ASSIGNMENT_ROWS, checkAssignmentRows, restoreAssignmentRows } from "../ledger/events";
+import { IMPORT_RESTORED } from "../ledger/read-contracts";
 import { registerActivityConsumer } from "../notifications/events";
 import { ALIAS_CHANGE, checkAlias, restoreAlias } from "./aliases";
 const tMerchants = createServerTranslator({ locale: SOURCE_LOCALE, namespace: "ui" });
@@ -119,6 +120,16 @@ export const ENRICHMENT_LANE_C_EVENT_REGISTRATIONS = [
 registerActivityEvents(LANE_C_ACTIVITY_TYPES, ENRICHMENT_LANE_C_EVENT_REGISTRATIONS);
 
 const categoryEdit = z.object({ categoryId: z.guid(), fields: z.array(z.string()) });
+
+registerActivityConsumer({
+  event: "import.restored",
+  id: "merchants.apply_merge",
+  kind: "inline",
+  async run({ envelope, event }, runtime) {
+    const source = IMPORT_RESTORED.parse(event.payload);
+    await importRestored(envelope, source, runtime);
+  },
+});
 
 registerActivityConsumer({
   event: "transaction.posted",
