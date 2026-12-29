@@ -111,14 +111,14 @@ for (const first of ["debit", "credit"]) {
           const read = await reportRows(db, spaceId, { from, to, basis });
           if (read.state !== "ready" && read.state !== "partial") throw new Error(read.state);
           expect(read.data.rows.filter((r) => r.spendOrIncome).map((r) => r.id)).toEqual([fee]);
-          if (!originals)
-            expect(read.data.transfers[0]?.estimate).toMatchObject({
-              state: "not_available",
-              reason: "no_original_amount",
-            });
-          expect(projectSankeyReport(read.data).summary).toMatchObject({
-            incomeMinor: 0,
-            spendMinor: 83,
+          expect(read.data.transfers[0]?.estimate).toEqual(
+            originals
+              ? { state: "ready", data: { amount: { amountMinor: 158, currency: "GBP" } } }
+              : { state: "not_available", reason: "no_original_amount" },
+          );
+          expect(projectSankeyReport(read.data)).toMatchObject({
+            summary: { incomeMinor: 0, spendMinor: 83 },
+            impliedFxCostMinor: originals ? 158 : null,
           });
         }
         await db.execute(sql`set constraints all immediate`);
