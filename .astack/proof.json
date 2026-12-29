@@ -364,6 +364,11 @@
       "modelRefs": ["TypeOK", "Identity"]
     },
     {
+      "path": "packages/permissions/src/flags.test.ts",
+      "obligation": "FLOW-NAVIGATION",
+      "modelRefs": ["TypeOK", "Identity"]
+    },
+    {
       "path": "packages/permissions/src/flags.ts",
       "obligation": "FLOW-NAVIGATION",
       "modelRefs": ["TypeOK", "Identity"]
