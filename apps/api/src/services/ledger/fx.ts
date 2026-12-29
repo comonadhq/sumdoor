@@ -19,7 +19,7 @@ import {
 import { MoneyError } from "@sumdoor/ledger/money";
 
 import { baseCurrency } from "../access/read-contracts";
-import { lookupRate } from "../fx/rate-read";
+import { rateOn } from "../fx/read-contracts";
 import { lockRefundInputs, purchasesFor } from "./refund-history";
 
 export type { FxSnapshot, PurchaseSnapshot } from "@sumdoor/ledger/fx";
@@ -65,7 +65,8 @@ function rateReader(db: Db, base: MoneyCurrency) {
     const key = `${currency} ${date}`;
     const known = read.get(key);
     if (known !== undefined) return known;
-    const rate = await lookupRate(db, { base: currency, quote: base.code, date });
+    const result = await rateOn(db, { base: currency, quote: base.code, date });
+    const rate = result.state === "ready" ? result.data : null;
     read.set(key, rate);
     return rate;
   };
@@ -196,9 +197,11 @@ export async function resnapshotTransactions(
 
 export async function refundDateAmounts(db: Db, base: MoneyCurrency, rows: readonly SnapshotRow[]) {
   const outcomes = await snapshotOutcomes(db, base, rows);
-  return outcomes.map((outcome) =>
-    outcome.kind === "converted" ? outcome.snapshot.baseAmountMinor : null,
-  );
+  return outcomes.map((outcome) => {
+    if (outcome.kind === "converted") return outcome.snapshot.baseAmountMinor;
+    if (outcome.error.code === "out_of_range") throw outcome.error;
+    return null;
+  });
 }
 
 export function storedSnapshot({

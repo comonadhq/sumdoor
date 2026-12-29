@@ -1,361 +1,182 @@
 {
   "version": 1,
-  "change": "B19/S5b Preserve decisions and floors when either side arrives",
-  "base": "c013cd42b95c3fd5dc3755b8deab074dae8cab04",
+  "change": "B15/S1 Report projections balance every returned graph",
+  "base": "42c794fa66464a997ee787bd1076f5ff7258c12a",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "MATCH-DECISION",
-      "modelRefs": ["ExplicitLink", "SingleLink", "EligibleOnly"]
+      "obligation": "REPORT-BALANCE",
+      "modelRefs": ["Conservation", "OneResidual"]
     },
     {
-      "path": ".github/workflows/production.yml",
-      "obligation": "MATCH-REPLAY",
-      "modelRefs": ["EligibleOnly", "Stable", "ExplicitLink"]
+      "path": "apps/api/src/services/access/read-contracts.ts",
+      "obligation": "REPORT-SOURCE",
+      "modelRefs": ["OwnSpace", "EligibleOnly"]
     },
     {
-      "path": "apps/api/package.json",
-      "obligation": "MATCH-REPLAY",
-      "modelRefs": ["EligibleOnly", "Stable", "ExplicitLink"]
+      "path": "apps/api/src/services/enrichment/read-contracts.ts",
+      "obligation": "REPORT-SOURCE",
+      "modelRefs": ["OwnSpace", "EligibleOnly"]
     },
     {
-      "path": "apps/api/src/__snapshots__/openapi.json",
-      "obligation": "MATCH-DECISION",
-      "modelRefs": ["ExplicitLink", "SingleLink", "EligibleOnly"]
+      "path": "apps/api/src/services/insights/__tests__/report-fixture.ts",
+      "obligation": "REPORT-SOURCE",
+      "modelRefs": ["OwnSpace", "EligibleOnly"]
     },
     {
-      "path": "apps/api/src/__tests__/inbox-doors.test.ts",
-      "obligation": "MATCH-DECISION",
-      "modelRefs": ["ExplicitLink", "SingleLink", "EligibleOnly"]
+      "path": "apps/api/src/services/insights/__tests__/sankey.test.ts",
+      "obligation": "REPORT-SOURCE",
+      "modelRefs": ["OwnSpace", "EligibleOnly"]
     },
     {
-      "path": "apps/api/src/mcp/filter.test.ts",
-      "obligation": "MATCH-DECISION",
-      "modelRefs": ["ExplicitLink", "SingleLink", "EligibleOnly"]
-    },
-    {
-      "path": "apps/api/src/mcp/tools.snapshot.json",
-      "obligation": "MATCH-DECISION",
-      "modelRefs": ["ExplicitLink", "SingleLink", "EligibleOnly"]
-    },
-    {
-      "path": "apps/api/src/services/inbox/__tests__/extraction.test.ts",
-      "obligation": "MATCH-REPLAY",
-      "modelRefs": ["EligibleOnly", "Stable", "ExplicitLink"]
-    },
-    {
-      "path": "apps/api/src/services/inbox/__tests__/ingest.test.ts",
-      "obligation": "MATCH-REPLAY",
-      "modelRefs": ["EligibleOnly", "Stable", "ExplicitLink"]
-    },
-    {
-      "path": "apps/api/src/services/inbox/__tests__/match.test.ts",
-      "obligation": "MATCH-CANDIDATES",
+      "path": "apps/api/src/services/insights/basis.test.ts",
+      "obligation": "REPORT-BASIS",
       "modelRefs": ["EligibleOnly"]
     },
     {
-      "path": "apps/api/src/services/inbox/decisions.ts",
-      "obligation": "MATCH-DECISION",
-      "modelRefs": ["ExplicitLink", "SingleLink", "EligibleOnly", "Alternatives"]
-    },
-    {
-      "path": "apps/api/src/services/inbox/events.ts",
-      "obligation": "MATCH-REPLAY",
-      "modelRefs": ["EligibleOnly", "Stable", "ExplicitLink"]
-    },
-    {
-      "path": "apps/api/src/services/inbox/jobs/match.ts",
-      "obligation": "MATCH-REPLAY",
-      "modelRefs": ["EligibleOnly", "Stable", "ExplicitLink"]
-    },
-    {
-      "path": "apps/api/src/services/inbox/match.ts",
-      "obligation": "MATCH-PROFILE",
-      "modelRefs": ["Bounded", "Stable"]
-    },
-    {
-      "path": "apps/api/src/services/inbox/read-contracts.ts",
-      "obligation": "MATCH-CANDIDATES",
+      "path": "apps/api/src/services/insights/basis.ts",
+      "obligation": "REPORT-BASIS",
       "modelRefs": ["EligibleOnly"]
     },
     {
-      "path": "apps/api/src/services/jobs/inline-bodies.ts",
-      "obligation": "MATCH-REPLAY",
-      "modelRefs": ["EligibleOnly", "Stable", "ExplicitLink"]
+      "path": "apps/api/src/services/insights/read-contracts.ts",
+      "obligation": "REPORT-SOURCE",
+      "modelRefs": ["OwnSpace", "EligibleOnly"]
     },
     {
-      "path": "apps/api/src/services/jobs/run-events.test.ts",
-      "obligation": "MATCH-REPLAY",
-      "modelRefs": ["EligibleOnly", "Stable", "ExplicitLink"]
+      "path": "apps/api/src/services/insights/reports.ts",
+      "obligation": "REPORT-SOURCE",
+      "modelRefs": ["OwnSpace", "EligibleOnly"]
     },
     {
-      "path": "apps/api/src/services/ledger/__tests__/inbox-read-contracts.test.ts",
-      "obligation": "MATCH-CANDIDATES",
-      "modelRefs": ["EligibleOnly"]
+      "path": "apps/api/src/services/insights/sankey.test.ts",
+      "obligation": "REPORT-BALANCE",
+      "modelRefs": ["Conservation", "OneResidual"]
     },
     {
-      "path": "apps/api/src/services/ledger/inbox-candidates.ts",
-      "obligation": "MATCH-CANDIDATES",
-      "modelRefs": ["EligibleOnly"]
+      "path": "apps/api/src/services/insights/sankey.ts",
+      "obligation": "REPORT-BALANCE",
+      "modelRefs": ["Conservation", "OneResidual"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/fx.ts",
+      "obligation": "REPORT-SOURCE",
+      "modelRefs": ["OwnSpace", "EligibleOnly"]
     },
     {
       "path": "apps/api/src/services/ledger/read-contracts.ts",
-      "obligation": "MATCH-CANDIDATES",
-      "modelRefs": ["EligibleOnly"]
-    },
-    {
-      "path": "apps/api/src/services/ledger/transactions.ts",
-      "obligation": "MATCH-CANDIDATES",
-      "modelRefs": ["EligibleOnly"]
-    },
-    {
-      "path": "apps/api/src/services/notifications/consumers.test.ts",
-      "obligation": "MATCH-REPLAY",
-      "modelRefs": ["EligibleOnly", "Stable", "ExplicitLink"]
-    },
-    {
-      "path": "apps/api/src/services/notifications/events.ts",
-      "obligation": "MATCH-REPLAY",
-      "modelRefs": ["EligibleOnly", "Stable", "ExplicitLink"]
-    },
-    {
-      "path": "apps/api/src/services/notifications/undo.ts",
-      "obligation": "MATCH-DECISION",
-      "modelRefs": ["ExplicitLink", "SingleLink", "EligibleOnly"]
-    },
-    {
-      "path": "apps/api/src/trpc/routers/activities.ts",
-      "obligation": "MATCH-DECISION",
-      "modelRefs": ["ExplicitLink", "SingleLink", "EligibleOnly"]
-    },
-    {
-      "path": "apps/api/src/trpc/routers/inbox.ts",
-      "obligation": "MATCH-DECISION",
-      "modelRefs": ["ExplicitLink", "SingleLink", "EligibleOnly"]
-    },
-    {
-      "path": "apps/api/src/trpc/routers/transactions.ts",
-      "obligation": "MATCH-DECISION",
-      "modelRefs": ["ExplicitLink", "SingleLink", "EligibleOnly"]
-    },
-    {
-      "path": "apps/jobs/src/queues.test.ts",
-      "obligation": "MATCH-REPLAY",
-      "modelRefs": ["EligibleOnly", "Stable", "ExplicitLink"]
-    },
-    {
-      "path": "apps/jobs/src/tasks/inbox/match.ts",
-      "obligation": "MATCH-REPLAY",
-      "modelRefs": ["EligibleOnly", "Stable", "ExplicitLink"]
-    },
-    {
-      "path": "apps/jobs/src/tasks/tasks.test.ts",
-      "obligation": "MATCH-REPLAY",
-      "modelRefs": ["EligibleOnly", "Stable", "ExplicitLink"]
-    },
-    {
-      "path": "bun.lock",
-      "obligation": "MATCH-REPLAY",
-      "modelRefs": ["EligibleOnly", "Stable", "ExplicitLink"]
-    },
-    {
-      "path": "docs/DEPLOYMENT.md",
-      "obligation": "MATCH-REPLAY",
-      "modelRefs": ["EligibleOnly", "Stable", "ExplicitLink"]
+      "obligation": "REPORT-SOURCE",
+      "modelRefs": ["OwnSpace", "EligibleOnly"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "MATCH-DECISION",
-      "modelRefs": ["ExplicitLink", "SingleLink", "EligibleOnly"]
+      "obligation": "REPORT-BALANCE",
+      "modelRefs": ["Conservation", "OneResidual"]
     },
     {
-      "path": "docs/product/blocks/B19.md",
-      "obligation": "MATCH-DECISION",
-      "modelRefs": ["ExplicitLink", "SingleLink", "EligibleOnly"]
+      "path": "docs/adr/0013-sankey-allocation-balancing-flow-type-precedence.md",
+      "obligation": "REPORT-BALANCE",
+      "modelRefs": ["Conservation", "OneResidual"]
     },
     {
-      "path": "docs/product/domain/events.md",
-      "obligation": "MATCH-DECISION",
-      "modelRefs": ["ExplicitLink", "SingleLink", "EligibleOnly"]
+      "path": "docs/product/blocks/B15.md",
+      "obligation": "REPORT-BALANCE",
+      "modelRefs": ["Conservation", "OneResidual"]
     },
     {
-      "path": "docs/product/domain/model.md",
-      "obligation": "MATCH-DECISION",
-      "modelRefs": ["ExplicitLink", "SingleLink", "EligibleOnly"]
+      "path": "docs/product/pending/alex-b15-s1-report-projections.md",
+      "obligation": "REPORT-BALANCE",
+      "modelRefs": ["Conservation", "OneResidual"]
     },
     {
-      "path": "docs/product/pending/alex-b19-s5b-bidirectional-matching.md",
-      "obligation": "MATCH-DECISION",
-      "modelRefs": ["ExplicitLink", "SingleLink", "EligibleOnly"]
+      "path": "formal/b15-s1-report-projections/ReportProjection.cfg",
+      "obligation": "REPORT-BALANCE",
+      "modelRefs": ["Conservation", "OneResidual"]
     },
     {
-      "path": "formal/b19-s5b-matching/InboxMatching.cfg",
-      "obligation": "MATCH-DECISION",
-      "modelRefs": ["ExplicitLink", "SingleLink", "EligibleOnly"]
+      "path": "formal/b15-s1-report-projections/ReportProjection.tla",
+      "obligation": "REPORT-BALANCE",
+      "modelRefs": ["Conservation", "OneResidual"]
     },
     {
-      "path": "formal/b19-s5b-matching/InboxMatching.tla",
-      "obligation": "MATCH-DECISION",
-      "modelRefs": ["ExplicitLink", "SingleLink", "EligibleOnly"]
+      "path": "formal/b15-s1-report-projections/contract.md",
+      "obligation": "REPORT-BALANCE",
+      "modelRefs": ["Conservation", "OneResidual"]
     },
     {
-      "path": "formal/b19-s5b-matching/contract.md",
-      "obligation": "MATCH-DECISION",
-      "modelRefs": ["ExplicitLink", "SingleLink", "EligibleOnly"]
+      "path": "formal/b15-s1-report-projections/spec-drift.json",
+      "obligation": "REPORT-BALANCE",
+      "modelRefs": ["Conservation", "OneResidual"]
     },
     {
-      "path": "formal/b19-s5b-matching/spec-drift.json",
-      "obligation": "MATCH-DECISION",
-      "modelRefs": ["ExplicitLink", "SingleLink", "EligibleOnly"]
+      "path": "packages/db/src/queries/report-rows.test.ts",
+      "obligation": "REPORT-RANGE",
+      "modelRefs": ["Exact"]
     },
     {
-      "path": "packages/cli/src/__snapshots__/commands.json",
-      "obligation": "MATCH-DECISION",
-      "modelRefs": ["ExplicitLink", "SingleLink", "EligibleOnly"]
+      "path": "packages/db/src/queries/report-rows.ts",
+      "obligation": "REPORT-RANGE",
+      "modelRefs": ["Exact"]
     },
     {
-      "path": "packages/cli/src/cli.test.ts",
-      "obligation": "MATCH-DECISION",
-      "modelRefs": ["ExplicitLink", "SingleLink", "EligibleOnly"]
+      "path": "packages/ledger/goldens/sankey/projections.json",
+      "obligation": "REPORT-BALANCE",
+      "modelRefs": ["Conservation", "OneResidual"]
     },
     {
-      "path": "packages/cli/src/commands.ts",
-      "obligation": "MATCH-DECISION",
-      "modelRefs": ["ExplicitLink", "SingleLink", "EligibleOnly"]
+      "path": "packages/ledger/src/sankey-basis.ts",
+      "obligation": "REPORT-BASIS",
+      "modelRefs": ["EligibleOnly"]
     },
     {
-      "path": "packages/cli/src/door-usage.ts",
-      "obligation": "MATCH-DECISION",
-      "modelRefs": ["ExplicitLink", "SingleLink", "EligibleOnly"]
+      "path": "packages/ledger/src/sankey-contract.ts",
+      "obligation": "REPORT-SOURCE",
+      "modelRefs": ["OwnSpace", "EligibleOnly"]
     },
     {
-      "path": "packages/db/src/queries/inbox.ts",
-      "obligation": "MATCH-PROFILE",
-      "modelRefs": ["Bounded", "Stable", "Alternatives"]
+      "path": "packages/ledger/src/sankey-graph.ts",
+      "obligation": "REPORT-BALANCE",
+      "modelRefs": ["Conservation", "OneResidual"]
     },
     {
-      "path": "packages/db/src/vocabularies.test.ts",
-      "obligation": "MATCH-DECISION",
-      "modelRefs": ["ExplicitLink", "SingleLink", "EligibleOnly"]
+      "path": "packages/ledger/src/sankey.ts",
+      "obligation": "REPORT-BALANCE",
+      "modelRefs": ["Conservation", "OneResidual"]
     },
     {
-      "path": "packages/db/src/vocabularies.ts",
-      "obligation": "MATCH-DECISION",
-      "modelRefs": ["ExplicitLink", "SingleLink", "EligibleOnly"]
-    },
-    {
-      "path": "packages/i18n/messages/en-GB/inbox.json",
-      "obligation": "MATCH-DECISION",
-      "modelRefs": ["ExplicitLink", "SingleLink", "EligibleOnly"]
-    },
-    {
-      "path": "packages/i18n/src/namespaces.ts",
-      "obligation": "MATCH-DECISION",
-      "modelRefs": ["ExplicitLink", "SingleLink", "EligibleOnly"]
-    },
-    {
-      "path": "packages/inbox/src/calibration.test.ts",
-      "obligation": "MATCH-PROFILE",
-      "modelRefs": ["Bounded", "Stable"]
-    },
-    {
-      "path": "packages/inbox/src/calibration.ts",
-      "obligation": "MATCH-PROFILE",
-      "modelRefs": ["Bounded", "Stable"]
-    },
-    {
-      "path": "packages/inbox/src/index.ts",
-      "obligation": "MATCH-PROFILE",
-      "modelRefs": ["Bounded", "Stable"]
-    },
-    {
-      "path": "packages/inbox/src/score.ts",
-      "obligation": "MATCH-PROFILE",
-      "modelRefs": ["Bounded", "Stable"]
-    },
-    {
-      "path": "packages/inbox/src/thresholds.ts",
-      "obligation": "MATCH-PROFILE",
-      "modelRefs": ["Bounded", "Stable"]
-    },
-    {
-      "path": "packages/jobs/src/ids.ts",
-      "obligation": "MATCH-REPLAY",
-      "modelRefs": ["EligibleOnly", "Stable", "ExplicitLink"]
-    },
-    {
-      "path": "packages/jobs/src/payloads.test.ts",
-      "obligation": "MATCH-REPLAY",
-      "modelRefs": ["EligibleOnly", "Stable", "ExplicitLink"]
-    },
-    {
-      "path": "packages/jobs/src/payloads.ts",
-      "obligation": "MATCH-REPLAY",
-      "modelRefs": ["EligibleOnly", "Stable", "ExplicitLink"]
-    },
-    {
-      "path": "packages/jobs/src/tasks.ts",
-      "obligation": "MATCH-REPLAY",
-      "modelRefs": ["EligibleOnly", "Stable", "ExplicitLink"]
-    },
-    {
-      "path": "packages/notifications/src/policy.test.ts",
-      "obligation": "MATCH-REPLAY",
-      "modelRefs": ["EligibleOnly", "Stable", "ExplicitLink"]
-    },
-    {
-      "path": "packages/notifications/src/policy.ts",
-      "obligation": "MATCH-REPLAY",
-      "modelRefs": ["EligibleOnly", "Stable", "ExplicitLink"]
-    },
-    {
-      "path": "packages/notifications/src/registry.ts",
-      "obligation": "MATCH-DECISION",
-      "modelRefs": ["ExplicitLink", "SingleLink", "EligibleOnly"]
-    },
-    {
-      "path": "tooling/ci/select-affected.ts",
-      "obligation": "MATCH-PROFILE",
-      "modelRefs": ["Bounded", "Stable"]
-    },
-    {
-      "path": "tooling/parity/report.md",
-      "obligation": "MATCH-DECISION",
-      "modelRefs": ["ExplicitLink", "SingleLink", "EligibleOnly"]
+      "path": "tooling/boundaries.test.ts",
+      "obligation": "REPORT-SOURCE",
+      "modelRefs": ["OwnSpace", "EligibleOnly"]
     }
   ],
   "domain": {
-    "context": "Inbox and documents",
+    "context": "Insights and reports",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "apps/api/src/services/inbox/match.ts",
-      "symbol": "match"
+      "path": "apps/api/src/services/insights/sankey.ts",
+      "symbol": "buildSankey"
     },
-    "terms": ["Inbox item", "Match suggestion", "Transaction", "Minor units"],
+    "terms": ["Sankey", "Space", "Transaction", "Flow type", "Minor units"],
     "invariants": [
       {
-        "name": "ExplicitLink",
-        "modelRef": "ExplicitLink"
-      },
-      {
-        "name": "SingleLink",
-        "modelRef": "SingleLink"
-      },
-      {
-        "name": "Alternatives",
-        "modelRef": "Alternatives"
+        "name": "OwnSpace",
+        "modelRef": "OwnSpace"
       },
       {
         "name": "EligibleOnly",
         "modelRef": "EligibleOnly"
       },
       {
-        "name": "Bounded",
-        "modelRef": "Bounded"
+        "name": "Conservation",
+        "modelRef": "Conservation"
       },
       {
-        "name": "Stable",
-        "modelRef": "Stable"
+        "name": "OneResidual",
+        "modelRef": "OneResidual"
+      },
+      {
+        "name": "Exact",
+        "modelRef": "Exact"
       }
     ],
     "adrs": [
@@ -365,8 +186,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b19-s5b-matching/spec-drift.json",
-      "criteria": ["MATCH-CANDIDATES", "MATCH-PROFILE", "MATCH-DECISION", "MATCH-REPLAY"]
+      "matrix": "formal/b15-s1-report-projections/spec-drift.json",
+      "criteria": ["REPORT-SOURCE", "REPORT-BASIS", "REPORT-BALANCE", "REPORT-RANGE"]
     }
   },
   "category": {
@@ -375,183 +196,142 @@
     },
     "objects": [
       {
-        "name": "DecisionWindow",
+        "name": "ReportFacts",
         "link": {
-          "path": "packages/inbox/src/calibration.ts",
-          "symbol": "calibrate"
+          "path": "apps/api/src/services/insights/sankey.ts",
+          "symbol": "buildSankey"
         }
       },
       {
-        "name": "Floors",
+        "name": "AllocationGraph",
         "link": {
-          "path": "packages/inbox/src/calibration.ts",
-          "symbol": "calibrate"
+          "path": "apps/api/src/services/insights/sankey.ts",
+          "symbol": "buildSankey"
         }
       }
     ],
     "arrows": [
       {
-        "name": "calibrate",
-        "from": "DecisionWindow",
-        "to": "Floors",
+        "name": "buildSankey",
         "link": {
-          "path": "packages/inbox/src/calibration.ts",
-          "symbol": "calibrate"
+          "path": "apps/api/src/services/insights/sankey.ts",
+          "symbol": "buildSankey"
         },
-        "effects": []
+        "effects": [],
+        "from": "ReportFacts",
+        "to": "AllocationGraph"
       }
     ],
     "composites": [],
-    "equality": "The same ordered labels and previous checkpoint yield the same floors and last decision ID.",
+    "equality": "The same period, basis, ordered facts, coverage and evidence give the same nodes, links and summary.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "Calibration uses no custom composition, functor or monad."
+        "reason": "The projection defines no custom composition, functor or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "Calibration uses no custom composition, functor or monad."
+        "reason": "The projection defines no custom composition, functor or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "Calibration uses no custom composition, functor or monad."
+        "reason": "The projection defines no custom composition, functor or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "Calibration uses no custom composition, functor or monad."
+        "reason": "The projection defines no custom composition, functor or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "Calibration uses no custom composition, functor or monad."
+        "reason": "The projection defines no custom composition, functor or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "Calibration uses no custom composition, functor or monad."
+        "reason": "The projection defines no custom composition, functor or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "Calibration uses no custom composition, functor or monad."
+        "reason": "The projection defines no custom composition, functor or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "Calibration uses no custom composition, functor or monad."
+        "reason": "The projection defines no custom composition, functor or monad."
       }
     ],
-    "typedWitness": "packages/inbox/src/calibration.test.ts"
+    "typedWitness": "apps/api/src/services/insights/sankey.test.ts"
   },
   "abstraction": {
-    "hides": "One service selects candidates, locks both sides and keeps the decision evidence for each Space.",
+    "hides": "The projection selects evidence, nets signed contributions and balances one period before it returns a graph.",
     "callersKnow": [
-      "Supply the Space and one document or Ledger source.",
-      "Use an explicit decision to link a file."
+      "Use the published reads on the database handle for the Space.",
+      "Show the report coverage and keep the FX estimate separate."
     ],
-    "deletionTest": "Each arrival path would have to implement the candidate rules and the lock order.",
+    "deletionTest": "Each caller would need the cash allocation rules and the same period residual.",
     "alternatives": [
       {
-        "name": "Link above the upper floor",
-        "rejectedBecause": "High confidence does not establish permission to attach the file."
+        "name": "Add monthly residuals",
+        "rejectedBecause": "A deficit in one month can cancel a surplus in another."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "packages/inbox/src/calibration.ts",
-          "symbol": "calibrate"
+          "path": "apps/api/src/services/insights/basis.ts",
+          "symbol": "statementEvidence"
         },
-        "modelAction": "Calibrate"
+        "modelAction": "SelectRows"
       },
       {
         "concrete": {
-          "path": "apps/api/src/services/inbox/match.ts",
-          "symbol": "match"
+          "path": "apps/api/src/services/insights/sankey.ts",
+          "symbol": "buildSankey"
         },
-        "modelAction": "Suggest"
+        "modelAction": "Balance"
       },
       {
         "concrete": {
-          "path": "apps/api/src/services/inbox/match.ts",
-          "symbol": "match"
+          "path": "apps/api/src/services/insights/reports.ts",
+          "symbol": "readSankey"
         },
-        "modelAction": "Restore"
-      },
-      {
-        "concrete": {
-          "path": "apps/api/src/services/inbox/match.ts",
-          "symbol": "expireImport"
-        },
-        "modelAction": "Expire"
-      },
-      {
-        "concrete": {
-          "path": "apps/api/src/services/inbox/decisions.ts",
-          "symbol": "decideMatch"
-        },
-        "modelAction": "Confirm"
-      },
-      {
-        "concrete": {
-          "path": "apps/api/src/services/inbox/decisions.ts",
-          "symbol": "apply"
-        },
-        "modelAction": "Unmatch"
-      },
-      {
-        "concrete": {
-          "path": "apps/api/src/services/inbox/decisions.ts",
-          "symbol": "mark"
-        },
-        "modelAction": "Decline"
-      },
-      {
-        "concrete": {
-          "path": "packages/inbox/src/calibration.ts",
-          "symbol": "calibrate"
-        },
-        "modelAction": "Replay"
+        "modelAction": "Publish"
       }
     ],
-    "omitted": ["Tests check SQL, time windows, the four Doors and durable Undo receipts."]
+    "omitted": [
+      "Tests cover role grants, source revisions, cash shares, linked fees, the graph columns and each arithmetic bound."
+    ]
   },
   "model": {
-    "module": "formal/b19-s5b-matching/InboxMatching.tla",
-    "config": "formal/b19-s5b-matching/InboxMatching.cfg",
+    "module": "formal/b15-s1-report-projections/ReportProjection.tla",
+    "config": "formal/b15-s1-report-projections/ReportProjection.cfg",
     "dependencies": [],
     "bounds": [
-      "One document, two Transactions, four eligibility sets, 19 or 20 labels, three starting floors and two targets."
+      "One purchase and one refund. Three incomes, two costs, three credits, three signed class values and seven Boolean inputs. The maximum published amount is four."
     ],
     "fairness": [],
-    "invariants": [
-      "TypeOK",
-      "ExplicitLink",
-      "SingleLink",
-      "Alternatives",
-      "EligibleOnly",
-      "Bounded",
-      "Stable"
-    ],
+    "invariants": ["TypeOK", "OwnSpace", "EligibleOnly", "Conservation", "OneResidual", "Exact"],
     "properties": []
   },
   "negative": {
-    "file": "formal/b19-s5b-matching/InboxMatching.tla",
-    "action": "Suggest",
-    "original": "  /\\ links' = links",
-    "replacement": "  /\\ links' = {t}",
-    "defect": "The proposal attaches a file without a decision.",
+    "file": "formal/b15-s1-report-projections/ReportProjection.tla",
+    "action": "Balance",
+    "original": "     IN /\\ draw' = Withdrawal + Positive(-residual)",
+    "replacement": "     IN /\\ draw' = Withdrawal",
+    "defect": "The source omits the deficit after class withdrawals.",
     "expect": {
       "kind": "invariant",
-      "name": "ExplicitLink"
+      "name": "Conservation"
     }
   },
   "limits": [
-    "The model holds one decision window constant. The tests exercise a change in the number and order of decisions.",
-    "Eligibility represents both arrival orders. Database tests check access, value changes, concurrent decisions and Import replay."
+    "The model starts with a single net class amount. The property test checks every link and every node on larger ledgers.",
+    "The model scales the safe range to four units. PostgreSQL and service tests check the exact production bound."
   ]
 }

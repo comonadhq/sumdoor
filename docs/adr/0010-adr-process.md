@@ -155,6 +155,9 @@ The matrix in `formal/b19-s5-matching-scorer/spec-drift.json` links each criteri
 For B19/S5b (#445), `formal/b19-s5b-matching/InboxMatching.tla` and `formal/b19-s5b-matching/InboxMatching.cfg` check `TypeOK`, `ExplicitLink`, `SingleLink`, `EligibleOnly`, `Bounded` and `Stable`.
 The matrix in `formal/b19-s5b-matching/spec-drift.json` links each criterion to its tests.
 
+For B15/S1 (#401), `formal/b15-s1-report-projections/ReportProjection.tla` and `formal/b15-s1-report-projections/ReportProjection.cfg` test `TypeOK`, `OwnSpace`, `EligibleOnly`, `Conservation`, `OneResidual` and `Exact`.
+The matrix in `formal/b15-s1-report-projections/spec-drift.json` links each criterion to its tests.
+
 #### Category composition
 
 For Session bookkeeping, `checkSessionLog` maps parsed documents and readonly commit history to ordered diagnostics without effects.
@@ -901,6 +904,11 @@ They use structural equality and introduce no custom composition, functor, or mo
 > Equal inputs give equal floors and the same last decision ID. The function defines no custom composition, functor or monad.
 > The typed witness is `packages/inbox/src/calibration.test.ts`.
 
+> **Note 2026-12-29, B15/S1, report projections (#401)**
+> In `apps/api/src/services/insights/sankey.ts`, `buildSankey` maps the facts for one period to a graph and its coverage.
+> Equal inputs give equal results. The function defines no custom composition, functor or monad.
+> The typed witness is `apps/api/src/services/insights/sankey.test.ts`.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
@@ -1531,6 +1539,11 @@ ADR 0026 remains Proposed. Its planned procedure is a checked candidate rather t
 > `Calibrate` sets the floors once per window. `Suggest` records the proposal. `Confirm` links one Transaction after the User decides.
 > `Expire` and `Restore` represent an Import cycle. A link at suggestion time violates `ExplicitLink`.
 > See `formal/b19-s5b-matching/contract.md` for the bounds.
+
+> **Note 2026-12-29, B15/S1, allocation balance (#401)**
+> `SelectRows` represents the Space and basis tests in `statementEvidence` and the Ledger read.
+> `Balance` represents the residual in `buildSankey`. `Publish` represents the range guard in `readSankey`.
+> Without the deficit source, `Conservation` fails. See `formal/b15-s1-report-projections/contract.md` for the bounds.
 
 #### Verification
 
