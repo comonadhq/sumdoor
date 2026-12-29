@@ -286,6 +286,8 @@ describe("[control:B12-S4-PERSONAS] who can read a rate (REVIEW.md §2.2)", () =
     const bearer = await mintOwnerKey(["reports.read"], ["fx_rates_convert"]);
     expect(await doors.tools(bearer)).toEqual([
       "reports_sankey",
+      "reports_cash_flow",
+      "reports_spending_by_category",
       "reports_net_worth",
       "fx_rates_get",
     ]);

@@ -1,7 +1,10 @@
 import type { MessageKey } from "@sumdoor/i18n";
 import type { ReactNode } from "react";
 
-export type WidgetId = "safe_to_spend" | "upcoming_bills" | "money_flow" | "net_worth";
+import type { HomePeriod } from "../../lib/home-layout";
+
+export type ReportWidgetId = "money_flow" | "cash_flow" | "spending_by_category" | "month_on_month";
+export type WidgetId = "safe_to_spend" | "upcoming_bills" | ReportWidgetId | "net_worth";
 
 export type WidgetSpan = 4 | 8 | 12;
 
@@ -11,7 +14,7 @@ export interface WidgetDefinition {
   readonly block: string;
   readonly door: string | null;
   readonly input: Readonly<Record<string, unknown>> | null;
-  readonly render: (() => ReactNode) | null;
+  readonly render: ((period?: HomePeriod, hidden?: boolean) => ReactNode) | null;
   readonly defaultSpan: WidgetSpan;
   readonly height: number;
   readonly defaultOn: boolean;
@@ -65,10 +68,29 @@ export const WIDGET_PLACEHOLDERS: readonly WidgetDefinition[] = [
   },
 ];
 
+function reportWidget(id: ReportWidgetId, titleKey: MessageKey, door: string): WidgetDefinition {
+  return {
+    id,
+    titleKey,
+    block: "B15",
+    door,
+    input: {},
+    render: (period, hidden) =>
+      import("../home/render").then(({ renderReport }) => renderReport(id, period, hidden)),
+    defaultSpan: id === "money_flow" ? 8 : 4,
+    height: 280,
+    defaultOn: id === "money_flow",
+  };
+}
+
 // Source: DS-163 (append-only, a Spine section and one section per lane).
 export const WIDGET_REGISTRY: readonly WidgetDefinition[] = [
   /* lane: spine */
   /* lane: A */
+  reportWidget("money_flow", "shell.home.widgets.moneyFlow", "reports.sankey"),
+  reportWidget("cash_flow", "reports.home.cashFlow", "reports.cashFlow"),
+  reportWidget("spending_by_category", "reports.home.spending", "reports.spendingByCategory"),
+  reportWidget("month_on_month", "reports.home.comparison", "reports.cashFlow"),
   {
     id: "net_worth",
     titleKey: "shell.home.widgets.netWorth",
@@ -113,7 +135,8 @@ export function resolveHomeWidgets(
     }
     registeredById.set(widget.id, widget);
   }
-  return WIDGET_PLACEHOLDERS.map(
+  const slots = WIDGET_PLACEHOLDERS.map(
     (placeholder) => registeredById.get(placeholder.id) ?? placeholder,
   );
+  return [...slots, ...registered.filter((widget) => !slots.some((slot) => slot.id === widget.id))];
 }

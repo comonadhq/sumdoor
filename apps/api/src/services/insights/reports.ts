@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 
 import type { Db } from "@sumdoor/db/queries/db";
+import { minorUnitsFromDriver } from "@sumdoor/db/types";
 import type { SankeyReport } from "@sumdoor/ledger/sankey";
 import { NOT_ENABLED_REASONS, type Read, READ_REASONS } from "@sumdoor/permissions/read";
 import { z } from "zod";
@@ -10,7 +11,7 @@ import { baseCurrency, sankeyBasis, timeZone } from "../access/read-contracts";
 import { categoriesByIds, merchantDisplayNames } from "../enrichment/read-contracts";
 import { baseCurrencyRead, baseCurrencyRun } from "../fx/read-contracts";
 import { type ReportData, reportRows } from "../ledger/read-contracts";
-import { REPORT_QUERY, resolvePeriod } from "./basis";
+import { previousPeriod, REPORT_QUERY, resolvePeriod } from "./basis";
 import { cachedContributions } from "./monthly";
 import { buildSankey, SANKEY } from "./sankey";
 
@@ -119,6 +120,15 @@ async function loadReport(
     today(await timeZone(db, spaceId)),
     await sankeyBasis(db, spaceId),
   );
+  return loadPeriod(db, spaceId, period, options);
+}
+
+async function loadPeriod(
+  db: Db,
+  spaceId: string,
+  period: ReturnType<typeof resolvePeriod>,
+  options?: ReportOptions,
+): Promise<{ read: ReportRead; rows: ReportData["rows"] }> {
   const read = await reportRows(db, spaceId, period);
   if (read.state !== "ready" && read.state !== "partial") {
     const base = await baseCurrency(db, spaceId);
@@ -219,17 +229,19 @@ const {
   merchants,
 } = SANKEY_REPORT.shape;
 const drillKey = z.string().min(1).max(128);
+const reportFields = {
+  period: z.enum(["month", "quarter", "year", "custom", "this_month"]).optional(),
+  from: z.iso.date().optional(),
+  to: z.iso.date().optional(),
+  basis: basis.optional(),
+};
+const rangeError = { error: "Choose a calendar period or ordered inclusive dates" };
+export const COMPARISON_QUERY = z
+  .strictObject(reportFields)
+  .refine((query) => REPORT_QUERY.safeParse(query).success, rangeError);
 export const FLOW_QUERY = z
-  .strictObject({
-    period: z.enum(["month", "quarter", "year", "custom"]).optional(),
-    from: z.iso.date().optional(),
-    to: z.iso.date().optional(),
-    basis: basis.optional(),
-    drill: drillKey.optional(),
-  })
-  .refine(({ drill: _drill, ...query }) => REPORT_QUERY.safeParse(query).success, {
-    error: "Choose a calendar period or ordered inclusive dates",
-  });
+  .strictObject({ ...reportFields, drill: drillKey.optional() })
+  .refine(({ drill: _drill, ...query }) => REPORT_QUERY.safeParse(query).success, rangeError);
 
 const { unavailableSplitIds: _splitIds, ...countsShape } = coverage.shape;
 const publicCoverage = z.object(countsShape);
@@ -264,24 +276,130 @@ const context = {
 };
 const reason = z.enum(READ_REASONS);
 const detail = z.string().optional();
-export const FLOW_READ = z.discriminatedUnion("state", [
-  z.object({ state: z.literal("ready"), data: graph }),
+function readSchema<T extends z.ZodType>(data: T) {
+  return z.discriminatedUnion("state", [
+    z.object({ state: z.literal("ready"), data }),
+    z.object({
+      state: z.literal("partial"),
+      data,
+      reason,
+      detail,
+      completeFrom: z.iso.date().optional(),
+    }),
+    z.object({ state: z.literal("empty"), ...context }),
+    z.object({ state: z.literal("not_available"), reason, detail, ...context }),
+    z.object({
+      state: z.literal("not_enabled"),
+      reason: z.enum(NOT_ENABLED_REASONS),
+      detail,
+      ...context,
+    }),
+  ]);
+}
+export const FLOW_READ = readSchema(graph);
+
+const dimensions = {
+  period,
+  basis,
+  baseCurrency: currency,
+  currencySwitch,
+  coverage: publicCoverage,
+};
+const cash = readSchema(
   z.object({
-    state: z.literal("partial"),
-    data: graph,
-    reason,
-    detail,
-    completeFrom: z.iso.date().optional(),
+    ...dimensions,
+    summary: z.object({ incomeMinor: z.int(), spendMinor: z.int(), netMinor: z.int() }),
   }),
-  z.object({ state: z.literal("empty"), ...context }),
-  z.object({ state: z.literal("not_available"), reason, detail, ...context }),
+);
+const spending = readSchema(
   z.object({
-    state: z.literal("not_enabled"),
-    reason: z.enum(NOT_ENABLED_REASONS),
-    detail,
-    ...context,
+    ...dimensions,
+    summary: z.object({ spendMinor: z.int() }),
+    categories: z.array(
+      z.object({ id: z.guid().nullable(), name: z.string().nullable(), amountMinor: z.int() }),
+    ),
   }),
-]);
+);
+export const CASH_FLOW = z.object({ current: cash, previous: cash });
+export const SPENDING_BY_CATEGORY = z.object({ current: spending, previous: spending });
+
+function categorySpend(report: Report) {
+  const totals = new Map<string | null, bigint>();
+  for (const node of report.nodes) {
+    if (node.column !== "category") continue;
+    const [, band, , key] = node.id.split(":");
+    if (
+      band !== "essential_regular" &&
+      band !== "discretionary_irregular" &&
+      band !== "fees_interest"
+    )
+      continue;
+    const id = key ?? null;
+    totals.set(id, (totals.get(id) ?? 0n) + BigInt(node.amountMinor));
+  }
+  const names = new Map(report.categories.map(({ id, name }) => [id, name]));
+  return Array.from(totals, ([id, total]) => ({
+    id,
+    name: id === null ? null : (names.get(id) ?? null),
+    amountMinor: minorUnitsFromDriver(String(total)),
+  })).sort((a, b) => b.amountMinor - a.amountMinor);
+}
+
+export function reportFigures(read: ReportRead, kind: "cashFlow" | "spendingByCategory") {
+  if (read.state !== "ready" && read.state !== "partial") return read;
+  const { period, basis, baseCurrency, currencySwitch, coverage, summary } = read.data;
+  if (!summary) throw new Error("Expected figures for a readable report");
+  const { incomeMinor, spendMinor } = summary;
+  const figures =
+    kind === "cashFlow"
+      ? {
+          summary: {
+            incomeMinor,
+            spendMinor,
+            netMinor: minorUnitsFromDriver(String(BigInt(incomeMinor) - BigInt(spendMinor))),
+          },
+        }
+      : { summary: { spendMinor }, categories: categorySpend(read.data) };
+  return {
+    ...read,
+    data: {
+      period,
+      basis,
+      baseCurrency,
+      ...(currencySwitch ? { currencySwitch } : {}),
+      coverage,
+      ...figures,
+    },
+  };
+}
+
+type ComparisonQuery = z.output<typeof COMPARISON_QUERY>;
+async function compareReports(
+  db: Db,
+  spaceId: string,
+  input: ComparisonQuery,
+  kind: "cashFlow" | "spendingByCategory",
+) {
+  const range = resolvePeriod(
+    input,
+    today(await timeZone(db, spaceId)),
+    await sankeyBasis(db, spaceId),
+  );
+  const prior = previousPeriod(range, input.to ? "custom" : input.period);
+  const current = await loadPeriod(db, spaceId, range);
+  const previous = prior
+    ? (await loadPeriod(db, spaceId, prior)).read
+    : ({ state: "empty" } as const);
+  return { current: reportFigures(current.read, kind), previous: reportFigures(previous, kind) };
+}
+
+export async function readCashFlow(db: Db, spaceId: string, input: ComparisonQuery) {
+  return CASH_FLOW.parse(await compareReports(db, spaceId, input, "cashFlow"));
+}
+
+export async function readSpendingByCategory(db: Db, spaceId: string, input: ComparisonQuery) {
+  return SPENDING_BY_CATEGORY.parse(await compareReports(db, spaceId, input, "spendingByCategory"));
+}
 
 export function drillRows(rows: readonly SankeyReportRow[], ids: readonly string[]) {
   const selected = new Set(ids);
