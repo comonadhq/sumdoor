@@ -101,6 +101,11 @@ test("[control:CASCADE-CHECK] exact arithmetic repairs only deterministic missin
     repairs: ["subtotal", "total", "taxRate"],
     flags: [],
   });
+  expect(checkFields({ ...receipt, total: "0.50", tax: null }, exponents)).toMatchObject({
+    fields: { total: 50, subtotal: 100, tax: null },
+    repairs: [],
+    flags: ["total"],
+  });
   expect(checkFields({ ...receipt, tax: null }, exponents)).toMatchObject({
     fields: { tax: 20 },
     repairs: ["tax"],

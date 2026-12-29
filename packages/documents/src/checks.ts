@@ -23,8 +23,8 @@ function exactRate(tax: bigint, subtotal: bigint) {
   let result = (tax / subtotal).toString();
   if (rest === 0n) return result;
   result += ".";
-  // A terminating ratio of safe integers has at most 53 fractional places.
-  for (let i = 0; rest && i < 53; i++) {
+  const maxFractionDigits = 53;
+  for (let i = 0; rest && i < maxFractionDigits; i++) {
     rest *= 10n;
     result += (rest / subtotal).toString();
     rest %= subtotal;
@@ -38,6 +38,10 @@ export function checkFields(answer: Answer, exponents: Exponents) {
   const flags: Field[] = [];
   const lines = sumOfLines(fields.lineItems);
   function repair(key: "subtotal" | "total" | "tax", value: bigint) {
+    if (value < 0n) {
+      flags.push("total");
+      return;
+    }
     const minor = amountMinor(value.toString(), 0);
     if (minor !== null && fields[key] === null) {
       fields[key] = minor;
