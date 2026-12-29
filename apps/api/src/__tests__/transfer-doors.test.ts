@@ -5,6 +5,8 @@ import {
   activities,
   exports as jobs,
   rejectedTransfers,
+  ruleRuns,
+  rules,
   transactions,
   transfers,
   transferSuggestions,
@@ -17,13 +19,15 @@ import { z } from "zod";
 
 import { asService } from "../api/roles";
 import { snapshotDocument } from "../rest/openapi-snapshot";
+import { RULE, RULE_PREVIEW_RESULT } from "../services/enrichment/rule-contract";
 import { insertRow } from "../services/ledger/__tests__/snapshot-fixture";
 import { TRANSACTIONS_READ } from "../services/ledger/transactions";
 import { confirmPair, LINKED } from "../services/ledger/transfer-actions";
 import { listTransfers, readSuggestions, TRANSFER_PAGE } from "../services/ledger/transfer-reads";
 import { setTransferFees } from "../services/ledger/transfers";
+import { dashboardReads } from "./dashboard-readback";
 import { dataOf, DOORS, type FourDoors, openFourDoors } from "./four-doors";
-import { ADMIN_ID, openDatabase, OTHER_ID } from "./harness";
+import { ADMIN_ID, openDatabase, OTHER_ID, serveJwks } from "./harness";
 
 const database = openDatabase();
 let doors: FourDoors;
@@ -662,3 +666,104 @@ for (const door of DOORS)
       await owner.user.drop();
     }
   }, 30000);
+
+test("refused reads and writes leave the owner's legs, links, refusals and Rules unchanged", async () => {
+  const owner = await doors.mintPerson("review-owner", home);
+  const other = await doors.mintPerson("review-other", home);
+  const jwks = await serveJwks();
+  const admin = await openFourDoors(database, undefined, {}, jwks.supabaseUrl);
+  try {
+    const { spaceId } = owner;
+    const first = await createPair(spaceId);
+    const second = await createPair(spaceId);
+    const pending = await createPair(spaceId);
+    const allowed = (procedure: string, input: Record<string, unknown>) =>
+      doors.call("trpc", { bearer: owner.jwt, procedure, input }).then(dataOf);
+    const { transferId } = LINKED.parse(
+      await allowed("transfers.linkPair", { suggestionId: first.suggestionId }),
+    );
+    await allowed("transfers.reject", { suggestionId: second.suggestionId });
+    const rule = RULE.parse(
+      await allowed("rules.create", {
+        name: "Reserve",
+        priority: 0,
+        effectiveFrom: "2026-10-01",
+        conditions: { all: [{ field: "description", op: "prefix", value: "Harbour" }] },
+        actions: { displayName: "Savings" },
+      }),
+    );
+    const ruleId = rule.id;
+    const { previewRevision } = RULE_PREVIEW_RESULT.parse(
+      await allowed("rules.preview", { ruleId }),
+    );
+    const snapshot = () =>
+      asService(database, "read only", async (db) => ({
+        rows: await db
+          .select()
+          .from(transactions)
+          .where(eq(transactions.spaceId, spaceId))
+          .orderBy(transactions.id),
+        links: await db.select().from(transfers).where(eq(transfers.spaceId, spaceId)),
+        refusals: await db
+          .select()
+          .from(rejectedTransfers)
+          .where(eq(rejectedTransfers.spaceId, spaceId)),
+        suggestions: await db
+          .select()
+          .from(transferSuggestions)
+          .where(eq(transferSuggestions.spaceId, spaceId))
+          .orderBy(transferSuggestions.id),
+        rules: await db.select().from(rules).where(eq(rules.spaceId, spaceId)),
+        runs: await db.select().from(ruleRuns).where(eq(ruleRuns.spaceId, spaceId)),
+      }));
+    const before = await snapshot();
+    expect(before.links).toMatchObject([{ id: transferId }]);
+    expect(before.refusals).toHaveLength(1);
+    expect(before.rules).toMatchObject([{ id: ruleId }]);
+    const reader = await doors.mintKey(owner, ["transactions.read"]);
+    const foreign = await doors.mintKey(other, [
+      "transactions.read",
+      "transfers.read",
+      "transfers.write",
+      "rules.read",
+      "rules.write",
+    ]);
+    const read = dashboardReads(doors, reader);
+    const original = await read("transactions.get", { id: first.outflowId });
+    expect(original).toMatchObject({ id: first.outflowId, transferId });
+    const platform = await jwks.sign(ADMIN_ID, "aal2");
+    for (const door of DOORS) {
+      for (const bearer of [foreign, reader, ...(door === "trpc" ? [platform] : [])]) {
+        const call = (procedure: string, input: Record<string, unknown>) =>
+          (bearer === platform ? admin : doors).call(door, { bearer, procedure, input });
+        const pairs = await call("transfers.list", { id: transferId });
+        const definitions = await call("rules.list", {});
+        const detail = await call("transactions.get", { id: first.outflowId });
+        if (bearer === reader) {
+          expect(dataOf(detail)).toEqual(original);
+          expect(pairs.ok).toBe(false);
+          expect(definitions.ok).toBe(false);
+        } else {
+          expect(detail.ok).toBe(false);
+          expect(dataOf(pairs)).toMatchObject({ items: [] });
+          expect(dataOf(definitions)).toMatchObject({ rules: [] });
+        }
+        for (const [procedure, input] of [
+          ["transfers.linkPair", { suggestionId: pending.suggestionId }],
+          ["transfers.reject", { suggestionId: pending.suggestionId }],
+          ["transfers.unlink", { id: transferId }],
+          ["transfers.reject", { transferId }],
+          ["transactions.markTransfer", { id: second.outflowId, counterpartId: second.inflowId }],
+          ["rules.applyRule", { ruleId, previewRevision, mutationId: crypto.randomUUID() }],
+        ] as const)
+          expect((await call(procedure, input)).ok).toBe(false);
+        expect(await snapshot()).toEqual(before);
+      }
+    }
+  } finally {
+    await admin.close();
+    await jwks.stop();
+    await other.user.drop();
+    await owner.user.drop();
+  }
+}, 30000);

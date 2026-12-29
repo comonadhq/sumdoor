@@ -151,21 +151,28 @@ export async function readResource(
 export async function openFourDoors(
   database: Database,
   router: LadderRouter = appRouter,
-  telemetry: Pick<Parameters<typeof createApp>[0], "logger" | "onToolCalled"> = {},
+  {
+    server,
+    ...telemetry
+  }: Pick<Parameters<typeof createApp>[0], "logger" | "onToolCalled"> & {
+    server?: URL;
+  } = {},
   localAuth?: string,
 ): Promise<FourDoors> {
   const jwks: TestJwks = await serveJwks();
-  const app = createApp({
-    database,
-    env: {
-      SUPABASE_URL: localAuth ?? jwks.supabaseUrl,
-      SUMDOOR_API_URL: API_URL,
-      SUMDOOR_ENCRYPTION_KEY: ENCRYPTION_KEY,
-    },
-    router,
-    onToolCalled: () => {},
-    ...telemetry,
-  });
+  const app = server
+    ? { request: (path: string, init: RequestInit) => fetch(new URL(path, server), init) }
+    : createApp({
+        database,
+        env: {
+          SUPABASE_URL: localAuth ?? jwks.supabaseUrl,
+          SUMDOOR_API_URL: API_URL,
+          SUMDOOR_ENCRYPTION_KEY: ENCRYPTION_KEY,
+        },
+        router,
+        onToolCalled: () => {},
+        ...telemetry,
+      });
   const doors = new Map(buildRegistry(router).map((door) => [door.path, door]));
   const configDir = mkdtempSync(join(tmpdir(), "sumdoor-four-doors-"));
 
@@ -294,7 +301,9 @@ export async function openFourDoors(
     const configPath = join(configDir, `${crypto.randomUUID()}.json`);
     writeCliConfig(configPath, {
       activeProfile: "default",
-      profiles: { default: { apiUrl: API_URL, authKind: "api_key", apiKey: bearer } },
+      profiles: {
+        default: { apiUrl: server?.origin ?? API_URL, authKind: "api_key", apiKey: bearer },
+      },
     });
     const refused: { text: string; confirmToken: string | undefined }[] = [];
     const stdout: string[] = [];

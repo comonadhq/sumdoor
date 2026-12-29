@@ -2,8 +2,10 @@ import { join } from "node:path";
 
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page } from "@playwright/test";
+import { z } from "zod";
 
 import { lane } from "./lane";
+import { readBack } from "./ledger-readback";
 import { runPsql, signInWithLink, test } from "./sign-in";
 
 const stack = lane();
@@ -71,6 +73,10 @@ test.describe("Rules", { tag: "@lane:a" }, () => {
     await expect(dialog.getByRole("button", { name: "Show Transaction IDs" })).toBeVisible();
     await capture(page, "settings-rules--state-preview");
     try {
+      const applied = page.waitForResponse(
+        (response) =>
+          response.url().includes("rules.applyRule") && response.request().method() === "POST",
+      );
       await dialog.getByRole("button", { name: "Confirm and apply" }).click();
       await expect(dialog.getByRole("button", { name: "Working…" })).toBeDisabled();
       await expect(dialog.getByText("212 Transactions changed")).toBeVisible({ timeout: 30000 });
@@ -79,8 +85,26 @@ test.describe("Rules", { tag: "@lane:a" }, () => {
       await capture(page, "settings-rules--state-result");
       await dialog.getByRole("button", { name: "Show Transaction IDs" }).click();
       await expect(dialog.locator("code")).toHaveCount(10);
-      await dialog.getByRole("button", { name: "Next IDs" }).click();
-      await expect(dialog.getByText(/11–20/)).toBeVisible();
+      const receipt = z.object({
+        result: z.object({ data: z.object({ json: z.object({ runId: z.uuid() }) }) }),
+      });
+      const response: unknown = await (await applied).json();
+      const { runId } = receipt.parse(Array.isArray(response) ? response[0] : response).result.data
+        .json;
+      const ids = readBack({ kind: "fares", runId });
+      const fares = Array.from(
+        { length: 214 },
+        (_, index) => "00000000-0000-4000-8146-" + String(index + 1).padStart(12, "0"),
+      );
+      expect(ids.slice(0, 212).sort()).toEqual(fares.slice(0, 212));
+      expect(ids.slice(212)).toEqual(fares.slice(212));
+      const next = dialog.getByRole("button", { name: "Next IDs" });
+      for (let start = 0; start < ids.length; start += 10) {
+        if (start > 0) await next.click();
+        if (start === 10) await expect(dialog.getByText(/11–20/)).toBeVisible();
+        await expect(dialog.locator("code")).toHaveText(ids.slice(start, start + 10));
+      }
+      await expect(next).toBeDisabled();
       await dialog.getByRole("button", { name: "Done" }).click();
       await expect(dialog).toBeHidden();
       await expect(edit).toBeFocused();

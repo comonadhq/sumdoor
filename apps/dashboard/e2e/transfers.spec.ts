@@ -6,6 +6,7 @@ import { expect, type Page } from "@playwright/test";
 import { z } from "zod";
 
 import { lane } from "./lane";
+import { readBack } from "./ledger-readback";
 import { runPsql, signInWithLink, test } from "./sign-in";
 
 const stack = lane();
@@ -148,6 +149,24 @@ test.describe("Transfers", { tag: "@lane:a" }, () => {
     await dialog.getByRole("button", { name: "Mark as transfer" }).click();
     await expect(dialog).toHaveCount(0);
     await expect(rows(page)).toHaveCount(0);
+
+    await page.goto("/transactions?transfer=true");
+    await row(page, 4).getByRole("checkbox").click();
+    await bulk.getByRole("button", { name: "Not a transfer" }).click();
+    await dialog.getByRole("button", { name: "Not a transfer" }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(rows(page)).toHaveCount(2);
+    const ids = readBack({
+      kind: "replay",
+      userId: mintedUser.id,
+      ids: [id(5), id(4), id(6), id(7)],
+    });
+    expect(ids).toEqual([id(5), id(4)]);
+    await page.goto("/transactions?view=review");
+    await expect(page.getByText("There are no transfers to review.")).toBeVisible();
+    await page.goto("/transactions?q=Reserve%20deposit&transfer=false");
+    await expect(rows(page)).toHaveCount(2);
+    expect(await visible()).toEqual(ids);
 
     await page.goto("/transactions?q=Orchard");
     await row(page, 9).getByTestId("table-row-open").click();

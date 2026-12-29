@@ -147,12 +147,16 @@ test("[control:B14-REVISION] a stale draft, inaccessible ID or failed run insert
   }));
 
 test(
-  "[control:B14-RUN] exact IDs and one audit survive a failed consumer and a retry",
+  "I5_locked_fields_survive [control:B14-RUN] exact IDs and one audit survive a failed consumer and a retry",
   () =>
     withOwner(async (db, spaceId) => {
       const preview = await previewRule(db, spaceId, { ruleId });
       expect(preview.affectedCount).toBe(212);
       expect(preview.skipped.map((s) => s.reason)).toEqual(["locked", "held"]);
+      const skippedRows = async () =>
+        Promise.all(preview.skipped.map((row) => getTransactionById(db, spaceId, row.id)));
+      const before = await skippedRows();
+      expect(before).toMatchObject([{ lockedFields: ["category_id"] }, { status: "needs_review" }]);
       const request = {
         ruleId,
         previewRevision: preview.previewRevision,
@@ -202,6 +206,7 @@ test(
         expect(completed?.status).toBe("completed");
         expect(completed?.appliedIds).toEqual(preview.changes.map((c) => c.id));
         expect(completed?.skipped).toEqual(preview.skipped);
+        expect(await skippedRows()).toEqual(before);
         expect(
           await db
             .select()

@@ -1,0 +1,19 @@
+import { execFileSync } from "node:child_process";
+
+import { z } from "zod";
+
+import { REPO_ROOT } from "./lane";
+
+export function readBack(
+  input: { kind: "fares"; runId: string } | { kind: "replay"; userId: string; ids: string[] },
+) {
+  const output = execFileSync(
+    "bun",
+    ["apps/api/src/__tests__/dashboard-readback.ts", JSON.stringify(input)],
+    {
+      cwd: REPO_ROOT,
+      encoding: "utf8",
+    },
+  );
+  return z.array(z.uuid()).parse(JSON.parse(output));
+}

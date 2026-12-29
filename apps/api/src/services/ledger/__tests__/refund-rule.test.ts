@@ -39,7 +39,7 @@ import {
 } from "../transactions";
 import { detectTransfers, linkPair, unlink } from "../transfers";
 import { openRecomputeStores } from "./recompute-commits";
-import { recomputeRunIn, switchOf } from "./recompute-fixture";
+import { insertInBase, mintSpaceWithAccount, recomputeRunIn, switchOf } from "./recompute-fixture";
 import {
   insertRow,
   mintAccount,
@@ -1201,3 +1201,71 @@ test("a Merchant Rule previews, writes and reverses a refund at the purchase rat
     expect(await storedSnapshot(db, id)).toEqual(original);
   });
 });
+
+test(
+  "I3_hidden_kinds_never_spend monthly statements count card purchases net of refunds once after replay",
+  () =>
+    stores.withRolledBack(async (db) => {
+      const bank = await mintSpaceWithAccount(db, "GBP", "GBP");
+      const { spaceId } = bank;
+      const { account } = await createAccount(db, spaceId, {
+        name: "Card",
+        kind: "credit_card",
+        classification: "liability",
+        currency: "GBP",
+        manual: true,
+      });
+      const card = { ...bank, accountId: account.id };
+      const statements = [
+        ["2025-11", 3201, 200, 3001],
+        ["2025-12", 4178, 178, 4000],
+        ["2026-01", 5612, 60, 5552],
+        ["2026-02", 2200, 2200, 0],
+        ["2026-03", 1750, 25, 1725],
+        ["2026-04", 6149, 230, 5919],
+        ["2026-05", 3600, 499, 3101],
+        ["2026-06", 8750, 131, 8619],
+        ["2026-07", 1925, 903, 1022],
+        ["2026-08", 4100, 277, 3823],
+        ["2026-09", 7500, 1, 7499],
+        ["2026-10", 1900, 1899, 1],
+      ] as const;
+      for (const [month, purchase, refund] of statements) {
+        await insertInBase(db, card, {
+          bookedDate: month + "-02",
+          amountMinor: -purchase,
+          ...merchant,
+          flowType: "discretionary_irregular",
+        });
+        const credit = await insertInBase(db, card, {
+          bookedDate: month + "-05",
+          amountMinor: refund,
+        });
+        await assign(db, spaceId, credit);
+        const payment = { bookedDate: month + "-15", method: "transfer" } as const;
+        const transactionId = await insertInBase(db, bank, { ...payment, amountMinor: -10000 });
+        await insertInBase(db, card, { ...payment, amountMinor: 10000 });
+        const replay = () => detectTransfers(db, spaceId, { transactionId });
+        expect((await replay()).events).toMatchObject([
+          { event: "transfer.linked", payload: { kind: "cc_payment" } },
+        ]);
+        expect((await replay()).events).toEqual([]);
+      }
+      for (const [month, , , spendMinor] of statements) {
+        const to = new Date(month + "-01");
+        to.setUTCMonth(to.getUTCMonth() + 1, 0);
+        const read = await reportRows(db, spaceId, {
+          from: month + "-01",
+          to: to.toISOString().slice(0, 10),
+          basis: "accrual",
+        });
+        if (read.state !== "ready" && read.state !== "partial") throw new Error(read.state);
+        expect(read.data.rows.filter((row) => row.inPeriod && row.spendOrIncome)).toHaveLength(1);
+        expect(projectSankeyReport(read.data).summary).toMatchObject({
+          incomeMinor: 0,
+          spendMinor,
+        });
+      }
+    }),
+  20000,
+);
