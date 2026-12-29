@@ -25,22 +25,23 @@ export async function undoActivity(
   hooks: { requestId: string; triggerAfterCommit: TriggerAfterCommit },
 ) {
   const { spaceId } = principal;
-  const source = await undoSource(db, spaceId, id);
-  if (!source) throw doorError({ code: "FORBIDDEN" });
-  if (source.receipt) conflict("already_undone");
-  const handler = defaultActivityRegistry.handlerFor(source.type);
-  if (!handler || source.undo === null) conflict("not_undoable");
+  const audit = await undoSource(db, spaceId, id);
+  if (!audit) throw doorError({ code: "FORBIDDEN" });
+  if (audit.receipt) conflict("already_undone");
+  if (audit.undo === null) conflict("not_undoable");
+  const handler = defaultActivityRegistry.handlerFor(audit.type);
+  if (!handler) conflict("not_undoable");
   requireScope(principal, handler.requiredScope);
-  const change = handler.prepare(source);
+  const change = handler.prepare(audit);
   if (!change) conflict("not_undoable");
-  if (!(await reserveUndo(db, spaceId, source.id))) conflict("already_undone");
+  if (!(await reserveUndo(db, spaceId, audit.id))) conflict("already_undone");
   const written = await change(db, spaceId, hooks, confirm);
   if (!written.ok) throw doorError(written.refusal);
   const event: DomainEvent = {
     event: "activity.undone",
-    keyParts: [source.id],
-    payload: { activityId: source.id, type: source.type },
+    keyParts: [audit.id],
+    payload: { activityId: audit.id, type: audit.type },
     undo: null,
   };
-  return { result: { id: source.id, type: source.type }, events: [event, ...written.events] };
+  return { result: { id: audit.id, type: audit.type }, events: [event, ...written.events] };
 }

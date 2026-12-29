@@ -60,7 +60,7 @@ export type EmitNoticeInput = ActivityEnvelope & {
   readonly priority: NotifyPriority;
   readonly dedupKey: string;
   readonly payload: JsonObject;
-  readonly undo?: JsonObject | null;
+  readonly undo?: null;
   readonly groupId?: string | null;
 };
 
@@ -397,7 +397,7 @@ export async function emitNotice(db: Db, input: EmitNoticeInput): Promise<Emitte
       actorId,
       door: input.door,
       payload: input.payload,
-      undo: input.undo ?? null,
+      undo: null,
       status: "unread",
       groupId,
       dedupKey: input.dedupKey,
@@ -446,12 +446,13 @@ export async function emitNotice(db: Db, input: EmitNoticeInput): Promise<Emitte
 }
 
 type PlannedActivity = {
-  readonly spec: ActivitySpec;
   readonly dedupKey: string;
   readonly payload: JsonObject;
-  readonly undo: JsonObject | null;
   readonly groupId: string | null;
-};
+} & (
+  | (Extract<ActivitySpec, { band: "audit" }> & { readonly undo: JsonObject | null })
+  | (Extract<ActivitySpec, { band: "notify" }> & { readonly undo: null })
+);
 
 function planActivities(
   envelope: ActivityEnvelope,
@@ -469,32 +470,29 @@ function planActivities(
     const dedupKey = eventKey(registration, envelope, domainEvent);
     const groupId = normalizeOptionalGroupId(domainEvent.groupId);
     const undo = domainEvent.undo ?? null;
+    if (undo !== null) {
+      const audit = registration.activities.find((spec) => spec.band === "audit");
+      if (!audit || !defaultActivityRegistry.handlerFor(audit.type, registration.event)) {
+        throw new ActivityValidationError(
+          `Missing undo handler for ${audit?.type ?? registration.activities[0].type}`,
+        );
+      }
+    }
 
+    const data = { dedupKey, payload: domainEvent.payload, groupId };
     for (const spec of registration.activities) {
-      if (
-        undo !== null &&
-        !defaultActivityRegistry.handlerFor(spec.type) &&
-        !WAITING_FOR_UNDO.has(spec.type)
-      )
-        throw new ActivityValidationError(`Missing undo handler for ${spec.type}`);
       const batchKey = `${spec.band}\u001f${spec.type}\u001f${dedupKey}`;
       if (seenKeys.has(batchKey)) {
         throw new DuplicateActivityEventError(spec.band, spec.type, dedupKey);
       }
       seenKeys.add(batchKey);
-      planned.push({
-        spec,
-        dedupKey,
-        payload: domainEvent.payload,
-        undo,
-        groupId,
-      });
+      planned.push(
+        spec.band === "audit" ? { ...spec, ...data, undo } : { ...spec, ...data, undo: null },
+      );
     }
   }
   return { actorId, planned };
 }
-
-export const WAITING_FOR_UNDO: ReadonlySet<string> = new Set();
 
 /** Throws what `emit()` would refuse before it writes, so a producer fails inside its own transaction (ADR 0006 D6). */
 export function assertEmittable(envelope: ActivityEnvelope, events: readonly DomainEvent[]): void {
@@ -511,12 +509,12 @@ export async function emit(
   const { actorId, planned } = planActivities(envelope, events);
   const results: EmittedActivity[] = [];
   for (const item of planned) {
-    switch (item.spec.band) {
+    switch (item.band) {
       case "notify": {
         const notice: EmitNoticeInput = {
           ...envelope,
-          type: item.spec.type,
-          priority: item.spec.priority,
+          type: item.type,
+          priority: item.priority,
           dedupKey: item.dedupKey,
           payload: item.payload,
           undo: item.undo,
@@ -531,9 +529,9 @@ export async function emit(
           .insert(activities)
           .values({
             spaceId: envelope.spaceId,
-            type: item.spec.type,
+            type: item.type,
             band: "audit",
-            priority: item.spec.priority,
+            priority: item.priority,
             actorKind: envelope.actorKind,
             actorId,
             door: envelope.door,
@@ -562,7 +560,7 @@ export async function emit(
             written: false,
             activityId: null,
             band: "audit",
-            type: item.spec.type,
+            type: item.type,
             dedupKey: item.dedupKey,
           });
         } else {
@@ -570,14 +568,14 @@ export async function emit(
             written: true,
             activityId: row.id,
             band: "audit",
-            type: item.spec.type,
+            type: item.type,
             dedupKey: item.dedupKey,
           });
         }
         break;
       }
       default: {
-        const exhaustive: never = item.spec;
+        const exhaustive: never = item;
         throw new ActivityValidationError(`activities: unsupported band ${String(exhaustive)}`);
       }
     }
