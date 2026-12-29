@@ -409,6 +409,13 @@
     "scope": "reports.read"
   },
   {
+    "operationId": "reports.sankey",
+    "command": "reports sankey",
+    "method": "GET",
+    "path": "/reports/sankey",
+    "scope": "reports.read"
+  },
+  {
     "operationId": "rules.applyRule",
     "command": "rules apply-rule",
     "method": "POST",

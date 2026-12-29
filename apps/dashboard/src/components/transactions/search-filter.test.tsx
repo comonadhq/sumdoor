@@ -4,7 +4,6 @@ import { enGB, selectClientMessages } from "@sumdoor/i18n";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createTRPCClient } from "@trpc/client";
 import { NextIntlClientProvider } from "next-intl";
-import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 import { createLoader } from "nuqs/server";
 import { renderToStaticMarkup } from "react-dom/server";
 
@@ -54,21 +53,26 @@ function renderSearchFilter(search: string) {
   return renderToStaticMarkup(
     <NextIntlClientProvider locale="en-GB" timeZone="UTC" messages={selectClientMessages(enGB)}>
       <QueryClientProvider client={client}>
-        <NuqsTestingAdapter searchParams={search}>
-          <TRPCProvider trpcClient={trpcClient} queryClient={client}>
-            <SearchFilter
-              params={params}
-              query={query}
-              locale="en-GB"
-              places={TRANSACTION_PLACES}
-              onUpdate={() => {}}
-            />
-          </TRPCProvider>
-        </NuqsTestingAdapter>
+        <TRPCProvider trpcClient={trpcClient} queryClient={client}>
+          <SearchFilter
+            params={params}
+            query={query}
+            locale="en-GB"
+            places={TRANSACTION_PLACES}
+            onUpdate={() => {}}
+          />
+        </TRPCProvider>
       </QueryClientProvider>
     </NextIntlClientProvider>,
   );
 }
+
+test("the registered chips render without a URL adapter and appear only for filters", () => {
+  expect(renderSearchFilter("")).not.toContain("active-filter-chips");
+  const html = renderSearchFilter("?category=00000000-0000-4000-8000-000000000001");
+  expect(html).toContain('data-filter-chip="category"');
+  expect(html).toContain(enGB.ledger.transactions.filter.clearAll);
+});
 
 function renderOpenPeriodPopover(from: string | null, to: string | null) {
   return renderToStaticMarkup(

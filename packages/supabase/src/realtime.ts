@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 export const REALTIME_TABLES = [
+  "activities",
   "spaces",
   "sync_runs",
   "base_currency_runs",

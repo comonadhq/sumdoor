@@ -395,6 +395,25 @@ describe("@sumdoor/cli commands, exit codes, config, and loopback auth (B05/S5, 
       expect(stderr).toContain(error);
     });
 
+    test("[control:S4-CLI] repeated Category flags reach list, search and export", async () => {
+      const flags = ["--category-id", "a", "--category-id", "b"];
+      for (const args of [
+        ["tx", "list"],
+        ["tx", "search", "--query", "shop"],
+      ]) {
+        const result = await run([...args, ...flags]);
+        expect(result.exitCode).toBe(EXIT_CODES.OK);
+        expect(result.sent).toMatchObject([
+          { method: "GET", url: expect.stringContaining("categoryId=a&categoryId=b") },
+        ]);
+      }
+      const exported = await run(["export", "transactions", ...flags]);
+      expect(exported.exitCode).toBe(EXIT_CODES.OK);
+      expect(exported.sent).toMatchObject([
+        { method: "POST", body: JSON.stringify({ filter: { categoryId: ["a", "b"] } }) },
+      ]);
+    });
+
     test("Transfer list flags use flat query parameters and mark-transfer sends the counterpart", async () => {
       const list = await run([
         "transfers",

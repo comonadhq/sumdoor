@@ -115,6 +115,13 @@ export const CLI_COMMANDS = [
     scope: "accounts.write",
   },
   {
+    operationId: "reports.sankey",
+    command: "reports sankey",
+    method: "GET",
+    path: "/reports/sankey",
+    scope: "reports.read",
+  },
+  {
     operationId: "reports.netWorth",
     command: "reports net-worth",
     method: "GET",

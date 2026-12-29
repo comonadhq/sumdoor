@@ -5,9 +5,11 @@ import { sql } from "drizzle-orm";
 import { strFromU8, unzipSync } from "fflate";
 import { z } from "zod";
 
+import openapi from "../__snapshots__/openapi.json" with { type: "json" };
 import { refusal } from "../api/errors";
 import { rlsContextStatement } from "../api/roles";
 import { createApp } from "../app";
+import tools from "../mcp/tools.snapshot.json" with { type: "json" };
 import { emit } from "../services/emission";
 import { createJobDispatcher } from "../services/jobs/dispatch";
 import { callInline, jobDispatcherOf } from "../services/jobs/dispatcher-of";
@@ -175,8 +177,8 @@ const status = (door: DoorName, kind: string, id: string, key = bearer) =>
     bearer: key,
     requestId: "four-doors",
   });
-async function finished(door: DoorName, id: string) {
-  const result = JOB_STATUS.parse(dataOf(await status(door, "export", id)));
+async function finished(door: DoorName, id: string, key = bearer) {
+  const result = JOB_STATUS.parse(dataOf(await status(door, "export", id, key)));
   if (result.kind !== "export" || !result.signedUrl) throw new Error("Expected a download");
   const { signedUrl, ...job } = result;
   const url = new URL(signedUrl);
@@ -788,3 +790,105 @@ test("CLI flags select ids and search text, then read the export", async () => {
     expect(answer.rowCount).toBe(selection[0] === "--id" ? 2 : 1);
   }
 });
+
+test("export filter Category ids are UUID arrays on both published schemas", () => {
+  const schema = {
+    properties: {
+      filter: {
+        properties: { categoryId: { type: "array", items: { type: "string", format: "uuid" } } },
+      },
+    },
+  };
+  expect(
+    openapi.paths["/v1/transactions/export"].post.requestBody.content["application/json"].schema,
+  ).toMatchObject(schema);
+  expect(tools.find((tool) => tool.name === "export_transactions")?.inputSchema).toMatchObject(
+    schema,
+  );
+});
+
+test("[control:S4-CATEGORY] list, search and export select the same parents across all Doors", async () => {
+  const other = await doors.mintPerson("category-other", home);
+  const named = async (space: string) => {
+    const [row] =
+      await db`insert into public.categories(space_id,slug,name,flow_type_default) values (${space},'s4-market','Market','discretionary_irregular') returning id`;
+    return z.guid().parse(row?.id);
+  };
+  try {
+    const foreign = await named(other.spaceId);
+    const market = await named(spaceId);
+    const [row] = await db`select category_id from public.transactions where id=${main}`;
+    const groceries = z.guid().parse(row?.category_id);
+    const split = await insertRow(admin, {
+      accountId,
+      spaceId,
+      currency: "GBP",
+      bookedDate: "2026-10-26",
+      rawDescription: "Needle Market",
+      amountMinor: -200,
+    });
+    await db`insert into public.transaction_splits(space_id,transaction_id,category_id,amount_minor,currency)
+    values (${spaceId},${split},${market},-80,'GBP'),(${spaceId},${split},${market},-120,'GBP')`;
+    const read = await doors.mintKey(owner, ["transactions.read"]);
+    const write = await doors.mintKey(owner, ["transactions.write"]);
+    const idsOf = (value: unknown) =>
+      z
+        .array(z.object({ id: z.guid() }))
+        .parse(value)
+        .map((r) => r.id)
+        .sort();
+    for (const query of [undefined, "Needle"]) {
+      for (const categoryId of [undefined, [market], [groceries, market], [foreign]]) {
+        const filter = { ...(query ? { query } : {}), ...(categoryId ? { categoryId } : {}) };
+        const expected = categoryId?.includes(foreign)
+          ? []
+          : categoryId?.length === 1
+            ? [split]
+            : categoryId || query
+              ? [main, split]
+              : [main, yen, dinar, unknown, split];
+        for (const door of DOORS) {
+          const result = dataOf(
+            await doors.call(door, {
+              bearer: read,
+              procedure: query ? "transactions.search" : "transactions.list",
+              input: filter,
+            }),
+          );
+          const page = z
+            .object({ data: z.object({ items: z.array(z.unknown()) }).optional() })
+            .parse(result);
+          expect(idsOf(page.data?.items ?? [])).toEqual(expected.sort());
+          if (!expected.length) {
+            expect(refusalOf(await request(door, { filter }, write))).toMatchObject({
+              reason: "nothing_to_export",
+            });
+            continue;
+          }
+          const jobId = await start(door, { filter }, write);
+          const { signedUrl } = await finished(door, jobId, read);
+          const zip = unzipSync(await (await fetch(signedUrl)).bytes());
+          expect(idsOf(rowsOf(zip))).toEqual(expected);
+        }
+      }
+    }
+    const cli = await doors.cli(write, [
+      "export",
+      "transactions",
+      "--category-id",
+      market,
+      "--category-id",
+      groceries,
+      "--json",
+    ]);
+    expect(cli.exitCode).toBe(0);
+    const { jobId } = z.object({ jobId: z.uuid() }).parse(JSON.parse(cli.stdout));
+    files.add(zipPath(jobId));
+    const [selection] = await db`select transaction_ids from public.exports where id=${jobId}`;
+    expect(z.array(z.guid()).parse(selection?.transaction_ids).sort()).toEqual(
+      [main, split].sort(),
+    );
+  } finally {
+    await other.user.drop();
+  }
+}, 45000);

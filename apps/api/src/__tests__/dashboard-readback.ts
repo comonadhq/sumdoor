@@ -4,6 +4,7 @@ import { sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { RULES_RESULT } from "../services/enrichment/rule-contract";
+import { FLOW_READ } from "../services/insights/reports";
 import { createJobDispatcher } from "../services/jobs/dispatch";
 import { callInline } from "../services/jobs/dispatcher-of";
 import { TRANSACTIONS_READ } from "../services/ledger/transactions";
@@ -12,6 +13,7 @@ import { dataOf, DOORS, type FourDoors, openFourDoors } from "./four-doors";
 import { asServiceRole, DATABASE_URL, loginAs, openDatabase, OWNER_ID, spaceIdOf } from "./harness";
 
 const request = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("flow"), userId: z.uuid(), basis: z.enum(["cash", "accrual"]) }),
   z.object({ kind: z.literal("fares"), runId: z.uuid() }),
   z.object({ kind: z.literal("replay"), userId: z.uuid(), ids: z.array(z.uuid()).nonempty() }),
 ]);
@@ -49,9 +51,15 @@ if (import.meta.main) {
       database,
       sql`insert into private.api_keys(id,space_id,user_id,name,hash,hint,scopes)
     values (${keyId},${spaceId},${userId},'Read back',encode(sha256(convert_to(${bearer},'UTF8')),'hex'),
-      ${bearer.slice(-4)},array['transactions.read','transfers.read','rules.read'])`,
+      ${bearer.slice(-4)},${input.kind === "flow" ? sql`array['reports.read']` : sql`array['transactions.read','transfers.read','rules.read']`})`,
     );
-    if (input.kind === "fares") {
+    if (input.kind === "flow") {
+      const report = FLOW_READ.parse(
+        await read("reports.sankey", { from: "2026-09-01", to: "2026-09-30", basis: input.basis }),
+      );
+      if (report.state !== "ready") throw new Error("Expected a complete flow");
+      console.log(JSON.stringify(report.data));
+    } else if (input.kind === "fares") {
       const { run } = RULES_RESULT.parse(await read("rules.list", { runId: input.runId }));
       if (run?.status !== "completed" || run.id !== input.runId)
         throw new Error("Expected completed Rule run");

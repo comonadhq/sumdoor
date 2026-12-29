@@ -18,6 +18,7 @@ import settings from "../messages/en-GB/settings.json" with { type: "json" };
 import shell from "../messages/en-GB/shell.json" with { type: "json" };
 import statusA from "../messages/en-GB/status/a.json" with { type: "json" };
 import statusSpine from "../messages/en-GB/status/spine.json" with { type: "json" };
+import transactions from "../messages/en-GB/transactions.json" with { type: "json" };
 import uiA from "../messages/en-GB/ui/a.json" with { type: "json" };
 import uiC from "../messages/en-GB/ui/c.json" with { type: "json" };
 import uiSpine from "../messages/en-GB/ui/spine.json" with { type: "json" };
@@ -135,6 +136,7 @@ export const enGB = {
   inbox,
   ledger,
   reports,
+  transactions,
   rules,
 } as const;
 
@@ -165,6 +167,7 @@ export const CLIENT_NAMESPACES = [
   "inbox",
   "ledger",
   "reports",
+  "transactions",
   "rules",
 ] as const satisfies readonly Namespace[];
 export type ClientNamespace = (typeof CLIENT_NAMESPACES)[number];
@@ -184,6 +187,7 @@ export function selectClientMessages(messages: Messages): Pick<Messages, ClientN
     inbox: messages.inbox,
     ledger: messages.ledger,
     reports: messages.reports,
+    transactions: messages.transactions,
     rules: messages.rules,
   };
 }

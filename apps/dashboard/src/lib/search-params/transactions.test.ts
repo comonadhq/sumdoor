@@ -17,7 +17,7 @@ test("[control:B09-S1-URL-PERIOD] a URL with no period and no filter sends no fi
 test("the URL keys reach the Door as its own filters, several values as a list", () => {
   const params = load(
     new URLSearchParams(
-      `from=2026-10-01&to=2026-10-31&account=${ACCOUNT}&currency=GBP,EUR&status=posted,pending&kind=refund&flowType=income,refund&tag=${ACCOUNT}&importBatch=${ACCOUNT}&synthetic=true&q=waitrose`,
+      `from=2026-10-01&to=2026-10-31&account=${ACCOUNT}&currency=GBP,EUR&status=posted,pending&kind=refund&flowType=income,refund&category=${ACCOUNT}&tag=${ACCOUNT}&importBatch=${ACCOUNT}&synthetic=true&q=waitrose`,
     ),
   );
   const query = transactionsQuery(params);
@@ -29,6 +29,7 @@ test("the URL keys reach the Door as its own filters, several values as a list",
     status: ["posted", "pending"],
     kind: ["refund"],
     flowType: ["income", "refund"],
+    categoryId: [ACCOUNT],
     tagId: [ACCOUNT],
     importBatchId: ACCOUNT,
     synthetic: true,
@@ -64,7 +65,7 @@ test("[control:B09-S1-INVERTED-PERIOD] a period whose from comes after to leaves
 test("duplicate URL filter values are deduplicated in first-seen order", () => {
   const second = "00000000-0000-4000-8002-000000000002";
   const query = queryOf(
-    `account=${ACCOUNT},${second},${ACCOUNT}&currency=GBP,EUR,GBP&status=posted,pending,posted&kind=refund,refund,standard&flowType=income,refund,income&tag=${second},${ACCOUNT},${second}`,
+    `account=${ACCOUNT},${second},${ACCOUNT}&currency=GBP,EUR,GBP&status=posted,pending,posted&kind=refund,refund,standard&flowType=income,refund,income&category=${second},bad,${ACCOUNT},${second}&tag=${second},${ACCOUNT},${second}`,
   );
   expect(query).toEqual({
     dateFrom: undefined,
@@ -74,6 +75,7 @@ test("duplicate URL filter values are deduplicated in first-seen order", () => {
     status: ["posted", "pending"],
     kind: ["refund", "standard"],
     flowType: ["income", "refund"],
+    categoryId: [second, ACCOUNT],
     tagId: [second, ACCOUNT],
     importBatchId: undefined,
     synthetic: undefined,

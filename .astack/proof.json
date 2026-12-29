@@ -1,113 +1,436 @@
 {
   "version": 1,
-  "change": "S0 Scale db-test shards to eight and refresh test timings",
-  "base": "141634041520c3c0a55bde38304f2fcef97b6952",
+  "change": "B15/S4 Flow navigation preserves report state and read-back",
+  "base": "93860d761cbefbdb7240debb86d9139c21ce8dca",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "DS408-PARTITION",
-      "modelRefs": [
-        "CountParity",
-        "InRange",
-        "NoOmissions",
-        "NoDuplicates",
-        "BudgetBoundary",
-        "Completion"
-      ]
+      "obligation": "FLOW-REPORT",
+      "modelRefs": ["Privacy", "Identity", "Drill"]
     },
     {
-      "path": ".github/workflows/check.yml",
-      "obligation": "DS408-COUNTS",
-      "modelRefs": ["CountParity"]
+      "path": "NOTICE.md",
+      "obligation": "FLOW-NAVIGATION",
+      "modelRefs": ["TypeOK", "Identity"]
+    },
+    {
+      "path": "apps/api/src/__snapshots__/openapi.json",
+      "obligation": "FLOW-REPORT",
+      "modelRefs": ["Privacy", "Identity", "Drill"]
+    },
+    {
+      "path": "apps/api/src/__tests__/dashboard-readback.ts",
+      "obligation": "FLOW-REPORT",
+      "modelRefs": ["Privacy", "Identity", "Drill"]
+    },
+    {
+      "path": "apps/api/src/__tests__/export-doors.test.ts",
+      "obligation": "FLOW-CATEGORY",
+      "modelRefs": ["Category"]
+    },
+    {
+      "path": "apps/api/src/__tests__/flow-doors.test.ts",
+      "obligation": "FLOW-REPORT",
+      "modelRefs": ["Privacy", "Identity", "Drill"]
+    },
+    {
+      "path": "apps/api/src/mcp/filter.test.ts",
+      "obligation": "FLOW-REPORT",
+      "modelRefs": ["Privacy", "Identity", "Drill"]
+    },
+    {
+      "path": "apps/api/src/mcp/tools.snapshot.json",
+      "obligation": "FLOW-REPORT",
+      "modelRefs": ["Privacy", "Identity", "Drill"]
+    },
+    {
+      "path": "apps/api/src/services/fx/__tests__/fx-doors.test.ts",
+      "obligation": "FLOW-REPORT",
+      "modelRefs": ["Privacy", "Identity", "Drill"]
+    },
+    {
+      "path": "apps/api/src/services/insights/basis.test.ts",
+      "obligation": "FLOW-REPORT",
+      "modelRefs": ["Privacy", "Identity", "Drill"]
+    },
+    {
+      "path": "apps/api/src/services/insights/reports.ts",
+      "obligation": "FLOW-REPORT",
+      "modelRefs": ["Privacy", "Identity", "Drill"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/__tests__/transactions.test.ts",
+      "obligation": "FLOW-CATEGORY",
+      "modelRefs": ["Category"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/export.ts",
+      "obligation": "FLOW-CATEGORY",
+      "modelRefs": ["Category"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/transactions.ts",
+      "obligation": "FLOW-CATEGORY",
+      "modelRefs": ["Category"]
+    },
+    {
+      "path": "apps/api/src/trpc/routers/reports.ts",
+      "obligation": "FLOW-REPORT",
+      "modelRefs": ["Privacy", "Identity", "Drill"]
+    },
+    {
+      "path": "apps/api/src/trpc/routers/transactions.ts",
+      "obligation": "FLOW-CATEGORY",
+      "modelRefs": ["Category"]
+    },
+    {
+      "path": "apps/dashboard/e2e/flow-navigation.spec.ts",
+      "obligation": "FLOW-NAVIGATION",
+      "modelRefs": ["TypeOK", "Identity"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/flow--as-other__dark__1440.png",
+      "obligation": "FLOW-NAVIGATION",
+      "modelRefs": ["TypeOK", "Identity"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/flow--as-other__dark__390.png",
+      "obligation": "FLOW-NAVIGATION",
+      "modelRefs": ["TypeOK", "Identity"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/flow--as-other__light__1440.png",
+      "obligation": "FLOW-NAVIGATION",
+      "modelRefs": ["TypeOK", "Identity"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/flow--as-other__light__390.png",
+      "obligation": "FLOW-NAVIGATION",
+      "modelRefs": ["TypeOK", "Identity"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/flow--state-drill__dark__1440.png",
+      "obligation": "FLOW-NAVIGATION",
+      "modelRefs": ["TypeOK", "Identity"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/flow--state-drill__dark__390.png",
+      "obligation": "FLOW-NAVIGATION",
+      "modelRefs": ["TypeOK", "Identity"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/flow--state-drill__light__1440.png",
+      "obligation": "FLOW-NAVIGATION",
+      "modelRefs": ["TypeOK", "Identity"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/flow--state-drill__light__390.png",
+      "obligation": "FLOW-NAVIGATION",
+      "modelRefs": ["TypeOK", "Identity"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/flow__dark__1440.png",
+      "obligation": "FLOW-NAVIGATION",
+      "modelRefs": ["TypeOK", "Identity"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/flow__dark__390.png",
+      "obligation": "FLOW-NAVIGATION",
+      "modelRefs": ["TypeOK", "Identity"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/flow__light__1440.png",
+      "obligation": "FLOW-NAVIGATION",
+      "modelRefs": ["TypeOK", "Identity"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/flow__light__390.png",
+      "obligation": "FLOW-NAVIGATION",
+      "modelRefs": ["TypeOK", "Identity"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--state-category__dark__1440.png",
+      "obligation": "FLOW-CATEGORY",
+      "modelRefs": ["Category"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--state-category__dark__390.png",
+      "obligation": "FLOW-CATEGORY",
+      "modelRefs": ["Category"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--state-category__light__1440.png",
+      "obligation": "FLOW-CATEGORY",
+      "modelRefs": ["Category"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--state-category__light__390.png",
+      "obligation": "FLOW-CATEGORY",
+      "modelRefs": ["Category"]
+    },
+    {
+      "path": "apps/dashboard/package.json",
+      "obligation": "FLOW-NAVIGATION",
+      "modelRefs": ["TypeOK", "Identity"]
+    },
+    {
+      "path": "apps/dashboard/playwright.config.ts",
+      "obligation": "FLOW-NAVIGATION",
+      "modelRefs": ["TypeOK", "Identity"]
+    },
+    {
+      "path": "apps/dashboard/src/app/[locale]/(app)/(sidebar)/flow/page.tsx",
+      "obligation": "FLOW-NAVIGATION",
+      "modelRefs": ["TypeOK", "Identity"]
+    },
+    {
+      "path": "apps/dashboard/src/components/export/start-dialog.tsx",
+      "obligation": "FLOW-CATEGORY",
+      "modelRefs": ["Category"]
+    },
+    {
+      "path": "apps/dashboard/src/components/realtime-bridge.test.tsx",
+      "obligation": "FLOW-REFRESH",
+      "modelRefs": ["ReadBack"]
+    },
+    {
+      "path": "apps/dashboard/src/components/realtime-bridge.tsx",
+      "obligation": "FLOW-REFRESH",
+      "modelRefs": ["ReadBack"]
+    },
+    {
+      "path": "apps/dashboard/src/components/reports/flow-chart.tsx",
+      "obligation": "FLOW-NAVIGATION",
+      "modelRefs": ["TypeOK", "Identity"]
+    },
+    {
+      "path": "apps/dashboard/src/components/reports/flow-sheet.tsx",
+      "obligation": "FLOW-NAVIGATION",
+      "modelRefs": ["TypeOK", "Identity"]
+    },
+    {
+      "path": "apps/dashboard/src/components/reports/flow-view.tsx",
+      "obligation": "FLOW-NAVIGATION",
+      "modelRefs": ["TypeOK", "Identity"]
+    },
+    {
+      "path": "apps/dashboard/src/components/sheets/registry.ts",
+      "obligation": "FLOW-NAVIGATION",
+      "modelRefs": ["TypeOK", "Identity"]
+    },
+    {
+      "path": "apps/dashboard/src/components/transactions/registry.ts",
+      "obligation": "FLOW-CATEGORY",
+      "modelRefs": ["Category"]
+    },
+    {
+      "path": "apps/dashboard/src/components/transactions/search-filter.test.tsx",
+      "obligation": "FLOW-CATEGORY",
+      "modelRefs": ["Category"]
+    },
+    {
+      "path": "apps/dashboard/src/components/transactions/search-filter.tsx",
+      "obligation": "FLOW-CATEGORY",
+      "modelRefs": ["Category"]
+    },
+    {
+      "path": "apps/dashboard/src/hooks/use-realtime.test.ts",
+      "obligation": "FLOW-REFRESH",
+      "modelRefs": ["ReadBack"]
+    },
+    {
+      "path": "apps/dashboard/src/lib/flags.ts",
+      "obligation": "FLOW-NAVIGATION",
+      "modelRefs": ["TypeOK", "Identity"]
+    },
+    {
+      "path": "apps/dashboard/src/lib/search-params/flow.test.ts",
+      "obligation": "FLOW-NAVIGATION",
+      "modelRefs": ["TypeOK", "Identity"]
+    },
+    {
+      "path": "apps/dashboard/src/lib/search-params/flow.ts",
+      "obligation": "FLOW-NAVIGATION",
+      "modelRefs": ["TypeOK", "Identity"]
+    },
+    {
+      "path": "apps/dashboard/src/lib/search-params/transactions.test.ts",
+      "obligation": "FLOW-CATEGORY",
+      "modelRefs": ["Category"]
+    },
+    {
+      "path": "apps/dashboard/src/lib/search-params/transactions.ts",
+      "obligation": "FLOW-CATEGORY",
+      "modelRefs": ["Category"]
+    },
+    {
+      "path": "apps/dashboard/src/proxy.test.ts",
+      "obligation": "FLOW-NAVIGATION",
+      "modelRefs": ["TypeOK", "Identity"]
+    },
+    {
+      "path": "apps/dashboard/src/proxy.ts",
+      "obligation": "FLOW-NAVIGATION",
+      "modelRefs": ["TypeOK", "Identity"]
+    },
+    {
+      "path": "bun.lock",
+      "obligation": "FLOW-NAVIGATION",
+      "modelRefs": ["TypeOK", "Identity"]
+    },
+    {
+      "path": "docs/DEPLOYMENT.md",
+      "obligation": "FLOW-REPORT",
+      "modelRefs": ["Privacy", "Identity", "Drill"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "DS408-PARTITION",
-      "modelRefs": [
-        "CountParity",
-        "InRange",
-        "NoOmissions",
-        "NoDuplicates",
-        "BudgetBoundary",
-        "Completion"
-      ]
+      "obligation": "FLOW-REPORT",
+      "modelRefs": ["Privacy", "Identity", "Drill"]
     },
     {
-      "path": "docs/product/pending/alex-s0-db-shards-8.md",
-      "obligation": "DS408-PLAN",
-      "modelRefs": ["CountParity"]
+      "path": "docs/adr/0013-sankey-allocation-balancing-flow-type-precedence.md",
+      "obligation": "FLOW-REPORT",
+      "modelRefs": ["Privacy", "Identity", "Drill"]
     },
     {
-      "path": "formal/s0-ci-shard-scaling/*",
-      "obligation": "DS408-PARTITION",
-      "modelRefs": [
-        "CountParity",
-        "InRange",
-        "NoOmissions",
-        "NoDuplicates",
-        "BudgetBoundary",
-        "Completion"
-      ]
+      "path": "docs/product/blocks/B15.md",
+      "obligation": "FLOW-REPORT",
+      "modelRefs": ["Privacy", "Identity", "Drill"]
     },
     {
-      "path": "tooling/ci/check-budgets.test.ts",
-      "obligation": "DS408-BUDGET",
-      "modelRefs": ["BudgetBoundary"]
+      "path": "docs/product/pending/alex-b15-s4-flow-navigation.md",
+      "obligation": "FLOW-REPORT",
+      "modelRefs": ["Privacy", "Identity", "Drill"]
     },
     {
-      "path": "tooling/ci/check-workflow.test.ts",
-      "obligation": "DS408-COUNTS",
-      "modelRefs": ["CountParity"]
+      "path": "formal/b15-s4-flow/Flow.cfg",
+      "obligation": "FLOW-REPORT",
+      "modelRefs": ["Privacy", "Identity", "Drill"]
     },
     {
-      "path": "tooling/ci/select-affected.test.ts",
-      "obligation": "DS408-PLAN",
-      "modelRefs": ["CountParity", "InRange"]
+      "path": "formal/b15-s4-flow/Flow.tla",
+      "obligation": "FLOW-REPORT",
+      "modelRefs": ["Privacy", "Identity", "Drill"]
     },
     {
-      "path": "tooling/ci/shard-tests.test.ts",
-      "obligation": "DS408-PARTITION",
-      "modelRefs": ["CountParity", "InRange", "NoOmissions", "NoDuplicates", "Completion"]
+      "path": "formal/b15-s4-flow/contract.md",
+      "obligation": "FLOW-REPORT",
+      "modelRefs": ["Privacy", "Identity", "Drill"]
     },
     {
-      "path": "tooling/ci/shard-tests.ts",
-      "obligation": "DS408-PARTITION",
-      "modelRefs": ["CountParity", "InRange", "NoOmissions", "NoDuplicates", "Completion"]
+      "path": "formal/b15-s4-flow/spec-drift.json",
+      "obligation": "FLOW-REPORT",
+      "modelRefs": ["Privacy", "Identity", "Drill"]
     },
     {
-      "path": "tooling/ci/test-timings.json",
-      "obligation": "DS408-PARTITION",
-      "modelRefs": ["InRange", "NoOmissions", "NoDuplicates"]
+      "path": "packages/cli/src/__snapshots__/commands.json",
+      "obligation": "FLOW-REPORT",
+      "modelRefs": ["Privacy", "Identity", "Drill"]
+    },
+    {
+      "path": "packages/cli/src/cli.test.ts",
+      "obligation": "FLOW-CATEGORY",
+      "modelRefs": ["Category"]
+    },
+    {
+      "path": "packages/cli/src/commands.ts",
+      "obligation": "FLOW-REPORT",
+      "modelRefs": ["Privacy", "Identity", "Drill"]
+    },
+    {
+      "path": "packages/cli/src/door-usage.ts",
+      "obligation": "FLOW-REPORT",
+      "modelRefs": ["Privacy", "Identity", "Drill"]
+    },
+    {
+      "path": "packages/db/src/queries/transactions.test.ts",
+      "obligation": "FLOW-CATEGORY",
+      "modelRefs": ["Category"]
+    },
+    {
+      "path": "packages/db/src/queries/transactions.ts",
+      "obligation": "FLOW-CATEGORY",
+      "modelRefs": ["Category"]
+    },
+    {
+      "path": "packages/i18n/messages/en-GB/reports.json",
+      "obligation": "FLOW-NAVIGATION",
+      "modelRefs": ["TypeOK", "Identity"]
+    },
+    {
+      "path": "packages/i18n/messages/en-GB/transactions.json",
+      "obligation": "FLOW-CATEGORY",
+      "modelRefs": ["Category"]
+    },
+    {
+      "path": "packages/i18n/src/catalogue.test.ts",
+      "obligation": "FLOW-NAVIGATION",
+      "modelRefs": ["TypeOK", "Identity"]
+    },
+    {
+      "path": "packages/i18n/src/namespaces.ts",
+      "obligation": "FLOW-NAVIGATION",
+      "modelRefs": ["TypeOK", "Identity"]
+    },
+    {
+      "path": "packages/permissions/package.json",
+      "obligation": "FLOW-NAVIGATION",
+      "modelRefs": ["TypeOK", "Identity"]
+    },
+    {
+      "path": "packages/permissions/src/flags.test.ts",
+      "obligation": "FLOW-NAVIGATION",
+      "modelRefs": ["TypeOK", "Identity"]
+    },
+    {
+      "path": "packages/permissions/src/flags.ts",
+      "obligation": "FLOW-NAVIGATION",
+      "modelRefs": ["TypeOK", "Identity"]
+    },
+    {
+      "path": "packages/supabase/src/realtime.ts",
+      "obligation": "FLOW-REFRESH",
+      "modelRefs": ["ReadBack"]
+    },
+    {
+      "path": "tooling/parity/report.md",
+      "obligation": "FLOW-REPORT",
+      "modelRefs": ["Privacy", "Identity", "Drill"]
     }
   ],
   "domain": {
-    "context": "Programme gates",
+    "context": "Insights and reports",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "tooling/ci/shard-tests.ts",
-      "symbol": "assignShards"
+      "path": "apps/api/src/services/insights/reports.ts",
+      "symbol": "readFlow"
     },
-    "terms": ["Gate run"],
+    "terms": ["Sankey", "Category", "Space", "Transaction"],
     "invariants": [
       {
-        "name": "CountParity",
-        "modelRef": "CountParity"
+        "name": "TypeOK",
+        "modelRef": "TypeOK"
       },
       {
-        "name": "InRange",
-        "modelRef": "InRange"
+        "name": "Privacy",
+        "modelRef": "Privacy"
       },
       {
-        "name": "NoOmissions",
-        "modelRef": "NoOmissions"
+        "name": "Identity",
+        "modelRef": "Identity"
       },
       {
-        "name": "NoDuplicates",
-        "modelRef": "NoDuplicates"
+        "name": "ReadBack",
+        "modelRef": "ReadBack"
       },
       {
-        "name": "BudgetBoundary",
-        "modelRef": "BudgetBoundary"
+        "name": "Drill",
+        "modelRef": "Drill"
+      },
+      {
+        "name": "Category",
+        "modelRef": "Category"
       }
     ],
     "adrs": [
@@ -117,8 +440,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/s0-ci-shard-scaling/spec-drift.json",
-      "criteria": ["DS408-PLAN", "DS408-COUNTS", "DS408-PARTITION", "DS408-BUDGET"]
+      "matrix": "formal/b15-s4-flow/spec-drift.json",
+      "criteria": ["FLOW-REPORT", "FLOW-CATEGORY", "FLOW-NAVIGATION", "FLOW-REFRESH"]
     }
   },
   "category": {
@@ -127,161 +450,162 @@
     },
     "objects": [
       {
-        "name": "WorkflowYaml",
+        "name": "FlowParams",
         "link": {
-          "path": "tooling/ci/check-workflow.ts",
-          "symbol": "WorkflowYaml"
+          "path": "apps/dashboard/src/lib/search-params/flow.ts",
+          "symbol": "flowQuery"
         }
       },
       {
-        "name": "CheckWorkflowVerdict",
+        "name": "ReportQuery",
         "link": {
-          "path": "tooling/ci/check-workflow.ts",
-          "symbol": "CheckWorkflowVerdict"
+          "path": "apps/dashboard/src/lib/search-params/flow.ts",
+          "symbol": "flowQuery"
         }
       }
     ],
     "arrows": [
       {
-        "name": "verifyCheckWorkflow",
-        "from": "WorkflowYaml",
-        "to": "CheckWorkflowVerdict",
+        "name": "flowQuery",
         "link": {
-          "path": "tooling/ci/check-workflow.ts",
-          "symbol": "verifyCheckWorkflow"
+          "path": "apps/dashboard/src/lib/search-params/flow.ts",
+          "symbol": "flowQuery"
         },
-        "effects": []
+        "effects": [],
+        "from": "FlowParams",
+        "to": "ReportQuery"
       }
     ],
     "composites": [],
-    "equality": "Structural equality covers the result and the ordered job names or violations.",
+    "equality": "The same valid dates and basis yield the same report query regardless of focus, mask or sheet.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "The workflow check defines no custom composition, functor or monad."
+        "reason": "The projection defines no custom composition, functor or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "The workflow check defines no custom composition, functor or monad."
+        "reason": "The projection defines no custom composition, functor or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "The workflow check defines no custom composition, functor or monad."
+        "reason": "The projection defines no custom composition, functor or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "The workflow check defines no custom composition, functor or monad."
+        "reason": "The projection defines no custom composition, functor or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "The workflow check defines no custom composition, functor or monad."
+        "reason": "The projection defines no custom composition, functor or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "The workflow check defines no custom composition, functor or monad."
+        "reason": "The projection defines no custom composition, functor or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "The workflow check defines no custom composition, functor or monad."
+        "reason": "The projection defines no custom composition, functor or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "The workflow check defines no custom composition, functor or monad."
+        "reason": "The projection defines no custom composition, functor or monad."
       }
     ],
-    "typedWitness": "tooling/ci/check-workflow.test.ts"
+    "typedWitness": "apps/dashboard/src/lib/search-params/flow.test.ts"
   },
   "abstraction": {
-    "hides": "The planner supplies the pool counts. The workflow check reads both flags. The allocator ranks files by weight and appends each to a shard in its pool.",
+    "hides": "One report projection resolves period defaults, coverage and link membership in the current Space.",
     "callersKnow": [
-      "A full plan has four unit shards and eight DB shards. Both workflow flags must match.",
-      "Each runnable file belongs to exactly one shard in its pool.",
-      "The DB step budget is 90 seconds. The full run wall budget is 260 seconds."
+      "Pass the period and basis to read the graph.",
+      "Return a link key with both Scopes to inspect its Transactions."
     ],
-    "deletionTest": "Without the count check, the static job can verify a different partition from the one the plan runs.",
+    "deletionTest": "Each Door would have to reproduce the same period, membership and permission checks.",
     "alternatives": [
       {
-        "name": "Increase the step budgets",
-        "rejectedBecause": "A slower run would pass without reducing the duration of a shard."
-      },
-      {
-        "name": "Edit only the workflow flags",
-        "rejectedBecause": "The matrices still read the old counts from the plan."
-      },
-      {
-        "name": "Run every affected pool at full size",
-        "rejectedBecause": "A small change would start jobs with no assigned files."
+        "name": "Client filter by date",
+        "rejectedBecause": "A payment can refer to a purchase from a previous period."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "tooling/ci/select-affected.ts",
-          "symbol": "buildTestPlan"
+          "path": "apps/dashboard/src/lib/search-params/flow.ts",
+          "symbol": "movePeriod"
         },
-        "modelAction": "CheckCounts"
+        "modelAction": "Navigate"
       },
       {
         "concrete": {
-          "path": "tooling/ci/check-workflow.ts",
-          "symbol": "verifyCheckWorkflow"
+          "path": "apps/dashboard/src/lib/search-params/flow.ts",
+          "symbol": "flowQuery"
         },
-        "modelAction": "CheckCounts"
+        "modelAction": "Select"
       },
       {
         "concrete": {
-          "path": "tooling/ci/shard-tests.ts",
-          "symbol": "assignShards"
+          "path": "apps/api/src/services/insights/reports.ts",
+          "symbol": "readFlow"
         },
-        "modelAction": "Assign"
+        "modelAction": "Inspect"
       },
       {
         "concrete": {
-          "path": "tooling/ci/check-budgets.ts",
-          "symbol": "evaluateRunBudgets"
+          "path": "apps/api/src/services/insights/reports.ts",
+          "symbol": "drillRows"
         },
-        "modelAction": "CheckBudget"
+        "modelAction": "Inspect"
+      },
+      {
+        "concrete": {
+          "path": "apps/dashboard/src/components/realtime-bridge.tsx",
+          "symbol": "reportsChanged"
+        },
+        "modelAction": "Refresh"
+      },
+      {
+        "concrete": {
+          "path": "apps/dashboard/src/lib/search-params/transactions.ts",
+          "symbol": "transactionsQuery"
+        },
+        "modelAction": "Filter"
       }
     ],
-    "omitted": [
-      "File IDs represent rank within a pool. The inventory test uses the actual timings and paths.",
-      "The budget check uses the longest DB step and the effective wall time. Other checks pass in the model."
-    ]
+    "omitted": ["Browser tests check actual focus, history and encrypted renderer overrides."]
   },
   "model": {
-    "module": "formal/s0-ci-shard-scaling/ShardScaling.tla",
-    "config": "formal/s0-ci-shard-scaling/ShardScaling.cfg",
+    "module": "formal/b15-s4-flow/Flow.tla",
+    "config": "formal/b15-s4-flow/Flow.cfg",
     "dependencies": [],
     "bounds": [
-      "Workflow flags range from one to five unit shards and one to nine DB shards.",
-      "Six unit files and ten DB files fill their shards and allow two more assignments per pool.",
-      "The longest DB step takes 89 to 91 seconds. The full run takes 259 to 261 seconds."
+      "Two Spaces, two periods, two bases, two renderers, two read Scopes and two revisions.",
+      "One purchase, one split parent, two matching Categories and a foreign Category."
     ],
-    "fairness": ["Weak fairness of Next requires both checks and the assignment loop to finish."],
-    "invariants": ["CountParity", "InRange", "NoOmissions", "NoDuplicates", "BudgetBoundary"],
-    "properties": ["Completion"]
+    "fairness": [],
+    "invariants": ["TypeOK", "Privacy", "Identity", "ReadBack", "Drill", "Category"],
+    "properties": []
   },
   "negative": {
-    "file": "formal/s0-ci-shard-scaling/ShardScaling.tla",
-    "action": "Assign",
-    "original": "Append(@, done[p] + 1)",
-    "replacement": "<<done[p] + 1>>",
-    "defect": "Replacing the sequence on a used shard drops the file it already holds.",
+    "file": "formal/b15-s4-flow/Flow.tla",
+    "action": "Inspect",
+    "original": "  /\\ detail' = (reports /\\ transactions /\\ requested' = current)",
+    "replacement": "  /\\ detail' = (reports /\\ requested' = current)",
+    "defect": "A caller with reports.read alone can read Transaction details.",
     "expect": {
       "kind": "invariant",
-      "name": "NoOmissions"
+      "name": "Privacy"
     }
   },
   "limits": [
-    "The model covers full plans. Tests cover affected plans and the running average.",
-    "After each shard has one file, the model permits any target in that pool. Hosted CI measures duration."
+    "A revision represents one completed refresh. Browser tests cover the private broadcast and cache invalidation.",
+    "The model checks membership and Scope decisions. Door tests compare actual rows and exact minor units."
   ]
 }

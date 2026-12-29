@@ -25,6 +25,7 @@
     "@trpc/client": "catalog:",
     "@trpc/server": "catalog:",
     "@trpc/tanstack-react-query": "catalog:",
+    "flags": "4.7.0",
     "geist": "catalog:",
     "next": "catalog:",
     "next-intl": "4.14.10",

@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { join } from "node:path";
 
 import { defineConfig, devices } from "@playwright/test";
@@ -5,6 +6,8 @@ import { defineConfig, devices } from "@playwright/test";
 import { lane, REPO_ROOT, requirePinnedDay } from "./e2e/lane";
 
 requirePinnedDay();
+if (process.env.TEST_WORKER_INDEX === undefined)
+  process.env.FLAGS_SECRET = randomBytes(32).toString("base64url");
 const { dashboard, api } = lane();
 
 export default defineConfig({

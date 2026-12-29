@@ -10,7 +10,6 @@ import { Popover, PopoverContent, PopoverTrigger } from "@sumdoor/ui/components/
 import { RadioGroup, RadioGroupItem } from "@sumdoor/ui/components/radio-group";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
-import { useQueryStates } from "nuqs";
 import {
   type KeyboardEvent,
   type ReactNode,
@@ -34,7 +33,6 @@ import {
   TRANSACTION_KIND_VALUES,
   TRANSACTION_STATUS_VALUES,
   type TransactionKindValue,
-  TRANSACTIONS_PARAMS,
   type TransactionsParams,
   type TransactionsQuery,
 } from "../../lib/search-params/transactions";
@@ -43,7 +41,12 @@ import { hasCurrency } from "../accounts/has-currency";
 import { calendarDate } from "../accounts/history-start";
 import { FlowTypeChip, FlowTypeWord } from "../categories/flow-type-chip";
 import { FLOW_TYPE_MESSAGE_KEYS } from "../categories/messages";
-import { type FilterPlaceProps, rowsAt, type TransactionPlaceRow } from "./registry";
+import {
+  type FilterPlaceProps,
+  type ListActionProps,
+  rowsAt,
+  type TransactionPlaceRow,
+} from "./registry";
 
 const SEARCH_DEBOUNCE_MS = 200;
 const NO_ROWS: readonly never[] = [];
@@ -247,7 +250,7 @@ function ListActionSlot({
   placeProps,
 }: {
   readonly places: readonly TransactionPlaceRow[];
-  readonly placeProps: FilterPlaceProps;
+  readonly placeProps: ListActionProps;
 }) {
   return rowsAt("list_action", places)
     .filter((row) => row.after === "filters")
@@ -675,8 +678,30 @@ export function PeriodPopover({
   );
 }
 
-export function TransferChip({ query }: FilterPlaceProps) {
-  const [, update] = useQueryStates(TRANSACTIONS_PARAMS);
+export function CategoryChip({ query, onUpdate }: FilterPlaceProps) {
+  const t = useTranslations();
+  const trpc = useTRPC();
+  const result = useQuery(
+    trpc.categories.list.queryOptions(undefined, { enabled: !!query.categoryId }),
+  );
+  const categories = result.data?.state === "ready" ? result.data.data : [];
+  return query.categoryId?.map((id) => {
+    const name =
+      categories.find((category) => category.id === id)?.name ?? t("transactions.unknownCategory");
+    return (
+      <RemovableChip
+        key={id}
+        filterKey="category"
+        valueKey={id}
+        text={t("transactions.categoryFilter", { name })}
+        removeAria={t("ledger.transactions.filter.removeChip", { value: name })}
+        onRemove={() => onUpdate({ category: removeValue(query.categoryId ?? null, id) })}
+      />
+    );
+  });
+}
+
+export function TransferChip({ query, onUpdate }: FilterPlaceProps) {
   const t = useTranslations("ledger.transactions.filter");
   if (query.transfer === undefined) return null;
   const text = query.transfer ? t("transferTrue") : t("transferFalse");
@@ -686,7 +711,7 @@ export function TransferChip({ query }: FilterPlaceProps) {
       valueKey={String(query.transfer)}
       text={text}
       removeAria={t("removeChip", { value: text })}
-      onRemove={() => void update({ transfer: null })}
+      onRemove={() => onUpdate({ transfer: null })}
     />
   );
 }
@@ -879,9 +904,8 @@ export function SearchFilter({
     }
   };
 
-  const placeProps: FilterPlaceProps = { query, searchText };
+  const placeProps: FilterPlaceProps = { query, searchText, onUpdate };
   const hasFilters = isFiltered(query, searchText);
-  const hasFilterPlaceRows = rowsAt("filter_chip", places).length > 0;
 
   const periodText = (() => {
     if (query.dateFrom !== undefined && query.dateTo !== undefined) {
@@ -1055,11 +1079,11 @@ export function SearchFilter({
         />
 
         <div data-slot="list-actions" className="ml-auto flex items-center gap-2">
-          <ListActionSlot places={places} placeProps={placeProps} />
+          <ListActionSlot places={places} placeProps={{ query, searchText }} />
         </div>
       </section>
 
-      {hasFilters || hasFilterPlaceRows ? (
+      {hasFilters ? (
         <section
           aria-label={t("ledger.transactions.filter.activeFiltersAria")}
           data-slot="active-filter-chips"
@@ -1223,21 +1247,19 @@ export function SearchFilter({
           ) : null}
           <FilterChipSlot after="import_batch" places={places} placeProps={placeProps} />
 
-          {hasFilters ? (
-            <Button
-              type="button"
-              variant="ghost"
-              size="chip"
-              data-clear-filters="true"
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={() => {
-                committer.clear();
-                onUpdate(NO_FILTERS);
-              }}
-            >
-              {t("ledger.transactions.filter.clearAll")}
-            </Button>
-          ) : null}
+          <Button
+            type="button"
+            variant="ghost"
+            size="chip"
+            data-clear-filters="true"
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => {
+              committer.clear();
+              onUpdate(NO_FILTERS);
+            }}
+          >
+            {t("ledger.transactions.filter.clearAll")}
+          </Button>
         </section>
       ) : null}
     </div>
