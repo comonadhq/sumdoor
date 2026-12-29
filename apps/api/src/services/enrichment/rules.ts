@@ -104,11 +104,12 @@ export async function updateRule(db: Db, spaceId: string, input: z.output<typeof
   const previous = definition(row);
   const defined = Object.entries(input).filter(([, value]) => value !== undefined);
   const rule = RULE.parse({ ...previous, ...Object.fromEntries(defined) });
-  await validate(db, spaceId, rule);
   const { id, ...patch } = rule;
   const fields = Object.keys(patch).filter(
     (key) => !isDeepStrictEqual(Reflect.get(previous, key), Reflect.get(patch, key)),
   );
+  if (rule.active || fields.includes("conditions") || fields.includes("actions"))
+    await validate(db, spaceId, rule);
   if (!fields.length) throw conflict("unchanged");
   await db
     .update(rules)

@@ -33,7 +33,7 @@ import { defaultActivityRegistry } from "../../notifications/registry";
 import { undoActivity } from "../../notifications/undo";
 import { endUnfinishedRun, run as worker } from "../jobs/apply";
 import { RULE_APPLY, RULE_PREVIEW, RULE_PREVIEW_RESULT } from "../rule-contract";
-import { applyRule, createRule, listRules, previewRule, run } from "../rules";
+import { applyRule, createRule, listRules, previewRule, run, updateRule } from "../rules";
 
 let store: RoleTestDb;
 let personas: SeededPersonas;
@@ -287,6 +287,65 @@ test("uppercase category.deleted deactivates only matching definitions, replay a
     expect(saved.find((r) => r.id === rule.id)).toEqual({ ...rule, active: false });
     expect(saved.find((r) => r.id === ruleId)?.active).toBe(false);
     expect(saved.find((r) => r.priority === 2)?.active).toBe(true);
+  }));
+
+for (const mode of ["active flag", "rename", "full definition"] as const)
+  test("Rule deactivation with a retired Merchant using the " + mode, () =>
+    withOwner(async (db, spaceId) => {
+      const merchantId = crypto.randomUUID();
+      await inRole(db, { role: "sumdoor_service" }, async (tx) => {
+        await tx.insert(merchants).values({
+          id: merchantId,
+          slug: merchantId,
+          canonicalName: merchantId,
+          status: "approved",
+        });
+      });
+      const { name, priority, effectiveFrom, conditions } = draft;
+      const { rule } = await createRule(db, spaceId, {
+        name,
+        priority,
+        effectiveFrom,
+        conditions,
+        actions: { merchantId },
+      });
+      expect(rule.active).toBe(true);
+      await inRole(db, { role: "sumdoor_service" }, async (tx) => {
+        await tx.update(merchants).set({ status: "retired" }).where(eq(merchants.id, merchantId));
+      });
+      const id = rule.id;
+      const patch =
+        mode === "full definition" ? rule : mode === "rename" ? { name: "Retired rule" } : {};
+      const result = await updateRule(db, spaceId, { ...patch, id, active: false });
+      const expected = { ...rule, ...patch, active: false };
+      expect(result.rule).toEqual(expected);
+      expect(result.events).toMatchObject([{ event: "rule.updated", payload: { ruleId: id } }]);
+      await expect(updateRule(db, spaceId, { id, active: true })).rejects.toMatchObject({
+        code: "FORBIDDEN",
+      });
+      expect((await listRules(db, spaceId)).rules.find((r) => r.id === id)).toEqual(expected);
+    }),
+  );
+
+test("Rule deactivation cannot introduce a retired Merchant in a condition or action", () =>
+  withOwner(async (db, spaceId) => {
+    const merchantId = crypto.randomUUID();
+    await inRole(db, { role: "sumdoor_service" }, async (tx) => {
+      await tx.insert(merchants).values({
+        id: merchantId,
+        slug: merchantId,
+        canonicalName: merchantId,
+        status: "retired",
+      });
+    });
+    for (const patch of [
+      { actions: { merchantId } },
+      { conditions: { all: [{ field: "merchantId" as const, values: [merchantId] }] } },
+    ])
+      await expect(
+        updateRule(db, spaceId, { id: ruleId, active: false, ...patch }),
+      ).rejects.toMatchObject({ code: "FORBIDDEN" });
+    expect((await listRules(db, spaceId)).rules.find((r) => r.id === ruleId)?.active).toBe(true);
   }));
 
 test("Merchant predicates and actions require approval and Undo restores all three evidence fields", () =>
