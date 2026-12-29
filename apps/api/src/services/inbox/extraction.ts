@@ -47,19 +47,37 @@ function textPart(value: string) {
   return text ? ({ type: "text", text } as const) : null;
 }
 
-async function readOriginal(spaceId: string, path: string, vault: Pick<Vault, "read">) {
+type Original =
+  { ok: true; part: ExtractionPart } | { ok: false; reason: "invalid_original" | "unavailable" };
+
+async function readOriginal(
+  spaceId: string,
+  path: string,
+  vault: Pick<Vault, "read">,
+): Promise<Original> {
+  const invalid = { ok: false, reason: "invalid_original" } as const;
   const prefix = spaceId.toLowerCase() + "/inbox/";
-  if (!path.startsWith(prefix)) return null;
+  if (!path.startsWith(prefix)) return invalid;
   const ext = /^[a-f0-9]{64}\.([a-z]+)$/.exec(path.slice(prefix.length))?.[1];
-  if (!ext) return null;
+  if (!ext) return invalid;
   const mediaType = mediaTypes.get(ext);
-  if (!mediaType) return null;
-  const bytes = await vault.read(path);
-  if (!bytes?.length || originalPath(spaceId, { bytes, mediaType, ext }) !== path) return null;
-  if (mediaType === "text/plain") {
-    return textPart(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+  if (!mediaType) return invalid;
+  let bytes: Buffer | null;
+  try {
+    bytes = await vault.read(path);
+  } catch {
+    return { ok: false, reason: "unavailable" };
   }
-  return { type: "document", mediaType, data: bytes.toString("base64") } as const;
+  if (!bytes?.length || originalPath(spaceId, { bytes, mediaType, ext }) !== path) return invalid;
+  if (mediaType === "text/plain") {
+    try {
+      const part = textPart(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+      return part ? { ok: true, part } : invalid;
+    } catch {
+      return invalid;
+    }
+  }
+  return { ok: true, part: { type: "document", mediaType, data: bytes.toString("base64") } };
 }
 
 const textChunk = z.object({
@@ -156,9 +174,9 @@ export async function extractInboxDocument(
   if (!provider) return failure("unavailable");
   const path = row.filePaths[0];
   if (!path) return failure("invalid_original");
-  const original = await readOriginal(spaceId, path, vault).catch(() => null);
-  if (!original) return failure("invalid_original");
-  const ask = reader(provider, original);
+  const original = await readOriginal(spaceId, path, vault);
+  if (!original.ok) return failure(original.reason);
+  const ask = reader(provider, original.part);
   const classification = await ask(classificationSchema, classifyRequest).catch(() => null);
   if (!classification) return failure("unavailable");
   if (!classification.ok) return failure(classification.refusal);

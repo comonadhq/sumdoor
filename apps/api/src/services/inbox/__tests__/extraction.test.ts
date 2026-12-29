@@ -386,6 +386,44 @@ test("[control:EXTRACT-PRESERVE] failures keep the processing row and private or
   }
 });
 
+test("a rejected Vault read is unavailable without diagnostics or changes", async () => {
+  const bytes = Buffer.from("Synthetic Vault outage");
+  const { id, original, item } = await save(bytes);
+  const provider = fakeProvider([]);
+  const extract = spyOn(provider, "extract");
+  const logs = [spyOn(console, "error"), spyOn(console, "warn"), spyOn(console, "log")];
+  try {
+    const result = await extractInboxDocument(
+      transact,
+      id,
+      {
+        read: async () => {
+          throw new Error("Vault read failed");
+        },
+      },
+      provider,
+    );
+    expect(result).toEqual({ kind: "processing", reason: "unavailable" });
+    expect(extract).not.toHaveBeenCalled();
+    for (const log of logs) expect(log.mock.calls).toEqual([]);
+    expect(await transact((tx) => getInboxItem(tx, spaceId, id.inboxItemId))).toEqual(item);
+    expect(await vault.read(original)).toEqual(bytes);
+  } finally {
+    extract.mockRestore();
+    for (const log of logs) log.mockRestore();
+  }
+});
+
+test("missing bytes and invalid UTF-8 are invalid originals", async () => {
+  const { id } = await save(Buffer.from([0xc3, 0x28]));
+  for (const source of [{ read: async () => null }, vault]) {
+    expect(await extractInboxDocument(transact, id, source, fakeProvider([]))).toEqual({
+      kind: "processing",
+      reason: "invalid_original",
+    });
+  }
+});
+
 test("[control:EXTRACT-ACCESS] check Space, path and bytes before model access, even for jobs", async () => {
   const text = "Synthetic checked original";
   const { id, original } = await save(Buffer.from(text));
@@ -404,20 +442,17 @@ test("[control:EXTRACT-ACCESS] check Space, path and bytes before model access, 
       kind: "skipped",
     });
   }
-  const wrongPath = await transact((tx) =>
-    createOrReuseInboxItem(tx, spaceId, {
-      original: crypto.randomUUID() + original.slice(spaceId.length),
-      source: "upload",
-    }),
-  );
-  expect(
-    await extractInboxDocument(
-      transact,
-      { spaceId, inboxItemId: wrongPath.item.id },
-      reader,
-      provider,
-    ),
-  ).toEqual({ kind: "processing", reason: "invalid_original" });
+  for (const path of [
+    crypto.randomUUID() + original.slice(spaceId.length),
+    original.replace(/\.txt$/, ".bin"),
+  ]) {
+    const { item } = await transact((tx) =>
+      createOrReuseInboxItem(tx, spaceId, { original: path, source: "upload" }),
+    );
+    expect(
+      await extractInboxDocument(transact, { spaceId, inboxItemId: item.id }, reader, provider),
+    ).toEqual({ kind: "processing", reason: "invalid_original" });
+  }
   expect(reads).toEqual([]);
   expect(
     await extractInboxDocument(job, id, { read: async () => Buffer.from("changed") }, provider),
