@@ -1,239 +1,456 @@
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 
 import { pairKey } from "@sumdoor/ledger/candidates";
-import { nextDay } from "@sumdoor/ledger/fx";
-import { z } from "zod";
 
 import {
-  DUPLICATE_WINDOW_DAYS,
+  evaluateDuplicates,
+  readHistories,
+  readThresholds,
+} from "../../../tooling/eval/duplicates";
+import {
+  assignPendingLinks,
+  type DuplicateRefusal,
   type DuplicateRow,
-  MIN_DESCRIPTOR_SIMILARITY,
   scoreDuplicateCandidate,
 } from "./index";
 
+const rules = readThresholds();
 const first: DuplicateRow = {
   id: "a",
   accountId: "11111111-1111-4111-8111-111111111111",
   spaceId: "one",
+  provider: "saltedge",
   currency: "EUR",
   amountMinor: -500,
   description: "Coffee Shop",
   effectiveDate: "2024-02-27",
+  bookedDate: "2024-02-27",
   status: "posted",
   synthetic: false,
 };
 const second = { ...first, id: "b" };
 const otherAccount = "22222222-2222-4222-8222-222222222222";
 
-describe("[control:P8-DEDUP] duplicate proposals", () => {
-  test("I4 exact overlap has a date-independent fingerprint and an inclusive effective-date window", () => {
-    const third = { ...second, description: " COFFEE\tSHOP ", effectiveDate: "2024-03-01" };
-    expect(scoreDuplicateCandidate(third, first)).toEqual({
-      tier: 4,
-      aId: "a",
-      bId: "b",
-      score: 1,
-      evidence: { sameAmount: true, daysApart: 3, descriptorSimilarity: 1 },
+function score(a: DuplicateRow, b: DuplicateRow, dismissed?: ReadonlySet<string>) {
+  const result = scoreDuplicateCandidate(a, b, rules, dismissed);
+  expect(scoreDuplicateCandidate(b, a, rules, dismissed)).toEqual(result);
+  return result;
+}
+
+describe("[control:B21-IDENTITY] stable references", () => {
+  test("the Provider ID precedes amount changes, bank references and flags", () => {
+    const row = {
+      ...first,
+      providerTxnId: "transaction",
+      providerBankRef: "ref",
+      bankRefSupported: true,
+    };
+    expect(score(row, { ...row, id: "b", amountMinor: -501, duplicated: true })).toEqual({
+      kind: "identity",
+      tier: 1,
+      evidence: "provider_txn_id",
     });
-    expect(scoreDuplicateCandidate(first, { ...third, effectiveDate: "2024-03-02" })).toBeNull();
+    expect(score(row, { ...row, id: "b", synthetic: true })).toEqual({
+      kind: "refusal",
+      reason: "synthetic",
+    });
+    expect(score(row, { ...row, id: "b", accountId: otherAccount })).toEqual({
+      kind: "refusal",
+      reason: "different_account",
+    });
   });
 
-  test("an impossible date cannot put a pair inside the duplicate window", () => {
-    const a = { ...first, effectiveDate: "2024-02-30" };
-    const b = { ...second, effectiveDate: "2024-03-01" };
-    expect(scoreDuplicateCandidate(a, b)).toBeNull();
-    expect(scoreDuplicateCandidate(b, a)).toBeNull();
+  test("only an advertised Salt Edge bank reference survives a change of Provider ID", () => {
+    const a = { ...first, bankRefSupported: true, providerTxnId: "old", providerBankRef: " ref " };
+    const b = { ...second, bankRefSupported: true, providerTxnId: "new", providerBankRef: "ref" };
+    expect(score(a, { ...b, possibleDuplicate: true })).toEqual({
+      kind: "identity",
+      tier: 1.5,
+      evidence: "provider_bank_ref",
+    });
+    expect(score(a, { ...b, bankRefSupported: false })).toMatchObject({
+      kind: "proposal",
+      tier: 4,
+    });
+    expect(score({ ...a, provider: "plaid" }, { ...b, provider: "plaid" })).toMatchObject({
+      kind: "proposal",
+      tier: 4,
+    });
+    for (const description of ["Coffee Shop", "SQ *Coffee Shop"])
+      expect(score(a, { ...b, description, providerBankRef: "other" })).toEqual({
+        kind: "refusal",
+        reason: "conflicting_reference",
+      });
   });
 
-  test("tier 5 uses word trigrams, with equality at three of five and no rounding up", () => {
-    const a = { ...first, description: "ab" };
-    const b = { ...second, description: "AB X", effectiveDate: "2024-03-01" };
-    expect(scoreDuplicateCandidate(a, b)).toEqual({
+  test("absent or blank references supply no identity", () => {
+    const a = { ...first, providerTxnId: " ", bankRefSupported: true, providerBankRef: "  " };
+    for (const providerBankRef of [null, "  ", "ref"]) {
+      expect(score(a, { ...a, id: "b", providerBankRef })).toMatchObject({
+        kind: "proposal",
+        tier: 4,
+      });
+    }
+  });
+});
+
+describe("[control:P8-DEDUP] duplicate proposals", () => {
+  test("provider flags give ordered evidence and take priority over the fingerprint", () => {
+    for (const [row, flags] of [
+      [{ duplicated: true }, ["duplicated"]],
+      [{ possibleDuplicate: true }, ["extra.possible_duplicate"]],
+      [{ duplicated: true, possibleDuplicate: true }, ["duplicated", "extra.possible_duplicate"]],
+    ] as const) {
+      expect(score(first, { ...second, ...row })).toEqual({
+        kind: "proposal",
+        tier: 3,
+        aId: "a",
+        bId: "b",
+        pairKey: pairKey("a", "b"),
+        score: 1,
+        evidence: { sameAmount: true, daysApart: 0, descriptorSimilarity: 1, providerFlags: flags },
+      });
+    }
+    expect(score({ ...first, duplicated: true, provider: "csv" }, second)).toMatchObject({
+      kind: "proposal",
+      tier: 4,
+    });
+    expect(score(first, { ...second, duplicated: true }, new Set([pairKey("b", "a")]))).toEqual({
+      kind: "refusal",
+      reason: "dismissed",
+    });
+  });
+
+  test("booked dates decide the inclusive window even when Effective dates disagree", () => {
+    for (const [inside, outside] of [
+      ["2024-02-24", "2024-02-23"],
+      ["2024-03-01", "2024-03-02"],
+    ] as const) {
+      for (const description of [" COFFEE\tSHOP ", "PAYPAL *COFFEE SHOP"]) {
+        const b = { ...second, description, bookedDate: inside, effectiveDate: "2024-02-01" };
+        expect(score(first, b)).toEqual({
+          kind: "proposal",
+          tier: description.startsWith(" ") ? 4 : 5,
+          aId: "a",
+          bId: "b",
+          pairKey: pairKey("a", "b"),
+          score: 1,
+          evidence: { sameAmount: true, daysApart: 3, descriptorSimilarity: 1 },
+        });
+        expect(
+          score(first, { ...b, bookedDate: outside, effectiveDate: first.effectiveDate }),
+        ).toEqual({ kind: "refusal", reason: "outside_window" });
+        expect(scoreDuplicateCandidate(first, b, { ...rules, windowDays: 2 })).toMatchObject({
+          reason: "outside_window",
+        });
+      }
+    }
+  });
+
+  test("tier 5 admits three of five trigrams and refuses 599 of 1000 before rounding", () => {
+    expect(score({ ...first, description: "ab" }, { ...second, description: "AB X" })).toEqual({
+      kind: "proposal",
       tier: 5,
       aId: "a",
       bId: "b",
+      pairKey: pairKey("a", "b"),
       score: 0.6,
-      evidence: { sameAmount: true, daysApart: 3, descriptorSimilarity: 0.6 },
+      evidence: { sameAmount: true, daysApart: 0, descriptorSimilarity: 0.6 },
     });
-    expect(scoreDuplicateCandidate(a, { ...b, description: "AB XY" })).toBeNull();
-    expect(scoreDuplicateCandidate(a, { ...b, effectiveDate: "2024-03-02" })).toBeNull();
+    const words = Array.from({ length: 497 }, (_, i) => String.fromCodePoint(0x4e00 + i));
+    const a = { ...first, description: ["AB", ...words.slice(0, 298)].join(" ") };
+    const b = { ...second, description: ["AB", "XY", ...words].join(" ") };
+    expect(
+      scoreDuplicateCandidate(a, b, { ...rules, minDescriptorSimilarity: 0.599 }),
+    ).toMatchObject({ tier: 5, score: 0.599 });
+    expect(score(a, b)).toEqual({ kind: "refusal", reason: "below_similarity" });
   });
 
-  test.each([
-    ["   ", "ref-1"],
-    ["   ", "  "],
-    [" ref-1 ", "ref-1"],
-  ])("ignores spaces around bank references %j and %j", (refA, refB) => {
-    const a = { ...first, providerBankRef: refA };
-    const b = { ...second, providerBankRef: refB };
-    expect(scoreDuplicateCandidate(a, b)).toEqual(scoreDuplicateCandidate(first, second));
-    expect(scoreDuplicateCandidate(b, a)).toEqual(scoreDuplicateCandidate(first, second));
-  });
-
-  test("processor drift never overrides a tip, a different bank reference or a dismissal", () => {
-    const a: DuplicateRow = {
-      ...first,
-      status: "pending",
-      providerBankRef: "one",
-      description: "PENDING - SQ *COFFEE SHOP",
-    };
-    const b = { ...second, description: "Coffee Shop London" };
-    expect(scoreDuplicateCandidate(a, b)?.score).toBe(12 / 19);
-    expect(scoreDuplicateCandidate(a, { ...b, amountMinor: -501 })).toBeNull();
-    expect(scoreDuplicateCandidate(a, { ...b, providerBankRef: "two" })).toBeNull();
-    expect(scoreDuplicateCandidate(a, b, new Set([pairKey("b", "a")]))).toBeNull();
-  });
-
-  test("I4 both tiers require a different, visible, real Transaction in the same Account", () => {
-    const changes: Partial<DuplicateRow>[] = [
-      { id: first.id },
-      { accountId: otherAccount },
-      { spaceId: "other" },
-      { currency: "USD" },
-      { amountMinor: null },
-      { amountMinor: 500 },
-      { synthetic: true },
-      { removedAt: "today" },
-      { supersededById: "new" },
-      { mergedIntoId: "new" },
-      { status: "excluded" },
-      { description: null },
-      { description: "   " },
+  test("both review tiers require distinct, visible, real Transactions with comparable money", () => {
+    const changes: [Partial<DuplicateRow>, DuplicateRefusal["reason"]][] = [
+      [{ id: first.id }, "self_pair"],
+      [{ accountId: otherAccount }, "different_account"],
+      [{ spaceId: "other" }, "different_space"],
+      [{ currency: "USD" }, "different_currency"],
+      [{ amountMinor: null }, "invalid_amount"],
+      [{ amountMinor: -500.5 }, "invalid_amount"],
+      [{ amountMinor: Number.MAX_SAFE_INTEGER + 1 }, "invalid_amount"],
+      [{ amountMinor: 500 }, "opposite_sign"],
+      [{ amountMinor: -501 }, "unequal_amount"],
+      [{ synthetic: true }, "synthetic"],
+      [{ held: true }, "hidden"],
+      [{ removedAt: "2024-02-28" }, "hidden"],
+      [{ supersededById: "new" }, "hidden"],
+      [{ mergedIntoId: "new" }, "hidden"],
+      [{ status: "excluded" }, "hidden"],
+      [{ status: "needs_review" }, "hidden"],
+      [{ description: null }, "blank_descriptor"],
+      [{ description: "  " }, "blank_descriptor"],
+      [{ bookedDate: null }, "invalid_date"],
+      [{ bookedDate: "2024-02-30" }, "invalid_date"],
     ];
     for (const description of ["Coffee Shop", "PAYPAL *Coffee Shop"]) {
-      const row = { ...second, description };
-      expect(scoreDuplicateCandidate(first, row)?.tier).toBe(
-        description === first.description ? 4 : 5,
-      );
-      for (const change of changes) {
-        expect(scoreDuplicateCandidate(first, { ...row, ...change })).toBeNull();
-        expect(scoreDuplicateCandidate({ ...row, ...change }, first)).toBeNull();
-      }
+      for (const [change, reason] of changes)
+        expect(score(first, { ...second, description, ...change })).toEqual({
+          kind: "refusal",
+          reason,
+        });
     }
-    expect(
-      scoreDuplicateCandidate({ ...first, description: "" }, { ...second, description: "" }),
-    ).toBeNull();
   });
 });
 
-function golden(name: string): unknown {
-  return JSON.parse(readFileSync(join(import.meta.dir, "../goldens/dedup", name), "utf8"));
-}
-const bank = z.enum([
-  "monzo",
-  "barclays",
-  "amex-uk",
-  "chase",
-  "n26",
-  "starling",
-  "wise",
-  "revolut",
-]);
-const rows = z.array(
-  z.object({
-    line: z.int(),
-    amountMinor: z.int(),
-    currency: z.string(),
-    bookedDate: z.iso.date(),
-    description: z.string(),
-  }),
-);
-function history(source: z.infer<typeof bank>) {
-  return rows.parse(
-    JSON.parse(
-      readFileSync(join(import.meta.dir, "../../import/goldens", source + ".rows.json"), "utf8"),
-    ),
-  );
-}
-const histories = new Map(bank.options.map((source) => [source, history(source)]));
-const example = z.strictObject({
-  name: z.string(),
-  bank,
-  line: z.int(),
-  tier: z.union([z.literal(4), z.literal(5)]).nullable(),
-  first: z.string().optional(),
-  second: z.string().optional(),
-  days: z.int().nonnegative().optional(),
-  amountChange: z.int().optional(),
-  differentRefs: z.boolean().optional(),
-  dismissed: z.boolean().optional(),
-  otherAccount: z.boolean().optional(),
-  synthetic: z.boolean().optional(),
-});
-const minima = z.strictObject({
-  minPrecision: z.number().positive().max(1),
-  minRecall: z.number().positive().max(1),
-});
-
-test("[control:P8-DUPLICATES] P8 measures precision and recall for each tier independently", () => {
-  const { cases } = z.strictObject({ cases: z.array(example) }).parse(golden("goldens.json"));
-  const thresholds = z
-    .strictObject({
-      windowDays: z.int(),
-      minDescriptorSimilarity: z.number(),
-      tier4: minima,
-      tier5: minima,
-    })
-    .parse(golden("thresholds.json"));
-  expect(DUPLICATE_WINDOW_DAYS).toBe(thresholds.windowDays);
-  expect(MIN_DESCRIPTOR_SIMILARITY).toBe(thresholds.minDescriptorSimilarity);
-  const results = cases.map((c) => {
-    const source = histories.get(c.bank)?.find((row) => row.line === c.line);
-    if (!source) throw new Error(c.name);
-    const a = {
-      ...first,
-      amountMinor: source.amountMinor,
-      currency: source.currency,
-      effectiveDate: source.bookedDate,
-      description: c.first ?? source.description,
-      providerBankRef: c.differentRefs ? "ref-a" : null,
-    };
-    let effectiveDate = source.bookedDate;
-    for (let day = 0; day < (c.days ?? 0); day++) effectiveDate = nextDay(effectiveDate);
-    const b = {
-      ...a,
-      id: "b",
-      effectiveDate,
-      description: c.second ?? source.description,
-      amountMinor: a.amountMinor + (c.amountChange ?? 0),
-      accountId: c.otherAccount ? otherAccount : a.accountId,
-      providerBankRef: c.differentRefs ? "ref-b" : null,
-      synthetic: c.synthetic ?? false,
-    };
-    const memory = new Set(c.dismissed ? [pairKey(b.id, a.id)] : []);
-    const result = scoreDuplicateCandidate(a, b, memory);
-    expect(scoreDuplicateCandidate(b, a, memory)).toEqual(result);
-    return { name: c.name, expected: c.tier, actual: result?.tier ?? null };
+test("[control:P8-DUPLICATES] both tiers meet their independent precision and recall floors", () => {
+  expect(evaluateDuplicates()).toEqual({
+    pairs: 22,
+    failures: [],
+    metrics: [
+      { tier: 4, tp: 4, fp: 0, misses: 0, precision: 1, recall: 1, passed: true },
+      { tier: 5, tp: 6, fp: 0, misses: 0, precision: 1, recall: 1, passed: true },
+    ],
   });
-  for (const tier of [4, 5]) {
-    const target = tier === 4 ? thresholds.tier4 : thresholds.tier5;
-    const predicted = results.filter((r) => r.actual === tier);
-    const correct = predicted.filter((r) => r.expected === tier).length;
-    expect(correct / predicted.length).toBeGreaterThanOrEqual(target.minPrecision);
-    expect(correct / results.filter((r) => r.expected === tier).length).toBeGreaterThanOrEqual(
-      target.minRecall,
-    );
-  }
-  expect(results.filter((r) => r.expected !== r.actual)).toEqual([]);
 });
 
 test("I18 replays all eight T10 histories and abstains when the descriptor is empty", () => {
   let matched = 0;
   let missing = 0;
-  for (const source of histories.values()) {
+  for (const source of readHistories().values()) {
     for (const row of source) {
       const a = { ...first, ...row, effectiveDate: row.bookedDate };
-      const result = scoreDuplicateCandidate(a, { ...a, id: "replay" });
+      const result = scoreDuplicateCandidate(a, { ...a, id: "replay" }, rules);
       if (row.description === "") {
-        expect(result).toBeNull();
+        expect(result).toEqual({ kind: "refusal", reason: "blank_descriptor" });
         missing++;
       } else {
-        expect(result?.tier).toBe(4);
+        expect(result).toMatchObject({ kind: "proposal", tier: 4 });
         matched++;
       }
     }
   }
   expect({ matched, missing }).toEqual({ matched: 1595, missing: 377 });
+});
+
+const pending: DuplicateRow = {
+  ...first,
+  status: "pending",
+  bookedDate: null,
+  providerTxnId: "temporary",
+  method: "card_purchase",
+  paymentChannel: "in store",
+  description: "PENDING - SQ *COFFEE SHOP",
+};
+const posted: DuplicateRow = {
+  ...second,
+  providerTxnId: "temporary",
+  bookedDate: "2024-03-15",
+  effectiveDate: "2024-03-01",
+  description: "PAYPAL *Coffee Shop",
+};
+
+describe("[control:B21-PENDING] pending links", () => {
+  test("Plaid names its predecessor even when the descriptor, date and amount change", () => {
+    const a = { ...pending, provider: "plaid" as const };
+    const b = {
+      ...posted,
+      provider: "plaid" as const,
+      providerTxnId: "new",
+      pendingProviderId: "temporary",
+      description: "other",
+      amountMinor: -800,
+      effectiveDate: "2024-03-10",
+    };
+    expect(score(a, b)).toEqual({
+      kind: "carry",
+      tier: 2,
+      pendingId: "a",
+      postedId: "b",
+      amountChanged: true,
+      evidence: "pending_provider_id",
+    });
+    expect(score({ ...a, providerTxnId: null }, b)).toEqual({
+      kind: "refusal",
+      reason: "missing_reference",
+    });
+    expect(
+      score(a, {
+        ...b,
+        pendingProviderId: "other",
+        description: "Coffee Shop",
+        amountMinor: -500,
+        effectiveDate: a.effectiveDate,
+      }),
+    ).toEqual({ kind: "refusal", reason: "conflicting_reference" });
+  });
+
+  test("unstable Salt Edge pending IDs do not give identity and the booked date can be absent", () => {
+    expect(score(pending, posted)).toEqual({
+      kind: "carry",
+      tier: "2b",
+      pendingId: "a",
+      postedId: "b",
+      amountChanged: false,
+      evidence: { daysApart: 3, descriptorSimilarity: 1, amountDifferenceMinor: 0 },
+    });
+    expect(
+      score(
+        { ...pending, description: "PENDING Coffee Shop" },
+        { ...posted, description: "COFFEE SHOP LONDON" },
+      ),
+    ).toMatchObject({ kind: "carry", tier: "2b", evidence: { descriptorSimilarity: 12 / 19 } });
+    expect(
+      score({ ...pending, description: "PENDING AB" }, { ...posted, description: "SQ *AB X" }),
+    ).toMatchObject({ kind: "carry", tier: "2b", evidence: { descriptorSimilarity: 0.6 } });
+    expect(score({ ...pending, description: "AB" }, { ...posted, description: "AB XY" })).toEqual({
+      kind: "refusal",
+      reason: "below_similarity",
+    });
+  });
+
+  test("tip comparison uses exact minor units, including the last unit at 25 percent", () => {
+    expect(score(pending, { ...posted, amountMinor: -625 })).toMatchObject({
+      kind: "carry",
+      tier: "2b",
+      amountChanged: true,
+      evidence: { amountDifferenceMinor: 125 },
+    });
+    for (const amountMinor of [-626, -499])
+      expect(score(pending, { ...posted, amountMinor })).toEqual({
+        kind: "refusal",
+        reason: "unequal_amount",
+      });
+    for (const change of [{ method: "payment" }, { paymentChannel: "online" }])
+      expect(score({ ...pending, ...change }, { ...posted, amountMinor: -501 })).toEqual({
+        kind: "refusal",
+        reason: "unequal_amount",
+      });
+    expect(
+      scoreDuplicateCandidate(
+        pending,
+        { ...posted, amountMinor: -625 },
+        { ...rules, maxTipPercent: 24 },
+      ),
+    ).toMatchObject({ reason: "unequal_amount" });
+    expect(
+      score(
+        { ...pending, amountMinor: -7205759403792793 },
+        { ...posted, amountMinor: -Number.MAX_SAFE_INTEGER },
+      ),
+    ).toMatchObject({ kind: "carry", amountChanged: true });
+    expect(
+      score(
+        { ...pending, amountMinor: -7205759403792792 },
+        { ...posted, amountMinor: -Number.MAX_SAFE_INTEGER },
+      ),
+    ).toEqual({ kind: "refusal", reason: "unequal_amount" });
+  });
+
+  test("a failed pending link never falls through to a flag or fingerprint", () => {
+    const a = { ...pending, bookedDate: first.bookedDate, description: "Coffee Shop" };
+    const b = { ...second, duplicated: true };
+    const changes: [Partial<DuplicateRow>, DuplicateRefusal["reason"]][] = [
+      [{ provider: "csv" }, "not_provider"],
+      [{ provider: "plaid" }, "different_provider"],
+      [{ amountMinor: 500 }, "opposite_sign"],
+      [{ effectiveDate: "2024-03-02" }, "outside_window"],
+      [{ effectiveDate: "2024-02-30" }, "invalid_date"],
+      [{ status: "pending" }, "pending_pair"],
+      [{ supersededById: "linked" }, "hidden"],
+      [{ synthetic: true }, "synthetic"],
+      [{ description: "PENDING - PAYPAL *" }, "blank_descriptor"],
+    ];
+    for (const [change, reason] of changes)
+      expect(score(a, { ...b, ...change })).toEqual({ kind: "refusal", reason });
+    expect(
+      score(
+        { ...a, bankRefSupported: true, providerBankRef: "old" },
+        { ...b, bankRefSupported: true, providerBankRef: "different" },
+      ),
+    ).toEqual({ kind: "refusal", reason: "conflicting_reference" });
+  });
+});
+
+describe("[control:B21-ASSIGN] one-to-one assignment", () => {
+  test("rank by descriptor, amount difference and Effective date before reserving both rows", () => {
+    const near = { ...posted, effectiveDate: pending.effectiveDate };
+    const tip = { ...near, id: "c", amountMinor: -501 };
+    const drift = { ...near, id: "d", description: "Coffee Shop London" };
+    const far = { ...posted, id: "e" };
+    const winner = (rows: DuplicateRow[]) => {
+      const result = assignPendingLinks([pending, ...rows], rules);
+      expect(assignPendingLinks([pending, ...rows].reverse(), rules)).toEqual(result);
+      return result;
+    };
+    expect(winner([drift, tip])).toMatchObject({
+      links: [],
+      review: [{ pendingId: "a", postedId: "c", reason: "amount_changed" }],
+    });
+    expect(winner([drift, tip, far])).toMatchObject({
+      links: [{ pendingId: "a", postedId: "e" }],
+      review: [],
+    });
+    expect(winner([drift, tip, far, near])).toMatchObject({
+      links: [{ pendingId: "a", postedId: "b" }],
+      review: [],
+    });
+  });
+
+  test("a tie on either side reserves the contested rows for review, even with a weaker alternative", () => {
+    for (const rival of [
+      { ...posted, id: "c" },
+      { ...pending, id: "c" },
+    ]) {
+      const weak = { ...posted, id: "d", description: "Coffee Shop London" };
+      const result = assignPendingLinks([pending, posted, rival, weak], rules);
+      expect(result.links).toEqual([]);
+      expect(result.review.map((row) => [row.pendingId, row.postedId, row.reason])).toEqual([
+        ["a", "b", "tie"],
+        rival.status === "posted" ? ["a", "c", "tie"] : ["c", "b", "tie"],
+      ]);
+      expect(assignPendingLinks([weak, rival, posted, pending], rules)).toEqual(result);
+    }
+  });
+
+  test("a changed Plaid amount and an identity claim both precede weaker guesses", () => {
+    const a = { ...pending, provider: "plaid" as const, providerTxnId: "stable" };
+    const b = {
+      ...posted,
+      provider: "plaid" as const,
+      providerTxnId: "new",
+      pendingProviderId: "stable",
+      amountMinor: -800,
+    };
+    const c = { ...b, id: "c", amountMinor: -500, pendingProviderId: null };
+    expect(assignPendingLinks([a, b, c], rules)).toMatchObject({
+      links: [],
+      review: [{ tier: 2, pendingId: "a", postedId: "b", reason: "amount_changed" }],
+    });
+    expect(assignPendingLinks([a, b, { ...c, providerTxnId: "stable" }], rules)).toMatchObject({
+      links: [{ kind: "identity", tier: 1, pendingId: "a", postedId: "c" }],
+      review: [],
+    });
+  });
+
+  test("an explicit predecessor takes priority and the remaining rows can still link", () => {
+    const a = { ...pending, provider: "plaid" as const, providerTxnId: "p1" };
+    const b = {
+      ...posted,
+      provider: "plaid" as const,
+      providerTxnId: "t1",
+      pendingProviderId: "p1",
+      description: "other",
+    };
+    const c = { ...a, id: "c", providerTxnId: "p2" };
+    const d = {
+      ...b,
+      id: "d",
+      providerTxnId: "t2",
+      pendingProviderId: null,
+      description: "Coffee Shop",
+    };
+    const result = assignPendingLinks([d, c, b, a], rules);
+    expect(result.review).toEqual([]);
+    expect(result.links.map((row) => [row.pendingId, row.postedId, row.tier])).toEqual([
+      ["a", "b", 2],
+      ["c", "d", "2b"],
+    ]);
+  });
 });

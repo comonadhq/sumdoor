@@ -1,113 +1,151 @@
 {
   "version": 1,
-  "change": "S0 Scale db-test shards to eight and refresh test timings",
-  "base": "141634041520c3c0a55bde38304f2fcef97b6952",
+  "change": "B21/S1 Separate Provider identity and pending links from duplicate proposals",
+  "base": "93860d761cbefbdb7240debb86d9139c21ce8dca",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "DS408-PARTITION",
+      "obligation": "B21-ORDER",
       "modelRefs": [
-        "CountParity",
-        "InRange",
-        "NoOmissions",
-        "NoDuplicates",
-        "BudgetBoundary",
+        "Isolation",
+        "Precedence",
+        "ReviewFloor",
+        "Symmetry",
+        "Separation",
         "Completion"
       ]
-    },
-    {
-      "path": ".github/workflows/check.yml",
-      "obligation": "DS408-COUNTS",
-      "modelRefs": ["CountParity"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "DS408-PARTITION",
+      "obligation": "B21-ORDER",
       "modelRefs": [
-        "CountParity",
-        "InRange",
-        "NoOmissions",
-        "NoDuplicates",
-        "BudgetBoundary",
+        "Isolation",
+        "Precedence",
+        "ReviewFloor",
+        "Symmetry",
+        "Separation",
         "Completion"
       ]
     },
     {
-      "path": "docs/product/pending/alex-s0-db-shards-8.md",
-      "obligation": "DS408-PLAN",
-      "modelRefs": ["CountParity"]
-    },
-    {
-      "path": "formal/s0-ci-shard-scaling/*",
-      "obligation": "DS408-PARTITION",
+      "path": "docs/adr/0014-transaction-identity-relink-dedup-pending-merge.md",
+      "obligation": "B21-ORDER",
       "modelRefs": [
-        "CountParity",
-        "InRange",
-        "NoOmissions",
-        "NoDuplicates",
-        "BudgetBoundary",
+        "Isolation",
+        "Precedence",
+        "ReviewFloor",
+        "Symmetry",
+        "Separation",
         "Completion"
       ]
     },
     {
-      "path": "tooling/ci/check-budgets.test.ts",
-      "obligation": "DS408-BUDGET",
-      "modelRefs": ["BudgetBoundary"]
+      "path": "docs/product/blocks/B21.md",
+      "obligation": "B21-ORDER",
+      "modelRefs": [
+        "Isolation",
+        "Precedence",
+        "ReviewFloor",
+        "Symmetry",
+        "Separation",
+        "Completion"
+      ]
     },
     {
-      "path": "tooling/ci/check-workflow.test.ts",
-      "obligation": "DS408-COUNTS",
-      "modelRefs": ["CountParity"]
+      "path": "formal/b21-s1-pure-scorer/*",
+      "obligation": "B21-ORDER",
+      "modelRefs": [
+        "Isolation",
+        "Precedence",
+        "ReviewFloor",
+        "Symmetry",
+        "Separation",
+        "Completion"
+      ]
     },
     {
-      "path": "tooling/ci/select-affected.test.ts",
-      "obligation": "DS408-PLAN",
-      "modelRefs": ["CountParity", "InRange"]
+      "path": "package.json",
+      "obligation": "B21-EVAL",
+      "modelRefs": ["ReviewFloor", "Symmetry"]
     },
     {
-      "path": "tooling/ci/shard-tests.test.ts",
-      "obligation": "DS408-PARTITION",
-      "modelRefs": ["CountParity", "InRange", "NoOmissions", "NoDuplicates", "Completion"]
+      "path": "packages/matching/goldens/dedup/thresholds.json",
+      "obligation": "B21-REVIEW",
+      "modelRefs": ["ReviewFloor", "Symmetry"]
     },
     {
-      "path": "tooling/ci/shard-tests.ts",
-      "obligation": "DS408-PARTITION",
-      "modelRefs": ["CountParity", "InRange", "NoOmissions", "NoDuplicates", "Completion"]
+      "path": "packages/matching/src/dedup.test.ts",
+      "obligation": "B21-CARRY",
+      "modelRefs": ["Precedence", "ReviewFloor", "Separation"]
     },
     {
-      "path": "tooling/ci/test-timings.json",
-      "obligation": "DS408-PARTITION",
-      "modelRefs": ["InRange", "NoOmissions", "NoDuplicates"]
+      "path": "packages/matching/src/dedup.ts",
+      "obligation": "B21-ORDER",
+      "modelRefs": [
+        "Isolation",
+        "Precedence",
+        "ReviewFloor",
+        "Symmetry",
+        "Separation",
+        "Completion"
+      ]
+    },
+    {
+      "path": "packages/matching/src/index.ts",
+      "obligation": "B21-ORDER",
+      "modelRefs": [
+        "Isolation",
+        "Precedence",
+        "ReviewFloor",
+        "Symmetry",
+        "Separation",
+        "Completion"
+      ]
+    },
+    {
+      "path": "packages/matching/src/purity.test.ts",
+      "obligation": "B21-PURE",
+      "modelRefs": ["Symmetry"]
+    },
+    {
+      "path": "tooling/boundaries.test.ts",
+      "obligation": "B21-PURE",
+      "modelRefs": ["Symmetry"]
+    },
+    {
+      "path": "tooling/eval/duplicates.ts",
+      "obligation": "B21-EVAL",
+      "modelRefs": ["ReviewFloor", "Symmetry"]
     }
   ],
   "domain": {
-    "context": "Programme gates",
+    "context": "Ledger \u2014 accounts, transactions, transfers, FX",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "tooling/ci/shard-tests.ts",
-      "symbol": "assignShards"
+      "path": "packages/matching/src/dedup.ts",
+      "symbol": "scoreDuplicateCandidate"
     },
-    "terms": ["Gate run"],
+    "terms": ["Duplicate candidate", "Transaction", "Account", "Space", "Fingerprint"],
     "invariants": [
       {
-        "name": "CountParity",
-        "modelRef": "CountParity"
+        "name": "Isolation",
+        "modelRef": "Isolation"
       },
       {
-        "name": "InRange",
-        "modelRef": "InRange"
+        "name": "Precedence",
+        "modelRef": "Precedence"
       },
       {
-        "name": "NoOmissions",
-        "modelRef": "NoOmissions"
+        "name": "ReviewFloor",
+        "modelRef": "ReviewFloor"
       },
       {
-        "name": "NoDuplicates",
-        "modelRef": "NoDuplicates"
+        "name": "Symmetry",
+        "modelRef": "Symmetry"
       },
       {
-        "name": "BudgetBoundary",
-        "modelRef": "BudgetBoundary"
+        "name": "Separation",
+        "modelRef": "Separation"
       }
     ],
     "adrs": [
@@ -117,8 +155,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/s0-ci-shard-scaling/spec-drift.json",
-      "criteria": ["DS408-PLAN", "DS408-COUNTS", "DS408-PARTITION", "DS408-BUDGET"]
+      "matrix": "formal/b21-s1-pure-scorer/spec-drift.json",
+      "criteria": ["B21-ORDER", "B21-CARRY", "B21-REVIEW", "B21-EVAL", "B21-PURE"]
     }
   },
   "category": {
@@ -127,161 +165,149 @@
     },
     "objects": [
       {
-        "name": "WorkflowYaml",
+        "name": "PairWithRules",
         "link": {
-          "path": "tooling/ci/check-workflow.ts",
-          "symbol": "WorkflowYaml"
+          "path": "packages/matching/src/dedup.ts",
+          "symbol": "scoreDuplicateCandidate"
         }
       },
       {
-        "name": "CheckWorkflowVerdict",
+        "name": "DuplicateOutcome",
         "link": {
-          "path": "tooling/ci/check-workflow.ts",
-          "symbol": "CheckWorkflowVerdict"
+          "path": "packages/matching/src/dedup.ts",
+          "symbol": "DuplicateOutcome"
         }
       }
     ],
     "arrows": [
       {
-        "name": "verifyCheckWorkflow",
-        "from": "WorkflowYaml",
-        "to": "CheckWorkflowVerdict",
+        "name": "scoreDuplicateCandidate",
+        "from": "PairWithRules",
+        "to": "DuplicateOutcome",
         "link": {
-          "path": "tooling/ci/check-workflow.ts",
-          "symbol": "verifyCheckWorkflow"
+          "path": "packages/matching/src/dedup.ts",
+          "symbol": "scoreDuplicateCandidate"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Structural equality covers the result and the ordered job names or violations.",
+    "equality": "The same rows, thresholds and dismissal set give the same outcome and evidence in either order.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "The workflow check defines no custom composition, functor or monad."
+        "reason": "The scorer defines no custom composition, functor or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "The workflow check defines no custom composition, functor or monad."
+        "reason": "The scorer defines no custom composition, functor or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "The workflow check defines no custom composition, functor or monad."
+        "reason": "The scorer defines no custom composition, functor or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "The workflow check defines no custom composition, functor or monad."
+        "reason": "The scorer defines no custom composition, functor or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "The workflow check defines no custom composition, functor or monad."
+        "reason": "The scorer defines no custom composition, functor or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "The workflow check defines no custom composition, functor or monad."
+        "reason": "The scorer defines no custom composition, functor or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "The workflow check defines no custom composition, functor or monad."
+        "reason": "The scorer defines no custom composition, functor or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "The workflow check defines no custom composition, functor or monad."
+        "reason": "The scorer defines no custom composition, functor or monad."
       }
     ],
-    "typedWitness": "tooling/ci/check-workflow.test.ts"
+    "typedWitness": "packages/matching/src/dedup.test.ts"
   },
   "abstraction": {
-    "hides": "The planner supplies the pool counts. The workflow check reads both flags. The allocator ranks files by weight and appends each to a shard in its pool.",
+    "hides": "The scorer selects the date, checks stable references and orders each review pair. Assignment reserves both sides of a tie.",
     "callersKnow": [
-      "A full plan has four unit shards and eight DB shards. Both workflow flags must match.",
-      "Each runnable file belongs to exactly one shard in its pool.",
-      "The DB step budget is 90 seconds. The full run wall budget is 260 seconds."
+      "Supply two rows, the thresholds and remembered dismissals.",
+      "Only proposals enter the duplicate queue. Assign pending links across the whole set."
     ],
-    "deletionTest": "Without the count check, the static job can verify a different partition from the one the plan runs.",
+    "deletionTest": "Preview and detection would each need their own identity, date and similarity rules.",
     "alternatives": [
       {
-        "name": "Increase the step budgets",
-        "rejectedBecause": "A slower run would pass without reducing the duration of a shard."
+        "name": "Use one date for every tier",
+        "rejectedBecause": "A pending row can lack a booked date. The review lookup uses the booked date index."
       },
       {
-        "name": "Edit only the workflow flags",
-        "rejectedBecause": "The matrices still read the old counts from the plan."
-      },
-      {
-        "name": "Run every affected pool at full size",
-        "rejectedBecause": "A small change would start jobs with no assigned files."
+        "name": "Break ties by ID",
+        "rejectedBecause": "An arbitrary ID would decide which Transaction inherits edits."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "tooling/ci/select-affected.ts",
-          "symbol": "buildTestPlan"
+          "path": "packages/matching/src/dedup.ts",
+          "symbol": "scoreDuplicateCandidate"
         },
-        "modelAction": "CheckCounts"
+        "modelAction": "Score"
       },
       {
         "concrete": {
-          "path": "tooling/ci/check-workflow.ts",
-          "symbol": "verifyCheckWorkflow"
+          "path": "packages/matching/src/dedup.ts",
+          "symbol": "pendingLink"
         },
-        "modelAction": "CheckCounts"
+        "modelAction": "Score"
       },
       {
         "concrete": {
-          "path": "tooling/ci/shard-tests.ts",
-          "symbol": "assignShards"
+          "path": "packages/matching/src/dedup.ts",
+          "symbol": "assignPendingLinks"
         },
         "modelAction": "Assign"
-      },
-      {
-        "concrete": {
-          "path": "tooling/ci/check-budgets.ts",
-          "symbol": "evaluateRunBudgets"
-        },
-        "modelAction": "CheckBudget"
       }
     ],
     "omitted": [
-      "File IDs represent rank within a pool. The inventory test uses the actual timings and paths.",
-      "The budget check uses the longest DB step and the effective wall time. Other checks pass in the model."
+      "The tests cover integer money, invalid dates, reference trimming and prefix removal.",
+      "P8 replay measures the actual trigram scores and the two precision and recall floors."
     ]
   },
   "model": {
-    "module": "formal/s0-ci-shard-scaling/ShardScaling.tla",
-    "config": "formal/s0-ci-shard-scaling/ShardScaling.cfg",
+    "module": "formal/b21-s1-pure-scorer/DuplicateScorer.tla",
+    "config": "formal/b21-s1-pure-scorer/DuplicateScorer.cfg",
     "dependencies": [],
     "bounds": [
-      "Workflow flags range from one to five unit shards and one to nine DB shards.",
-      "Six unit files and ten DB files fill their shards and allow two more assignments per pool.",
-      "The longest DB step takes 89 to 91 seconds. The full run takes 259 to 261 seconds."
+      "Two rows in both orders with four scope cases and five stable reference cases.",
+      "Three date pairs straddle the three day window. Similarity takes 599 or 600 thousandths.",
+      "Card growth takes 0, 25 or 26 percent. A rival has equal or lower rank."
     ],
-    "fairness": ["Weak fairness of Next requires both checks and the assignment loop to finish."],
-    "invariants": ["CountParity", "InRange", "NoOmissions", "NoDuplicates", "BudgetBoundary"],
+    "fairness": ["Weak fairness of Next requires both scoring and assignment to finish."],
+    "invariants": ["Isolation", "Precedence", "ReviewFloor", "Symmetry", "Separation"],
     "properties": ["Completion"]
   },
   "negative": {
-    "file": "formal/s0-ci-shard-scaling/ShardScaling.tla",
-    "action": "Assign",
-    "original": "Append(@, done[p] + 1)",
-    "replacement": "<<done[p] + 1>>",
-    "defect": "Replacing the sequence on a used shard drops the file it already holds.",
+    "file": "formal/b21-s1-pure-scorer/DuplicateScorer.tla",
+    "action": "Score",
+    "original": "similarity >= Floor",
+    "replacement": "similarity >= Floor - 1",
+    "defect": "A score of 599 thousandths passes the descriptor test.",
     "expect": {
       "kind": "invariant",
-      "name": "NoOmissions"
+      "name": "ReviewFloor"
     }
   },
   "limits": [
-    "The model covers full plans. Tests cover affected plans and the running average.",
-    "After each shard has one file, the model permits any target in that pool. Hosted CI measures duration."
+    "The model abstracts the fingerprint and the Provider flags as signals. Package tests check the concrete data.",
+    "A rival represents a competing edge. Tests check the full ordering, disjoint pairs and ties on both sides."
   ]
 }
