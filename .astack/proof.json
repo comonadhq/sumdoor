@@ -184,6 +184,11 @@
       "modelRefs": ["Fresh", "Equivalent", "OwnSpace"]
     },
     {
+      "path": "packages/db/__tests__/invariants/I14_no_resurrection.test.ts",
+      "obligation": "MONTH-WRITE",
+      "modelRefs": ["Atomic", "Retry", "OwnSpace"]
+    },
+    {
       "path": "packages/db/src/queries/rollups.ts",
       "obligation": "MONTH-RANGE",
       "modelRefs": ["TypeOK"]
