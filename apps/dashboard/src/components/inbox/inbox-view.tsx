@@ -48,8 +48,8 @@ export function useDocumentWords() {
 }
 const variants = {
   processing: "info",
-  pending: "neutral",
-  suggested: "info",
+  pending: "warning",
+  suggested: "warning",
   matched: "positive",
   no_match: "warning",
   archived: "neutral",
