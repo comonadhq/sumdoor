@@ -147,7 +147,7 @@ describe("affected test selection", () => {
       if (verdict.mode === "full") {
         expect(verdict.runDbIntegrity).toBe(true);
         expect(verdict.unitFiles.length + verdict.dbFiles.length).toBe(ALL_TESTS.length);
-        expect(buildTestPlan(verdict)).toMatchObject({ unitShardCount: 4, dbShardCount: 6 });
+        expect(buildTestPlan(verdict)).toMatchObject({ unitShardCount: 4, dbShardCount: 8 });
       }
     }
 
@@ -221,7 +221,9 @@ describe("affected test selection", () => {
   test.each([
     [4, 1],
     [5, 5],
-    [7, 6],
+    [7, 7],
+    [8, 8],
+    [9, 8],
   ] as const)(`${graphControl} plans %i affected DB files across %i shards`, (count, expected) => {
     const plan = buildTestPlan({
       mode: "affected",

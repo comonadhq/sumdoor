@@ -116,8 +116,9 @@ For S0 (#440), `formal/s0-provider-webhooks/Callbacks.tla` and `formal/s0-provid
 For B14/S3 (#395), `formal/b14-s3-transfer-detection/Detection.tla` and `formal/b14-s3-transfer-detection/Detection.cfg` check `TypeOK`, `ExactLinks`, `Canonical`, `KeptLeg`, `BalanceDelivery`, `SpreadOwnership` and `ReplaySafe`.
 The criteria and tests are in `formal/b14-s3-transfer-detection/spec-drift.json`.
 
-For DS-407 (#391), `formal/s0-ci-shard-scaling/ShardScaling.tla` and `formal/s0-ci-shard-scaling/ShardScaling.cfg` check that the workflow and full plan agree on four unit shards and six DB shards.
-Each file goes to one shard in its pool. `formal/s0-ci-shard-scaling/spec-drift.json` links the plan, workflow and inventory tests.
+DS-408 (#391) updates the DS-407 model in `formal/s0-ci-shard-scaling/ShardScaling.tla` and `formal/s0-ci-shard-scaling/ShardScaling.cfg`.
+The workflow and full plan must agree on four unit shards and eight DB shards.
+Each file goes to one shard in its pool. `formal/s0-ci-shard-scaling/spec-drift.json` links the plan, workflow, inventory and budget tests.
 
 For S0 (#439), `formal/s0-realtime-key-only/Broadcast.tla` and `formal/s0-realtime-key-only/Broadcast.cfg` check `SingleSource`, `FailClosed`, `KeyOnly` and `SpacePrivacy`.
 The criteria and tests are in `formal/s0-realtime-key-only/spec-drift.json`.
@@ -1513,6 +1514,8 @@ ADR 0026 remains Proposed. Its planned procedure is a checked candidate rather t
 > **S0: CI shard counts (DS-407), 2026-12-29.**
 > `verifyCheckWorkflow` compares both flags with the counts from `buildTestPlan`. `CheckCounts` models this comparison.
 > `Assign` models one append in `assignShards`. Replacing the contents of a used shard loses a file and violates `NoOmissions`.
+> For DS-408, `CheckBudget` models the comparisons in `evaluateRunBudgets` after assignment.
+> `BudgetBoundary` rejects a DB step over 90 seconds or a full run over 260 seconds.
 
 > **S0 broadcasts for a Space (#439), 2026-12-29**
 > `CheckLayout` models the owner test in `checkSchemas` and the migration as in `realtimeAmendments`.

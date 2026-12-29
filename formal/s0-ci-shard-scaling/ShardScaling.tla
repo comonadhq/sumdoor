@@ -1,24 +1,25 @@
 ---- MODULE ShardScaling ----
 EXTENDS Naturals, Sequences, FiniteSets
 
-CONSTANTS UnitShards, DbShards
+CONSTANTS UnitShards, DbShards, StepBudget, WallBudget
 Plan == [unit |-> UnitShards, db |-> DbShards]
 Pools == DOMAIN Plan
 FileCount(p) == Plan[p] + 2
 
-VARIABLES flags, verdict, done, shards
-vars == <<flags, verdict, done, shards>>
+VARIABLES flags, verdict, done, shards, step, wall, budget
+vars == <<flags, verdict, done, shards, step, wall, budget>>
 
 Init ==
-  /\ flags \in [unit : 1..5, db : 1..7]
+  /\ flags \in [unit : 1..5, db : 1..9]
   /\ verdict = "pending"
+  /\ step = 0 /\ wall = 0 /\ budget = "pending"
   /\ done = [p \in Pools |-> 0]
   /\ shards = [p \in Pools |-> [s \in 1..Plan[p] |-> <<>>]]
 
 CheckCounts ==
   /\ verdict = "pending"
-  /\ verdict' = IF flags.unit = 4 /\ flags.db = 6 THEN "accept" ELSE "reject"
-  /\ UNCHANGED <<flags, done, shards>>
+  /\ verdict' = IF flags = Plan THEN "accept" ELSE "reject"
+  /\ UNCHANGED <<flags, done, shards, step, wall, budget>>
 
 Targets(p) ==
   IF done[p] < Plan[p] THEN {done[p] + 1} ELSE 1..Plan[p]
@@ -30,16 +31,22 @@ Assign ==
        /\ \E s \in Targets(p) :
             /\ shards' = [shards EXCEPT ![p][s] = Append(@, done[p] + 1)]
             /\ done' = [done EXCEPT ![p] = @ + 1]
-  /\ UNCHANGED <<flags, verdict>>
+  /\ UNCHANGED <<flags, verdict, step, wall, budget>>
 
-Finished ==
-  \/ verdict = "reject"
-  \/ verdict = "accept" /\ \A p \in Pools : done[p] = FileCount(p)
+CheckBudget ==
+  /\ verdict = "accept"
+  /\ \A p \in Pools : done[p] = FileCount(p)
+  /\ budget = "pending"
+  /\ step' \in 89..91
+  /\ wall' \in 259..261
+  /\ budget' = IF step' > StepBudget \/ wall' > WallBudget THEN "fail" ELSE "pass"
+  /\ UNCHANGED <<flags, verdict, done, shards>>
 
-Next == CheckCounts \/ Assign \/ (Finished /\ UNCHANGED vars)
+Finished == verdict = "reject" \/ budget # "pending"
+Next == CheckCounts \/ Assign \/ CheckBudget \/ (Finished /\ UNCHANGED vars)
 Spec == Init /\ [][Next]_vars /\ WF_vars(Next)
 
-CountParity == verdict # "pending" => ((verdict = "accept") = (flags = Plan))
+CountParity == verdict # "pending" => ((verdict = "accept") = (flags.unit = 4 /\ flags.db = 8))
 
 InRange ==
   \A p \in Pools :
@@ -52,5 +59,9 @@ Files(p) == {shards[p][slot[1]][slot[2]] : slot \in Slots(p)}
 
 NoOmissions == \A p \in Pools : Files(p) = 1..done[p]
 NoDuplicates == \A p \in Pools : Cardinality(Slots(p)) = Cardinality(Files(p))
+BudgetBoundary ==
+  budget # "pending" =>
+    /\ budget = (IF step <= 90 /\ wall <= 260 THEN "pass" ELSE "fail")
+    /\ \A p \in Pools : Files(p) = 1..FileCount(p)
 Completion == <>Finished
 ====
