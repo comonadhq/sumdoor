@@ -223,6 +223,14 @@ function checkSchemas(root: string, problems: string[]): void {
     }
     for (const statement of sqlStatements(readFileSync(join(dir, name), "utf8"))) {
       const head = /^[a-z]+/i.exec(statement)?.[0].toLowerCase() ?? "";
+      if (
+        name !== "09_realtime.sql" &&
+        /^create\s+(?:or\s+replace\s+)?function\s+private\s*\.\s*broadcast_space_change\s*\(/i.test(
+          statement.replaceAll('"', ""),
+        )
+      ) {
+        problems.push(`${where}: only 09_realtime.sql may declare private.broadcast_space_change`);
+      }
       if (DML.has(head)) problems.push(`${where}: \`${head}\` statement; schemas/ is DDL only`);
       if (PGTAP.test(statement)) problems.push(`${where}: creates pgtap, which is test-only`);
       if (PASSWORD.test(statement)) problems.push(`${where}: a statement mentions a password`);
@@ -345,6 +353,7 @@ function checkMirrored(root: string, problems: string[]): void {
 // Every schema file that holds a statement is claimed by such a header (B02's session log,
 // S2 → S3), so a migration that loses its header reds instead of leaving its schema file unchecked.
 const IMPORT_START_MIGRATION = "20261228142000_import_started_at.sql";
+const REALTIME_MIGRATION = "20261229000400_realtime_key_only.sql";
 const INBOX_MIGRATION = "20261228130000_inbox_address_reservations.sql";
 const RENAME_MIGRATION = "20261201000000_rename_to_sumdoor.sql";
 const COMMENT_TARGET = /^(comment on (?:schema|table|column|function) [^\s]+)\s+is\s+/i;
@@ -455,6 +464,23 @@ function inboxAmendments(statements: string[], problems: string[]) {
   return { ddl, replacements, spaceUpdates };
 }
 
+function realtimeAmendments(statements: string[]) {
+  const target = "private.broadcast_space_change()";
+  const [body, comment, revoke] = statements;
+  if (
+    statements.length !== 3 ||
+    !body?.startsWith(`create or replace function ${target} `) ||
+    !comment?.startsWith(`comment on function ${target} is `) ||
+    revoke !== `revoke all on function ${target} from public`
+  ) {
+    return undefined;
+  }
+  return new Map([
+    [`create function ${target}`, body.replace(/^create or replace /, "create ")],
+    [`comment on function ${target}`, comment],
+  ]);
+}
+
 function checkHandWritten(root: string, problems: string[]): void {
   const dir = join(root, "supabase", "migrations");
   const statements = (path: string): string[] =>
@@ -468,6 +494,14 @@ function checkHandWritten(root: string, problems: string[]): void {
     );
   const inboxPath = join(dir, INBOX_MIGRATION);
   const inbox = inboxAmendments(existsSync(inboxPath) ? statements(inboxPath) : [], problems);
+  const realtimePath = join(dir, REALTIME_MIGRATION);
+  const realtime = realtimeAmendments(existsSync(realtimePath) ? statements(realtimePath) : []);
+  if (!realtime) {
+    problems.push(
+      `${REALTIME_MIGRATION}: expected a trigger replacement, comment and public revoke`,
+    );
+  }
+  const replacements = new Map([...inbox.replacements, ...(realtime ?? [])]);
   const claimed = new Set<string>();
   for (const name of sqlFiles(dir)) {
     const header = leadingComments(readFileSync(join(dir, name), "utf8"))
@@ -506,7 +540,7 @@ function checkHandWritten(root: string, problems: string[]): void {
               ];
             if (name < INBOX_MIGRATION && SPACE_SERVICE_UPDATE.test(current))
               return inbox.spaceUpdates;
-            for (const [target, replacement] of inbox.replacements) {
+            for (const [target, replacement] of replacements) {
               if (current.startsWith(target + " ")) return replacement;
             }
             return current;
@@ -615,6 +649,31 @@ describe("supabase layout", () => {
   });
 
   const reds: [string, string, (source: string) => string, string][] = [
+    [
+      "[control:RT-BODY] the replacement accepts extra arguments",
+      `supabase/migrations/${REALTIME_MIGRATION}`,
+      (s) => s.replace("tg_nargs > 2", "tg_nargs > 3"),
+      "20261009100900_realtime.sql: statement 1",
+    ],
+    [
+      "[control:RT-COMMENT] the function comment differs from its replacement",
+      "supabase/schemas/09_realtime.sql",
+      (s) => s.replace("Other modes", "Unknown modes"),
+      "20261009100900_realtime.sql: statement 2",
+    ],
+    [
+      "[control:RT-REVOKE] the migration omits the public revoke",
+      `supabase/migrations/${REALTIME_MIGRATION}`,
+      (s) => s.replace("revoke all on function private.broadcast_space_change() from public;", ""),
+      "expected a trigger replacement, comment and public revoke",
+    ],
+    [
+      "[control:RT-OWNER] a second schema file replaces the trigger",
+      "supabase/schemas/65_inbox_items.sql",
+      () =>
+        "create or replace function private.broadcast_space_change() returns trigger language plpgsql as $$ begin return null; end $$;",
+      "only 09_realtime.sql may declare private.broadcast_space_change",
+    ],
     [
       "[control:B11-LAYOUT] the caller keeps table writes after the import start column arrives",
       `supabase/migrations/${IMPORT_START_MIGRATION}`,

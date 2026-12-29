@@ -280,34 +280,113 @@ describe("@sumdoor/cli commands, exit codes, config, and loopback auth (B05/S5, 
     expect(confirmAttempt).toBe(2);
   });
 
-  test("import undo sends the batch ID in the path with an empty object", async () => {
-    const configPath = join(makeTempDir("sumdoor-cli-undo-"), "config.json");
-    writeCliConfig(configPath, {
-      activeProfile: "default",
-      profiles: {
-        default: { apiUrl: "https://api.sumdoor.test", authKind: "api_key", apiKey: "the-key" },
-      },
-    });
-    const sent: unknown[] = [];
-    const exitCode = await runCli(
-      ["node", "sumdoor", "import", "undo", "--id", "a/b", "--dry-run"],
-      {
+  describe("request bodies after path substitution", () => {
+    async function run(args: readonly string[], { challenge = false, stdin = "" } = {}) {
+      const configPath = join(makeTempDir("sumdoor-cli-body-"), "config.json");
+      writeCliConfig(configPath, {
+        activeProfile: "default",
+        profiles: {
+          default: { apiUrl: "https://api.sumdoor.test", authKind: "api_key", apiKey: "the-key" },
+        },
+      });
+      const sent: unknown[] = [];
+      const stdout: string[] = [];
+      const stderr: string[] = [];
+      const exitCode = await runCli(["node", "sumdoor", ...args], {
         env: { SUMDOOR_CONFIG_PATH: configPath },
-        stdout: () => {},
-        stderr: () => {},
+        isTTY: false,
+        readStdin: async () => stdin,
+        stdout: (text) => stdout.push(text),
+        stderr: (text) => stderr.push(text),
         fetch: async (url, init) => {
-          sent.push({ url: String(url), method: init?.method, body: init?.body });
-          return new Response(JSON.stringify({ code: "CONFIRM_REQUIRED", reason: "Undo import" }), {
-            status: 412,
-            headers: { "sumdoor-confirm-token": "the-token" },
-          });
+          const token = new Headers(init?.headers).get("sumdoor-confirm-token");
+          sent.push({ url: String(url), method: init?.method, body: init?.body, token });
+          if (challenge && token === null) {
+            return Response.json(
+              { code: "CONFIRM_REQUIRED", reason: "Confirm this change" },
+              { status: 412, headers: { "sumdoor-confirm-token": "the-token" } },
+            );
+          }
+          return Response.json({});
+        },
+      });
+      return { exitCode, sent, stdout: stdout.join(""), stderr: stderr.join("") };
+    }
+
+    test.each([
+      ["activities", "activities"],
+      ["import", "imports"],
+    ])("%s undo previews an empty JSON object without replaying the token", async (group, path) => {
+      const args = [group, "undo", "--id", "a/b", "--dry-run", "--yes"];
+      const { exitCode, sent, stdout } = await run(args, { challenge: true });
+      const url = `https://api.sumdoor.test/v1/${path}/a%2Fb/undo`;
+      expect(exitCode).toBe(EXIT_CODES.OK);
+      expect(sent).toEqual([{ url, method: "POST", body: "{}", token: null }]);
+      expect(JSON.parse(stdout)).toMatchObject({
+        dryRun: true,
+        body: {},
+        effect: "Confirm this change",
+      });
+    });
+
+    test.each([
+      {
+        args: ["activities", "undo", "--id", "a"],
+        request: {
+          url: "https://api.sumdoor.test/v1/activities/a/undo",
+          method: "POST",
+          body: "{}",
         },
       },
+      {
+        args: ["categories", "delete", "--id", "c"],
+        request: {
+          url: "https://api.sumdoor.test/v1/categories/c",
+          method: "DELETE",
+          body: undefined,
+        },
+      },
+    ])(
+      "%j requires confirmation and replays the same request with --yes",
+      async ({ args, request }) => {
+        const first = { ...request, token: null };
+        const declined = await run(args, { challenge: true });
+        expect(declined.exitCode).toBe(EXIT_CODES.DECLINED);
+        expect(declined.sent).toEqual([first]);
+        const approved = await run([...args, "--yes"], { challenge: true });
+        expect(approved.exitCode).toBe(EXIT_CODES.OK);
+        expect(approved.sent).toEqual([first, { ...request, token: "the-token" }]);
+      },
     );
-    expect(exitCode).toBe(EXIT_CODES.OK);
-    expect(sent).toEqual([
-      { url: "https://api.sumdoor.test/v1/imports/a%2Fb/undo", method: "POST", body: "{}" },
-    ]);
+
+    test.each([
+      { args: ["activities", "undo", "--yes"], error: "Provide --id" },
+      { args: ["tx", "split", "--id", "t"], error: "Provide at least one field" },
+      { args: ["categories", "delete", "--id", "c", "--confirm"], error: "unknown option" },
+    ])("refuses %j before sending a request", async ({ args, error }) => {
+      const { exitCode, sent, stderr } = await run(args);
+      expect(exitCode).toBe(EXIT_CODES.USAGE);
+      expect(sent).toEqual([]);
+      expect(stderr).toContain(error);
+    });
+
+    test("import confirm accepts an empty object and preserves explicit fields", async () => {
+      const args = ["import", "confirm", "--id", "batch"];
+      const url = "https://api.sumdoor.test/v1/imports/batch/confirm";
+      const empty = await run(args);
+      expect(empty.exitCode).toBe(EXIT_CODES.OK);
+      expect(empty.sent).toEqual([{ url, method: "POST", body: "{}", token: null }]);
+
+      const mapping = { date: "Day", description: "Memo", amount: "Amount", currency: "Unit" };
+      const signage = "outflow_negative";
+      const explicit = await run([...args, "--stdin", "--signage", signage], {
+        stdin: JSON.stringify({ mapping }),
+      });
+      expect(explicit.exitCode).toBe(EXIT_CODES.OK);
+      expect(explicit.sent).toEqual([
+        { url, method: "POST", body: JSON.stringify({ mapping, signage }), token: null },
+      ]);
+    });
   });
 
   describe("--dry-run on a command that asks for a Confirm token", () => {

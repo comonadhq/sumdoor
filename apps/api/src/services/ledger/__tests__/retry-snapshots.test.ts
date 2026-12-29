@@ -5,7 +5,8 @@ import {
   TRANSACTION_FX_SNAPSHOT_COLUMNS,
   updateTransactions,
 } from "@sumdoor/db/queries/transactions";
-import { ChildWaitFailureError, TASK_PAYLOADS } from "@sumdoor/jobs";
+import { transferPairs } from "@sumdoor/db/queries/transfers";
+import { type ChildSpec, ChildWaitFailureError, TASK_PAYLOADS } from "@sumdoor/jobs";
 import { and, eq, isNull, sql } from "drizzle-orm";
 
 import { DATABASE_URL, loginAs } from "../../../__tests__/harness";
@@ -19,11 +20,14 @@ import {
 import { createJobDispatcher } from "../../jobs/dispatch";
 import { INLINE_BODIES } from "../../jobs/inline-bodies";
 import { resnapshotTransactions, snapshotBase, snapshotBaseOfRows } from "../fx";
+import { run as detect } from "../jobs/detect-transfers";
 import { run as runRetry } from "../jobs/retry-snapshots";
 import {
   run as runRetrySpace,
   UnconvertibleTransactionsError,
 } from "../jobs/retry-snapshots-space";
+import { reportRows } from "../read-contracts";
+import { linkPair, setTransferFees } from "../transfers";
 import {
   insertRow,
   mintAccount,
@@ -561,3 +565,170 @@ describe("ledger.retry_snapshots through the dispatcher (ADR 0005 D1)", () => {
     });
   });
 });
+
+test("I10 [control:B14-RATES] backfill and outflow-date correction each change a current spread once with complete snapshots", async () => {
+  await stores.withRolledBack(async (tx) => {
+    const { spaceId } = await mintSpace(tx, "GBP");
+    const accountId = await mintAccount(tx, spaceId, "GBP");
+    const target = await mintAccount(tx, spaceId, "EUR");
+    const effective = "2027-01-03";
+    const load = (day: string, rate: string) =>
+      tx.execute(sql`insert into public.fx_rates(date,base,quote,rate,provider)
+      values(${day},'EUR','GBP',${rate},'ecb') on conflict (date,base,quote) do update set rate=excluded.rate`);
+    await load("2027-01-01", "0.8500000000");
+    const money = {
+      spaceId,
+      accountId,
+      currency: "GBP",
+      bookedDate: "2027-01-04",
+      baseCurrency: "GBP",
+      fxRate: "1.0000000000",
+      fxRateDate: effective,
+    };
+    const outflowId = await insertRow(tx, {
+      ...money,
+      authorizedDate: effective,
+      amountMinor: -9000,
+      baseAmountMinor: -9000,
+      originalCurrency: "GBP",
+      originalAmountMinor: -9000,
+    });
+    const inflowId = await insertRow(tx, {
+      ...money,
+      accountId: target,
+      currency: "EUR",
+      amountMinor: 10000,
+      baseAmountMinor: 8500,
+      fxRate: "0.8500000000",
+      fxRateDate: "2027-01-01",
+      originalAmountMinor: 10000,
+      originalCurrency: "EUR",
+    });
+    await linkPair(tx, spaceId, { outflowId, inflowId });
+    const [pair] = await transferPairs(tx, spaceId);
+    if (!pair) throw new Error("Missing conversion");
+    expect(pair).toMatchObject({
+      fxRateDate: effective,
+      fxSpreadMinor: 500,
+      fxSpreadCurrency: "GBP",
+    });
+    const version = async () => {
+      const [row] =
+        await tx.execute(sql`select ctid::text as version,fx_spread_minor::int as amount,fx_spread_currency as currency
+      from public.transfers where id=${pair.id}`);
+      return row;
+    };
+    const retry = retryRunIn(tx, "sumdoor_jobs", { healthy: [] });
+    const children: ChildSpec[] = [];
+    const ctx: ExplicitJobContext = {
+      ...retry.ctx,
+      triggerChildrenAndWait: async (list) => {
+        for (const child of list.filter((child) => child.entityId === spaceId)) {
+          children.push(child);
+          expect(child.id).toBe("ledger.detect_transfers");
+          await detect(TASK_PAYLOADS["ledger.detect_transfers"].parse(child.payload), retry.ctx);
+        }
+        return { outcomes: [], failedEntityIds: [] };
+      },
+    };
+    const later = { date: "2027-01-04" };
+    await runRetry(later, ctx);
+    expect(children).toEqual([]);
+    for (const [day, rate, amount] of [
+      ["2027-01-02", "0.8600000000", 400],
+      [effective, "0.8700000000", 300],
+      [effective, "0.8800000000", 200],
+    ] as const) {
+      await load(day, rate);
+      children.length = 0;
+      const before = await version();
+      await runRetry({ date: day }, ctx);
+      expect(children).toEqual([
+        {
+          entityId: spaceId,
+          id: "ledger.detect_transfers",
+          payload: { spaceId, to: "GBP" },
+          idempotencyKey: `ledger.detect_transfers:${spaceId}:${day}:run_retry`,
+        },
+      ]);
+      const changed = await version();
+      expect(changed).toMatchObject({ amount, currency: "GBP" });
+      expect(changed?.version).not.toEqual(before?.version);
+      await runRetry({ date: day }, ctx);
+      expect(await version()).toEqual(changed);
+    }
+    const fee = await insertRow(tx, {
+      ...money,
+      method: "fee",
+      providerTxnId: "real-fee",
+      flowType: "fees_interest",
+      amountMinor: -30,
+      baseAmountMinor: -30,
+    });
+    await setTransferFees(tx, spaceId, pair.id, [fee]);
+    expect(await version()).toMatchObject({ amount: 170 });
+    await tx.execute(sql`update public.spaces set base_currency='EUR' where id=${spaceId}`);
+    const report = await reportRows(tx, spaceId, {
+      from: effective,
+      to: effective,
+      basis: "accrual",
+    });
+    expect(report).toMatchObject({
+      state: "partial",
+      reason: "missing_rate",
+      data: {
+        transfers: [
+          {
+            fxSpreadMinor: 170,
+            fxSpreadCurrency: "GBP",
+            estimate: { state: "not_available", reason: "missing_rate" },
+            feeTxnIds: [fee],
+          },
+        ],
+      },
+    });
+    expect(await detect({ spaceId, to: "GBP" }, ctx)).toMatchObject({ rebuilt: 0 });
+    await runRetry(later, ctx);
+    expect(await version()).toMatchObject({ amount: 193, currency: "EUR" });
+    expect(await detect({ spaceId, to: "EUR" }, ctx)).toMatchObject({ rebuilt: 0 });
+    await tx.execute(sql`update public.spaces set base_currency='GBP' where id=${spaceId}`);
+    expect(await detect({ spaceId, to: "GBP" }, ctx)).toMatchObject({ rebuilt: 1 });
+    expect(await version()).toMatchObject({ amount: 170, currency: "GBP" });
+    await tx.execute(
+      sql`delete from public.fx_rates where (base, quote) in (('GBP','EUR'), ('EUR','GBP'))`,
+    );
+    expect(await detect({ spaceId, to: "GBP" }, ctx)).toMatchObject({ rebuilt: 1 });
+    expect(await version()).toMatchObject({ amount: null, currency: null });
+    expect(
+      await reportRows(tx, spaceId, { from: effective, to: effective, basis: "cash" }),
+    ).toMatchObject({ state: "partial", reason: "missing_rate" });
+    await load(effective, "0.8800000000");
+    await expect(
+      runRetry(later, {
+        ...ctx,
+        triggerChildrenAndWait: async (list) => ({
+          outcomes: [],
+          failedEntityIds: list
+            .filter((child) => child.entityId === spaceId)
+            .map((child) => child.entityId),
+        }),
+      }),
+    ).rejects.toThrow(ChildWaitFailureError);
+    await runRetry(later, ctx);
+    expect(await version()).toMatchObject({ amount: 170 });
+    await tx
+      .update(transactions)
+      .set({ originalAmountMinor: null, originalCurrency: null })
+      .where(eq(transactions.id, inflowId));
+    await detect({ spaceId, to: "GBP" }, ctx);
+    expect(await version()).toMatchObject({ amount: null, currency: null });
+    expect(
+      await reportRows(tx, spaceId, { from: effective, to: effective, basis: "cash" }),
+    ).toMatchObject({ state: "partial", reason: "no_original_amount" });
+    await tx.execute(sql`update public.spaces set base_currency=null where id=${spaceId}`);
+    children.length = 0;
+    await runRetry(later, ctx);
+    expect(children).toEqual([]);
+    expect(retry.events).toEqual([]);
+  });
+}, 30000);

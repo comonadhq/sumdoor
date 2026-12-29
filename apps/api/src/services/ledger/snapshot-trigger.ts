@@ -10,13 +10,17 @@ export type WriteHooks = {
   readonly triggerAfterCommit: TriggerAfterCommit;
 };
 
+export async function balanceSnapshot(db: Db, spaceId: string) {
+  return { spaceId, date: snapshotDate(today(await timeZone(db, spaceId)), today("Etc/UTC")) };
+}
+
 /** Starts one run of `ledger.snapshot_balances` for a Space after the transaction of a write commits. */
 export async function triggerSnapshot(
   db: Db,
   spaceId: string,
   { requestId, triggerAfterCommit }: WriteHooks,
 ): Promise<void> {
-  const date = snapshotDate(today(await timeZone(db, spaceId)), today("Etc/UTC"));
+  const { date } = await balanceSnapshot(db, spaceId);
   const correlationId = `${requestId}:${crypto.randomUUID()}`;
   triggerAfterCommit(
     "ledger.snapshot_balances",

@@ -2,10 +2,12 @@ import { afterAll, beforeAll, expect, spyOn, test } from "bun:test";
 
 import { createAccount } from "@sumdoor/db/queries/accounts";
 import { createImportBatch } from "@sumdoor/db/queries/import-batches";
+import { markImportRows } from "@sumdoor/db/queries/imports";
 import {
   activities,
   attachments,
   tags,
+  transactions,
   transactionSplits,
   transactionTags,
 } from "@sumdoor/db/schema";
@@ -26,6 +28,7 @@ import { reviewImportRows } from "../import";
 import { IMPORT_UNDO, IMPORT_UNDONE, IMPORTS_READ } from "../import-contract";
 import { restoreImport } from "../import-undo";
 import { TRANSACTIONS_READ } from "../transactions";
+import { linkPair } from "../transfers";
 import { openRecomputeStores } from "./recompute-commits";
 import { insertRow } from "./snapshot-fixture";
 
@@ -544,3 +547,59 @@ test("I19_import_undo_scope keeps a row restored and edited during the batch loc
   expect(result.softDeletedIds).toEqual([first]);
   expect(result.keptForReview).toEqual([{ id: restored, reason: "locked_fields" }]);
 });
+
+test("I19_import_undo_scope [control:B14-UNDO] all four Doors retain linked legs, prefer Splits and restore only the untouched row", async () => {
+  const { id, insert } = await batch("completed");
+  const otherAccount = await batch("completed");
+  const kept = await insert(),
+    split = await insert(),
+    untouched = await insert();
+  const { spaceId } = owner;
+  for (const outflowId of [kept, split]) {
+    const inflowId = await otherAccount.insert({ amountMinor: 1000 });
+    await db.transaction((tx) => linkPair(tx, spaceId, { outflowId, inflowId }));
+  }
+  await db.insert(transactionSplits).values(
+    [-700, -300].map((amountMinor) => ({
+      spaceId,
+      transactionId: split,
+      currency: "EUR",
+      amountMinor,
+    })),
+  );
+  await db.transaction(async (tx) => {
+    await tx.update(transactions).set({ mergedIntoId: untouched }).where(eq(transactions.id, kept));
+    expect(await markImportRows(tx, spaceId, id, mark)).toContainEqual({
+      id: kept,
+      reason: "transfer_id",
+    });
+    await tx.update(transactions).set({ mergedIntoId: null }).where(eq(transactions.id, kept));
+  });
+  const expected = [
+    { id: kept, reason: "transfer_id" as const },
+    { id: split, reason: "splits" as const },
+  ].sort((a, b) => a.id.localeCompare(b.id));
+  for (const door of DOORS) {
+    const call = undo(id);
+    const result = IMPORT_UNDONE.parse(dataOf(await doors.confirmed(door, call)));
+    expect(result.keptForReview).toEqual(expected);
+    expect(result.softDeletedIds).toEqual([untouched]);
+    const read = TRANSACTIONS_READ.parse(
+      dataOf(
+        await doors.call(door, {
+          procedure: "transactions.list",
+          input: { importBatchId: id },
+          bearer,
+        }),
+      ),
+    );
+    if (read.state === "empty") throw new Error("Lost Transfer legs");
+    expect(read.data.items.map((item) => item.id).sort()).toEqual([kept, split].sort());
+    const event = (await audit(id)).find(
+      (row) => row.type === "import_undone" && row.correlationId === call.requestId,
+    );
+    if (!event) throw new Error("Missing Import audit");
+    dataOf(await doors.confirmed("rest", restore(event.id)));
+    expect(await visible(id)).toEqual([kept, split, untouched].sort());
+  }
+}, 30000);

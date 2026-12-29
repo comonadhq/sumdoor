@@ -1,3 +1,5 @@
+import { DEFAULT_DB_SHARDS, DEFAULT_UNIT_SHARDS } from "./shard-tests";
+
 export type WorkflowYaml = string;
 
 export type CheckWorkflowVerdict =
@@ -222,6 +224,12 @@ export function verifyCheckWorkflow(yamlText: WorkflowYaml): CheckWorkflowVerdic
       violations.push(`static job must include ${requiredStep}`);
     } else if (typeof found.if !== "string" || !found.if.includes("!cancelled()")) {
       violations.push(`static step ${requiredStep} must set if: !cancelled()`);
+    } else if (
+      requiredStep === "shard completeness" &&
+      found.run !==
+        `bun tooling/ci/shard-tests.ts --check-completeness --unit-shards ${DEFAULT_UNIT_SHARDS} --db-shards ${DEFAULT_DB_SHARDS}`
+    ) {
+      violations.push("shard completeness must use the full test plan counts");
     }
   }
 

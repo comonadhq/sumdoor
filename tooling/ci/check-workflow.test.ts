@@ -6,12 +6,24 @@ import { verifyCheckWorkflow } from "./check-workflow";
 
 const ROOT = resolve(import.meta.dir, "../..");
 
-describe("check.yml parallel workflow contract", () => {
-  test("[control:CI-PARALLEL-CHECK] real .github/workflows/check.yml satisfies parallel, concurrency, affected planning, and sharded coverage invariants", () => {
+describe("[control:CI-PARALLEL-CHECK] check.yml parallel workflow contract", () => {
+  test("real .github/workflows/check.yml satisfies parallel, concurrency, affected planning, and sharded coverage invariants", () => {
     const yaml = readFileSync(resolve(ROOT, ".github/workflows/check.yml"), "utf8");
     expect(verifyCheckWorkflow(yaml)).toEqual({
       ok: true,
       parallelJobs: ["plan", "static", "build", "unit", "db-test", "db-integrity"],
+    });
+  });
+
+  test.each([
+    ["unit", 3],
+    ["db", 4],
+  ] as const)("rejects the old %s shard count in the completeness step", (pool, previous) => {
+    const yaml = readFileSync(resolve(ROOT, ".github/workflows/check.yml"), "utf8");
+    const drift = yaml.replace(new RegExp(`--${pool}-shards \\d+`), `--${pool}-shards ${previous}`);
+    expect(verifyCheckWorkflow(drift)).toEqual({
+      ok: false,
+      violations: ["shard completeness must use the full test plan counts"],
     });
   });
 

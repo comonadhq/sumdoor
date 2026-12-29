@@ -5,7 +5,7 @@ set search_path = extensions, public;
 grant usage on schema extensions to sumdoor_api;
 grant sumdoor_api, sumdoor_service, sumdoor_jobs to postgres with set true, inherit false;
 
-select plan(29);
+select plan(30);
 
 select has_table('public', 'attachments', 'public.attachments exists');
 select columns_are(
@@ -253,6 +253,22 @@ select is(
   (select count(*)::int from public.attachments where id = '64000000-0000-4000-8000-000000000001'),
   1,
   'Space cascade leaves Space B attachments intact (positive control)'
+);
+
+update public.attachments set extracted = '{"merchant":"Cafe"}', line_items = '[{"name":"Tea"}]'
+where id = '64000000-0000-4000-8000-000000000001';
+delete from public.attachments where id = '64000000-0000-4000-8000-000000000001';
+select results_eq(
+  $$ select event, private, payload ->> 'id' = id::text, payload - 'id'
+     from realtime.messages where topic = (select topic from p where who = 'b')
+       and payload ->> 'table' = 'attachments' order by event $$,
+  $$ with attachment as (select '{"id":"64000000-0000-4000-8000-000000000001"}'::jsonb as key)
+     select op, true, true, jsonb_build_object(
+       'schema', 'public', 'table', 'attachments', 'operation', op,
+       'record', case when op <> 'DELETE' then key end,
+       'old_record', case when op <> 'INSERT' then key end)
+     from attachment cross join (values ('DELETE'), ('INSERT'), ('UPDATE')) changes(op) order by op $$,
+  '[control:RT-ATTACHMENT] Attachment changes expose only the ID in both row images'
 );
 
 select * from finish();

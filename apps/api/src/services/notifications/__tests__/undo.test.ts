@@ -32,7 +32,7 @@ import { asService, rlsContextStatement } from "../../../api/roles";
 import * as categoryService from "../../enrichment/categories";
 import { BALANCES_READ } from "../../ledger/balances";
 import { TRANSACTION_DETAIL } from "../../ledger/transactions";
-import { assertEmittable, registerActivityEvents, WAITING_FOR_UNDO } from "../events";
+import { assertEmittable, registerActivityEvents } from "../events";
 import { defaultActivityRegistry } from "../registry";
 import { runUndoProcess } from "./undo-process";
 
@@ -423,9 +423,8 @@ test("unhandled and service-only changes refuse undo before confirmation", async
   }
 });
 
-test("[control:B09-S6-WAITING] the W1 waiting list is empty and a planted reversible type fails preflight", () => {
+test("[control:B09-S6-WAITING] W1 handlers are registered and preflight admits only their own audit events", () => {
   const registry = defaultActivityRegistry;
-  expect(WAITING_FOR_UNDO.size).toBe(0);
   for (const type of [
     "account_updated",
     "wallet_updated",
@@ -445,9 +444,11 @@ test("[control:B09-S6-WAITING] the W1 waiting list is empty and a planted revers
   const check = (event: string) =>
     assertEmittable(envelope, [{ event, keyParts: ["id"], payload: {}, undo: { op: "reverse" } }]);
   for (const { event, activities } of registry.list()) {
-    const missing = activities.find((spec) => !registry.handlerFor(spec.type));
-    if (missing) expect(() => check(event)).toThrow(`Missing undo handler for ${missing.type}`);
-    else check(event);
+    const reversible = activities.some(
+      (spec) => spec.band === "audit" && registry.handlerFor(spec.type, event),
+    );
+    if (reversible) check(event);
+    else expect(() => check(event)).toThrow("Missing undo handler");
   }
   registerActivityEvents(
     ["planted"],
@@ -488,6 +489,50 @@ async function noOpSource() {
 }
 
 const already = { status: 409, refusal: { code: "CONFLICT", reason: "already_undone" } };
+
+test.each(["null", "copied"])(
+  "a notice with a %s inverse cannot consume the paired audit Activity's Undo",
+  async (inverse) => {
+    const id = await insert();
+    const { source } = await write(
+      "transactions.update",
+      { id, notes: "edited" },
+      "transaction_updated",
+    );
+    const noticeId = crypto.randomUUID();
+    await asService(database, "read write", (db) =>
+      db.insert(activities).values({
+        ...source,
+        undo: inverse === "copied" ? source.undo : null,
+        id: noticeId,
+        band: "notify",
+        priority: 2,
+        userId: person.user.id,
+        status: "unread",
+      }),
+    );
+    const notice = undo(noticeId);
+    const foreign = { ...undo(source.id), bearer: other.jwt };
+    for (const call of [notice, foreign]) {
+      expect(await doors.call("rest", call)).toMatchObject({
+        status: 403,
+        refusal: { code: "FORBIDDEN" },
+        confirmToken: undefined,
+      });
+      await expectClean(call.input.id, call.requestId);
+    }
+    expect((await readBack(id)).notes).toBe("edited");
+    expect(dataOf(await doors.confirmed("rest", undo(source.id)))).toEqual({
+      id: source.id,
+      type: source.type,
+    });
+    const replay = undo(source.id);
+    expect(await doors.call("rest", replay)).toMatchObject(already);
+    expect(await audit(replay.requestId)).toEqual([]);
+    expect(await receipts(source.id)).toHaveLength(1);
+    expect((await readBack(id)).notes).toBeNull();
+  },
+);
 
 test("[control:B09-S6-RACE] concurrent valid confirmations of a reversible no-op invoke the inverse once", async () => {
   const source = await noOpSource();

@@ -158,6 +158,41 @@ test.describe("CSV import", { tag: "@lane:b" }, () => {
       }
     });
 
+    test("Undo keeps the linked Transfer leg", { tag: "@lane:a" }, async ({ page, mintedUser }) => {
+      await signInWithLink(stack, page, mintedUser.email);
+      await page.goto("/import");
+      await pick(page, "statement");
+      await button(page, "Choose accounts").click();
+      await account(page, "Travel account", /\(EUR\)$/);
+      await button(page, "Preview transactions").click();
+      await expect(previewTable(page)).toContainText("Workshop refund");
+      const id = batchId(page);
+      sql(`with source as (
+        insert into public.accounts (space_id,name,kind,classification,currency,manual,history_complete_from)
+        select space_id,'Everyday account','checking','asset','EUR',true,'2026-10-01'
+        from public.import_batches where id='${id}' returning id,space_id
+      ) insert into public.transactions (space_id,account_id,booked_date,amount_minor,currency,method,status,manual)
+        select space_id,id,'2026-10-05',-4200,'EUR','transfer','posted',true from source`);
+      await confirm(page);
+      const linked = `select id from public.transactions where import_batch_id='${id}' and transfer_id is not null`;
+      await expect.poll(() => sql(linked)).not.toBe("");
+      const kept = z.uuid().parse(sql(linked));
+      await button(page, "Start again").click();
+      await button(page, "Undo").click();
+      await button(page, "Undo import").click();
+      await expect(page.getByText("Linked transfer", { exact: true })).toBeVisible();
+      await expect(page.getByRole("link", { name: "Transaction 1" })).toHaveAttribute(
+        "href",
+        "/transactions?sheet=transaction&id=" + kept,
+      );
+      expect(
+        sql(
+          `select id from public.transactions where import_batch_id='${id}' and removed_at is null`,
+        ),
+      ).toBe(kept);
+      await screen(page, "--state-kept-transfer");
+    });
+
     test("M1 signs in, imports a statement, filters by batch and undoes only that import", async ({
       page,
       mintedUser,

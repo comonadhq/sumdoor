@@ -72,7 +72,7 @@ export type ActivityRegistry = {
     activityTypes: T,
     registrations: readonly EventRegistration<T[number]>[],
   ) => void;
-  readonly handlerFor: (type: string) => UndoHandler | undefined;
+  readonly handlerFor: (type: string, event?: string) => UndoHandler | undefined;
   readonly get: (event: string) => RegisteredEvent | undefined;
   readonly has: (event: string) => boolean;
   readonly list: () => readonly RegisteredEvent[];
@@ -197,11 +197,14 @@ export function createActivityRegistry(): ActivityRegistry {
       const additions = new Map<string, { event: string; handler: UndoHandler }>();
       for (const { event, activities, handler } of registrations) {
         if (!handler) continue;
-        const [spec] = activities;
-        if (activities.length !== 1 || handlers.has(spec.type) || additions.has(spec.type)) {
+        const [audit, second] = activities.filter((spec) => spec.band === "audit");
+        if (!audit || second) {
+          throw new Error(`activity registry: Undo for "${event}" requires exactly one audit spec`);
+        }
+        if (handlers.has(audit.type) || additions.has(audit.type)) {
           throw new Error("activity registry: one handler per activity type");
         }
-        additions.set(spec.type, { event, handler });
+        additions.set(audit.type, { event, handler });
       }
       for (const [type, handler] of additions) handlers.set(type, handler);
       for (const [eventName, normalized] of pending) {
@@ -209,8 +212,10 @@ export function createActivityRegistry(): ActivityRegistry {
       }
     },
 
-    handlerFor(type) {
-      return handlers.get(type)?.handler;
+    handlerFor(type, event) {
+      const binding = handlers.get(type);
+      if (event !== undefined && binding?.event !== event) return undefined;
+      return binding?.handler;
     },
 
     get(event: string): RegisteredEvent | undefined {

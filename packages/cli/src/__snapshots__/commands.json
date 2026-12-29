@@ -68,6 +68,7 @@
     "method": "POST",
     "path": "/activities/{id}/undo",
     "scope": "notifications.write",
+    "allowEmptyBody": true,
     "confirm": true
   },
   {
@@ -125,7 +126,8 @@
     "command": "import confirm",
     "method": "POST",
     "path": "/imports/{id}/confirm",
-    "scope": "transactions.write"
+    "scope": "transactions.write",
+    "allowEmptyBody": true
   },
   {
     "operationId": "imports.create",
@@ -161,6 +163,7 @@
     "method": "POST",
     "path": "/imports/{id}/undo",
     "scope": "transactions.write",
+    "allowEmptyBody": true,
     "confirm": true
   },
   {

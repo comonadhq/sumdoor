@@ -113,6 +113,15 @@ The criteria and tests are in `formal/b14-s1-transfer-pairs/spec-drift.json`.
 For S0 (#440), `formal/s0-provider-webhooks/Callbacks.tla` and `formal/s0-provider-webhooks/Callbacks.cfg` check `TypeOK`, `ServiceOnly`, `StoreOnce` and `ResendOnly`.
 `formal/s0-provider-webhooks/spec-drift.json` links the criteria to the tests.
 
+For B14/S3 (#395), `formal/b14-s3-transfer-detection/Detection.tla` and `formal/b14-s3-transfer-detection/Detection.cfg` check `TypeOK`, `ExactLinks`, `Canonical`, `KeptLeg`, `BalanceDelivery`, `SpreadOwnership` and `ReplaySafe`.
+The criteria and tests are in `formal/b14-s3-transfer-detection/spec-drift.json`.
+
+For DS-407 (#391), `formal/s0-ci-shard-scaling/ShardScaling.tla` and `formal/s0-ci-shard-scaling/ShardScaling.cfg` check that the workflow and full plan agree on four unit shards and six DB shards.
+Each file goes to one shard in its pool. `formal/s0-ci-shard-scaling/spec-drift.json` links the plan, workflow and inventory tests.
+
+For S0 (#439), `formal/s0-realtime-key-only/Broadcast.tla` and `formal/s0-realtime-key-only/Broadcast.cfg` check `SingleSource`, `FailClosed`, `KeyOnly` and `SpacePrivacy`.
+The criteria and tests are in `formal/s0-realtime-key-only/spec-drift.json`.
+
 For B19/S1 (#439), `formal/b19-s1-inbox-schema/Inbox.tla` and `formal/b19-s1-inbox-schema/Inbox.cfg` check `TypeOK`, `StableIdentity`, `SameSpace`, `SingleLink` and `ManualUndo`.
 The matrix in `formal/b19-s1-inbox-schema/spec-drift.json` links each criterion to its tests.
 
@@ -133,7 +142,7 @@ It introduces no custom composition, functor, or monad.
 It uses structural equality and has no I/O effects.
 There is no custom composition or monadic carrier.
 `tooling/proof-adoption.test.ts` supplies the typed witness and executable controls.
-The law applicability entries remain in `.astack/proof.json`.
+`proof.json` records which laws apply.
 
 For the wave Windows, `checkBriefShape` maps `Docs` and a date to ordered diagnostics without effects.
 `tooling/docs-check.test.ts` is its existing compiled typed witness.
@@ -800,6 +809,14 @@ They use structural equality and introduce no custom composition, functor, or mo
 > Equality compares the complete key. The function defines no custom composition, functor or monad.
 > `apps/api/src/services/connections/__tests__/write-contracts.test.ts` supplies the typed witness.
 
+> **B14/S3 Detection (#395), 2026-12-28**
+> In `apps/api/src/services/ledger/read-contracts.ts`, `snapshotOf` maps a Ledger row to a complete or absent snapshot.
+> Equal snapshot fields give equal results. The typed projection defines no custom composition, functor or monad.
+
+> **S0 broadcasts for a Space (#439), 2026-12-29**
+> In `tooling/supabase-layout.test.ts`, `realtimeAmendments` maps migration statements to replacements for the function and its comment.
+> Equal statements in the same order give equal replacements or the same refusal. The function defines no custom composition, functor or monad.
+
 > **Note 2026-12-29, B19/S1, Inbox Attachments (#439)**
 > In `packages/db/src/queries/attachments.ts`, `toAttachmentSnapshot` maps an Attachment row to its ID, path and kind.
 > Equality compares those three fields. This pure projection defines no custom composition, functor or monad.
@@ -949,7 +966,7 @@ Check 2 of `schema:drift`, `pullCheck`, is its catcher of the shape class.
 
 > **Note 2026-11-30, S0 — Rollback to GitHub-hosted `ubuntu-latest` runners (supersedes the 2026-11-27 self-hosted runner note).**
 > Source: `formal/github-hosted-runner/contract.md` and `tooling/workflow-runners.ts`.
-> `checkHostedWorkflows` corresponds to `AdmitHosted` and `RejectOther`, preserving `AdmittedJobIsHosted` while rolling `.github/workflows/check.yml` and `.astack/actions/proof/action.yml` back to GitHub-hosted `ubuntu-latest` runners.
+> `checkHostedWorkflows` corresponds to `AdmitHosted` and `RejectOther`. The rollback preserves `AdmittedJobIsHosted`. Both `.github/workflows/check.yml` and its proof action run on GitHub-hosted `ubuntu-latest` runners.
 > `formal/github-hosted-runner/HostedRunner.tla`, `formal/github-hosted-runner/HostedRunner.cfg`, and `formal/github-hosted-runner/spec-drift.json` record the finite correspondence and controls.
 > ADR 0010 D4 governs the gate proof record.
 
@@ -1368,6 +1385,20 @@ ADR 0026 remains Proposed. Its planned procedure is a checked candidate rather t
 > `Store` models the conflict check in `storeProviderCallback` on the key from `providerCallbackKey`. `Read` models `resendCallbackByEmailId`.
 > `Refuse` represents the role checks and `Discard` covers invalid input and rollback. The mutation drops the sender from the key comparison and violates `StoreOnce`.
 > The bounds and database checks are in `formal/s0-provider-webhooks/contract.md`.
+
+> **B14/S3 Detection (#395), 2026-12-28**
+> `Link` and `Detach` model both pointers. `Move` carries the pair or refusal to the canonical ID. `UndoImport` protects the linked leg.
+> `Deliver` represents the balance child after commit. `Rebuild` requires an active target and a changed spread.
+> Omitting the credit pointer violates `ExactLinks`. See `formal/b14-s3-transfer-detection/contract.md` for the bounds.
+
+> **S0: CI shard counts (DS-407), 2026-12-29.**
+> `verifyCheckWorkflow` compares both flags with the counts from `buildTestPlan`. `CheckCounts` models this comparison.
+> `Assign` models one append in `assignShards`. Replacing the contents of a used shard loses a file and violates `NoOmissions`.
+
+> **S0 broadcasts for a Space (#439), 2026-12-29**
+> `CheckLayout` models the owner test in `checkSchemas` and the migration as in `realtimeAmendments`.
+> `Validate` and `Send` model the argument checks and row images in `broadcast_space_change`.
+> If the trigger accepts `ids`, the `FailClosed` check fails. See `formal/s0-realtime-key-only/contract.md` for the bounds.
 
 > **Note 2026-12-29, B19/S1, Inbox identity (#439)**
 > `Receive` models the original path check in `createOrReuseInboxItem`. `Read` models the Space filter in `inboxItemByPath`.

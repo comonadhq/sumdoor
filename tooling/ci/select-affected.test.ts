@@ -147,6 +147,7 @@ describe("affected test selection", () => {
       if (verdict.mode === "full") {
         expect(verdict.runDbIntegrity).toBe(true);
         expect(verdict.unitFiles.length + verdict.dbFiles.length).toBe(ALL_TESTS.length);
+        expect(buildTestPlan(verdict)).toMatchObject({ unitShardCount: 4, dbShardCount: 6 });
       }
     }
 
@@ -170,7 +171,9 @@ describe("affected test selection", () => {
     }
   });
 
-  test("[control:CI-AFFECTED-GRAPH] selects direct and transitive workspace importers on pull_request and skips DB when unaffected", () => {
+  const graphControl = "[control:CI-AFFECTED-GRAPH]";
+
+  test(`${graphControl} selects direct and transitive workspace importers on pull_request and skips DB when unaffected`, () => {
     const unitOnly = selectAffectedTests({
       event: "pull_request",
       changedFiles: ["packages/cache/src/lru.ts"],
@@ -188,7 +191,7 @@ describe("affected test selection", () => {
     });
     if (unitOnly.mode === "affected") {
       const plan = buildTestPlan(unitOnly);
-      expect(plan.unitShardCount).toBe(3);
+      expect(plan.unitShardCount).toBe(4);
       expect(plan.dbShardCount).toBe(0);
     }
 
@@ -213,6 +216,21 @@ describe("affected test selection", () => {
       expect(realTests.has(inv), `${inv} exists in repo test inventory`).toBe(true);
       expect(classifyPool(inv), `${inv} runs in unit pool`).toBe("unit");
     }
+  });
+
+  test.each([
+    [4, 1],
+    [5, 5],
+    [7, 6],
+  ] as const)(`${graphControl} plans %i affected DB files across %i shards`, (count, expected) => {
+    const plan = buildTestPlan({
+      mode: "affected",
+      reason: "DB tests changed",
+      unitFiles: [],
+      dbFiles: Array.from({ length: count }, (_, i) => `apps/api/${i}.test.ts`),
+      runDbIntegrity: true,
+    });
+    expect(plan.dbShardCount).toBe(expected);
   });
 
   test.each(["ts", "tsx", "mts", "cts", "js", "jsx", "mjs", "cjs"])(
