@@ -30,7 +30,11 @@
         "MATCH-DOORS",
         "MATCH-RACE",
         "MATCH-ACCESS",
-        "MATCH-STALE"
+        "MATCH-STALE",
+        "MATCH-DECLINE-DRIFT",
+        "MATCH-REFRESH",
+        "MATCH-REASSIGN",
+        "MATCH-EXPIRE"
       ]
     },
     {

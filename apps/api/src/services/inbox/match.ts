@@ -8,7 +8,7 @@ import {
   matchHistory,
   setMatchStatus,
 } from "@sumdoor/db/queries/inbox";
-import { type inboxItems, matchSuggestions as suggestions } from "@sumdoor/db/schema";
+import { inboxItems, matchSuggestions as suggestions } from "@sumdoor/db/schema";
 import { MERCHANT_ALIAS_KINDS } from "@sumdoor/db/vocabularies";
 import {
   calibrate,
@@ -18,7 +18,7 @@ import {
   normaliseMatchName,
   rankMatches,
 } from "@sumdoor/inbox";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, or, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { serviceContextStatement } from "../../api/roles";
@@ -29,6 +29,7 @@ import {
   inboxMatchCandidates,
   type InboxSourceRestriction,
   inboxSourceWindow,
+  inboxTransactionsForRecheck,
   lockInboxTransactions,
   removedImportRows,
 } from "../ledger/read-contracts";
@@ -213,6 +214,62 @@ async function proposals(
     }));
 }
 
+async function expireStaleSuggestions(
+  db: Db,
+  spaceId: string,
+  items: DocumentRow[],
+  search: Search,
+) {
+  const [item] = items;
+  const scope =
+    search.source ??
+    (item?.date && (item.type === "receipt" || item.type === "invoice")
+      ? { date: item.date, type: item.type }
+      : null);
+  const affected = or(
+    inArray(
+      suggestions.inboxItemId,
+      items.map(({ id }) => id),
+    ),
+    scope
+      ? inArray(suggestions.transactionId, inboxTransactionsForRecheck(db, spaceId, scope))
+      : undefined,
+  );
+  const open = await db
+    .select({ item: inboxItems, suggestion: suggestions })
+    .from(suggestions)
+    .innerJoin(
+      inboxItems,
+      and(eq(inboxItems.spaceId, spaceId), eq(inboxItems.id, suggestions.inboxItemId)),
+    )
+    .where(and(eq(suggestions.spaceId, spaceId), eq(suggestions.status, "open"), affected))
+    .orderBy(inboxItems.id, suggestions.id)
+    .for("update");
+  if (!open.length) return;
+  await lockInboxTransactions(
+    db,
+    spaceId,
+    open.map(({ suggestion }) => suggestion.transactionId),
+  );
+  const stale: string[] = [];
+  const changed = new Set<string>();
+  for (const { item, suggestion } of open) {
+    if (await currentMatchFacts(db, spaceId, item, suggestion)) continue;
+    stale.push(suggestion.id);
+    if (item.status === "suggested") changed.add(item.id);
+  }
+  if (!stale.length) return;
+  await db
+    .update(suggestions)
+    .set({
+      status: "expired",
+      decidedAt: sql`clock_timestamp()`,
+      evidence: sql`${suggestions.evidence} || '{"staleFacts":true}'::jsonb`,
+    })
+    .where(and(eq(suggestions.spaceId, spaceId), inArray(suggestions.id, stale)));
+  for (const id of changed) await setMatchStatus(db, spaceId, id);
+}
+
 export async function match(db: Db, spaceId: string, search: Search) {
   await lockMatching(db, spaceId);
   const events: DomainEvent[] = [];
@@ -225,9 +282,9 @@ export async function match(db: Db, spaceId: string, search: Search) {
     items = [item];
   } else {
     const window = await inboxSourceWindow(db, spaceId, search.source);
-    if (!window) return events;
-    items = await matchDocuments(db, spaceId, window, CANDIDATES);
+    items = window ? await matchDocuments(db, spaceId, window, CANDIDATES) : [];
   }
+  await expireStaleSuggestions(db, spaceId, items, search);
   if (!items.length) return events;
   const selections: Selection[] = [];
   for (const item of items) {

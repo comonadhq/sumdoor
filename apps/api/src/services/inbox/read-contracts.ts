@@ -1,5 +1,6 @@
 import type { Db } from "@sumdoor/db/queries/db";
 import {
+  getInboxItem,
   lockInboxItem,
   openSuggestionForTransaction,
   openSuggestionsForItem,
@@ -7,7 +8,8 @@ import {
 import { MATCH_TYPES } from "@sumdoor/db/vocabularies";
 import { z } from "zod";
 
-import { availableInboxTransactions, inboxDocumentBase, inboxLink } from "../ledger/read-contracts";
+import { inboxDocumentBase, inboxLink } from "../ledger/read-contracts";
+import { currentMatchFacts } from "./match";
 
 export async function inboxAttachmentSource(db: Db, spaceId: string, inboxItemId: string) {
   const item = await lockInboxItem(db, spaceId, inboxItemId);
@@ -59,12 +61,20 @@ export async function inboxSuggestions(
           (row) => row !== null,
         )
       : await openSuggestionsForItem(db, spaceId, query.inboxItemId);
-  const visible = await availableInboxTransactions(
-    db,
-    spaceId,
-    rows.map((row) => row.transactionId),
-  );
-  return rows.filter((row) => visible.has(row.transactionId)).map((row) => SUGGESTION.parse(row));
+  const [first] = rows;
+  if (!first) return [];
+  const item = await getInboxItem(db, spaceId, first.inboxItemId);
+  if (
+    !item ||
+    (item.status !== "pending" && item.status !== "suggested") ||
+    (await inboxLink(db, spaceId, item.id, "any"))
+  )
+    return [];
+  const current = [];
+  for (const row of rows) {
+    if (await currentMatchFacts(db, spaceId, item, row)) current.push(SUGGESTION.parse(row));
+  }
+  return current;
 }
 
 export async function inboxMatchRead(

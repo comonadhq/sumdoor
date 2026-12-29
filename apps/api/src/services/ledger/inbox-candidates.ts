@@ -134,7 +134,7 @@ export async function inboxMatchCandidates(db: Db, spaceId: string, query: Inbox
         unattached(),
         selected(source),
         excludeTransactionIds.length ? sql`not (${ids(excludeTransactionIds)})` : undefined,
-        sql`${tx.effectiveDate} between ${date}::date - ${CANDIDATES.before}::int and ${date}::date + ${CANDIDATES[type]}::int`,
+        documentWindow(date, type),
         or(native, common, sql`${similarity} >= ${CANDIDATES.similarity}`),
       ),
     )
@@ -167,17 +167,20 @@ export async function lockInboxTransactions(
     .for("update");
 }
 
-export async function availableInboxTransactions(
+function documentWindow(date: string, type: InboxQuery["type"]) {
+  return sql`${tx.effectiveDate} between ${date}::date - ${CANDIDATES.before}::int and ${date}::date + ${CANDIDATES[type]}::int`;
+}
+
+export function inboxTransactionsForRecheck(
   db: Db,
   spaceId: string,
-  transactionIds: readonly string[],
+  scope: InboxSourceRestriction | Pick<InboxQuery, "date" | "type">,
 ) {
-  if (!transactionIds.length) return new Set<string>();
-  const rows = await db
+  const condition = "date" in scope ? documentWindow(scope.date, scope.type) : selected(scope);
+  return db
     .select({ id: tx.id })
     .from(tx)
-    .where(and(posted(spaceId), ids(transactionIds), unattached()));
-  return new Set(rows.map((row) => row.id));
+    .where(and(eq(tx.spaceId, spaceId), condition));
 }
 
 export async function inboxLink(

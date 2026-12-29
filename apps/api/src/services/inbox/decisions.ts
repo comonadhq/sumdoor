@@ -37,6 +37,7 @@ async function lockPair(
   spaceId: string,
   input: Input,
   status: typeof s.$inferSelect.status,
+  action: Action | "undo",
 ) {
   await lockMatching(db, spaceId);
   const item = await lockInboxItem(db, spaceId, input.id);
@@ -66,7 +67,7 @@ async function lockPair(
       (item.type !== "receipt" && item.type !== "invoice") ||
       link ||
       (item.status !== "pending" && item.status !== "suggested") ||
-      !(await currentMatchFacts(db, spaceId, item, suggestion))
+      (action !== "decline" && !(await currentMatchFacts(db, spaceId, item, suggestion)))
     )
       return stale;
     const [other] = await db
@@ -157,7 +158,7 @@ export async function decideMatch(
   writers: InboxWriters,
 ) {
   return withInboxWrite(db, spaceId, async () => {
-    const locked = await lockPair(db, spaceId, input, op === "unmatch" ? "confirmed" : "open");
+    const locked = await lockPair(db, spaceId, input, op === "unmatch" ? "confirmed" : "open", op);
     if (!locked.ok) return locked;
     return apply(db, spaceId, op, locked.prepared, writers, input.reason);
   });
@@ -169,6 +170,7 @@ async function checkInverse(db: Db, spaceId: string, change: Decision) {
     spaceId,
     { id: change.inboxItemId, suggestionId: change.suggestionId },
     expectedStatus[change.op],
+    "undo",
   );
   if (!locked.ok) return undoStale;
   const { suggestion, link } = locked.prepared;

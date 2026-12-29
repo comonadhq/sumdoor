@@ -752,12 +752,12 @@ export { projectRuleChanges, ruleProjectionInputs } from "./rule-projection";
 export { RULE_DERIVED } from "./rule-result";
 
 export {
-  availableInboxTransactions,
   inboxDocumentBase,
   inboxLink,
   inboxMatchCandidates,
   inboxSourceWindow,
   type InboxSourceRestriction,
+  inboxTransactionsForRecheck,
   lockInboxTransactions,
   removedImportRows,
 } from "./inbox-candidates";

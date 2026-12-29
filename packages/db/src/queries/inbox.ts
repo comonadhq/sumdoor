@@ -354,7 +354,8 @@ export async function matchExclusions(
       and(
         eq(s.spaceId, spaceId),
         sql`(${s.status}='open' or (${s.inboxItemId}=${inboxItemId} and
-       not (${restore} and ${s.status}='expired' and ${s.evidence} ? 'importUndoKey')))`,
+       not (${s.status}='expired' and (
+         ${s.evidence} ? 'staleFacts' or (${restore} and ${s.evidence} ? 'importUndoKey')))))`,
       ),
     )
     .orderBy(s.id)

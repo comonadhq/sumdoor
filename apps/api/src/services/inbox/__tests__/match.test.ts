@@ -1,5 +1,6 @@
 import { afterAll, afterEach, beforeEach, expect, test } from "bun:test";
 
+import { createAttachment } from "@sumdoor/db/queries/attachments";
 import { createImportBatch } from "@sumdoor/db/queries/import-batches";
 import { getInboxItem, openSuggestionsForItem } from "@sumdoor/db/queries/inbox";
 import {
@@ -209,6 +210,103 @@ test.each(DOORS)(
     expect(await audit(id, "receipt_matched", "notify")).toHaveLength(1);
   },
   30000,
+);
+
+async function proposedReceipt() {
+  const setup = await fixture();
+  const id = await setup.document();
+  const transactionId = await setup.add();
+  const [row] = MATCH_READ.parse(dataOf(await doors.call("rest", start(id)))).suggestions;
+  if (!row) throw new Error("Missing proposal");
+  return { ...setup, id, transactionId, suggestionId: row.id };
+}
+
+test("[control:MATCH-DECLINE-DRIFT] only decline accepts an open pair after a rename", async () => {
+  const { id, transactionId, suggestionId, spaceId } = await proposedReceipt();
+  await db
+    .update(transactions)
+    .set({ displayName: "New Store" })
+    .where(eq(transactions.id, transactionId));
+  const pair = { id, suggestionId };
+  expect(refusalOf(await doors.call("rest", call("inbox.confirmMatch", pair))).reason).toBe(
+    "stale_match",
+  );
+  dataOf(await doors.call("rest", call("inbox.declineMatch", pair)));
+  expect((await getInboxItem(db, spaceId, id))?.status).toBe("pending");
+  expect(refusalOf(await undo((await one(id, "receipt_match_declined")).id)).reason).toBe(
+    "undo_stale",
+  );
+  expect(dataOf(await doors.call("rest", start(id)))).toMatchObject({ suggestions: [] });
+});
+
+test("[control:MATCH-REFRESH] both reads hide changed evidence until a fresh proposal replaces it", async () => {
+  const { id, transactionId, suggestionId } = await proposedReceipt();
+  await db
+    .update(transactions)
+    .set({ displayName: "Synthetic Mill Market" })
+    .where(eq(transactions.id, transactionId));
+  expect(dataOf(await doors.call("rest", call("inbox.get", { id })))).toMatchObject({
+    suggestions: [],
+  });
+  expect(
+    dataOf(await doors.call("rest", call("transactions.get", { id: transactionId }))),
+  ).not.toHaveProperty("suggestions");
+  const [fresh] = MATCH_READ.parse(dataOf(await doors.call("rest", start(id)))).suggestions;
+  expect(fresh).toMatchObject({
+    transactionId,
+    evidence: { normalisedNamePair: ["synthetic mill", "synthetic mill market"] },
+  });
+  expect(fresh?.id).not.toBe(suggestionId);
+  expect(
+    await db
+      .select({ status: suggestions.status })
+      .from(suggestions)
+      .where(eq(suggestions.id, suggestionId)),
+  ).toEqual([{ status: "expired" }]);
+});
+
+test.each(["forward", "reverse"])(
+  "[control:MATCH-REASSIGN] %s search frees the Transaction for another receipt",
+  async (direction) => {
+    const { id, transactionId, spaceId, document } = await proposedReceipt();
+    const displayName = "New Store";
+    await db.update(transactions).set({ displayName }).where(eq(transactions.id, transactionId));
+    const second = await document({ merchantGuess: displayName });
+    if (direction === "forward") dataOf(await doors.call("rest", start(second)));
+    else await run({ spaceId, transactionId }, stores.jobContext(crypto.randomUUID()));
+    expect(await openSuggestionsForItem(db, spaceId, second)).toMatchObject([{ transactionId }]);
+    expect((await getInboxItem(db, spaceId, id))?.status).toBe("pending");
+  },
+);
+
+test.each(["removed", "excluded", "attached", "merged"])(
+  "[control:MATCH-EXPIRE] expire a proposal when its Transaction is %s",
+  async (change) => {
+    const { spaceId, id, transactionId, add } = await proposedReceipt();
+    if (change === "attached") {
+      await createAttachment(db, spaceId, {
+        transactionId,
+        path: spaceId + "/attachments/proof.pdf",
+        kind: "receipt",
+      });
+    } else {
+      await db
+        .update(transactions)
+        .set(
+          change === "removed"
+            ? { removedAt: "2026-10-31T00:00:00Z" }
+            : change === "merged"
+              ? { mergedIntoId: await add({ status: "pending" }) }
+              : { status: "excluded" },
+        )
+        .where(eq(transactions.id, transactionId));
+    }
+    if (change === "excluded")
+      await run({ spaceId, transactionId }, stores.jobContext(crypto.randomUUID()));
+    else dataOf(await doors.call("rest", start(id)));
+    expect((await getInboxItem(db, spaceId, id))?.status).toBe("pending");
+    expect(await openSuggestionsForItem(db, spaceId, id)).toEqual([]);
+  },
 );
 
 test("[control:MATCH-STALE] a changed amount invalidates the proposal before confirmation", async () => {
