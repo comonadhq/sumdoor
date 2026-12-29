@@ -6,7 +6,15 @@ import { z } from "zod";
 
 import frozen from "../../../../../packages/ledger/goldens/sankey/goldens.json";
 import projections from "../../../../../packages/ledger/goldens/sankey/projections.json";
-import { card, facts, february, january, pair, row } from "./__tests__/report-fixture";
+import {
+  baseCurrency,
+  card,
+  facts,
+  february,
+  january,
+  pair,
+  row,
+} from "./__tests__/report-fixture";
 import { buildSankey, SANKEY } from "./sankey";
 
 const columns = { source: 0, band: 1, category: 2, merchant: 3 };
@@ -133,7 +141,11 @@ function syntheticMonths() {
   transfers.push(
     pair("bank", "loan", { kind: "loan_payment" }),
     pair("payment", "receipt", { kind: "cc_payment" }),
-    pair("fx", "converted", { fxSpreadMinor: 248, fxSpreadCurrency: "GBP", feeTxnIds: ["fee"] }),
+    pair("fx", "converted", {
+      fxSpreadMinor: 248,
+      fxSpreadCurrency: baseCurrency.code,
+      feeTxnIds: ["fee"],
+    }),
   );
   return {
     rows,
@@ -246,7 +258,7 @@ describe("I3b_sankey_balances", () => {
         baseAmountMinor: -73,
         fxRate: "0.73",
         fxRateDate: january.to,
-        baseCurrency: "GBP",
+        baseCurrency: baseCurrency.code,
       },
     });
     expect(project(facts([parent])).summary).toMatchObject({
@@ -353,7 +365,7 @@ describe("I3b_sankey_balances", () => {
           transfers: legs.map((leg, i) => ({
             ...leg,
             fxSpreadMinor: i === 0 ? first : 2,
-            fxSpreadCurrency: "GBP",
+            fxSpreadCurrency: baseCurrency.code,
           })),
         }),
         facts([

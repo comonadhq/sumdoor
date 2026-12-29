@@ -1,5 +1,9 @@
 import type { SankeyQuery, SankeyRow, SankeyTransfer } from "@sumdoor/ledger/sankey";
 
+import frozen from "../../../../../../packages/ledger/goldens/sankey/goldens.json";
+import { SANKEY } from "../basis";
+
+export const baseCurrency = SANKEY.query.shape.baseCurrency.parse(frozen.results[0]?.baseCurrency);
 export const january = { from: "2026-01-01", to: "2026-01-31" };
 export const february = { from: "2026-02-01", to: "2026-02-28" };
 export const card = { accountId: "card", accountKind: "credit_card" };
@@ -11,8 +15,8 @@ export function row(id: string, amountMinor: number, changes: Partial<SankeyRow>
     spaceId: "test",
     accountId: "current",
     accountKind: "checking",
-    currency: "GBP",
-    exponent: 2,
+    currency: baseCurrency.code,
+    exponent: baseCurrency.exponent,
     amountMinor,
     effectiveDate,
     status: "posted",
@@ -22,7 +26,7 @@ export function row(id: string, amountMinor: number, changes: Partial<SankeyRow>
     categoryId: "food",
     merchantId: "shop",
     snapshot: {
-      baseCurrency: "GBP",
+      baseCurrency: baseCurrency.code,
       baseAmountMinor: amountMinor,
       fxRate: "1",
       fxRateDate: effectiveDate,
@@ -53,7 +57,7 @@ export function facts(rows: SankeyRow[], options: Partial<SankeyQuery> = {}): Sa
     rows,
     period: january,
     basis: "accrual",
-    baseCurrency: { code: "GBP", exponent: 2 },
+    baseCurrency,
     ...options,
   };
 }
