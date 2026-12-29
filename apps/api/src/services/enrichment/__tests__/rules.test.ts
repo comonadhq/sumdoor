@@ -486,6 +486,79 @@ for (const mode of [
     }),
   );
 
+async function requestRule(db: Db, spaceId: string, input: Parameters<typeof previewRule>[2]) {
+  const preview = RULE_PREVIEW_RESULT.parse(await previewRule(db, spaceId, input));
+  const { runId } = await applyRule(db, spaceId, {
+    ...input,
+    previewRevision: preview.previewRevision,
+    mutationId: crypto.randomUUID(),
+  });
+  const execute = (writer = applyRuleChanges) =>
+    inRole(db, { role: "sumdoor_service" }, async (tx) => {
+      await tx.update(ruleRuns).set({ status: "running" }).where(eq(ruleRuns.id, runId));
+      return run(tx, { spaceId, ruleRunId: runId }, writer);
+    });
+  const undo = async () => {
+    const [audit] = await db.select().from(activities).where(eq(activities.correlationId, runId));
+    if (!audit) throw new Error("Missing Rule audit");
+    await db.transaction((tx) =>
+      undoActivity(
+        tx,
+        { kind: "user", userId: personas.owner.userId, spaceId, aal: "aal1" },
+        audit.id,
+        () => {},
+        { requestId: crypto.randomUUID(), triggerAfterCommit: () => {} },
+      ),
+    );
+    expect((await findRun(db, spaceId, runId))?.undo).toBeNull();
+  };
+  return { preview, execute, undo, runId };
+}
+
+for (const mode of ["explicit", "derived", "edited"] as const)
+  test("Category Rule revalidates the Flow type when " + mode, () =>
+    withOwner(async (db, spaceId) => {
+      const [transport] = await db
+        .select()
+        .from(categories)
+        .where(eq(categories.slug, "transport"));
+      if (!transport) throw new Error("Missing Transport");
+      const categoryId = transport.id;
+      const original = { categoryId: crypto.randomUUID(), flowType: "essential_regular" } as const;
+      await db
+        .insert(categories)
+        .values({ id: original.categoryId, spaceId, name: "Fare", slug: original.categoryId });
+      await db.update(transactions).set(original).where(eq(transactions.id, id));
+      const read = () => getTransactionById(db, spaceId, id);
+      const actions =
+        mode === "derived" ? { categoryId } : { categoryId, flowType: original.flowType };
+      const input = { ...selected, draft: { ...draft, actions } };
+      if (mode === "edited") {
+        const { previewRevision } = await previewRule(db, spaceId, input);
+        await db.update(transactions).set({ displayName: "Edited" }).where(eq(transactions.id, id));
+        await expect(
+          applyRule(db, spaceId, { ...input, previewRevision, mutationId: crypto.randomUUID() }),
+        ).rejects.toMatchObject({ cause: { doorError: { reason: "stale_preview" } } });
+        expect(await read()).toMatchObject({ ...original, displayName: "Edited" });
+        return;
+      }
+      const { preview, execute, undo, runId } = await requestRule(db, spaceId, input);
+      const flowType = mode === "derived" ? "discretionary_irregular" : original.flowType;
+      expect(preview.changes).toEqual([
+        { id, actions: mode === "derived" ? { categoryId, flowType } : { categoryId } },
+      ]);
+      await execute();
+      expect(await findRun(db, spaceId, runId)).toMatchObject({
+        status: "completed",
+        failureCode: null,
+        appliedIds: [id],
+      });
+      expect(await read()).toMatchObject({ categoryId, flowType });
+      await undo();
+      expect(await read()).toMatchObject(original);
+    }),
+  );
+
 const purchaseRate = {
   baseAmountMinor: 8358,
   baseCurrency: "GBP",
@@ -556,32 +629,8 @@ async function purchaseRule(
       snapshot: await storedSnapshot(db, credit),
     };
   };
-  const preview = RULE_PREVIEW_RESULT.parse(await previewRule(db, spaceId, input));
-  const { runId } = await applyRule(db, spaceId, {
-    ...input,
-    previewRevision: preview.previewRevision,
-    mutationId: crypto.randomUUID(),
-  });
-  const execute = (writer = applyRuleChanges) =>
-    inRole(db, { role: "sumdoor_service" }, async (tx) => {
-      await tx.update(ruleRuns).set({ status: "running" }).where(eq(ruleRuns.id, runId));
-      return run(tx, { spaceId, ruleRunId: runId }, writer);
-    });
-  const undo = async () => {
-    const [audit] = await db.select().from(activities).where(eq(activities.correlationId, runId));
-    if (!audit) throw new Error("Missing Rule audit");
-    await db.transaction((tx) =>
-      undoActivity(
-        tx,
-        { kind: "user", userId: personas.owner.userId, spaceId, aal: "aal1" },
-        audit.id,
-        () => {},
-        { requestId: crypto.randomUUID(), triggerAfterCommit: () => {} },
-      ),
-    );
-    expect((await findRun(db, spaceId, runId))?.undo).toBeNull();
-  };
-  return { preview, execute, undo, read, runId, from, to, purchase, credit, common, addCredit };
+  const request = await requestRule(db, spaceId, input);
+  return { ...request, read, from, to, purchase, credit, common, addCredit };
 }
 
 for (const direction of ["loses", "gains"] as const) {

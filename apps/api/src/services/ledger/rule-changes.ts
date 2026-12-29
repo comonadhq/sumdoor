@@ -106,9 +106,15 @@ export async function applyRuleChanges(
   spaceId: string,
   {
     changes,
+    ruleActions,
     runId,
     versions,
-  }: { runId: string; changes: readonly ProjectedChange[]; versions?: readonly Row[] },
+  }: {
+    runId: string;
+    changes: readonly ProjectedChange[];
+    ruleActions?: RuleChange["actions"];
+    versions?: readonly Row[];
+  },
 ) {
   const ids = (versions ?? changes).map((row) => row.id).sort();
   const stale = () => ({
@@ -136,6 +142,7 @@ export async function applyRuleChanges(
     if (!requested) continue;
     const actions = { ...requested.actions };
     if (requested.derived) delete actions.flowType;
+    else if (actions.categoryId && ruleActions) actions.flowType = ruleActions.flowType;
     if (!Object.keys(actions).length) continue;
     const change = ruleChangesFor(row, actions, defaults);
     if ("reason" in change) {

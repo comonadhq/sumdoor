@@ -235,7 +235,7 @@ export async function run(
   if (!current || current.status !== "running") throw forbidden();
   const checked = await db
     .transaction(async (tx) => {
-      const { result, versions } = await preview(tx, spaceId, {
+      const { requested, result, versions } = await preview(tx, spaceId, {
         ruleId: current.ruleId,
         transactionIds: current.targetIds,
       });
@@ -243,6 +243,7 @@ export async function run(
       const written = await writer(tx, spaceId, {
         runId: ruleRunId,
         changes: result.changes,
+        ruleActions: requested.actions,
         versions,
       });
       if (
