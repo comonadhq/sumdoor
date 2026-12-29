@@ -169,9 +169,7 @@ export function InboxView({ spaceId }: { readonly spaceId: string }) {
                                 }}
                               />
                             ) : (
-                              <span className="text-xs text-muted-foreground">
-                                {t("unavailable")}
-                              </span>
+                              <StatusChip word={t("unavailable")} variant="neutral" tone="quiet" />
                             )}
                           </span>
                         </Button>

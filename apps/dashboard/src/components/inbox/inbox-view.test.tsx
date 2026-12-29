@@ -80,3 +80,12 @@ test("the Inbox row draws the shared focus outline inside the button", () => {
   const button = renderRow("pending").match(/<li><button[^>]*>/)?.[0];
   expect(button).toContain(focusRingInset);
 });
+
+test("a missing amount has a quiet neutral chip inside the Inbox row", () => {
+  const row = renderRow("pending").match(/<li><button[^>]*>.*?<\/button>/)?.[0];
+  const unavailable = renderToStaticMarkup(
+    <StatusChip word={enGB.inbox.unavailable} variant="neutral" tone="quiet" />,
+  );
+  expect(row).toContain(unavailable);
+  expect(row?.match(/<button/g)).toHaveLength(1);
+});
