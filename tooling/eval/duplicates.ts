@@ -27,7 +27,7 @@ const rows = z.array(
   z.object({
     line: z.int(),
     amountMinor: z.int(),
-    currency: z.string(),
+    currency: z.string().regex(/^[A-Z]{3}$/),
     bookedDate: z.iso.date(),
     description: z.string(),
   }),
@@ -43,28 +43,45 @@ export function readHistories() {
     ]),
   );
 }
+
+const tierLabel = z.union([z.literal(4), z.literal(5)]).nullable();
 const example = z.strictObject({
-  name: z.string(),
+  name: z.string().trim().min(1),
   bank,
-  line: z.int(),
-  tier: z.union([z.literal(4), z.literal(5)]).nullable(),
+  line: z.int().positive(),
+  tier: tierLabel,
   first: z.string().optional(),
   second: z.string().optional(),
-  days: z.int().nonnegative().optional(),
+  days: z.int().nonnegative().max(4).optional(),
   amountChange: z.int().optional(),
   differentRefs: z.boolean().optional(),
   dismissed: z.boolean().optional(),
   otherAccount: z.boolean().optional(),
   synthetic: z.boolean().optional(),
 });
+const fixtureDate = z.iso.date().refine((date) => date <= "2026-10-31");
+const side = z.strictObject({
+  bookedDate: fixtureDate,
+  effectiveDate: fixtureDate.optional(),
+  description: z.enum(["AB", "AB X", "ABC", "ABC X", "AB XY", "XY", "  "]).nullable(),
+});
+const control = z.strictObject({
+  id: z.string().regex(/^s2-[0-9]{2}$/),
+  tier: tierLabel,
+  first: side,
+  second: side,
+  otherAccount: z.boolean().optional(),
+});
+
+const qualityFloor = z.number().min(0.95).max(1);
 const minima = z.strictObject({
-  minPrecision: z.number().positive().max(1),
-  minRecall: z.number().positive().max(1),
+  minPrecision: qualityFloor,
+  minRecall: qualityFloor,
 });
 
 const profile = z.strictObject({
-  windowDays: z.int().nonnegative(),
-  maxTipPercent: z.int().nonnegative(),
+  windowDays: z.int().positive(),
+  maxTipPercent: z.int().nonnegative().max(100),
   minDescriptorSimilarity: z.number().positive().max(1),
   tier4: minima,
   tier5: minima,
@@ -74,21 +91,38 @@ export function readThresholds(dir = goldens) {
   return profile.parse(readJson(join(dir, "thresholds.json")));
 }
 
-export function evaluateDuplicates(dir = goldens) {
-  const thresholds = readThresholds(dir);
+const account = "11111111-1111-4111-8111-111111111111";
+const otherAccount = "22222222-2222-4222-8222-222222222222";
+
+interface Pair {
+  id: string;
+  tier: z.infer<typeof tierLabel>;
+  a: DuplicateRow;
+  b: DuplicateRow;
+  dismissed?: ReadonlySet<string>;
+}
+
+function validateLabels(cases: readonly (z.infer<typeof example> | z.infer<typeof control>)[]) {
+  const ids = new Set(cases.map((c) => ("id" in c ? c.id : c.name)));
+  if (ids.size !== cases.length) throw new Error("duplicate case ID");
+  const labels = new Set(cases.map((c) => c.tier));
+  if (!labels.has(null)) throw new Error("missing negative control pair");
+  if (!labels.has(4) || !labels.has(5)) throw new Error("missing tier");
+}
+
+function readP8(dir: string): Pair[] {
   const { cases } = z
     .strictObject({ cases: z.array(example).min(1) })
     .parse(readJson(join(dir, "goldens.json")));
-  if (!cases.some((pair) => pair.tier === null)) throw new Error("missing negative control pair");
+  validateLabels(cases);
   const histories = readHistories();
-  const failures: number[] = [];
-  const results = cases.map((c, index) => {
+  return cases.map((c, index) => {
     const source = histories.get(c.bank)?.find((row) => row.line === c.line);
     if (!source) throw new Error("missing source");
     const a: DuplicateRow = {
       id: "a",
       spaceId: "one",
-      accountId: "11111111-1111-4111-8111-111111111111",
+      accountId: account,
       status: "posted",
       synthetic: false,
       provider: "saltedge",
@@ -100,46 +134,101 @@ export function evaluateDuplicates(dir = goldens) {
       description: c.first ?? source.description,
       providerBankRef: c.differentRefs ? "ref-a" : null,
     };
-    let effectiveDate = source.bookedDate;
-    for (let day = 0; day < (c.days ?? 0); day++) effectiveDate = nextDay(effectiveDate);
+    let bookedDate = source.bookedDate;
+    for (let day = 0; day < (c.days ?? 0); day++) bookedDate = nextDay(bookedDate);
     const b: DuplicateRow = {
       ...a,
       id: "b",
-      bookedDate: effectiveDate,
-      effectiveDate,
+      bookedDate,
+      effectiveDate: bookedDate,
       description: c.second ?? source.description,
-      amountMinor: source.amountMinor + (c.amountChange ?? 0),
-      accountId: c.otherAccount ? "22222222-2222-4222-8222-222222222222" : a.accountId,
+      amountMinor: z.int().parse(source.amountMinor + (c.amountChange ?? 0)),
+      accountId: c.otherAccount ? otherAccount : account,
       providerBankRef: c.differentRefs ? "ref-b" : null,
       synthetic: c.synthetic ?? false,
     };
     const dismissed = new Set(c.dismissed ? [pairKey(b.id, a.id)] : []);
+    return { id: `p8-${index + 1}`, tier: c.tier, a, b, dismissed };
+  });
+}
+
+export function readControls(dir = goldens): Pair[] {
+  const { cases } = z
+    .strictObject({ cases: z.array(control).min(1) })
+    .parse(readJson(join(dir, "controls.json")));
+  validateLabels(cases);
+  return cases.map((c) => {
+    const a: DuplicateRow = {
+      id: "a",
+      spaceId: "one",
+      accountId: account,
+      status: "posted",
+      synthetic: false,
+      provider: "csv",
+      amountMinor: -100,
+      currency: "EUR",
+      ...c.first,
+      effectiveDate: c.first.effectiveDate ?? c.first.bookedDate,
+    };
+    const b: DuplicateRow = {
+      ...a,
+      ...c.second,
+      id: "b",
+      accountId: c.otherAccount ? otherAccount : account,
+      effectiveDate: c.second.effectiveDate ?? c.second.bookedDate,
+    };
+    return { id: c.id, tier: c.tier, a, b };
+  });
+}
+
+interface Prediction {
+  expected: Pair["tier"];
+  actual: 3 | Pair["tier"];
+}
+
+export function measureTier(
+  tier: 4 | 5,
+  results: readonly Prediction[],
+  target: z.infer<typeof minima>,
+) {
+  const predicted = results.filter((r) => r.actual === tier);
+  const labelled = results.filter((r) => r.expected === tier);
+  const tp = predicted.filter((r) => r.expected === tier).length;
+  const precision = predicted.length ? tp / predicted.length : 0;
+  const recall = labelled.length ? tp / labelled.length : 0;
+  return {
+    tier,
+    pairs: results.length,
+    tp,
+    fp: predicted.length - tp,
+    misses: labelled.length - tp,
+    precision,
+    recall,
+    ...target,
+    passed: precision >= target.minPrecision && recall >= target.minRecall,
+  };
+}
+
+export function evaluateDuplicates(dir = goldens) {
+  const thresholds = readThresholds(dir);
+  const cases = [...readP8(dir), ...readControls(dir)];
+  const failures: string[] = [];
+  const results = cases.map(({ id, tier: expected, a, b, dismissed }) => {
     const result = scoreDuplicateCandidate(a, b, thresholds, dismissed);
+    const reverse = scoreDuplicateCandidate(b, a, thresholds, dismissed);
     const actual = result.kind === "proposal" ? result.tier : null;
     if (
-      actual !== c.tier ||
+      actual !== expected ||
       (actual === null && result.kind !== "refusal") ||
-      !isDeepStrictEqual(result, scoreDuplicateCandidate(b, a, thresholds, dismissed))
-    )
-      failures.push(index + 1);
-    return { expected: c.tier, actual };
+      !isDeepStrictEqual(result, reverse)
+    ) {
+      failures.push(id);
+    }
+    return { expected, actual };
   });
   const metrics = ([4, 5] as const).map((tier) => {
     const target = tier === 4 ? thresholds.tier4 : thresholds.tier5;
-    const predicted = results.filter((r) => r.actual === tier);
-    const labelled = results.filter((r) => r.expected === tier);
-    const tp = predicted.filter((r) => r.expected === tier).length;
-    const precision = predicted.length ? tp / predicted.length : 0;
-    const recall = labelled.length ? tp / labelled.length : 0;
-    return {
-      tier,
-      tp,
-      fp: predicted.length - tp,
-      misses: labelled.length - tp,
-      precision,
-      recall,
-      passed: precision >= target.minPrecision && recall >= target.minRecall,
-    };
+    return measureTier(tier, results, target);
   });
   return { pairs: results.length, metrics, failures };
 }
@@ -148,9 +237,12 @@ if (import.meta.main) {
   try {
     const { pairs, metrics, failures } = evaluateDuplicates(process.argv[2]);
     console.log(`pairs=${pairs}`);
-    for (const { tier, tp, fp, misses, precision, recall, passed } of metrics) {
+    for (const metric of metrics) {
+      const { tier, tp, fp, misses, precision, recall, minPrecision, minRecall, passed } = metric;
       console.log(
-        `tier=${tier} TP=${tp} FP=${fp} misses=${misses} precision=${precision} recall=${recall}`,
+        `tier=${tier} pairs=${pairs} TP=${tp} FP=${fp} FN=${misses} ` +
+          `precision=${precision} recall=${recall} minPrecision=${minPrecision} minRecall=${minRecall} ` +
+          (passed ? "PASS" : "FAIL"),
       );
       if (!passed) process.exitCode = 1;
     }

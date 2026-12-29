@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "specs": ["formal/b21-s2-dedup-goldens/contract.md"],
+  "tests": ["tooling/eval/duplicates.test.ts", "packages/matching/src/dedup.test.ts"],
+  "links": [
+    { "criterion": "B21-INPUTS", "controls": ["B21-INPUT", "B21-SCHEMA"] },
+    { "criterion": "B21-PAIRS", "controls": ["B21-CONTROLS", "B21-DIGEST", "P8-DEDUP"] },
+    { "criterion": "B21-QUALITY", "controls": ["B21-FLOORS", "B21-RATIOS", "B21-SWAP", "P8-DUPLICATES"] },
+    { "criterion": "B21-OUTPUT", "controls": ["B21-REPLAY"] }
+  ],
+  "exemptions": [
+    { "control": "B21-IDENTITY", "kind": "shared", "reason": "Stable Provider references precede the two review tiers." },
+    { "control": "B21-PENDING", "kind": "shared", "reason": "Pending links use a separate date rule." },
+    { "control": "B21-ASSIGN", "kind": "shared", "reason": "The evaluation has no competing pending links." }
+  ]
+}

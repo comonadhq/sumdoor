@@ -1,173 +1,78 @@
 {
   "version": 1,
-  "change": "B21/S1 Separate Provider identity and pending links from duplicate proposals",
-  "base": "e1a935e643c6a655dfda57e1d00bb4265c4e388d",
+  "change": "B21/S2 Measure duplicate precision and recall for each tier",
+  "base": "f99a2978ddb312201e2be1ed7fb79b511d696e86",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "B21-ORDER",
-      "modelRefs": [
-        "Isolation",
-        "Precedence",
-        "ReviewFloor",
-        "Symmetry",
-        "Separation",
-        "Completion"
-      ]
+      "obligation": "B21-QUALITY",
+      "modelRefs": ["RejectInvalid", "IndependentFloors", "OnlyIds", "ExitStatus", "Completion"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "B21-ORDER",
-      "modelRefs": [
-        "Isolation",
-        "Precedence",
-        "ReviewFloor",
-        "Symmetry",
-        "Separation",
-        "Completion"
-      ]
-    },
-    {
-      "path": "docs/adr/0014-transaction-identity-relink-dedup-pending-merge.md",
-      "obligation": "B21-ORDER",
-      "modelRefs": [
-        "Isolation",
-        "Precedence",
-        "ReviewFloor",
-        "Symmetry",
-        "Separation",
-        "Completion"
-      ]
+      "obligation": "B21-QUALITY",
+      "modelRefs": ["RejectInvalid", "IndependentFloors", "OnlyIds", "ExitStatus", "Completion"]
     },
     {
       "path": "docs/product/blocks/B21.md",
-      "obligation": "B21-ORDER",
-      "modelRefs": [
-        "Isolation",
-        "Precedence",
-        "ReviewFloor",
-        "Symmetry",
-        "Separation",
-        "Completion"
-      ]
+      "obligation": "B21-OUTPUT",
+      "modelRefs": ["RejectInvalid", "IndependentFloors", "OnlyIds", "ExitStatus", "Completion"]
     },
     {
-      "path": "docs/product/pending/alex-b21-s1-pure-scorer.md",
-      "obligation": "B21-ORDER",
-      "modelRefs": [
-        "Isolation",
-        "Precedence",
-        "ReviewFloor",
-        "Symmetry",
-        "Separation",
-        "Completion"
-      ]
+      "path": "docs/product/pending/alex-b21-s2-dedup-goldens.md",
+      "obligation": "B21-QUALITY",
+      "modelRefs": ["IndependentFloors", "OnlyIds"]
     },
     {
-      "path": "formal/b21-s1-pure-scorer/*",
-      "obligation": "B21-ORDER",
-      "modelRefs": [
-        "Isolation",
-        "Precedence",
-        "ReviewFloor",
-        "Symmetry",
-        "Separation",
-        "Completion"
-      ]
+      "path": "formal/b21-s2-dedup-goldens/*",
+      "obligation": "B21-QUALITY",
+      "modelRefs": ["RejectInvalid", "IndependentFloors", "OnlyIds", "ExitStatus", "Completion"]
     },
     {
-      "path": "package.json",
-      "obligation": "B21-EVAL",
-      "modelRefs": ["ReviewFloor", "Symmetry"]
-    },
-    {
-      "path": "packages/ledger/src/fingerprint.ts",
-      "obligation": "B21-ORDER",
-      "modelRefs": ["Isolation", "Precedence"]
-    },
-    {
-      "path": "packages/matching/goldens/dedup/thresholds.json",
-      "obligation": "B21-REVIEW",
-      "modelRefs": ["ReviewFloor", "Symmetry"]
+      "path": "packages/matching/goldens/dedup/controls.json",
+      "obligation": "B21-INPUTS",
+      "modelRefs": ["RejectInvalid", "IndependentFloors"]
     },
     {
       "path": "packages/matching/src/dedup.test.ts",
-      "obligation": "B21-CARRY",
-      "modelRefs": ["Precedence", "ReviewFloor", "Separation"]
+      "obligation": "B21-PAIRS",
+      "modelRefs": ["IndependentFloors"]
     },
     {
-      "path": "packages/matching/src/dedup.ts",
-      "obligation": "B21-ORDER",
-      "modelRefs": [
-        "Isolation",
-        "Precedence",
-        "ReviewFloor",
-        "Symmetry",
-        "Separation",
-        "Completion"
-      ]
-    },
-    {
-      "path": "packages/matching/src/index.ts",
-      "obligation": "B21-ORDER",
-      "modelRefs": [
-        "Isolation",
-        "Precedence",
-        "ReviewFloor",
-        "Symmetry",
-        "Separation",
-        "Completion"
-      ]
-    },
-    {
-      "path": "packages/matching/src/purity.test.ts",
-      "obligation": "B21-PURE",
-      "modelRefs": ["Symmetry"]
-    },
-    {
-      "path": "tooling/boundaries.test.ts",
-      "obligation": "B21-PURE",
-      "modelRefs": ["Symmetry"]
-    },
-    {
-      "path": "tooling/ci/select-affected.test.ts",
-      "obligation": "B21-EVAL",
-      "modelRefs": ["ReviewFloor", "Symmetry"]
+      "path": "tooling/eval/duplicates.test.ts",
+      "obligation": "B21-OUTPUT",
+      "modelRefs": ["RejectInvalid", "IndependentFloors", "OnlyIds", "ExitStatus", "Completion"]
     },
     {
       "path": "tooling/eval/duplicates.ts",
-      "obligation": "B21-EVAL",
-      "modelRefs": ["ReviewFloor", "Symmetry"]
+      "obligation": "B21-QUALITY",
+      "modelRefs": ["RejectInvalid", "IndependentFloors", "OnlyIds", "ExitStatus", "Completion"]
     }
   ],
   "domain": {
     "context": "Ledger \u2014 accounts, transactions, transfers, FX",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "packages/matching/src/dedup.ts",
-      "symbol": "scoreDuplicateCandidate"
+      "path": "tooling/eval/duplicates.ts",
+      "symbol": "measureTier"
     },
-    "terms": ["Duplicate candidate", "Transaction", "Account", "Space", "Fingerprint"],
+    "terms": ["Duplicate candidate", "Transaction", "Account", "Effective date"],
     "invariants": [
       {
-        "name": "Isolation",
-        "modelRef": "Isolation"
+        "name": "RejectInvalid",
+        "modelRef": "RejectInvalid"
       },
       {
-        "name": "Precedence",
-        "modelRef": "Precedence"
+        "name": "IndependentFloors",
+        "modelRef": "IndependentFloors"
       },
       {
-        "name": "ReviewFloor",
-        "modelRef": "ReviewFloor"
+        "name": "OnlyIds",
+        "modelRef": "OnlyIds"
       },
       {
-        "name": "Symmetry",
-        "modelRef": "Symmetry"
-      },
-      {
-        "name": "Separation",
-        "modelRef": "Separation"
+        "name": "ExitStatus",
+        "modelRef": "ExitStatus"
       }
     ],
     "adrs": [
@@ -177,8 +82,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b21-s1-pure-scorer/spec-drift.json",
-      "criteria": ["B21-ORDER", "B21-CARRY", "B21-REVIEW", "B21-EVAL", "B21-PURE"]
+      "matrix": "formal/b21-s2-dedup-goldens/spec-drift.json",
+      "criteria": ["B21-INPUTS", "B21-PAIRS", "B21-QUALITY", "B21-OUTPUT"]
     }
   },
   "category": {
@@ -187,149 +92,149 @@
     },
     "objects": [
       {
-        "name": "PairWithRules",
+        "name": "PredictionsAndFloors",
         "link": {
-          "path": "packages/matching/src/dedup.ts",
-          "symbol": "scoreDuplicateCandidate"
+          "path": "tooling/eval/duplicates.ts",
+          "symbol": "Prediction"
         }
       },
       {
-        "name": "DuplicateOutcome",
+        "name": "TierMetrics",
         "link": {
-          "path": "packages/matching/src/dedup.ts",
-          "symbol": "DuplicateOutcome"
+          "path": "tooling/eval/duplicates.ts",
+          "symbol": "measureTier"
         }
       }
     ],
     "arrows": [
       {
-        "name": "scoreDuplicateCandidate",
-        "from": "PairWithRules",
-        "to": "DuplicateOutcome",
+        "name": "measureTier",
+        "from": "PredictionsAndFloors",
+        "to": "TierMetrics",
         "link": {
-          "path": "packages/matching/src/dedup.ts",
-          "symbol": "scoreDuplicateCandidate"
+          "path": "tooling/eval/duplicates.ts",
+          "symbol": "measureTier"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "The same rows, thresholds and dismissal set give the same outcome and evidence in either order.",
+    "equality": "The same predictions and floors give identical counts, ratios and decisions in any order.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "The scorer defines no custom composition, functor or monad."
+        "reason": "The tier calculation defines no custom composition, functor or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "The scorer defines no custom composition, functor or monad."
+        "reason": "The tier calculation defines no custom composition, functor or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "The scorer defines no custom composition, functor or monad."
+        "reason": "The tier calculation defines no custom composition, functor or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "The scorer defines no custom composition, functor or monad."
+        "reason": "The tier calculation defines no custom composition, functor or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "The scorer defines no custom composition, functor or monad."
+        "reason": "The tier calculation defines no custom composition, functor or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "The scorer defines no custom composition, functor or monad."
+        "reason": "The tier calculation defines no custom composition, functor or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "The scorer defines no custom composition, functor or monad."
+        "reason": "The tier calculation defines no custom composition, functor or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "The scorer defines no custom composition, functor or monad."
+        "reason": "The tier calculation defines no custom composition, functor or monad."
       }
     ],
-    "typedWitness": "packages/matching/src/dedup.test.ts"
+    "typedWitness": "tooling/eval/duplicates.test.ts"
   },
   "abstraction": {
-    "hides": "The scorer selects the date, checks stable references and orders each review pair. Assignment reserves both sides of a tie.",
+    "hides": "The evaluator validates two label formats and counts hits, false positives and misses for each tier.",
     "callersKnow": [
-      "Supply two rows, the thresholds and remembered dismissals.",
-      "Only proposals enter the duplicate queue. Assign pending links across the whole set."
+      "Supply the two sets of labels and a threshold file.",
+      "Each tier must meet both floors. A failure report identifies cases by ID."
     ],
-    "deletionTest": "Preview and detection would each need their own identity, date and similarity rules.",
+    "deletionTest": "Callers would repeat the label checks and could pool the two tiers or use the wrong denominator.",
     "alternatives": [
       {
-        "name": "Use one date for every tier",
-        "rejectedBecause": "A pending row can lack a booked date. The review lookup uses the booked date index."
+        "name": "Pool both tiers",
+        "rejectedBecause": "A large group of correct exact matches could hide missed fuzzy matches."
       },
       {
-        "name": "Break ties by ID",
-        "rejectedBecause": "An arbitrary ID would decide which Transaction inherits edits."
+        "name": "Print fixture rows",
+        "rejectedBecause": "A case ID identifies the pair without disclosing its contents."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "packages/matching/src/dedup.ts",
-          "symbol": "scoreDuplicateCandidate"
+          "path": "tooling/eval/duplicates.ts",
+          "symbol": "validateLabels"
         },
-        "modelAction": "Score"
+        "modelAction": "Validate"
       },
       {
         "concrete": {
-          "path": "packages/matching/src/dedup.ts",
-          "symbol": "pendingLink"
+          "path": "tooling/eval/duplicates.ts",
+          "symbol": "measureTier"
         },
-        "modelAction": "Score"
+        "modelAction": "Measure"
       },
       {
         "concrete": {
-          "path": "packages/matching/src/dedup.ts",
-          "symbol": "assignPendingLinks"
+          "path": "tooling/eval/duplicates.ts",
+          "symbol": "evaluateDuplicates"
         },
-        "modelAction": "Assign"
+        "modelAction": "Report"
       }
     ],
     "omitted": [
-      "The tests cover integer money, invalid dates, reference trimming and prefix removal.",
-      "P8 replay measures the actual trigram scores and the two precision and recall floors."
+      "The tests exercise both file formats and the exact command output.",
+      "The scorer tests check booked dates, similarity, refusals and symmetry."
     ]
   },
   "model": {
-    "module": "formal/b21-s1-pure-scorer/DuplicateScorer.tla",
-    "config": "formal/b21-s1-pure-scorer/DuplicateScorer.cfg",
+    "module": "formal/b21-s2-dedup-goldens/DuplicateEvaluation.tla",
+    "config": "formal/b21-s2-dedup-goldens/DuplicateEvaluation.cfg",
     "dependencies": [],
     "bounds": [
-      "Two rows in both orders with four scope cases and five stable reference cases.",
-      "Three date pairs straddle the three day window. Similarity takes 599 or 600 thousandths.",
-      "Card growth takes 0, 25 or 26 percent. A rival has equal or lower rank."
+      "Three labelled pairs can each predict tier 4, tier 5 or refusal.",
+      "Each tier adds 0, 18 or 19 correct matches to cross the 95 percent boundary.",
+      "One of seven input defects can replace the valid input."
     ],
-    "fairness": ["Weak fairness of Next requires both scoring and assignment to finish."],
-    "invariants": ["Isolation", "Precedence", "ReviewFloor", "Symmetry", "Separation"],
+    "fairness": ["Weak fairness of Next requires the evaluator to finish."],
+    "invariants": ["RejectInvalid", "IndependentFloors", "OnlyIds", "ExitStatus"],
     "properties": ["Completion"]
   },
   "negative": {
-    "file": "formal/b21-s1-pure-scorer/DuplicateScorer.tla",
-    "action": "Score",
-    "original": "similarity >= Floor",
-    "replacement": "similarity >= Floor - 1",
-    "defect": "A score of 599 thousandths passes the descriptor test.",
+    "file": "formal/b21-s2-dedup-goldens/DuplicateEvaluation.tla",
+    "action": "Measure",
+    "original": "precision /\\ recall",
+    "replacement": "precision \\/ recall",
+    "defect": "A tier passes when only one ratio reaches its floor.",
     "expect": {
       "kind": "invariant",
-      "name": "ReviewFloor"
+      "name": "IndependentFloors"
     }
   },
   "limits": [
-    "The model abstracts the fingerprint and the Provider flags as signals. Package tests check the concrete data.",
-    "A rival represents a competing edge. Tests check the full ordering, disjoint pairs and ties on both sides."
+    "The model checks the DS-320 floors with integer ratios. Tests exercise the decimal thresholds.",
+    "Predictions stand for scorer results. The model abstracts fixture text and invalid fields as input classes."
   ]
 }

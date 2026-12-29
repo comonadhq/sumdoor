@@ -1,0 +1,169 @@
+{
+  "cases": [
+    {
+      "id": "s2-01",
+      "tier": 4,
+      "first": {
+        "bookedDate": "2026-10-27",
+        "description": "AB",
+        "effectiveDate": "2026-10-26"
+      },
+      "second": {
+        "bookedDate": "2026-10-30",
+        "description": "AB"
+      }
+    },
+    {
+      "id": "s2-02",
+      "tier": 4,
+      "first": {
+        "bookedDate": "2026-10-27",
+        "description": "AB"
+      },
+      "second": {
+        "bookedDate": "2026-10-24",
+        "description": "AB",
+        "effectiveDate": "2026-10-23"
+      }
+    },
+    {
+      "id": "s2-03",
+      "tier": null,
+      "first": {
+        "bookedDate": "2026-10-27",
+        "description": "AB"
+      },
+      "second": {
+        "bookedDate": "2026-10-31",
+        "description": "AB",
+        "effectiveDate": "2026-10-27"
+      }
+    },
+    {
+      "id": "s2-04",
+      "tier": null,
+      "first": {
+        "bookedDate": "2026-10-27",
+        "description": "AB",
+        "effectiveDate": "2026-10-23"
+      },
+      "second": {
+        "bookedDate": "2026-10-23",
+        "description": "AB"
+      }
+    },
+    {
+      "id": "s2-05",
+      "tier": 5,
+      "first": {
+        "bookedDate": "2026-10-27",
+        "description": "AB",
+        "effectiveDate": "2026-10-26"
+      },
+      "second": {
+        "bookedDate": "2026-10-30",
+        "description": "AB X"
+      }
+    },
+    {
+      "id": "s2-06",
+      "tier": 5,
+      "first": {
+        "bookedDate": "2026-10-27",
+        "description": "ABC"
+      },
+      "second": {
+        "bookedDate": "2026-10-24",
+        "description": "ABC X",
+        "effectiveDate": "2026-10-23"
+      }
+    },
+    {
+      "id": "s2-07",
+      "tier": null,
+      "first": {
+        "bookedDate": "2026-10-27",
+        "description": "AB"
+      },
+      "second": {
+        "bookedDate": "2026-10-31",
+        "description": "AB X",
+        "effectiveDate": "2026-10-27"
+      }
+    },
+    {
+      "id": "s2-08",
+      "tier": null,
+      "first": {
+        "bookedDate": "2026-10-27",
+        "description": "ABC",
+        "effectiveDate": "2026-10-23"
+      },
+      "second": {
+        "bookedDate": "2026-10-23",
+        "description": "ABC X"
+      }
+    },
+    {
+      "id": "s2-09",
+      "tier": null,
+      "first": {
+        "bookedDate": "2026-10-27",
+        "description": "AB"
+      },
+      "second": {
+        "bookedDate": "2026-10-27",
+        "description": "AB XY"
+      }
+    },
+    {
+      "id": "s2-10",
+      "tier": null,
+      "first": {
+        "bookedDate": "2026-10-27",
+        "description": "AB"
+      },
+      "second": {
+        "bookedDate": "2026-10-27",
+        "description": "XY"
+      }
+    },
+    {
+      "id": "s2-11",
+      "tier": null,
+      "first": {
+        "bookedDate": "2026-10-27",
+        "description": "AB"
+      },
+      "second": {
+        "bookedDate": "2026-10-27",
+        "description": null
+      }
+    },
+    {
+      "id": "s2-12",
+      "tier": null,
+      "first": {
+        "bookedDate": "2026-10-27",
+        "description": "AB"
+      },
+      "second": {
+        "bookedDate": "2026-10-27",
+        "description": "  "
+      }
+    },
+    {
+      "id": "s2-13",
+      "tier": null,
+      "first": {
+        "bookedDate": "2026-10-27",
+        "description": "AB"
+      },
+      "second": {
+        "bookedDate": "2026-10-27",
+        "description": "AB"
+      },
+      "otherAccount": true
+    }
+  ]
+}
