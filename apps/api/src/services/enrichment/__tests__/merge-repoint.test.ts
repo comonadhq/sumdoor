@@ -251,6 +251,82 @@ test("[control:B18-REPOINT] resume after 500 changes, isolate locks and replay w
   });
 }, 60000);
 
+test.each(["before paging", "during the first page", "during the last page"] as const)(
+  "merge keeps the current winner name after a rename %s",
+  async (timing) => {
+    await fixture(async (input, first, second) => {
+      const { loserId, winnerId } = input;
+      const spaces = [first.spaceId, second.spaceId];
+      for (const spaceId of spaces) await payments(spaceId, loserId, 2);
+      if (timing === "during the last page")
+        await admin.insert(spaceMerchantOverrides).values(
+          spaces.map((spaceId) => ({
+            spaceId,
+            merchantId: winnerId,
+            logoPath: spaceId + "/merchant-logos/" + winnerId + ".webp",
+          })),
+        );
+      await retireAndQueue(input);
+      const canonicalName = "Renamed Orchard";
+      const rename = Promise.withResolvers<void>();
+      const renamed = rename.promise.then(async () => {
+        await admin.update(merchants).set({ canonicalName }).where(eq(merchants.id, winnerId));
+        await jobs.dispatchNow("merchants.re_resolve", { merchantId: winnerId });
+      });
+      const repairs: unknown[] = [];
+      const ctx = createInlineExplicitContext({
+        database: api,
+        correlationId: crypto.randomUUID(),
+        signal: new AbortController().signal,
+        log: { info: () => {}, error: () => {} },
+        callApi: async (procedure, payload) => {
+          const result = await callInline(api, procedure, payload);
+          if (timing === "before paging") {
+            rename.resolve();
+            await renamed;
+          }
+          return result;
+        },
+        triggerTask: async (task, payload) => {
+          repairs.push({ task, payload });
+          return jobs.dispatchNow(task, payload);
+        },
+        triggerChildrenAndWait: jobs.triggerChildrenAndWait,
+      });
+      let pages = 0;
+      await runMerge(input, {
+        ...ctx,
+        withTransaction: (work) =>
+          ctx.withTransaction(async (db, record) => {
+            let wrote = false;
+            const result = await work(db, (spaceId, events) => {
+              wrote = true;
+              record(spaceId, events);
+            });
+            if (wrote && ++pages === (timing === "during the first page" ? 1 : 2)) {
+              rename.resolve();
+              await renamed;
+            }
+            return result;
+          }),
+      });
+      expect(pages).toBe(2);
+      for (const spaceId of spaces) {
+        expect(await merchantRows(spaceId)).toMatchObject([
+          { merchantId: winnerId, displayName: canonicalName },
+          { merchantId: loserId, lockedFields: ["merchant_id"] },
+        ]);
+      }
+      expect(repairs).toEqual(
+        timing === "before paging"
+          ? []
+          : [{ task: "merchants.re_resolve", payload: { merchantId: winnerId } }],
+      );
+    });
+  },
+  15000,
+);
+
 async function receiptFor(
   spaceId: string,
   merchantId: string,

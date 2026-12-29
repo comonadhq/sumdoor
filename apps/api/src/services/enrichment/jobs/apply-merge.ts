@@ -122,33 +122,48 @@ export async function applyMerge(
   write: MerchantWriter,
 ) {
   const { loserId, winnerId } = payload;
-  ctx.signal.throwIfAborted();
-  const winner = mergeSource.parse(await ctx.callApi(MERGE_PROCEDURE, payload));
-  if (!winner) return;
+  const readWinner = async () => {
+    ctx.signal.throwIfAborted();
+    return mergeSource.parse(await ctx.callApi(MERGE_PROCEDURE, payload));
+  };
+  if (!(await readWinner())) return;
   await replayStaleBatches(ctx, loserId, winnerId);
+  const writtenNames = new Set<string>();
   const spaces = await ctx.withTransaction((db) => merchantSpaces(db, loserId));
   for (const spaceId of spaces) {
-    let cursor: string | undefined;
+    let nextId: string | undefined;
     do {
-      ctx.signal.throwIfAborted();
-      const afterId = cursor;
-      cursor = await ctx.withTransaction(async (db, record) => {
+      const winner = await readWinner();
+      if (!winner) throw new Error("Missing merge winner");
+      const afterId = nextId;
+      const page = await ctx.withTransaction(async (db, record) => {
         const rows = await resolutionRows(db, spaceId, { merchantId: loserId }, afterId);
         const candidates = rows.filter(movable);
-        if (candidates.length) {
-          const names = await merchantNames(db, spaceId, [winnerId]);
-          const displayName = names.get(winnerId) ?? winner.canonicalName;
-          await commitPage(
-            db,
-            spaceId,
-            [loserId, winnerId],
-            candidates.map((row) => mergeChange(row, winnerId, displayName)),
-            write,
-            record,
-          );
-        }
-        return rows.length === RESOLUTION_BATCH_SIZE ? rows.at(-1)?.id : undefined;
+        const next = rows.length === RESOLUTION_BATCH_SIZE ? rows.at(-1)?.id : undefined;
+        if (!candidates.length) return { next, usedCanonicalName: false };
+        const names = await merchantNames(db, spaceId, [winnerId]);
+        const override = names.get(winnerId) ?? null;
+        const displayName = override ?? winner.canonicalName;
+        const changed = await commitPage(
+          db,
+          spaceId,
+          [loserId, winnerId],
+          candidates.map((row) => mergeChange(row, winnerId, displayName)),
+          write,
+          record,
+        );
+        const usedCanonicalName =
+          changed > 0 &&
+          override === null &&
+          candidates.some((row) => !row.lockedFields.includes("display_name"));
+        return { next, usedCanonicalName };
       });
-    } while (cursor);
+      if (page.usedCanonicalName) writtenNames.add(winner.canonicalName);
+      nextId = page.next;
+    } while (nextId);
   }
+  const latest = await readWinner();
+  if (!latest) throw new Error("Missing merge winner");
+  if ([...writtenNames].some((name) => name !== latest.canonicalName))
+    await ctx.triggerTask("merchants.re_resolve", { merchantId: winnerId });
 }

@@ -129,6 +129,11 @@
       "modelRefs": ["Locks", "Replay"]
     },
     {
+      "path": "apps/api/src/services/ledger/rule-changes.ts",
+      "obligation": "MERGE-REPLAY",
+      "modelRefs": ["Locks", "Replay"]
+    },
+    {
       "path": "apps/api/src/services/notifications/read-contracts.ts",
       "obligation": "MERGE-PRIVATE",
       "modelRefs": ["Privacy", "Isolation"]
@@ -274,7 +279,17 @@
       "modelRefs": ["Privacy", "Isolation"]
     },
     {
+      "path": "packages/supabase/supabase/migrations/20261229223100_rule_merchant_locks.sql",
+      "obligation": "MERGE-PRIVATE",
+      "modelRefs": ["Privacy", "Isolation"]
+    },
+    {
       "path": "packages/supabase/supabase/schemas/39_assignment_merge_winners.sql",
+      "obligation": "MERGE-PRIVATE",
+      "modelRefs": ["Privacy", "Isolation"]
+    },
+    {
+      "path": "packages/supabase/supabase/schemas/39_rule_merchant_locks.sql",
       "obligation": "MERGE-PRIVATE",
       "modelRefs": ["Privacy", "Isolation"]
     },
@@ -282,6 +297,11 @@
       "path": "packages/supabase/supabase/tests/merchants.test.sql",
       "obligation": "MERGE-PRIVATE",
       "modelRefs": ["Privacy", "Isolation"]
+    },
+    {
+      "path": "packages/supabase/supabase/tests/personas_private.test.sql",
+      "obligation": "MERGE-AUTH",
+      "modelRefs": ["Authority", "Privacy"]
     },
     {
       "path": "tooling/parity/report.md",

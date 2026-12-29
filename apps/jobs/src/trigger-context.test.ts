@@ -746,9 +746,13 @@ test("[control:B18-MERGE-WORKER] the jobs role follows a verified pair once and 
       (space_id,account_id,currency,booked_date,amount_minor,status,merchant_id,merchant_source,locked_fields)
       values (${spaceId},${account.id},'EUR','2026-10-20',-300,'posted',${loserId},'exact',array['display_name']),
       (${spaceId},${account.id},'EUR','2026-10-21',-400,'posted',${loserId},'exact',array['merchant_confidence'])`);
-    const requests: unknown[] = [];
+    const lookup = {
+      url: RUN_DEPS.apiInternalUrl + "/trpc/merchants.mergeSource",
+      body: { json: payload },
+    };
     const rollups: unknown[] = [];
-    for (let run = 0; run < 2; run++)
+    for (let run = 0; run < 2; run++) {
+      const requests: unknown[] = [];
       await runTriggerExplicitBody(
         {
           ...RUN_DEPS,
@@ -773,11 +777,8 @@ test("[control:B18-MERGE-WORKER] the jobs role follows a verified pair once and 
         },
         (ctx) => runApplyMergeTask(payload, ctx),
       );
-    const lookup = {
-      url: RUN_DEPS.apiInternalUrl + "/trpc/merchants.mergeSource",
-      body: { json: payload },
-    };
-    expect(requests).toEqual([lookup, lookup]);
+      expect(requests).toEqual([lookup, lookup, lookup]);
+    }
     expect(rollups).toEqual([{ taskIdentifier: "analytics.rollup", payload: { spaceId } }]);
     const rows =
       await maintenance.execute(sql`select merchant_id, display_name from public.transactions
