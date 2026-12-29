@@ -2,7 +2,7 @@ import { afterAll, beforeAll, expect, spyOn, test } from "bun:test";
 
 import { PDFDocument } from "@cantoo/pdf-lib";
 import { createOrReuseInboxItem, getInboxItem } from "@sumdoor/db/queries/inbox";
-import { classifyRequest, extractRequest } from "@sumdoor/documents";
+import { classificationSchema, classifyRequest, extractRequest } from "@sumdoor/documents";
 import {
   type ExtractionPart,
   type ExtractionProvider,
@@ -269,6 +269,57 @@ test("plain text originals are bounded on both fast calls", async () => {
   });
 });
 
+function gatewayReply(answer: unknown) {
+  return Response.json({
+    content: [{ type: "text", text: JSON.stringify(answer) }],
+    finishReason: { unified: "stop" },
+    usage: { inputTokens: { total: 1 }, outputTokens: { total: 1 } },
+    warnings: [],
+  });
+}
+
+function modelId(release: string) {
+  return `anthropic/claude-${release}`;
+}
+
+test.each([
+  { model: undefined, expected: modelId("haiku-5.5") },
+  { model: "  ", expected: modelId("haiku-5.5") },
+  { model: " " + modelId("sonnet-5.5") + " ", expected: modelId("sonnet-5.5") },
+  { model: modelId("opus-5.5"), expected: modelId("opus-5.5") },
+  { model: modelId("haiku-12.3"), expected: modelId("haiku-12.3") },
+  { model: modelId("sonnet-6"), expected: modelId("sonnet-6") },
+])("Gateway selects $expected for fast model '$model'", async ({ model, expected }) => {
+  const models: (string | null)[] = [];
+  const stub = async (_: unknown, init: RequestInit = {}) => {
+    models.push(new Headers(init.headers).get("ai-language-model-id"));
+    return gatewayReply({ type: "receipt" });
+  };
+  const provider = inboxProvider(
+    { AI_GATEWAY_API_KEY: "synthetic", SUMDOOR_MODEL_FAST: model },
+    Object.assign(stub, { preconnect: () => undefined }),
+  );
+  expect(provider).not.toBeNull();
+  await provider?.extract({
+    role: "fast",
+    schema: classificationSchema,
+    request: classifyRequest({ type: "text", text: "Synthetic receipt" }),
+  });
+  expect(models).toEqual([expected]);
+});
+
+test.each([
+  "invalid",
+  "openai/gpt-4o",
+  modelId("haiku-5-5-20261001"),
+  modelId("haiku-5.5-20261001"),
+  modelId("sonnet-5x5"),
+  modelId("fable-1"),
+  modelId("mythos-1"),
+])("Gateway refuses fast model %s", (model) => {
+  expect(inboxProvider({ AI_GATEWAY_API_KEY: "synthetic", SUMDOOR_MODEL_FAST: model })).toBeNull();
+});
+
 test("[control:EXTRACT-PDF] a stalled PDF call retries once with the actual text layer over the Gateway", async () => {
   const text = "Invoice TEST-4";
   const bytes = await pdfWith(text);
@@ -284,17 +335,7 @@ test("[control:EXTRACT-PDF] a stalled PDF call retries once with the actual text
           reject(init.signal?.reason);
         });
       });
-    return Response.json({
-      content: [
-        {
-          type: "text",
-          text: JSON.stringify(requests.length === 1 ? { type: "invoice" } : invoice),
-        },
-      ],
-      finishReason: { unified: "stop" },
-      usage: { inputTokens: { total: 1 }, outputTokens: { total: 1 } },
-      warnings: [],
-    });
+    return gatewayReply(requests.length === 1 ? { type: "invoice" } : invoice);
   };
   const provider = inboxProvider(
     { AI_GATEWAY_API_KEY: "synthetic", SUMDOOR_MODEL_FAST: " anthropic/claude-haiku-5.5 " },
