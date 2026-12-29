@@ -78,6 +78,7 @@
     "schema:drift": "bun tooling/stack/schema-drift.ts",
     "permissions:verify": "bun packages/permissions/src/verify.ts",
     "parity:doors": "bun tooling/parity/doors.ts --check",
+    "eval:inbox": "bun tooling/eval/inbox.ts",
     "forecast": "bun tooling/forecast.ts",
     "stack:new": "bun --no-env-file tooling/stack/new.ts",
     "stack:down": "bun --no-env-file tooling/stack/down.ts",
