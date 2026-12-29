@@ -478,6 +478,7 @@ export const LANE_C_ACTIVITY_TYPES = [
   "merchant_approved",
   "merchant_rejected",
   "merchant_retired",
+  "merchant_merged",
   "merchant_updated",
   "inbox_received",
   "receipt_extracted",

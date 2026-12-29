@@ -99,7 +99,7 @@ import { run as runIngest } from "../inbox/jobs/ingest";
 import { run as runMatch } from "../inbox/jobs/match";
 import { run as runNoMatchSweep } from "../inbox/jobs/no-match-sweep";
 import { run as runExport } from "../ledger/jobs/export";
-import { resolveDecision, runInline } from "./enrichment";
+import { resolveDecision, runInline, runMerge } from "./enrichment";
 
 const LANE_C_INLINE_BODIES = {
   "inbox.ingest": {
@@ -116,6 +116,11 @@ const LANE_C_INLINE_BODIES = {
     transactionMode: "explicit",
     run: (payload: unknown, ctx: ExplicitJobContext) =>
       runMatch(TASK_PAYLOADS["inbox.match"].parse(payload), ctx),
+  },
+  "merchants.apply_merge": {
+    transactionMode: "explicit",
+    run: (payload: unknown, ctx: ExplicitJobContext) =>
+      runMerge(TASK_PAYLOADS["merchants.apply_merge"].parse(payload), ctx),
   },
   "merchants.re_resolve": {
     transactionMode: "explicit",

@@ -2,6 +2,7 @@ import { LANE_C_ACTIVITY_TYPES } from "@sumdoor/db/vocabularies";
 import type { MessageKey } from "@sumdoor/i18n";
 import { z } from "zod";
 
+import { IMPORT_RESTORED } from "../ledger/read-contracts";
 import {
   emit,
   emitNotice,
@@ -141,9 +142,7 @@ registerActivityConsumer({
   id: "inbox.match",
   kind: "inline",
   async run({ envelope, event, idempotencyKey }, runtime) {
-    const source = z
-      .object({ importBatchId: z.guid(), restoredIds: z.array(z.guid()) })
-      .parse(event.payload);
+    const source = IMPORT_RESTORED.parse(event.payload);
     const { spaceId } = envelope;
     const notices: Parameters<typeof emitNotice>[1][] = [];
     await runtime.transact((db) =>

@@ -2,9 +2,10 @@ import { type EnrichmentRun, enrichmentScope, type TaskPayload } from "@sumdoor/
 
 import { enrich, refreshCategory } from "../enrichment/enrich";
 import { enrichmentEnabled } from "../enrichment/env";
+import { applyMerge, restoreMergedMerchants } from "../enrichment/jobs/apply-merge";
 import { reResolve } from "../enrichment/jobs/re-resolve";
 import { writeMerchantPatches } from "../ledger/merchant-patches";
-import { sourceSpace } from "../ledger/read-contracts";
+import { type RestoredTransactions, sourceSpace } from "../ledger/read-contracts";
 import type { ActivityEnvelope, ConsumerInlineRuntime } from "../notifications/events";
 import { createRecordedTransaction, type ExplicitJobContext } from "./context";
 
@@ -23,6 +24,20 @@ export async function categoryChanged(
 }
 
 export { enrichmentEnabled };
+
+export function transactionsRestored(
+  { spaceId, correlationId, ...actor }: ActivityEnvelope,
+  source: RestoredTransactions,
+  runtime: ConsumerInlineRuntime,
+) {
+  return restoreMergedMerchants(
+    spaceId,
+    source,
+    correlationId,
+    createRecordedTransaction({ ...runtime, correlationId, actor }),
+    writeMerchantPatches,
+  );
+}
 
 function sourceOf(payload: TaskPayload<"ledger.enrich"> | EnrichmentRun) {
   if (payload.transactionId) return { transactionId: payload.transactionId };
@@ -43,6 +58,10 @@ export async function runTrigger(payload: EnrichmentRun, ctx: ExplicitJobContext
   const spaceId = await ctx.withTransaction((db) => sourceSpace(db, source));
   if (!spaceId || enrichmentScope(spaceId, source) !== payload.scope) return;
   await enrich(spaceId, source, ctx, { write: writeMerchantPatches });
+}
+
+export function runMerge(payload: TaskPayload<"merchants.apply_merge">, ctx: ExplicitJobContext) {
+  return applyMerge(payload, ctx, writeMerchantPatches);
 }
 
 export async function resolveDecision(

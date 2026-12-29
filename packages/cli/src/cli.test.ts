@@ -1774,6 +1774,8 @@ test("[control:B18-HELP] Merchant help includes the Scope, flags and confirmatio
     ["reject", "submission-id"],
     ["update", "terms-url"],
     ["retire", "reason"],
+    ["merge", "loser-id"],
+    ["merge", "winner-id"],
     ["takedown", "lifted"],
   ] as const) {
     const output: string[] = [];

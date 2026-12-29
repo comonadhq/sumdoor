@@ -7,7 +7,7 @@ import { z } from "zod";
 import { doorError } from "../../api/errors";
 import type { OnAfterCommit } from "../../trpc/init";
 import type { DomainEvent } from "../emission";
-import { approvedMerchantsByIds } from "../platform/read-contracts";
+import { lockApprovedMerchants } from "../platform/read-contracts";
 import { lockMerchantChanges } from "./aliases";
 import { processLogoUpload } from "./logo-upload";
 import { privateLogoPath } from "./logos";
@@ -146,8 +146,7 @@ export async function overrideMerchant(
   const vault = merchantStorage().from("vault");
   const logo = await prepareLogo(spaceId, file, uploadPath);
   await lockMerchantChanges(db, spaceId);
-  if (!(await approvedMerchantsByIds(db, [merchantId])).length)
-    throw doorError({ code: "NOT_FOUND" });
+  if (!(await lockApprovedMerchants(db, [merchantId]))) throw doorError({ code: "NOT_FOUND" });
   const [prev] = await db
     .select()
     .from(spaceMerchantOverrides)

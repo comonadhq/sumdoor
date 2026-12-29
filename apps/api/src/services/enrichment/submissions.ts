@@ -16,7 +16,7 @@ import { doorError } from "../../api/errors";
 import { homeCountry } from "../access/read-contracts";
 import type { DomainEvent } from "../emission";
 import { correctionSource, type SuggestName } from "../ledger/read-contracts";
-import { approvedDuplicates, approvedMerchantsByIds } from "../platform/read-contracts";
+import { approvedDuplicates, lockApprovedMerchants } from "../platform/read-contracts";
 import { descriptor, lockMerchantChanges } from "./aliases";
 
 const t = createServerTranslator({ locale: SOURCE_LOCALE, namespace: "ui" });
@@ -55,7 +55,6 @@ const quota = z.object({
 });
 
 async function checkQuota(db: Db, spaceId: string) {
-  await lockMerchantChanges(db, spaceId);
   const [row] = await db.execute(sql`
     select extract(epoch from statement_timestamp())::float8 as now,
       count(*) filter (where status = 'open')::int as open,
@@ -99,7 +98,8 @@ export async function submitMerchant(
   if (!source) throw doorError({ code: "FORBIDDEN" });
   const normalized = source.rawDescription && descriptor(source);
   if (!normalized) throw doorError({ code: "BAD_REQUEST", reason: "missing_descriptor" });
-  if (merchantId && !(await approvedMerchantsByIds(db, [merchantId])).length)
+  await lockMerchantChanges(db, spaceId);
+  if (merchantId && !(await lockApprovedMerchants(db, [merchantId])))
     throw doorError({ code: "NOT_FOUND" });
   await checkQuota(db, spaceId);
   const dedupHits = await approvedDuplicates(db, {

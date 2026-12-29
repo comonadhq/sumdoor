@@ -1,0 +1,70 @@
+{
+  "version": 1,
+  "specs": [
+    "formal/b18-s9-merchant-merge/contract.md"
+  ],
+  "tests": [
+    "apps/api/src/services/platform/__tests__/merchants.test.ts",
+    "apps/api/src/services/enrichment/__tests__/merge-repoint.test.ts",
+    "apps/jobs/src/trigger-context.test.ts"
+  ],
+  "links": [
+    {
+      "criterion": "MERGE-AUTH",
+      "controls": [
+        "B18-GUARDS",
+        "B18-MERGE",
+        "B18-GOVERNANCE",
+        "B18-AUDIT",
+        "B18-INPUT"
+      ]
+    },
+    {
+      "criterion": "MERGE-PRIVATE",
+      "controls": [
+        "B18-MERGE",
+        "B18-REPOINT",
+        "B18-GROUP"
+      ]
+    },
+    {
+      "criterion": "MERGE-STATE",
+      "controls": [
+        "B18-TARGET",
+        "B18-LOGOS",
+        "B18-ROLLBACK"
+      ]
+    },
+    {
+      "criterion": "MERGE-REPLAY",
+      "controls": [
+        "B18-REPOINT",
+        "B18-EVIDENCE",
+        "B18-ROLLUP",
+        "B18-MERGE-WORKER"
+      ]
+    }
+  ],
+  "exemptions": [
+    {
+      "control": "B18-RUN-LOG",
+      "kind": "shared",
+      "reason": "This check covers the log for a failed dispatch."
+    },
+    {
+      "control": "B12-S2-RUN-DATA",
+      "kind": "shared",
+      "reason": "This check covers snapshot retries."
+    },
+    {
+      "control": "T31-CRON-DAY",
+      "kind": "shared",
+      "reason": "This check covers the FX schedule."
+    },
+    {
+      "control": "B18-TRIGGER",
+      "kind": "shared",
+      "reason": "This check covers the earlier task for name changes."
+    }
+  ]
+}

@@ -27918,6 +27918,161 @@
         }
       }
     },
+    "/v1/merchants/merge": {
+      "post": {
+        "operationId": "merchants.merge",
+        "summary": "Merge two approved Merchants",
+        "x-sumdoor-scope": "merchants.admin",
+        "parameters": [
+          {
+            "name": "Sumdoor-Confirm-Token",
+            "in": "header",
+            "required": false,
+            "description": "The Confirm token that the first call answered with status 412.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "loserId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "winnerId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  }
+                },
+                "required": ["loserId", "winnerId"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Merge two approved Merchants",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "spaceCount": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "const": "fewer than 3"
+                        },
+                        {
+                          "type": "integer",
+                          "minimum": 3,
+                          "maximum": 9007199254740991
+                        }
+                      ]
+                    },
+                    "transactionCount": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "const": "fewer than 3"
+                        },
+                        {
+                          "type": "integer",
+                          "minimum": 3,
+                          "maximum": 9007199254740991
+                        }
+                      ]
+                    },
+                    "aliasCount": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "const": "fewer than 3"
+                        },
+                        {
+                          "type": "integer",
+                          "minimum": 3,
+                          "maximum": 9007199254740991
+                        }
+                      ]
+                    },
+                    "overrideCount": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "const": "fewer than 3"
+                        },
+                        {
+                          "type": "integer",
+                          "minimum": 3,
+                          "maximum": 9007199254740991
+                        }
+                      ]
+                    },
+                    "submissionCount": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "const": "fewer than 3"
+                        },
+                        {
+                          "type": "integer",
+                          "minimum": 3,
+                          "maximum": 9007199254740991
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "spaceCount",
+                    "transactionCount",
+                    "aliasCount",
+                    "overrideCount",
+                    "submissionCount"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "412": {
+            "$ref": "#/components/responses/ConfirmRequired"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/v1/merchants/takedown": {
       "post": {
         "operationId": "merchants.takedown",

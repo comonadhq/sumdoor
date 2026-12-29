@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "B21/S4 A confirmed merge preserves edits and the original receipt",
-  "base": "fbbda88e12d9740c4263a130a3ef9e04ca5479f8",
+  "base": "d11e6e4bc0c1326a3fb27e049c93c47c913fbbee",
   "scope": [
     {
       "path": ".astack/proof.json",

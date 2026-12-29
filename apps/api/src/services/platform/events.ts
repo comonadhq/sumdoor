@@ -16,6 +16,10 @@ export const PLATFORM_EVENT_REGISTRATIONS = [
     activities: [{ type: "merchant_retired", band: "audit", priority: 4 }],
   },
   {
+    event: "merchant.merged",
+    activities: [{ type: "merchant_merged", band: "audit", priority: 4 }],
+  },
+  {
     event: "merchant.updated",
     includeCorrelationIdInKey: true,
     activities: [{ type: "merchant_updated", band: "audit", priority: 4 }],

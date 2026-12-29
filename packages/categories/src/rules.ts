@@ -64,7 +64,11 @@ export function ruleOrder(a: Rule, b: Rule) {
   return a.priority - b.priority || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 }
 
-export function matchesRule(rule: Rule, row: RuleCandidate) {
+export function matchesRule(
+  rule: Rule,
+  row: RuleCandidate,
+  merchantWinners?: ReadonlyMap<string, string>,
+) {
   return (
     rule.active &&
     row.effectiveDate >= rule.effectiveFrom &&
@@ -96,8 +100,12 @@ export function matchesRule(rule: Rule, row: RuleCandidate) {
           );
         case "tagId":
           return row.tagIds.some((id) => condition.values.includes(id));
-        case "accountId":
         case "merchantId":
+          return (
+            row.merchantId !== null &&
+            condition.values.includes(merchantWinners?.get(row.merchantId) ?? row.merchantId)
+          );
+        case "accountId":
         case "categoryId":
         case "currency":
         case "kind":
@@ -202,16 +210,17 @@ export function evaluateRule(
   rules: readonly Rule[],
   rows: readonly RuleCandidate[],
   defaults: ReadonlyMap<string, CategoryFlowTypeDefault | null>,
+  merchantWinners?: ReadonlyMap<string, string>,
 ) {
   const ordered = [...rules].sort(ruleOrder);
   const changes: RuleChange[] = [];
   const skipped: RuleSkip[] = [];
   for (const row of rows) {
-    const winner = ordered.find((rule) => matchesRule(rule, row));
+    const winner = ordered.find((rule) => matchesRule(rule, row, merchantWinners));
     if (winner?.id !== requested.id) {
       skipped.push({
         id: row.id,
-        reason: matchesRule(requested, row) ? "earlier_rule" : "no_match",
+        reason: matchesRule(requested, row, merchantWinners) ? "earlier_rule" : "no_match",
       });
       continue;
     }
