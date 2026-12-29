@@ -740,3 +740,19 @@ export type RuleWriter = typeof import("./rule-changes").applyRuleChanges;
 
 export { projectRuleChanges, ruleProjectionInputs } from "./rule-projection";
 export { RULE_DERIVED } from "./rule-result";
+
+export {
+  inboxDocumentBase,
+  inboxLink,
+  inboxMatchCandidates,
+  inboxSourceWindow,
+  type InboxSourceRestriction,
+  inboxTransactionsForRecheck,
+  lockInboxTransactions,
+  removedImportRows,
+} from "./inbox-candidates";
+
+export type InboxWriters = Pick<
+  typeof import("./write-contracts"),
+  "linkInboxAttachment" | "unlinkInboxAttachment"
+>;

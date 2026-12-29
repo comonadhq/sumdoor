@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "B15/S1 Report projections balance every returned graph",
-  "base": "c013cd42b95c3fd5dc3755b8deab074dae8cab04",
+  "base": "42c794fa66464a997ee787bd1076f5ff7258c12a",
   "scope": [
     {
       "path": ".astack/proof.json",

@@ -1,0 +1,28 @@
+{
+  "activity": {
+    "declined": "You declined the suggestion.",
+    "expired": "The match suggestion expired.",
+    "matched": "You confirmed the match.",
+    "suggested": "Sumdoor suggested a match.",
+    "unmatched": "You removed the link to the document."
+  },
+  "notice": {
+    "matched": {
+      "action": "View match",
+      "body": "The document is now attached to the transaction.",
+      "title": "Match confirmed"
+    },
+    "suggested": {
+      "action": "Review match",
+      "body": "Review the suggested match in your Inbox.",
+      "preview": "Open your Inbox to review the suggestion.",
+      "subject": "You have a suggested match",
+      "title": "Possible match"
+    }
+  },
+  "undo": {
+    "confirm": "Remove the link and keep the original document in your Inbox.",
+    "decline": "Reopen the declined suggestion.",
+    "unmatch": "Attach the document to the transaction again."
+  }
+}

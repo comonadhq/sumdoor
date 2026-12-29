@@ -26,6 +26,7 @@ export const LANE_C_TASK_IDS = [
   "ledger.enrich",
   "merchants.re_resolve",
   "inbox.ingest",
+  "inbox.match",
 ] as const;
 
 export const TASK_IDS = [

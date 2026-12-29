@@ -1,0 +1,60 @@
+{
+  "version": 1,
+  "specs": [
+    "formal/b19-s5b-matching/contract.md"
+  ],
+  "tests": [
+    "apps/api/src/services/inbox/__tests__/match.test.ts",
+    "apps/api/src/services/ledger/__tests__/inbox-read-contracts.test.ts",
+    "packages/inbox/src/calibration.test.ts"
+  ],
+  "links": [
+    {
+      "criterion": "MATCH-CANDIDATES",
+      "controls": [
+        "MATCH-WINDOW",
+        "MATCH-TRIGRAM",
+        "MATCH-CAP",
+        "MATCH-RANK",
+        "MATCH-MISSING"
+      ]
+    },
+    {
+      "criterion": "MATCH-PROFILE",
+      "controls": [
+        "MATCH-FLOOR",
+        "MATCH-INSTANT",
+        "MATCH-MEMORY"
+      ]
+    },
+    {
+      "criterion": "MATCH-DECISION",
+      "controls": [
+        "MATCH-DOORS",
+        "MATCH-ALTERNATIVE",
+        "MATCH-SECOND-RECEIPT",
+        "MATCH-REASON",
+        "MATCH-ROLE",
+        "MATCH-RACE",
+        "MATCH-ACCESS",
+        "MATCH-STALE",
+        "MATCH-BASE",
+        "MATCH-BASE-FACTS",
+        "MATCH-DECLINE-DRIFT",
+        "MATCH-VISIBLE",
+        "MATCH-REFRESH",
+        "MATCH-REASSIGN",
+        "MATCH-EXPIRE"
+      ]
+    },
+    {
+      "criterion": "MATCH-REPLAY",
+      "controls": [
+        "MATCH-IMPORT",
+        "MATCH-HISTORY",
+        "MATCH-RECOVERY"
+      ]
+    }
+  ],
+  "exemptions": []
+}

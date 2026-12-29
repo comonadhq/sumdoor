@@ -220,6 +220,11 @@ test("[control:INGEST-JOB] inline and routed runs use the same IDs and productio
     },
   });
   const unavailable = createJobDispatcher({ database: db, env: { NODE_ENV: "production" } });
+  const posted = { spaceId, transactionId: crypto.randomUUID() };
+  await inline.dispatchNow("inbox.match", posted);
+  await routed.dispatchNow("inbox.match", posted);
+  expect(calls.splice(0)).toEqual([["inbox.match", posted]]);
+  await expect(unavailable.dispatchNow("inbox.match", posted)).rejects.toThrow();
   const { item } = await transact((db) =>
     createOrReuseInboxItem(db, spaceId, {
       source: "upload",

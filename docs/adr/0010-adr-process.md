@@ -152,6 +152,9 @@ The criteria and tests are in `formal/b14-s7-parity/spec-drift.json`.
 For B19/S5 (#444), `formal/b19-s5-matching-scorer/InboxScorer.tla` and `formal/b19-s5-matching-scorer/InboxScorer.cfg` check `TypeOK`, `Bounded`, `WithholdMissing`, `Threshold` and `Reviewed`.
 The matrix in `formal/b19-s5-matching-scorer/spec-drift.json` links each criterion to its tests.
 
+For B19/S5b (#445), `formal/b19-s5b-matching/InboxMatching.tla` and `formal/b19-s5b-matching/InboxMatching.cfg` check `TypeOK`, `ExplicitLink`, `SingleLink`, `EligibleOnly`, `Bounded` and `Stable`.
+The matrix in `formal/b19-s5b-matching/spec-drift.json` links each criterion to its tests.
+
 For B15/S1 (#401), `formal/b15-s1-report-projections/ReportProjection.tla` and `formal/b15-s1-report-projections/ReportProjection.cfg` test `TypeOK`, `OwnSpace`, `EligibleOnly`, `Conservation`, `OneResidual` and `Exact`.
 The matrix in `formal/b15-s1-report-projections/spec-drift.json` links each criterion to its tests.
 
@@ -896,6 +899,11 @@ They use structural equality and introduce no custom composition, functor, or mo
 > Equal inputs yield equal results. The function defines no custom composition, functor or monad.
 > The typed witness is `packages/inbox/src/score.test.ts`.
 
+> **Note 2026-12-29, B19/S5b, proposal floors (#445)**
+> In `packages/inbox/src/calibration.ts`, `calibrate` maps an ordered window and its previous checkpoint to the two floors.
+> Equal inputs give equal floors and the same last decision ID. The function defines no custom composition, functor or monad.
+> The typed witness is `packages/inbox/src/calibration.test.ts`.
+
 > **Note 2026-12-29, B15/S1, report projections (#401)**
 > In `apps/api/src/services/insights/sankey.ts`, `buildSankey` maps the facts for one period to a graph and its coverage.
 > Equal inputs give equal results. The function defines no custom composition, functor or monad.
@@ -1526,6 +1534,11 @@ ADR 0026 remains Proposed. Its planned procedure is a checked candidate rather t
 > **Note 2026-12-29, B19/S5, match eligibility (#444)**
 > `Score` applies the decline penalty. `Classify` requires comparable amounts. `Verify` requires the reviewed profile and the correct prediction.
 > A proposal without a rate violates `WithholdMissing`. See `formal/b19-s5-matching-scorer/contract.md` for the bounds.
+
+> **Note 2026-12-29, B19/S5b, matching decisions (#445)**
+> `Calibrate` sets the floors once per window. `Suggest` records the proposal. `Confirm` links one Transaction after the User decides.
+> `Expire` and `Restore` represent an Import cycle. A link at suggestion time violates `ExplicitLink`.
+> See `formal/b19-s5b-matching/contract.md` for the bounds.
 
 > **Note 2026-12-29, B15/S1, allocation balance (#401)**
 > `SelectRows` represents the Space and basis tests in `statementEvidence` and the Ledger read.

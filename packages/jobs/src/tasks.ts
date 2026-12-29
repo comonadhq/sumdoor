@@ -111,6 +111,13 @@ const LANE_C_TASK_DESCRIPTORS = {
     transactionMode: "explicit",
     usesDb: true,
   },
+  "inbox.match": {
+    id: "inbox.match",
+    payload: TASK_PAYLOADS["inbox.match"],
+    routed: true,
+    transactionMode: "explicit",
+    usesDb: true,
+  },
   "merchants.re_resolve": {
     id: "merchants.re_resolve",
     payload: TASK_PAYLOADS["merchants.re_resolve"],
@@ -171,6 +178,7 @@ const LANE_C_ROUTED_TASKS: readonly TaskId[] = [
   "ledger.enrich",
   "merchants.re_resolve",
   "inbox.ingest",
+  "inbox.match",
 ];
 
 export const TASK_DESCRIPTORS = {

@@ -1,4 +1,5 @@
 import { afterMutation } from "../../api/after-mutation";
+import { linkInboxAttachment, unlinkInboxAttachment } from "../../services/ledger/write-contracts";
 import {
   spaceOfActivity,
   UNDO_INPUT,
@@ -30,7 +31,7 @@ export const activitiesRouter = router({
         ctx.principal,
         input.id,
         ctx.confirmation.confirm,
-        ctx,
+        { ...ctx, inboxWriters: { linkInboxAttachment, unlinkInboxAttachment } },
       );
       afterMutation(ctx, written.events);
       return written.result;

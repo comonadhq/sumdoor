@@ -125,6 +125,14 @@ test("[control:INGEST-DOORS] both upload forms reuse the checked file and all fo
         messageId: null,
         amountMinor: null,
       });
+      const { suggestions, link, unavailableReason, ...summary } = z
+        .record(z.string(), z.unknown())
+        .parse(detail);
+      expect({ suggestions, link, unavailableReason }).toEqual({
+        suggestions: [],
+        link: null,
+        unavailableReason: null,
+      });
       const page = dataOf(
         await doors.call(reader, {
           bearer: read,
@@ -133,7 +141,7 @@ test("[control:INGEST-DOORS] both upload forms reuse the checked file and all fo
         }),
       );
       expect(page).toMatchObject({
-        items: [detail],
+        items: [summary],
         blocklist: [{ senderPattern: "@blocked.test", reason: null }],
       });
       const { next } = list.parse(page);

@@ -253,3 +253,113 @@ export async function inboxDelivery(db: Db, spaceId: string, inboxItemId: string
     .where(and(eq(inboxItems.spaceId, spaceId), eq(id, inboxItemId)));
   return row;
 }
+
+export async function lockMatching(db: Db, spaceId: string) {
+  await db.execute(
+    sql`select pg_advisory_xact_lock(hashtextextended('inbox.match:' || ${spaceId}::text,0))`,
+  );
+}
+
+export async function appliedImportEvent(db: Db, spaceId: string, key: string) {
+  const { spaceId: owner, evidence, id } = matchSuggestions;
+  const [result] = await db
+    .select({ id })
+    .from(matchSuggestions)
+    .where(
+      and(
+        eq(owner, spaceId),
+        sql`${key}::text in (${evidence}->>'importUndoKey',${evidence}->>'restoreKey')`,
+      ),
+    )
+    .limit(1);
+  return result !== undefined;
+}
+
+export function matchDocuments(
+  db: Db,
+  spaceId: string,
+  window: { first: string; last: string },
+  days: { before: number; receipt: number; invoice: number },
+) {
+  const { id, type, status, date } = inboxItems;
+  return db
+    .select()
+    .from(inboxItems)
+    .where(
+      and(
+        eq(inboxItems.spaceId, spaceId),
+        inArray(status, ["pending", "suggested"]),
+        inArray(type, ["receipt", "invoice"]),
+        sql`${date} between ${window.first}::date - (case when ${type}='invoice' then ${days.invoice}::int else ${days.receipt}::int end)
+      and ${window.last}::date + ${days.before}::int`,
+      ),
+    )
+    .orderBy(id)
+    .for("update");
+}
+
+export async function setMatchStatus(db: Db, spaceId: string, id: string, matched = false) {
+  const open = sql`exists (select 1 from public.match_suggestions s where s.space_id=${spaceId} and s.inbox_item_id=${id} and s.status='open')`;
+  const status = matched ? "matched" : sql`case when ${open} then 'suggested' else 'pending' end`;
+  await db
+    .update(inboxItems)
+    .set({ status })
+    .where(
+      and(eq(inboxItems.spaceId, spaceId), eq(inboxItems.id, id), ne(inboxItems.status, status)),
+    );
+}
+
+export async function matchHistory(db: Db, spaceId: string, days: number) {
+  const { id, status, confidence, decidedAt, evidence } = matchSuggestions;
+  const labels = await db
+    .select({
+      id,
+      status,
+      confidence,
+      pair: sql<unknown>`${evidence}->'normalisedNamePair'`,
+      age: sql<number>`floor(extract(epoch from (statement_timestamp()-${decidedAt}))/86400)::int`,
+    })
+    .from(matchSuggestions)
+    .where(
+      and(
+        eq(matchSuggestions.spaceId, spaceId),
+        inArray(status, ["confirmed", "declined"]),
+        sql`${decidedAt} between statement_timestamp() - make_interval(days => ${days}::int) and statement_timestamp()`,
+      ),
+    )
+    .orderBy(decidedAt, id);
+  const [previous] = await db
+    .select({ evidence })
+    .from(matchSuggestions)
+    .where(and(eq(matchSuggestions.spaceId, spaceId), sql`${evidence} ? 'calibratedAt'`))
+    .orderBy(desc(sql`(${evidence}->>'calibratedAt')::timestamptz`), desc(id))
+    .limit(1);
+  return { labels, previous: previous?.evidence };
+}
+
+export async function matchExclusions(
+  db: Db,
+  spaceId: string,
+  inboxItemId: string,
+  restore: boolean,
+) {
+  const s = matchSuggestions;
+  const rows = await db
+    .select({
+      id: s.transactionId,
+      open: sql<boolean>`${s.status}='open' and ${s.inboxItemId}=${inboxItemId}`,
+    })
+    .from(s)
+    .where(
+      and(
+        eq(s.spaceId, spaceId),
+        sql`(${s.status}='open' or (${s.inboxItemId}=${inboxItemId} and
+       not (${s.status}='expired' and (
+         ${s.evidence} ? 'staleFacts' or ${s.evidence} @> '{"supersededByConfirm":true}'::jsonb
+         or (${restore} and ${s.evidence} ? 'importUndoKey')))))`,
+      ),
+    )
+    .orderBy(s.id)
+    .for("update");
+  return { excluded: rows.map((row) => row.id), openCount: rows.filter((row) => row.open).length };
+}
