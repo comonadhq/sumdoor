@@ -1544,6 +1544,7 @@ export type ServiceContext =
   | "Access"
   | "Connections"
   | "Enrichment"
+  | "Inbox & Documents"
   | "Insights"
   | "Ledger"
   | "Notifications & Audit"
@@ -1554,6 +1555,7 @@ const SERVICE_DIRECTORY_CONTEXTS: ReadonlyMap<string, ServiceContext> = new Map(
   ["connections", "Connections"],
   ["enrichment", "Enrichment"],
   ["fx", "Ledger"],
+  ["inbox", "Inbox & Documents"],
   ["insights", "Insights"],
   ["ledger", "Ledger"],
   ["notifications", "Notifications & Audit"],
@@ -1577,6 +1579,9 @@ const TABLE_OWNERS: ReadonlyMap<string, DatabaseOwner> = new Map([
   ["merchantAliases", "Enrichment"],
   ["merchantSubmissions", "Enrichment"],
   ["spaceMerchantOverrides", "Enrichment"],
+  ["inboxBlocklist", "Inbox & Documents"],
+  ["inboxItems", "Inbox & Documents"],
+  ["matchSuggestions", "Inbox & Documents"],
   ["accountBalancesDaily", "Ledger"],
   ["accountIdentifiersInPrivate", "Ledger"],
   ["accounts", "Ledger"],
@@ -1616,6 +1621,7 @@ const QUERY_OWNERS: ReadonlyMap<string, DatabaseOwner> = new Map([
   ["queries/activity-undo", "Notifications & Audit"],
   ["queries/accounts", "Ledger"],
   ["queries/attachments", "Ledger"],
+  ["queries/inbox", "Inbox & Documents"],
   ["queries/balances", "Ledger"],
   ["queries/base_currency_runs", "Ledger"],
   ["queries/base_currency_snapshots", "Ledger"],
@@ -3414,6 +3420,32 @@ export const refs = [leak, x, y];`,
     });
   });
 
+  test("[control:INBOX-OWNERS] Inbox and Ledger must receive each other's writes through a binding", () => {
+    const planted = plantFiles("sumdoor-inbox-owners-", {
+      "inbox/files.ts": 'import { attachments } from "@sumdoor/db/schema";',
+      "inbox/link.ts": 'import { linkInboxAttachment } from "../ledger/write-contracts";',
+      "inbox/query.ts": 'import { createAttachment } from "@sumdoor/db/queries/attachments";',
+      "inbox/read.ts":
+        'import { inboxBlocklist, inboxItems, matchSuggestions } from "@sumdoor/db";',
+      "ledger/documents.ts":
+        'import { inboxBlocklist, inboxItems, matchSuggestions } from "@sumdoor/db";',
+      "ledger/query.ts": 'import { inboxItemByPath } from "@sumdoor/db/queries/inbox";',
+      "ledger/read.ts": 'import { attachments } from "@sumdoor/db/schema";',
+    });
+    expect(crossContextReport(planted)).toEqual({
+      crossings: [],
+      breaches: [
+        "inbox/files.ts: Inbox & Documents imports attachments of Ledger",
+        'inbox/link.ts: Inbox & Documents imports "../ledger/write-contracts" of Ledger, not its read-contracts.ts or events.ts',
+        "inbox/query.ts: Inbox & Documents imports queries/attachments of Ledger",
+        "ledger/documents.ts: Ledger imports inboxBlocklist of Inbox & Documents",
+        "ledger/documents.ts: Ledger imports inboxItems of Inbox & Documents",
+        "ledger/documents.ts: Ledger imports matchSuggestions of Inbox & Documents",
+        "ledger/query.ts: Ledger imports queries/inbox of Inbox & Documents",
+      ],
+    });
+  });
+
   test("[control:CALLBACK-OWNER] other services may import the callback read but must receive the writer", () => {
     const planted = plantFiles("sumdoor-boundary-callback-", {
       "connections/write-contracts.ts": 'import { providerWebhooksInPrivate } from "@sumdoor/db";',
@@ -3504,6 +3536,7 @@ export const refs = [leak, x, y];`,
     const report = crossContextReport(SERVICES_DIR);
     expect(report.breaches).toEqual([]);
     expect(report.crossings).toContain("ledger/events.ts -> notifications/events");
+    expect(report.crossings).toContain("ledger/write-contracts.ts -> inbox/read-contracts");
   });
 
   test("[control:T27-EMISSION-TREE] services/emission.ts imports the events.ts of Access, Ledger and Notifications & Audit, and Access and Platform import it", () => {

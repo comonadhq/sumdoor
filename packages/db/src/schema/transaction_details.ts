@@ -46,4 +46,5 @@ export const attachments = pgTable("attachments", {
   kind: text("kind", { enum: ATTACHMENT_KINDS }).notNull(),
   extracted: jsonbValue("extracted"),
   lineItems: jsonbValue("line_items"),
+  inboxItemId: uuid("inbox_item_id"),
 });
