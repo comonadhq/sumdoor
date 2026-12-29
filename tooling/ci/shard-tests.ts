@@ -48,6 +48,7 @@ export interface ShardReport {
 }
 
 export const ROOT = resolve(import.meta.dir, "../..");
+// Source: DS-407.
 export const DEFAULT_UNIT_SHARDS = 4;
 export const DEFAULT_DB_SHARDS = 6;
 export const DEFAULT_TIMINGS_PATH = "tooling/ci/test-timings.json";
