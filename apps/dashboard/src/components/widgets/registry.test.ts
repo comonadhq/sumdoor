@@ -72,3 +72,18 @@ test("one registration per report keeps the four defaults and exposes three opti
     expect(widget.door).toMatch(/^reports\./);
   }
 });
+
+test("[control:S3-HOME] B08 owns the single live 1Y Net worth Widget in its saved slot", () => {
+  const live = resolveHomeWidgets().filter((row) => row.id === "net_worth");
+  expect(live).toHaveLength(1);
+  expect(live[0]).toMatchObject({
+    block: "B08",
+    defaultSpan: 4,
+    height: 280,
+    defaultOn: true,
+    door: "reports.netWorth",
+    input: { range: "1Y" },
+  });
+  expect(live[0]?.render).toBeFunction();
+  expect(WIDGET_PLACEHOLDERS.find((row) => row.id === "net_worth")?.render).toBeNull();
+});

@@ -1,6 +1,8 @@
 import type { ComponentType } from "react";
 
 import type { Account } from "./door-types";
+import { AccountSparkline } from "./net-worth-sparkline";
+import { NetWorthHero } from "./net-worth-summary";
 
 type AccountProps = { readonly account: Account };
 
@@ -30,6 +32,8 @@ export const ACCOUNT_PLACES: readonly AccountPlaceFiller[] = [
   /* lane: A */
   /* lane: B */
   /* lane: C */
+  { place: "header", id: "net-worth", block: "B23", component: NetWorthHero },
+  { place: "sparkline", id: "account-history", block: "B23", component: AccountSparkline },
 ];
 
 export const fillersOf = <P extends AccountPlace>(

@@ -1087,6 +1087,12 @@ They use structural equality and introduce no custom composition, functor, or mo
 > The typed witness in `apps/api/src/services/ledger/__tests__/canonical-replay.test.ts` compares both directions after a confirmed merge.
 > Equal inputs give the same answer. The function defines no custom composition, functor or monad.
 
+> **Landed:** B23/S3 (#788) applies §D4 to the Net worth chart and table on Accounts and Home.
+> `datedSeries` maps each day in the report to a plot point. A gap keeps its date and has no amount.
+> `Render` in `formal/b23-s3-accounts-home-net-worth/Display.tla` models two dates in one authorised report.
+> `formal/b23-s3-accounts-home-net-worth/Display.cfg` checks the summaries, gaps, masking and access terms.
+> `formal/b23-s3-accounts-home-net-worth/spec-drift.json` links these checks to the component and browser tests.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
