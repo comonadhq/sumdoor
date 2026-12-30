@@ -24,6 +24,11 @@
       "modelRefs": ["BoundRedirect"]
     },
     {
+      "path": "apps/api/src/api/rate-limit.ts",
+      "obligation": "DCR-RATE",
+      "modelRefs": ["Rate"]
+    },
+    {
       "path": "apps/api/src/rest/routers/oauth.ts",
       "obligation": "DCR-RATE",
       "modelRefs": ["Rate", "Lifetime"]
@@ -273,7 +278,7 @@
     "config": "formal/b25-s1-dcr-hardening/Dcr.cfg",
     "dependencies": [],
     "bounds": [
-      "Two IPs, up to eleven calls each per minute and a reset.",
+      "Three IPs, two tracked per minute, up to eleven calls each and a reset.",
       "One static or dynamic registration, three metadata classes and three callback classes.",
       "Three ages, one code, one exchange, one rotation and revocation with a matching, foreign or absent client ID."
     ],

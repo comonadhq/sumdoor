@@ -8,7 +8,7 @@
   ],
   "links": [
     { "criterion": "DCR-INPUT", "controls": ["OA-dcr", "DCR-metadata", "DCR-list"] },
-    { "criterion": "DCR-RATE", "controls": ["DCR-window"] },
+    { "criterion": "DCR-RATE", "controls": ["DCR-window", "DCR-capacity"] },
     { "criterion": "DCR-URI", "controls": ["DCR-callback", "DCR-redirect", "OA-allowlist", "OA-pkce", "OA-preset"] },
     { "criterion": "DCR-AGE", "controls": ["DCR-consent", "DCR-tokens", "DCR-static", "DCR-replay", "OA-onboard"] },
     { "criterion": "DCR-REVOKE", "controls": ["DCR-revoke", "DCR-holder"] }

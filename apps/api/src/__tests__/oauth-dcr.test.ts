@@ -34,7 +34,7 @@ const createdClients: string[] = [];
 let jwks: TestJwks;
 let ownerJwt: string;
 
-function timedRouter(now: () => number) {
+function timedRouter(now: () => number, maxDcrRateKeys?: number) {
   const { resolve, evict } = createPrincipalResolver({
     database,
     jwks: jwksFrom({ SUPABASE_URL: jwks.supabaseUrl }),
@@ -50,7 +50,7 @@ function timedRouter(now: () => number) {
   };
   return new Hono<{ Variables: AuthVariables }>()
     .use(requestId())
-    .route("/", oauthRouter({ ...deps, evict, now }))
+    .route("/", oauthRouter({ ...deps, evict, now, maxDcrRateKeys }))
     .route("/", restRouter(deps))
     .route("/", mcpRouter(deps));
 }
@@ -177,6 +177,37 @@ describe("POST /oauth/register (RFC 7591 DCR)", () => {
       sql`select client_id from private.oauth_clients where name = 'DCR Test Redirects'`,
     );
     expect(rows).toHaveLength(0);
+  });
+
+  test("at capacity, new IPs wait and tracked IPs keep their counts [control:DCR-capacity]", async () => {
+    let time = Date.parse("2026-01-01T12:00:42.250Z");
+    const limited = timedRouter(() => time, 2);
+    const invalidRegistration = (ip: string) =>
+      limited.request("/oauth/register", {
+        method: "POST",
+        headers: { "fly-client-ip": ip, "x-request-id": "req-dcr-capacity" },
+        body: "{}",
+      });
+    const blocked = "203.0.113.10";
+    const known = "203.0.113.11";
+    const unseen = "203.0.113.12";
+    for (let i = 0; i < 10; i += 1) expect((await invalidRegistration(blocked)).status).toBe(400);
+    expect((await invalidRegistration(blocked)).status).toBe(429);
+    expect((await invalidRegistration(known)).status).toBe(400);
+    const overflow = await invalidRegistration(unseen);
+    expect(overflow.status).toBe(429);
+    expect(overflow.headers.get("retry-after")).toBe("18");
+    expect(await overflow.json()).toEqual({
+      error: "Too many requests",
+      code: "RATE_LIMITED",
+      requestId: "req-dcr-capacity",
+    });
+    expect((await invalidRegistration(blocked)).status).toBe(429);
+    expect((await invalidRegistration(known)).status).toBe(400);
+    time = Date.parse("2026-01-01T12:01:00.000Z");
+    expect((await invalidRegistration(unseen)).status).toBe(400);
+    expect((await invalidRegistration(blocked)).status).toBe(400);
+    expect((await invalidRegistration(known)).status).toBe(429);
   });
 
   test("the eleventh call waits for a new minute on its IP [control:DCR-window]", async () => {

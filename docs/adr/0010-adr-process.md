@@ -193,7 +193,7 @@ For B15/S7 (#407), `formal/b15-s7-lane-smoke/Smoke.tla` and `formal/b15-s7-lane-
 The matrix in `formal/b15-s7-lane-smoke/spec-drift.json` links each criterion to its tests.
 
 For B25/S1 (#744), `formal/b25-s1-dcr-hardening/Dcr.tla` and `formal/b25-s1-dcr-hardening/Dcr.cfg` check registration, redirects and expiry.
-Two IPs can reach call 11. One client can request consent, exchange a code and rotate once.
+Three IPs share two places per minute. Two IPs can reach call 11. One client can request consent, exchange a code and rotate once.
 The model advances time between requests. Only a static client can use its registration at or after the cutoff.
 
 #### Category composition

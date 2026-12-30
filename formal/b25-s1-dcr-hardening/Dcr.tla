@@ -1,9 +1,11 @@
 ---- MODULE Dcr ----
-EXTENDS Naturals
+EXTENDS Naturals, FiniteSets
 
 VARIABLES counts, ip, admitted, kind, metadata, revoker, stage, age, redirect, grant, tokens, sameUri, lastUse
 
-IPs == {1, 2}
+IPs == {1, 2, 3}
+Capacity == 2
+Tracked == {i \in IPs : counts[i] > 0}
 Empty == [i \in IPs |-> 0]
 window == <<counts, ip, admitted>>
 client == <<kind, metadata, revoker>>
@@ -22,8 +24,11 @@ Init ==
 Call ==
   /\ stage = "calls"
   /\ ip' \in IPs /\ counts[ip'] < 11
-  /\ counts' = [counts EXCEPT ![ip'] = @ + 1]
-  /\ admitted' = (counts[ip'] < 10)
+  /\ IF ip' \notin Tracked /\ Cardinality(Tracked) = Capacity
+     THEN /\ UNCHANGED counts
+          /\ admitted' = FALSE
+     ELSE /\ counts' = [counts EXCEPT ![ip'] = @ + 1]
+          /\ admitted' = (counts[ip'] < 10)
   /\ UNCHANGED <<client, stage, age, redirect, evidence>>
 
 Reset ==
@@ -82,13 +87,16 @@ Next == Call \/ Reset \/ Register \/ Tick \/ Preview \/ Consent \/ Exchange \/ R
         \/ (stage \in {"refused", "revoked"} /\ UNCHANGED vars)
 Spec == Init /\ [][Next]_vars
 
-TypeOK == /\ counts \in [IPs -> 0..11] /\ ip \in 0..2 /\ admitted \in BOOLEAN
+TypeOK == /\ counts \in [IPs -> 0..11] /\ ip \in IPs \cup {0} /\ admitted \in BOOLEAN
           /\ stage \in {"calls","registered","preview","code","token","rotated","refused","revoked"}
           /\ kind \in {"dcr","static"} /\ metadata \in {"none","public","malformed","mixed"}
           /\ revoker \in {"none","matching","foreign","holder"}
           /\ redirect \in {"none","exact","port","other"}
           /\ grant \in BOOLEAN /\ sameUri \in BOOLEAN /\ tokens \in 0..2 /\ age \in 0..2 /\ lastUse \in 0..age
-Rate == IF ip = 0 THEN counts = Empty /\ ~admitted ELSE admitted = (counts[ip] <= 10)
+Rate == /\ Cardinality(Tracked) <= Capacity
+        /\ IF ip = 0 THEN counts = Empty /\ ~admitted
+           ELSE /\ admitted = (counts[ip] \in 1..10)
+                /\ (ip \notin Tracked => Cardinality(Tracked) = Capacity)
 Atomic == (kind = "dcr" /\ (stage \notin {"calls", "refused"} \/ grant))
           => (admitted /\ metadata = "public")
 BoundRedirect == /\ (stage = "preview" \/ grant) => Matches
