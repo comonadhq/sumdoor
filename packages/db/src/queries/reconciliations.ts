@@ -30,17 +30,11 @@ export async function reconciliationBy(
   return row;
 }
 
-export async function statementSnapshot(
-  db: Db,
-  { id, spaceId, historyCompleteFrom }: AccountRow,
-  end: string,
-) {
+export async function statementBalances(db: Db, { id, spaceId }: AccountRow) {
   const anchors = await db
     .select({ date: valuations.date, amountMinor: valuations.valueMinor })
     .from(valuations)
-    .where(
-      and(eq(valuations.spaceId, spaceId), eq(valuations.accountId, id), lte(valuations.date, end)),
-    )
+    .where(and(eq(valuations.spaceId, spaceId), eq(valuations.accountId, id)))
     .orderBy(asc(valuations.date))
     .for("share");
   const reported = await db
@@ -51,12 +45,19 @@ export async function statementSnapshot(
         eq(daily.spaceId, spaceId),
         eq(daily.accountId, id),
         inArray(daily.source, [...REPORTED_SOURCES]),
-        lte(daily.date, end),
       ),
     )
     .orderBy(asc(daily.date))
     .for("share");
-  const rows = await db
+  return { anchors, reported };
+}
+
+export async function statementTransactions(
+  db: Db,
+  { id, spaceId, historyCompleteFrom }: AccountRow,
+  end: string,
+) {
+  return db
     .select({
       id: t.id,
       date: t.effectiveDate,
@@ -77,7 +78,6 @@ export async function statementSnapshot(
     )
     .orderBy(asc(t.id))
     .for("update");
-  return { anchors, reported, rows };
 }
 
 export async function saveReconciliation(

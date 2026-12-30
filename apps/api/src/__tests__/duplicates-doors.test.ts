@@ -10,8 +10,9 @@ import { CONFIRM_TOKEN_TTL_MS } from "../api/confirm";
 import { openRecomputeStores } from "../services/ledger/__tests__/recompute-commits";
 import { insertInBase } from "../services/ledger/__tests__/recompute-fixture";
 import { mintAccount } from "../services/ledger/__tests__/snapshot-fixture";
+import { snapshotSpace } from "../services/ledger/jobs/snapshot-balances";
 import { dataOf, DOORS, type FourDoors, openFourDoors, refusalOf } from "./four-doors";
-import { ADMIN_ID, openDatabase } from "./harness";
+import { ADMIN_ID, openDatabase, withPinnedDay } from "./harness";
 
 const api = openDatabase();
 const stores = openRecomputeStores(1);
@@ -124,6 +125,70 @@ for (const door of DOORS) {
     }
   }, 20000);
 }
+
+test.each(["current_minor", "current_anchor", "provider"])(
+  "reconciliation rolls %s past UTC midnight but still rejects tomorrow in Honolulu",
+  async (source) => {
+    const owner = await doors.mintPerson("midnight", home);
+    const { spaceId, jwt: bearer } = owner;
+    try {
+      const accountId = await mintAccount(db, spaceId, "EUR");
+      const account = { spaceId, accountId, currency: "EUR" };
+      await sql`update users set timezone='Pacific/Honolulu' where id=${owner.user.id}`;
+      await sql`update accounts set history_complete_from='2026-10-01' where id=${accountId}`;
+      if (source === "current_minor") {
+        await sql`update accounts set current_minor=500 where id=${accountId}`;
+        await insertInBase(db, account, { bookedDate: "2026-10-29", amountMinor: 700 });
+      } else if (source === "current_anchor") {
+        await sql`insert into valuations(space_id,account_id,currency,date,value_minor,kind)
+          values (${spaceId},${accountId},'EUR','2026-10-31',500,'current_anchor')`;
+      } else {
+        await sql`insert into account_balances_daily(space_id,account_id,currency,date,balance_minor,source)
+          values (${spaceId},${accountId},'EUR','2026-11-01',500,'provider')`;
+      }
+      const bookedDate = source === "provider" ? "2026-11-01" : "2026-10-31";
+      const later = await insertInBase(db, account, { bookedDate, amountMinor: -200 });
+      const input = { accountId, currency: "EUR", statementDate, statementBalanceMinor: 700 };
+      const start = { bearer, procedure: "reconcile.start", input };
+      await withPinnedDay("", async () => {
+        setSystemTime(new Date("2026-10-31T04:00:00Z"));
+        try {
+          const future = { ...input, statementDate: "2026-10-31" };
+          expect(refusalOf(await doors.call("rest", { ...start, input: future }))).toEqual({
+            code: "BAD_REQUEST",
+            reason: "statement_date_or_currency",
+          });
+          const result = dataOf(await doors.call("rest", start));
+          await db.transaction((tx) => snapshotSpace(tx, spaceId, "2026-10-31"));
+          expect(
+            dataOf(
+              await doors.call("rest", {
+                bearer,
+                procedure: "accounts.balances",
+                input: { date: statementDate },
+              }),
+            ),
+          ).toMatchObject({
+            state: "ready",
+            data: { accounts: [{ accountId, balance: { data: { amountMinor: 700 } } }] },
+          });
+          expect(result).toMatchObject({
+            status: "agreed",
+            ledgerBalanceMinor: 700,
+            differenceMinor: 0,
+          });
+          expect(await sql`select reconciled_at from transactions where id=${later}`).toMatchObject(
+            [{ reconciled_at: null }],
+          );
+        } finally {
+          setSystemTime();
+        }
+      });
+    } finally {
+      await owner.user.drop();
+    }
+  },
+);
 
 const empty = {
   duplicate: 0,

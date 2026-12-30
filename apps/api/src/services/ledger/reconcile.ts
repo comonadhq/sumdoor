@@ -3,10 +3,11 @@ import type { Db } from "@sumdoor/db/queries/db";
 import {
   reconciliationBy,
   saveReconciliation,
-  statementSnapshot,
+  statementBalances,
+  statementTransactions,
 } from "@sumdoor/db/queries/reconciliations";
 import { RECONCILIATION_REASONS, RECONCILIATION_STATUSES } from "@sumdoor/db/vocabularies";
-import { rollAccount } from "@sumdoor/ledger/balances";
+import { rollAccount, rollEnd, snapshotDate } from "@sumdoor/ledger/balances";
 import { z } from "zod";
 
 import { today } from "../../api/today";
@@ -61,11 +62,20 @@ function unavailable(reason: (typeof RECONCILIATION_REASONS)[number]): Compariso
   return { status: "not_available", reason, ledgerBalanceMinor: null, differenceMinor: null };
 }
 
+async function statementSnapshot(db: Db, account: AccountRow, localToday: string) {
+  const { anchors, reported } = await statementBalances(db, account);
+  const rollTo = rollEnd(
+    snapshotDate(localToday, today("Etc/UTC")),
+    [...anchors, ...reported].map(({ date }) => date),
+  );
+  const rows = await statementTransactions(db, account, rollTo);
+  return { anchors, reported, rows, rollTo };
+}
+
 export function compareStatement(
   account: AccountRow,
   { statementDate, statementBalanceMinor }: Input,
-  { anchors, reported, rows }: Awaited<ReturnType<typeof statementSnapshot>>,
-  end: string,
+  { anchors, reported, rows, rollTo }: Awaited<ReturnType<typeof statementSnapshot>>,
 ): { comparison: Comparison; covered: string[] } {
   const { historyCompleteFrom, classification, currentMinor } = account;
   if (historyCompleteFrom && statementDate < historyCompleteFrom)
@@ -83,7 +93,7 @@ export function compareStatement(
       reported,
       flows,
     },
-    end,
+    rollTo,
   );
   const day = days.find(({ date }) => date === statementDate);
   const ledgerBalanceMinor =
@@ -98,7 +108,7 @@ export function compareStatement(
     day?.source === "reverse_derived"
       ? [...anchors, ...reported].reduce(
           (earliest, { date }) => (date > statementDate && date < earliest ? date : earliest),
-          end,
+          rollTo,
         )
       : statementDate;
   if (
@@ -133,11 +143,11 @@ export async function startReconciliation(
   if (prior) return { ok: true, result: RECONCILIATION.parse(prior), created: false };
   if (inboxItemId && !(await hasStatement(db, spaceId, inboxItemId)))
     return refused({ code: "FORBIDDEN" });
-  const end = today(await timeZone(db, spaceId));
-  if (currency !== account.currency || statementDate > end)
+  const localToday = today(await timeZone(db, spaceId));
+  if (currency !== account.currency || statementDate > localToday)
     return refused({ code: "BAD_REQUEST", reason: "statement_date_or_currency" });
-  const snapshot = await statementSnapshot(db, account, end);
-  const { comparison, covered } = compareStatement(account, input, snapshot, end);
+  const snapshot = await statementSnapshot(db, account, localToday);
+  const { comparison, covered } = compareStatement(account, input, snapshot);
   if (comparison.differenceMinor !== null && !Number.isSafeInteger(comparison.differenceMinor))
     return refused({ code: "BAD_REQUEST", reason: "difference_out_of_range" });
   const row = await saveReconciliation(
