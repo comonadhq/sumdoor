@@ -71,12 +71,13 @@ interface Bill {
   transactionId: string | null;
 }
 
-interface Account {
+type Account = {
   accountId: string;
-  balanceMinor: bigint | null;
   historyCompleteFrom: string | null;
   currency: string;
-}
+} & (
+  { cashCoverage: true; balanceMinor: bigint | null } | { cashCoverage: false; balanceMinor: null }
+);
 
 export interface ProjectionInput {
   spaceId: string;
@@ -242,7 +243,9 @@ export function projectBills(input: ProjectionInput) {
   else if (
     !accounts.size ||
     input.accounts.some(
-      (a) => !a.historyCompleteFrom || calendarDay(asOf) - calendarDay(a.historyCompleteFrom) < 60,
+      (a) =>
+        a.cashCoverage &&
+        (!a.historyCompleteFrom || calendarDay(asOf) - calendarDay(a.historyCompleteFrom) < 60),
     )
   )
     reasons.add("history_shallow");
@@ -265,7 +268,7 @@ export function projectBills(input: ProjectionInput) {
       if (currency && input.missingRates?.has(currency)) reasons.add("missing_rate");
       if (cashMinor !== null && !account) reasons.add(payingAccountId ? "no_balance" : "no_payer");
       if (account && !sameCurrency) reasons.add("currency_mismatch");
-      if (account?.balanceMinor === null) reasons.add("no_balance");
+      if (account?.cashCoverage && account.balanceMinor === null) reasons.add("no_balance");
       if (currency && committedMinor !== null)
         committed.set(currency, (committed.get(currency) ?? 0n) + committedMinor);
       if (currency && cashMinor !== null && direction === "inflow" && importance !== "transfer")

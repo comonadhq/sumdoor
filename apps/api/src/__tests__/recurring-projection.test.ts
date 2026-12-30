@@ -570,3 +570,58 @@ test.each(["suggest", "off", "rejected", "muted"] as const)(
       ).toEqual([]);
     }),
 );
+
+test("[control:B20-CARD] a card subscription leaves current Account coverage intact", () =>
+  withProjection(async (db, spaceId) => {
+    const { accountId } = await history(db, spaceId);
+    const card = uuid();
+    await db.insert(accounts).values({
+      id: card,
+      spaceId,
+      name: "Card",
+      kind: "credit_card",
+      classification: "liability",
+      currency: "EUR",
+    });
+    await db.insert(transactions).values(
+      ["2026-07-12", "2026-08-12", "2026-09-12"].map((bookedDate) => ({
+        accountId: card,
+        spaceId,
+        bookedDate,
+        manual: true,
+        status: "posted" as const,
+        currency: "EUR",
+        displayName: "Streaming",
+        amountMinor: -1200,
+      })),
+    );
+    await detectSeries(db, spaceId, range.asOf);
+    await db
+      .update(recurringSeries)
+      .set({ userConfirmed: true, importance: "subscription" })
+      .where(eq(recurringSeries.primaryAccountId, card));
+    const read = () => recurringProjection(db, spaceId, { ...range, to: "2026-10-31" });
+    expect((await read()).coverage).toEqual({ state: "partial", reasons: ["no_balance"] });
+    await db.insert(accountBalancesDaily).values({
+      spaceId,
+      accountId,
+      date: range.asOf,
+      currency: "EUR",
+      balanceMinor: 500,
+      source: "derived",
+    });
+    const result = await read();
+    expect(result.rows).toMatchObject([
+      { payingAccountId: accountId, projectedBalanceMinor: 0, mayNotBeCovered: false },
+      {
+        payingAccountId: card,
+        importance: "subscription",
+        committedMinor: 1200,
+        projectedBalanceMinor: null,
+        mayNotBeCovered: null,
+      },
+    ]);
+    expect(result.coverage).toEqual({ state: "ready", reasons: [] });
+    await db.update(accounts).set({ enabled: false }).where(eq(accounts.id, card));
+    expect((await read()).coverage).toEqual({ state: "partial", reasons: ["no_balance"] });
+  }));

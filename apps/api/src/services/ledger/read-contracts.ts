@@ -1057,24 +1057,34 @@ export async function projectionAccounts(
   asOf: string,
   payers: ReadonlySet<string>,
 ) {
-  const current = await db
+  const enabled = await db
     .select({
       accountId: accounts.id,
+      kind: accounts.kind,
       currency: accounts.currency,
       historyCompleteFrom: accounts.historyCompleteFrom,
     })
     .from(accounts)
     .where(
-      and(eq(accounts.spaceId, spaceId), eq(accounts.enabled, true), eq(accounts.kind, "checking")),
+      and(
+        eq(accounts.spaceId, spaceId),
+        eq(accounts.enabled, true),
+        or(eq(accounts.kind, "checking"), inArray(accounts.id, [...payers])),
+      ),
     )
     .orderBy(accounts.id);
   const balances = [];
-  for (const account of current) {
+  for (const { kind, ...account } of enabled) {
+    if (kind !== "checking") {
+      balances.push({ ...account, cashCoverage: false, balanceMinor: null } as const);
+      continue;
+    }
     const balance = payers.has(account.accountId)
       ? await balanceOn(db, spaceId, account.accountId, asOf)
       : null;
     balances.push({
       ...account,
+      cashCoverage: true as const,
       balanceMinor: balance?.state === "ready" ? BigInt(balance.data.amount.amountMinor) : null,
     });
   }

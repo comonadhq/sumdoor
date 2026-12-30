@@ -16,10 +16,11 @@ const spaceId = "home";
 const range = { spaceId, from: "2026-04-01", to: "2026-04-30", asOf: "2026-04-01" };
 const payer = {
   accountId: "payer",
+  cashCoverage: true,
   currency: "EUR",
   balanceMinor: 500n,
   historyCompleteFrom: "2025-01-01",
-};
+} satisfies ProjectionInput["accounts"][number];
 const schedule: ScheduleRow = {
   spaceId,
   targetAccountId: "loan",
@@ -363,4 +364,21 @@ test("[control:B20-ANCHOR] a twice-monthly bill starting on the first anchor ret
     "2026-05-15",
     "2026-05-31",
   ]);
+});
+
+test("[control:B20-CARD] a known non-current payer needs no cash balance but a missing payer does", () => {
+  const card = {
+    ...payer,
+    accountId: "card",
+    cashCoverage: false,
+    balanceMinor: null,
+    historyCompleteFrom: null,
+  } satisfies ProjectionInput["accounts"][number];
+  const series = [{ ...monthly(), primaryAccountId: card.accountId }];
+  const project = (accounts: ProjectionInput["accounts"]) =>
+    projectBills({ ...range, accounts, series, occurrences: [] });
+  const result = project([payer, card]);
+  expect(result.coverage).toEqual({ state: "ready", reasons: [] });
+  expect(result.rows).toMatchObject([{ projectedBalanceMinor: null, mayNotBeCovered: null }]);
+  expect(project([payer]).coverage).toEqual({ state: "partial", reasons: ["no_balance"] });
 });
