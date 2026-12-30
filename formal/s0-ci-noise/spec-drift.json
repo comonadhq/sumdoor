@@ -35,6 +35,7 @@
       "criterion": "NOISE-LEVEL",
       "controls": [
         "NOISE-LEVEL",
+        "NOISE-COMMAND",
         "CI-BUDGET-EVAL"
       ]
     },

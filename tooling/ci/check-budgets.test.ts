@@ -1,6 +1,8 @@
-import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { afterAll, describe, expect, test } from "bun:test";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 
 import { z } from "zod";
 
@@ -639,5 +641,50 @@ describe("CI duration budgets", () => {
     );
     expect(new Set(setupSteps.map(({ action }) => action))).toEqual(new Set(SETUP_ACTIONS));
     expect(setupSteps.filter(({ name }) => name !== undefined)).toEqual([]);
+  });
+});
+
+describe("the budget command", () => {
+  const root = mkdtempSync(join(tmpdir(), "check-budgets-"));
+  const preload = join(root, "fetch.ts");
+  afterAll(() => rmSync(root, { recursive: true, force: true }));
+  writeFileSync(
+    preload,
+    `globalThis.fetch = async (url) =>
+  Response.json(
+    new URL(url).pathname === "/repos/owner/name/actions/runs/1/attempts/2/jobs"
+      ? JSON.parse(process.env.LAST_ATTEMPT)
+      : { jobs: [] },
+  );
+`,
+  );
+
+  const command = (jobs: readonly ObservedJob[]) => {
+    const flags = ["--repo", "owner/name", "--run-id", "1", "--attempt", "2", "--mode", "full"];
+    const run = spawnSync(
+      process.execPath,
+      ["--preload", preload, resolve(import.meta.dir, "check-budgets.ts"), ...flags],
+      {
+        encoding: "utf8",
+        env: { GITHUB_TOKEN: "none", LAST_ATTEMPT: JSON.stringify(apiPayload(jobs)) },
+      },
+    );
+    const annotations = `${run.stdout}${run.stderr}`
+      .split("\n")
+      .filter((line) => line.startsWith("::"));
+    return { code: run.status, annotations };
+  };
+
+  test("[control:NOISE-COMMAND] exits 1 with one error for a step over its hard limit, and exits 0 with one warning for a slow job", () => {
+    expect(command([job("static", 36, { lint: 21, typecheck: 10 })])).toEqual({
+      code: 1,
+      annotations: [
+        "::error::CI budget violation: step static/lint took 21.0s, exceeding 20s hard limit",
+      ],
+    });
+    expect(command([job("static", 53, { lint: 0, typecheck: 20 })])).toEqual({
+      code: 0,
+      annotations: ["::warning::CI duration: job static worked 53.0s, exceeding 50s budget"],
+    });
   });
 });

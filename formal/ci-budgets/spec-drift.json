@@ -26,6 +26,7 @@
     { "control": "NOISE-STEP-SUMMARY", "kind": "shared", "reason": "formal/s0-ci-noise links this control." },
     { "control": "NOISE-STEP-TIME", "kind": "shared", "reason": "formal/s0-ci-noise links this control." },
     { "control": "NOISE-LEVEL", "kind": "shared", "reason": "formal/s0-ci-noise links this control." },
+    { "control": "NOISE-COMMAND", "kind": "shared", "reason": "formal/s0-ci-noise links this control." },
     { "control": "NOISE-LIMIT", "kind": "shared", "reason": "formal/s0-ci-noise links this control." }
   ]
 }
