@@ -25,7 +25,7 @@ import { duplicateNotices, duplicateRules } from "./duplicates";
 import { previewSnapshot } from "./fx";
 import { classifyTransactions, derivedFlow, refreshPurchaseCredits } from "./refunds";
 import { balanceSnapshot } from "./snapshot-trigger";
-import { isProviderFee } from "./transfers";
+import { detachRemovedTransactions, isProviderFee } from "./transfers";
 import { canonicalRow, providerChainIds } from "./upsert";
 import { withLedgerWrite } from "./write-contracts";
 
@@ -154,6 +154,14 @@ async function resetPending(
   const [first, ...rest] = expired.map((row) => row.id);
   if (!first) return linkRows(db, input, batch, result);
   const ids: [string, ...string[]] = [first, ...rest];
+  const removed = new Set(ids);
+  const detached = await detachRemovedTransactions(
+    db,
+    spaceId,
+    batch.state.pairs,
+    batch.locked,
+    removed,
+  );
   const update = await updateTransactions(db, spaceId, {
     ids,
     actor: "system",
@@ -162,12 +170,14 @@ async function resetPending(
   if (!update.ok || update.items.some((item) => item.skippedLockedFields.length))
     throw new Error("Pending expiry unavailable");
   const linked = new Set([...tags, ...documents, ...splits].map((part) => part.transactionId));
+  const fees = new Set(batch.state.pairs.flatMap((pair) => pair.feeTxnIds));
   const notices = expired
     .filter(
       (row) =>
         row.lockedFields.length ||
         row.notes !== null ||
         row.transferId ||
+        fees.has(row.id) ||
         row.recurringSeriesId ||
         row.flowTypeOverride ||
         row.merchantSource === "user" ||
@@ -175,7 +185,6 @@ async function resetPending(
     )
     .map((row) => reviewNotice(input, result, row.id, "pending_expired"));
   const credits = await refreshPurchaseCredits(db, spaceId, ids, batch.locked, expired);
-  const removed = new Set(ids);
   const active = rows.filter((row) => !removed.has(row.id));
   const carried = await linkRows(
     db,
@@ -183,7 +192,7 @@ async function resetPending(
     { ...batch, state: { ...batch.state, rows: active } },
     result,
   );
-  return [...update.events, ...notices, ...credits, ...carried];
+  return [...detached, ...update.events, ...notices, ...credits, ...carried];
 }
 
 async function markStale(
@@ -213,15 +222,26 @@ async function applyChange(
   const row = canonicalRow(state.rows, input);
   if (!row) return [];
   if (input.kind === "remove") {
+    if (
+      !planTransactionUpdateColumns(row.lockedFields, ["removed_at"], "system").columnsToWrite
+        .length
+    )
+      return [];
+    const detached = await detachRemovedTransactions(
+      db,
+      input.spaceId,
+      state.pairs,
+      locked,
+      new Set([row.id]),
+    );
     const update = await updateTransactions(db, input.spaceId, {
       ids: [row.id],
       actor: "system",
       patch: { removedAt: input.removedAt },
     });
-    if (!update.ok) throw new Error("Transaction unavailable");
-    if (!update.events.length) return [];
+    if (!update.ok || !update.events.length) throw new Error("Transaction unavailable");
     const credits = await refreshPurchaseCredits(db, input.spaceId, [row.id], locked, [row]);
-    return [...update.events, ...credits];
+    return [...detached, ...update.events, ...credits];
   }
   if (
     row.amountMinor === input.amountMinor ||

@@ -217,12 +217,18 @@ async function checkFees(
   if (claimed) throw new TransferRefusal("Transfer fee already linked", "CONFLICT");
 }
 
-export async function setTransferFees(db: Db, spaceId: string, id: string, feeTxnIds: string[]) {
+export async function setTransferFees(
+  db: Db,
+  spaceId: string,
+  id: string,
+  feeTxnIds: string[],
+  scope?: RefundLocks,
+) {
   const base = await holdBaseCurrency(db, spaceId);
   const {
     pairs: [pair],
     rows,
-  } = await lockedPairs(db, spaceId, [id], feeTxnIds);
+  } = await lockedPairs(db, spaceId, [id], feeTxnIds, scope);
   if (!pair) throw new TransferRefusal("Transfer unavailable");
   await checkFees(
     db,
@@ -890,7 +896,7 @@ async function detach(
   db: Db,
   spaceId: string,
   id: string,
-  hooks: WriteHooks,
+  hooks: WriteHooks | null,
   reject: boolean,
   reason?: string,
   scope?: RefundLocks,
@@ -914,7 +920,7 @@ async function detach(
   await db.delete(p).where(pairWhere(spaceId, id));
   await classifyTransactions(db, spaceId, [aId, bId], { locked });
   const refusalId = reject ? await remember(db, spaceId, aId, bId, reason) : null;
-  if (mirrorId) await triggerSnapshot(db, spaceId, hooks);
+  if (mirrorId && hooks) await triggerSnapshot(db, spaceId, hooks);
   return {
     event: reject ? "transfer.rejected" : "transfer.unlinked",
     keyParts: [aId, bId],
@@ -932,6 +938,26 @@ async function detach(
       refusalId,
     },
   };
+}
+
+export async function detachRemovedTransactions(
+  db: Db,
+  spaceId: string,
+  pairs: readonly Pair[],
+  locked: RefundLocks,
+  ids: ReadonlySet<string>,
+) {
+  const events: DomainEvent[] = [];
+  for (const pair of pairs) {
+    if (ids.has(pair.outflowTxnId) || ids.has(pair.inflowTxnId)) {
+      events.push(await detach(db, spaceId, pair.id, null, false, undefined, locked));
+    } else {
+      const fees = pair.feeTxnIds.filter((id) => !ids.has(id));
+      if (fees.length !== pair.feeTxnIds.length)
+        await setTransferFees(db, spaceId, pair.id, fees, locked);
+    }
+  }
+  return events;
 }
 
 export function unlink(db: Db, spaceId: string, id: string, hooks: WriteHooks) {

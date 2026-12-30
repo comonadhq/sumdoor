@@ -1358,3 +1358,108 @@ test("[control:B21-RESET-SPACE] a foreign pending ID cannot make the current set
     });
   });
 });
+
+test.each(["reset", "remove"] as const)(
+  "%s detaches a Transfer leg before hiding it and preserves the other Account",
+  async (kind) => {
+    await stores.withCommittedSpace("EUR", "EUR", async (space) => {
+      const { spaceId, accountId } = space;
+      const pending = { status: "pending", authorizedDate: "2026-10-23" } as const;
+      const leg = await insertInBase(db, space, {
+        providerTxnId: "leg",
+        ...(kind === "reset" ? pending : {}),
+      });
+      const fee = await insertInBase(db, space, {
+        providerTxnId: "fee",
+        method: "fee",
+        flowType: "fees_interest",
+        amountMinor: -20,
+      });
+      const opposite = await linkOutflow(space, leg, [fee]);
+      const context = userContext(space);
+      const key = { spaceId, accountId, source: { origin: "live" } } as const;
+      if (kind === "reset") {
+        const plain = await insertInBase(db, space, pending);
+        const result = await applyPending(context, {
+          ...key,
+          kind,
+          provider: "saltedge",
+          asOf: "2026-10-31",
+          currentPendingIds: [],
+        });
+        expect(result.review).toEqual([{ transactionId: leg, reason: "pending_expired" }]);
+        expect(await getTransactionById(db, spaceId, plain)).toBeNull();
+      } else {
+        const old = await insertInBase(db, space, { providerTxnId: "old", mergedIntoId: leg });
+        await applyPending(context, {
+          ...key,
+          kind,
+          provider: "plaid",
+          providerTxnId: "old",
+          removedAt: "2026-10-31T00:00:00Z",
+        });
+        expect(await db.select().from(tx).where(eq(tx.id, old))).toMatchObject([
+          { mergedIntoId: leg, removedAt: null },
+        ]);
+      }
+      expect(await getTransactionById(db, spaceId, leg)).toBeNull();
+      expect(await db.select().from(tx).where(eq(tx.id, leg))).toMatchObject([
+        { transferId: null, removedAt: expect.any(String) },
+      ]);
+      expect(await db.select().from(transfers).where(eq(transfers.spaceId, spaceId))).toEqual([]);
+      expect(await getTransactionById(db, spaceId, opposite)).toMatchObject({
+        transferId: null,
+        kind: "standard",
+        flowType: "income",
+      });
+      expect(await getTransactionById(db, spaceId, fee)).toMatchObject({
+        flowType: "fees_interest",
+      });
+      expect(await recorded(spaceId, "transfer_unlinked")).toHaveLength(1);
+    });
+  },
+);
+
+test.each(["reset", "remove"] as const)(
+  "%s detaches a Transfer fee before hiding it and keeps the pair",
+  async (kind) => {
+    await stores.withCommittedSpace("EUR", "EUR", async (space) => {
+      const { spaceId, accountId } = space;
+      const feeFields = { method: "fee", flowType: "fees_interest", amountMinor: -20 } as const;
+      const fee = await insertInBase(db, space, {
+        ...feeFields,
+        providerTxnId: "fee",
+        status: kind === "reset" ? "pending" : "posted",
+        authorizedDate: "2026-10-23",
+      });
+      const other = await insertInBase(db, space, { ...feeFields, providerTxnId: "other" });
+      const outflowTxnId = await insertInBase(db, space);
+      const inflowTxnId = await linkOutflow(space, outflowTxnId, [fee, other]);
+      if (kind === "reset") {
+        expect((await reset(space, "2026-10-31")).review).toEqual([
+          { transactionId: fee, reason: "pending_expired" },
+        ]);
+        expect(await recorded(spaceId, "transaction_needs_review")).toMatchObject([
+          { payload: { transactionId: fee, reason: "pending_expired" } },
+        ]);
+      } else {
+        await applyPending(stores.jobContext(crypto.randomUUID()), {
+          spaceId,
+          accountId,
+          kind,
+          provider: "plaid",
+          source: { origin: "live" },
+          providerTxnId: "fee",
+          removedAt: "2026-10-31T00:00:00Z",
+        });
+      }
+      expect(await getTransactionById(db, spaceId, fee)).toBeNull();
+      expect(await db.select().from(tx).where(eq(tx.id, fee))).toMatchObject([
+        { removedAt: expect.any(String) },
+      ]);
+      expect(await db.select().from(transfers).where(eq(transfers.spaceId, spaceId))).toMatchObject(
+        [{ outflowTxnId, inflowTxnId, feeTxnIds: [other] }],
+      );
+    });
+  },
+);
