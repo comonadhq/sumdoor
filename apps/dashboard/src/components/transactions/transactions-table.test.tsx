@@ -47,7 +47,13 @@ import {
   sameSelectionBinding,
   sortedSelectionIds,
 } from "./bulk-bar";
-import type { Transaction, TransactionDetail, TransactionFigure } from "./door-types";
+import type {
+  Review,
+  ReviewCard,
+  Transaction,
+  TransactionDetail,
+  TransactionFigure,
+} from "./door-types";
 import { TRANSACTION_PLACES, type TransactionPlace, type TransactionPlaceRow } from "./registry";
 import { ReviewQueue } from "./review-queue";
 import { SplitAmount, SplitEditor, updateSplitLine } from "./split-editor";
@@ -111,30 +117,40 @@ const inCatalogue = (children: ReactNode) => (
   </NextIntlClientProvider>
 );
 
+const checkedAt = "2026-10-30T12:00:00.000Z";
+
 function transferQueue({
   items,
   unallocated,
-}: inferRouterOutputs<AppRouter>["transfers"]["suggestions"]): inferRouterOutputs<AppRouter>["duplicates"]["find"] {
-  const checkedAt = "2026-10-30T12:00:00.000Z";
-  return {
-    items: items.map((proposal) => ({
+}: inferRouterOutputs<AppRouter>["transfers"]["suggestions"]): Review {
+  return reviewQueue(
+    items.map((proposal) => ({
       kind: "transfer_pair",
       id: proposal.id,
       proposal,
       createdAt: checkedAt,
     })),
+    unallocated,
+  );
+}
+
+function reviewQueue(items: ReviewCard[], unallocated: Review["unallocated"] = null): Review {
+  const byKind = {
+    duplicate: 0,
+    transfer_pair: 0,
+    needs_review: 0,
+    splits_stale: 0,
+    receipt_match: 0,
+    recurring_suggestion: 0,
+  };
+  for (const item of items) byKind[item.kind]++;
+  return {
+    items,
     summary: {
       total: items.length,
-      affectsFigures: items.length,
+      affectsFigures: items.length - byKind.receipt_match - byKind.recurring_suggestion,
       oldestAt: items.length ? checkedAt : null,
-      byKind: {
-        duplicate: 0,
-        transfer_pair: items.length,
-        needs_review: 0,
-        splits_stale: 0,
-        receipt_match: 0,
-        recurring_suggestion: 0,
-      },
+      byKind,
     },
     unallocated,
     complete: true,
@@ -1261,7 +1277,10 @@ function actionDialog() {
   });
   queryClient.setQueryData(api.profile.options.queryKey(), {
     countries: [],
-    currencies: [{ code: "GBP", exponent: 2 }],
+    currencies: [
+      { code: "GBP", exponent: 2 },
+      { code: "EUR", exponent: 2 },
+    ],
   });
   queryClient.setQueryData(api.rules.list.queryKey({}), { rules: [], run: null });
   const source = {
@@ -1360,6 +1379,48 @@ function actionDialog() {
     close,
   };
 }
+
+const purchase = {
+  id: "10000000-0000-4000-8000-000000000001",
+  accountId: "10000000-0000-4000-8000-000000000002",
+  importBatchId: null,
+  description: "Harbour tram",
+  bookedDate: "2026-10-29",
+  currency: "EUR",
+  amountMinor: -1000,
+};
+const receiptMatch = {
+  kind: "receipt_match",
+  id: "10000000-0000-4000-8000-000000000003",
+  createdAt: checkedAt,
+  confidence: 95,
+  transaction: purchase,
+  document: {
+    id: "10000000-0000-4000-8000-000000000004",
+    merchant: "Harbour",
+    date: purchase.bookedDate,
+    currency: "EUR",
+    amountMinor: 1000,
+  },
+} satisfies ReviewCard;
+
+test("receipt review shows an unsigned total beside the signed purchase", async () => {
+  const { queryClient, api, render, doc, close } = actionDialog();
+  try {
+    queryClient.setQueryData(
+      api.duplicates.find.queryKey({ offset: 0 }),
+      reviewQueue([receiptMatch]),
+    );
+    await render(<ReviewQueue />);
+    const [receipt, payment] = doc.querySelectorAll('[data-slot="amount"]');
+    expect(payment?.querySelector('[aria-hidden="true"]')?.textContent).toBe("-€10.00");
+    expect(receipt?.querySelector('[aria-hidden="true"]')?.textContent).toBe("€10.00");
+    expect(receipt?.className).toContain("text-foreground");
+    expect(receipt?.className).not.toContain("text-inflow");
+  } finally {
+    await close();
+  }
+});
 
 test("a completed similar Rule refreshes Transactions once after the pending run", async () => {
   const {

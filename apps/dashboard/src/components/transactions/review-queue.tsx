@@ -18,6 +18,7 @@ import {
 } from "../../lib/search-params/transactions";
 import { useTRPC } from "../../trpc/client";
 import { LoadFailed } from "../accounts/load-failed";
+import { MoneyOrNa } from "../accounts/money-or-na";
 import { type MoneyFormat, useMoneyFormat } from "../accounts/use-money-format";
 import { DateText, SignedMoney } from "./cells";
 import type { ReviewCard } from "./door-types";
@@ -27,7 +28,7 @@ import { isShortcutBlocked } from "./shortcuts";
 import { CashPrompt, TransferReview } from "./transfer-review";
 
 type Pair = Extract<ReviewCard, { kind: "duplicate" }>;
-type Row = Pair["a"];
+type ReceiptMatch = Extract<ReviewCard, { kind: "receipt_match" }>;
 type Actions = ReturnType<typeof useMerge>;
 const keys = [
   ["j", "ledger.review.key.j"],
@@ -43,12 +44,15 @@ function RowDetails({
   format,
   heading,
 }: {
-  row: Pick<Row, "amountMinor" | "bookedDate" | "description"> & { currency: string | null };
+  row: Pair["a"] | ReceiptMatch["document"];
   format: MoneyFormat;
   heading: string;
 }) {
   const t = useTranslations("ledger.review");
-  const { description, bookedDate, currency, amountMinor } = row;
+  const { currency, amountMinor } = row;
+  const receipt = "merchant" in row;
+  const description = receipt ? row.merchant : row.description;
+  const bookedDate = receipt ? row.date : row.bookedDate;
   return (
     <div className="min-w-0 space-y-1">
       <p className="text-xs text-muted-foreground">{heading}</p>
@@ -56,10 +60,18 @@ function RowDetails({
       <div className="flex flex-wrap items-baseline justify-between gap-2 font-mono tabular-nums">
         {bookedDate ? <DateText date={bookedDate} locale={format.locale} /> : t("unavailable")}
         {currency && amountMinor !== null ? (
-          <SignedMoney
-            figure={{ state: "ready", data: { currency, amountMinor } }}
-            format={format}
-          />
+          receipt ? (
+            <MoneyOrNa
+              figure={{ state: "ready", data: { currency, amountMinor } }}
+              format={format}
+              reason={t("missingAmount")}
+            />
+          ) : (
+            <SignedMoney
+              figure={{ state: "ready", data: { currency, amountMinor } }}
+              format={format}
+            />
+          )
         ) : (
           t("unavailable")
         )}
@@ -129,13 +141,7 @@ function Duplicate({ pair, format, action }: { pair: Pair; format: MoneyFormat; 
   );
 }
 
-function Receipt({
-  card,
-  format,
-}: {
-  card: Extract<ReviewCard, { kind: "receipt_match" }>;
-  format: MoneyFormat;
-}) {
+function Receipt({ card, format }: { card: ReceiptMatch; format: MoneyFormat }) {
   const trpc = useTRPC();
   const accept = useMutation(trpc.inbox.confirmMatch.mutationOptions());
   const decline = useMutation(trpc.inbox.declineMatch.mutationOptions());
@@ -147,11 +153,7 @@ function Receipt({
     <>
       <h3 className="font-medium">{t("receipt")}</h3>
       <div className="grid gap-4 md:grid-cols-2">
-        <RowDetails
-          row={{ ...receipt, description: receipt.merchant, bookedDate: receipt.date }}
-          format={format}
-          heading={t("receiptTitle")}
-        />
+        <RowDetails row={receipt} format={format} heading={t("receiptTitle")} />
         <RowDetails row={card.transaction} format={format} heading={t("transaction")} />
       </div>
       {(decline.isError || accept.isError) && <p role="alert">{t("actionFailed")}</p>}
