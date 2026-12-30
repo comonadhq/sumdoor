@@ -367,7 +367,7 @@ function runTrigger({ tasks = TRIGGER_TASKS, install = "npm i --no-audit", layer
 }
 
 describe("the trigger command of deploy-build", () => {
-  test("exits 0, says so and names each task when the service accepts each schedule", () => {
+  test("exits 0, says so and names each task when each timezone is supported", () => {
     const { stdout, ...result } = runTrigger();
     expect(result).toMatchObject({
       status: 0,
@@ -377,12 +377,14 @@ describe("the trigger command of deploy-build", () => {
     expect(stdout).toContain("The Trigger index holds 2 tasks: fx.daily, ledger.export\n");
   });
 
-  test("exits 1 and names each schedule that the service refuses", () => {
+  test("exits 1 and names each schedule with an unsupported timezone", () => {
     const refused = { id: "ledger.snapshot", schedule: { timezone: "Etc/UTC" } };
     const { status, errors } = runTrigger({ tasks: [...TRIGGER_TASKS, refused] });
     expect({ status, errors }).toEqual({
       status: 1,
-      errors: ['ledger.snapshot: Trigger.dev refuses the timezone "Etc/UTC"'],
+      errors: [
+        'ledger.snapshot: unsupported timezone "Etc/UTC". Use UTC or a name in the list of Node',
+      ],
     });
   });
 
@@ -402,7 +404,7 @@ describe("the trigger command of deploy-build", () => {
   });
 });
 
-describe("[control:DEPLOY-BUILD-ZONE] the Trigger index must hold only schedules that the service accepts", () => {
+describe("[control:DEPLOY-BUILD-ZONE] the Trigger index must hold only timezones that Node lists", () => {
   const zones = ["Europe/Berlin", "Europe/London"];
   const index = (...schedules: readonly (string | undefined)[]) => ({
     zones,
@@ -419,11 +421,13 @@ describe("[control:DEPLOY-BUILD-ZONE] the Trigger index must hold only schedules
     expect(judgeTriggerIndex(index("UTC", "Europe/Berlin", undefined))).toEqual([]);
   });
 
-  test("names each task whose timezone the service refuses", () => {
-    expect(judgeTriggerIndex(index("Etc/UTC", "UTC", "utc", "Europe/Berln"))).toEqual([
-      'cron.0: Trigger.dev refuses the timezone "Etc/UTC"',
-      'cron.2: Trigger.dev refuses the timezone "utc"',
-      'cron.3: Trigger.dev refuses the timezone "Europe/Berln"',
+  test("names each task whose timezone is not UTC or in the list of Node", () => {
+    const schedules = index("Etc/UTC", "UTC", "utc", "Europe/Berln", "Asia/Kolkata");
+    expect(judgeTriggerIndex(schedules)).toEqual([
+      'cron.0: unsupported timezone "Etc/UTC". Use UTC or a name in the list of Node',
+      'cron.2: unsupported timezone "utc". Use UTC or a name in the list of Node',
+      'cron.3: unsupported timezone "Europe/Berln". Use UTC or a name in the list of Node',
+      'cron.4: unsupported timezone "Asia/Kolkata". Use UTC or a name in the list of Node',
     ]);
   });
 

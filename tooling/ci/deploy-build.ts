@@ -166,7 +166,7 @@ type TriggerIndex = z.infer<typeof triggerIndex>;
 
 export const parseTriggerIndex = (raw: unknown): TriggerIndex => triggerIndex.parse(raw);
 
-/** The schedules that the service refuses at a deploy, from the index that the CLI builds. */
+/** The schedules whose timezone is not UTC or in the list of Node, from the index that the CLI builds. */
 export function judgeTriggerIndex({ tasks, zones }: TriggerIndex): readonly string[] {
   if (tasks.length === 0) return ["the Trigger index holds no task"];
   // Source: isValidScheduleTimezone in triggerdotdev/trigger.dev, UTC and the list of Node.
@@ -174,7 +174,9 @@ export function judgeTriggerIndex({ tasks, zones }: TriggerIndex): readonly stri
   return tasks.flatMap(({ id, schedule }) =>
     schedule?.timezone === undefined || accepted.has(schedule.timezone)
       ? []
-      : [`${id}: Trigger.dev refuses the timezone ${JSON.stringify(schedule.timezone)}`],
+      : [
+          `${id}: unsupported timezone ${JSON.stringify(schedule.timezone)}. Use UTC or a name in the list of Node`,
+        ],
   );
 }
 
@@ -308,7 +310,7 @@ export async function checkApiImage(input: ApiImageInput): Promise<string | unde
   }
 }
 
-/** Bundles and indexes the tasks with the CLI of deploy-trigger and gives what the service refuses. */
+/** Bundles and indexes the tasks with the CLI of deploy-trigger and gives what the check refuses. */
 function checkTriggerBundle(root: string, { PATH, HOME }: Env): readonly string[] {
   const deploy = parseTriggerDeploy(readFileSync(join(root, PRODUCTION), "utf8"));
   const temp = mkdtempSync(join(tmpdir(), "trigger-build-"));
