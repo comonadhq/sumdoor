@@ -1098,6 +1098,12 @@ They use structural equality and introduce no custom composition, functor, or mo
 > `formal/b23-s3-accounts-home-net-worth/Display.cfg` checks the summaries, gaps, masking and access terms.
 > `formal/b23-s3-accounts-home-net-worth/spec-drift.json` links these checks to the component and browser tests.
 
+> **B16b/S3 Notification centre (#660, DS-274)**
+> `visibleGroups` selects all notices or only unread notices in their original order. It omits empty groups.
+> The typed witness in `apps/dashboard/src/components/notification-center/notices.test.ts` shows that a second filter gives the same groups.
+> `formal/b16b-s3-notification-centre/Centre.tla` and `formal/b16b-s3-notification-centre/Centre.cfg` check the Scope of each notice in a group.
+> `formal/b16b-s3-notification-centre/spec-drift.json` links the contract to the Door and browser tests. The negative control shows detail without the required Scope.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
