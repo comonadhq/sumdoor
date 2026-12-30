@@ -1,0 +1,16 @@
+{
+  "rest": {
+    "frameTitle": "Sumdoor REST reference",
+    "fullScreen": "Full-screen Scalar",
+    "liveSpec": "Live OpenAPI JSON",
+    "title": "REST reference"
+  },
+  "tools": {
+    "count": "Showing {count, plural, one {# tool} other {# tools}} out of {total, number}",
+    "flags": "Read-only {readOnly, select, true {yes} other {no}} · Confirmation {confirm, select, true {yes} other {no}} · Destructive {destructive, select, true {yes} other {no}}",
+    "inventory": "The public inventory includes {count, plural, one {# standard Door} other {# standard Doors}} and the document download.",
+    "mcpDownload": "MCP returns a short-lived signed URL.",
+    "restDownload": "REST streams the file.",
+    "search": "Search by name, Scope or REST path"
+  }
+}

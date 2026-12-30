@@ -1,352 +1,298 @@
 {
   "version": 1,
-  "change": "B21/S6 Bulk review acts only on the selected pairs",
-  "base": "8c0956350463ce5e6c303b482501230e438f26b8",
+  "change": "B25/S9 Developers can inspect matching public REST operations and MCP tools",
+  "base": "219b7a15fc4cd73cc904ae84d3fef2900bafeac9",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "B21-LOCK",
-      "modelRefs": [
-        "Isolation",
-        "BoundPreview",
-        "Untouched",
-        "Atomic",
-        "Once",
-        "CompleteEmpty",
-        "Completion"
-      ]
+      "obligation": "S9-PAIRS",
+      "modelRefs": ["TypeOK", "PublicOnly", "ExactPairs", "Complete"]
     },
     {
-      "path": "apps/api/src/__snapshots__/openapi.json",
-      "obligation": "B21-BIND",
-      "modelRefs": ["Isolation", "BoundPreview", "Once"]
+      "path": ".github/workflows/production.yml",
+      "obligation": "S9-INPUTS",
+      "modelRefs": ["ExactPairs", "Complete"]
     },
     {
-      "path": "apps/api/src/__tests__/review-doors.test.ts",
-      "obligation": "B21-AUDIT",
-      "modelRefs": ["Isolation", "BoundPreview", "Untouched", "Atomic", "Once"]
+      "path": "NOTICE.md",
+      "obligation": "S9-REFERENCE",
+      "modelRefs": ["PublicOnly", "ExactPairs", "Complete"]
     },
     {
-      "path": "apps/api/src/mcp/tools.snapshot.json",
-      "obligation": "B21-BIND",
-      "modelRefs": ["Isolation", "BoundPreview", "Once"]
+      "path": "apps/dashboard/e2e/screens/developers--state-tools__dark__1440.png",
+      "obligation": "S9-REFERENCE",
+      "modelRefs": ["PublicOnly", "ExactPairs", "Complete"]
     },
     {
-      "path": "apps/api/src/services/ledger/duplicate-merge.ts",
-      "obligation": "B21-LOCK",
-      "modelRefs": [
-        "Isolation",
-        "BoundPreview",
-        "Untouched",
-        "Atomic",
-        "Once",
-        "CompleteEmpty",
-        "Completion"
-      ]
+      "path": "apps/dashboard/e2e/screens/developers--state-tools__dark__390.png",
+      "obligation": "S9-REFERENCE",
+      "modelRefs": ["PublicOnly", "ExactPairs", "Complete"]
     },
     {
-      "path": "apps/api/src/services/ledger/duplicates.ts",
-      "obligation": "B21-LOCK",
-      "modelRefs": [
-        "Isolation",
-        "BoundPreview",
-        "Untouched",
-        "Atomic",
-        "Once",
-        "CompleteEmpty",
-        "Completion"
-      ]
+      "path": "apps/dashboard/e2e/screens/developers--state-tools__light__1440.png",
+      "obligation": "S9-REFERENCE",
+      "modelRefs": ["PublicOnly", "ExactPairs", "Complete"]
     },
     {
-      "path": "apps/api/src/services/ledger/review.ts",
-      "obligation": "B21-LOCK",
-      "modelRefs": [
-        "Isolation",
-        "BoundPreview",
-        "Untouched",
-        "Atomic",
-        "Once",
-        "CompleteEmpty",
-        "Completion"
-      ]
+      "path": "apps/dashboard/e2e/screens/developers--state-tools__light__390.png",
+      "obligation": "S9-REFERENCE",
+      "modelRefs": ["PublicOnly", "ExactPairs", "Complete"]
     },
     {
-      "path": "apps/api/src/trpc/routers/duplicates.ts",
-      "obligation": "B21-BIND",
-      "modelRefs": ["Isolation", "BoundPreview", "Once"]
+      "path": "apps/dashboard/e2e/screens/developers-rest__dark__1440.png",
+      "obligation": "S9-REFERENCE",
+      "modelRefs": ["PublicOnly", "ExactPairs", "Complete"]
     },
     {
-      "path": "apps/dashboard/e2e/fixtures/duplicate-review.sql",
-      "obligation": "B21-DISPLAY",
-      "modelRefs": ["Untouched", "BoundPreview", "CompleteEmpty"]
+      "path": "apps/dashboard/e2e/screens/developers-rest__dark__390.png",
+      "obligation": "S9-REFERENCE",
+      "modelRefs": ["PublicOnly", "ExactPairs", "Complete"]
     },
     {
-      "path": "apps/dashboard/e2e/fixtures/statement.ts",
-      "obligation": "B21-DISPLAY",
-      "modelRefs": ["Untouched", "BoundPreview", "CompleteEmpty"]
+      "path": "apps/dashboard/e2e/screens/developers-rest__light__1440.png",
+      "obligation": "S9-REFERENCE",
+      "modelRefs": ["PublicOnly", "ExactPairs", "Complete"]
     },
     {
-      "path": "apps/dashboard/e2e/import.spec.ts",
-      "obligation": "B21-DISPLAY",
-      "modelRefs": ["Untouched", "BoundPreview", "CompleteEmpty"]
+      "path": "apps/dashboard/e2e/screens/developers-rest__light__390.png",
+      "obligation": "S9-REFERENCE",
+      "modelRefs": ["PublicOnly", "ExactPairs", "Complete"]
     },
     {
-      "path": "apps/dashboard/e2e/review.spec.ts",
-      "obligation": "B21-DISPLAY",
-      "modelRefs": ["Untouched", "BoundPreview", "CompleteEmpty"]
+      "path": "apps/dashboard/e2e/screens/developers__dark__1440.png",
+      "obligation": "S9-REFERENCE",
+      "modelRefs": ["PublicOnly", "ExactPairs", "Complete"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/transactions--state-review-confirmation__dark__1440.png",
-      "obligation": "B21-BIND",
-      "modelRefs": ["BoundPreview", "Untouched", "Once"]
+      "path": "apps/dashboard/e2e/screens/developers__dark__390.png",
+      "obligation": "S9-REFERENCE",
+      "modelRefs": ["PublicOnly", "ExactPairs", "Complete"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/transactions--state-review-confirmation__dark__390.png",
-      "obligation": "B21-BIND",
-      "modelRefs": ["BoundPreview", "Untouched", "Once"]
+      "path": "apps/dashboard/e2e/screens/developers__light__1440.png",
+      "obligation": "S9-REFERENCE",
+      "modelRefs": ["PublicOnly", "ExactPairs", "Complete"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/transactions--state-review-confirmation__light__1440.png",
-      "obligation": "B21-BIND",
-      "modelRefs": ["BoundPreview", "Untouched", "Once"]
+      "path": "apps/dashboard/e2e/screens/developers__light__390.png",
+      "obligation": "S9-REFERENCE",
+      "modelRefs": ["PublicOnly", "ExactPairs", "Complete"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/transactions--state-review-confirmation__light__390.png",
-      "obligation": "B21-BIND",
-      "modelRefs": ["BoundPreview", "Untouched", "Once"]
+      "path": "apps/dashboard/e2e/screens/doors__dark__1440.png",
+      "obligation": "S9-REFERENCE",
+      "modelRefs": ["PublicOnly", "ExactPairs", "Complete"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/transactions--state-review-empty__dark__1440.png",
-      "obligation": "B21-DISPLAY",
-      "modelRefs": ["CompleteEmpty"]
+      "path": "apps/dashboard/e2e/screens/doors__dark__390.png",
+      "obligation": "S9-REFERENCE",
+      "modelRefs": ["PublicOnly", "ExactPairs", "Complete"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/transactions--state-review-empty__dark__390.png",
-      "obligation": "B21-DISPLAY",
-      "modelRefs": ["CompleteEmpty"]
+      "path": "apps/dashboard/e2e/screens/doors__light__1440.png",
+      "obligation": "S9-REFERENCE",
+      "modelRefs": ["PublicOnly", "ExactPairs", "Complete"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/transactions--state-review-empty__light__1440.png",
-      "obligation": "B21-DISPLAY",
-      "modelRefs": ["CompleteEmpty"]
+      "path": "apps/dashboard/e2e/screens/doors__light__390.png",
+      "obligation": "S9-REFERENCE",
+      "modelRefs": ["PublicOnly", "ExactPairs", "Complete"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/transactions--state-review-empty__light__390.png",
-      "obligation": "B21-DISPLAY",
-      "modelRefs": ["CompleteEmpty"]
+      "path": "apps/docs/content/docs/developers.mdx",
+      "obligation": "S9-REFERENCE",
+      "modelRefs": ["PublicOnly", "ExactPairs", "Complete"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/transactions--state-review-selected__dark__1440.png",
-      "obligation": "B21-DISPLAY",
-      "modelRefs": ["Untouched", "BoundPreview", "CompleteEmpty"]
+      "path": "apps/docs/content/docs/doors.mdx",
+      "obligation": "S9-REFERENCE",
+      "modelRefs": ["PublicOnly", "ExactPairs", "Complete"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/transactions--state-review-selected__dark__390.png",
-      "obligation": "B21-DISPLAY",
-      "modelRefs": ["Untouched", "BoundPreview", "CompleteEmpty"]
+      "path": "apps/docs/content/docs/meta.json",
+      "obligation": "S9-REFERENCE",
+      "modelRefs": ["PublicOnly", "ExactPairs", "Complete"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/transactions--state-review-selected__light__1440.png",
-      "obligation": "B21-DISPLAY",
-      "modelRefs": ["Untouched", "BoundPreview", "CompleteEmpty"]
+      "path": "apps/docs/e2e/reference.spec.ts",
+      "obligation": "S9-PRESENTATION",
+      "modelRefs": ["PublicOnly", "ExactPairs", "Complete"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/transactions--state-review-selected__light__390.png",
-      "obligation": "B21-DISPLAY",
-      "modelRefs": ["Untouched", "BoundPreview", "CompleteEmpty"]
+      "path": "apps/docs/package.json",
+      "obligation": "S9-REFERENCE",
+      "modelRefs": ["PublicOnly", "ExactPairs", "Complete"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/transactions--state-review__dark__1440.png",
-      "obligation": "B21-DISPLAY",
-      "modelRefs": ["Untouched", "BoundPreview", "CompleteEmpty"]
+      "path": "apps/docs/src/app/(docs)/[[...slug]]/page.tsx",
+      "obligation": "S9-REFERENCE",
+      "modelRefs": ["PublicOnly", "ExactPairs", "Complete"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/transactions--state-review__dark__390.png",
-      "obligation": "B21-DISPLAY",
-      "modelRefs": ["Untouched", "BoundPreview", "CompleteEmpty"]
+      "path": "apps/docs/src/app/developers/rest/page.tsx",
+      "obligation": "S9-MESSAGES",
+      "modelRefs": ["PublicOnly", "ExactPairs", "Complete"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/transactions--state-review__light__1440.png",
-      "obligation": "B21-DISPLAY",
-      "modelRefs": ["Untouched", "BoundPreview", "CompleteEmpty"]
+      "path": "apps/docs/src/app/developers/rest/reference.css",
+      "obligation": "S9-PRESENTATION",
+      "modelRefs": ["PublicOnly", "ExactPairs", "Complete"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/transactions--state-review__light__390.png",
-      "obligation": "B21-DISPLAY",
-      "modelRefs": ["Untouched", "BoundPreview", "CompleteEmpty"]
+      "path": "apps/docs/src/app/developers/rest/scalar.tsx",
+      "obligation": "S9-PRESENTATION",
+      "modelRefs": ["PublicOnly", "ExactPairs", "Complete"]
     },
     {
-      "path": "apps/dashboard/src/components/transactions/bulk-bar.tsx",
-      "obligation": "B21-DISPLAY",
-      "modelRefs": ["Untouched", "BoundPreview", "CompleteEmpty"]
+      "path": "apps/docs/src/app/globals.css",
+      "obligation": "S9-REFERENCE",
+      "modelRefs": ["PublicOnly", "ExactPairs", "Complete"]
     },
     {
-      "path": "apps/dashboard/src/components/transactions/merge-preview.tsx",
-      "obligation": "B21-BIND",
-      "modelRefs": ["BoundPreview", "Untouched", "Once"]
+      "path": "apps/docs/src/lib/examples.test.ts",
+      "obligation": "S9-REFERENCE",
+      "modelRefs": ["PublicOnly", "ExactPairs", "Complete"]
     },
     {
-      "path": "apps/dashboard/src/components/transactions/review-challenge.ts",
-      "obligation": "B21-BIND",
-      "modelRefs": ["BoundPreview", "Untouched", "Once"]
+      "path": "apps/docs/src/lib/inventory.test.ts",
+      "obligation": "S9-PAIRS",
+      "modelRefs": ["TypeOK", "PublicOnly", "ExactPairs", "Complete"]
     },
     {
-      "path": "apps/dashboard/src/components/transactions/review-queue.tsx",
-      "obligation": "B21-DISPLAY",
-      "modelRefs": ["Untouched", "BoundPreview", "CompleteEmpty"]
+      "path": "apps/docs/src/lib/inventory.ts",
+      "obligation": "S9-PAIRS",
+      "modelRefs": ["TypeOK", "PublicOnly", "ExactPairs", "Complete"]
     },
     {
-      "path": "apps/dashboard/src/components/transactions/transactions-table.test.tsx",
-      "obligation": "B21-DISPLAY",
-      "modelRefs": ["Untouched", "BoundPreview", "CompleteEmpty"]
+      "path": "apps/docs/src/mdx-components.tsx",
+      "obligation": "S9-MESSAGES",
+      "modelRefs": ["PublicOnly", "ExactPairs", "Complete"]
+    },
+    {
+      "path": "apps/docs/src/tool-list.test.tsx",
+      "obligation": "S9-MESSAGES",
+      "modelRefs": ["PublicOnly", "ExactPairs", "Complete"]
+    },
+    {
+      "path": "apps/docs/src/tool-list.tsx",
+      "obligation": "S9-MESSAGES",
+      "modelRefs": ["PublicOnly", "ExactPairs", "Complete"]
+    },
+    {
+      "path": "apps/docs/tsconfig.json",
+      "obligation": "S9-REFERENCE",
+      "modelRefs": ["PublicOnly", "ExactPairs", "Complete"]
+    },
+    {
+      "path": "apps/docs/turbo.json",
+      "obligation": "S9-INPUTS",
+      "modelRefs": ["ExactPairs", "Complete"]
+    },
+    {
+      "path": "bun.lock",
+      "obligation": "S9-REFERENCE",
+      "modelRefs": ["PublicOnly", "ExactPairs", "Complete"]
+    },
+    {
+      "path": "docs/adr/0006-one-annotated-procedure-four-doors-registry-is-the-only-openapi-generator.md",
+      "obligation": "S9-ACCESS",
+      "modelRefs": ["TypeOK", "PublicOnly", "ExactPairs", "Complete"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "B21-LOCK",
-      "modelRefs": [
-        "Isolation",
-        "BoundPreview",
-        "Untouched",
-        "Atomic",
-        "Once",
-        "CompleteEmpty",
-        "Completion"
-      ]
+      "obligation": "S9-PAIRS",
+      "modelRefs": ["TypeOK", "PublicOnly", "ExactPairs", "Complete"]
     },
     {
-      "path": "docs/adr/0014-transaction-identity-relink-dedup-pending-merge.md",
-      "obligation": "B21-LOCK",
-      "modelRefs": [
-        "Isolation",
-        "BoundPreview",
-        "Untouched",
-        "Atomic",
-        "Once",
-        "CompleteEmpty",
-        "Completion"
-      ]
+      "path": "docs/adr/0011-mcp-sdk-v2-in-hono-descriptors-oauth-contract-test.md",
+      "obligation": "S9-PAIRS",
+      "modelRefs": ["TypeOK", "PublicOnly", "ExactPairs", "Complete"]
     },
     {
-      "path": "docs/product/blocks/B21.md",
-      "obligation": "B21-LOCK",
-      "modelRefs": [
-        "Isolation",
-        "BoundPreview",
-        "Untouched",
-        "Atomic",
-        "Once",
-        "CompleteEmpty",
-        "Completion"
-      ]
+      "path": "docs/product/blocks/B25.md",
+      "obligation": "S9-PAIRS",
+      "modelRefs": ["TypeOK", "PublicOnly", "ExactPairs", "Complete"]
     },
     {
-      "path": "docs/product/pending/alex-b21-s6-bulk-review.md",
-      "obligation": "B21-LOCK",
-      "modelRefs": [
-        "Isolation",
-        "BoundPreview",
-        "Untouched",
-        "Atomic",
-        "Once",
-        "CompleteEmpty",
-        "Completion"
-      ]
+      "path": "docs/product/pending/alex-b25-s9-developers-docs.md",
+      "obligation": "S9-PAIRS",
+      "modelRefs": ["TypeOK", "PublicOnly", "ExactPairs", "Complete"]
     },
     {
-      "path": "formal/b21-s6-bulk-review/BulkReview.cfg",
-      "obligation": "B21-LOCK",
-      "modelRefs": [
-        "Isolation",
-        "BoundPreview",
-        "Untouched",
-        "Atomic",
-        "Once",
-        "CompleteEmpty",
-        "Completion"
-      ]
+      "path": "formal/b25-s9-developers-docs/Inventory.cfg",
+      "obligation": "S9-PAIRS",
+      "modelRefs": ["TypeOK", "PublicOnly", "ExactPairs", "Complete"]
     },
     {
-      "path": "formal/b21-s6-bulk-review/BulkReview.tla",
-      "obligation": "B21-LOCK",
-      "modelRefs": [
-        "Isolation",
-        "BoundPreview",
-        "Untouched",
-        "Atomic",
-        "Once",
-        "CompleteEmpty",
-        "Completion"
-      ]
+      "path": "formal/b25-s9-developers-docs/Inventory.tla",
+      "obligation": "S9-PAIRS",
+      "modelRefs": ["TypeOK", "PublicOnly", "ExactPairs", "Complete"]
     },
     {
-      "path": "formal/b21-s6-bulk-review/contract.md",
-      "obligation": "B21-LOCK",
-      "modelRefs": [
-        "Isolation",
-        "BoundPreview",
-        "Untouched",
-        "Atomic",
-        "Once",
-        "CompleteEmpty",
-        "Completion"
-      ]
+      "path": "formal/b25-s9-developers-docs/contract.md",
+      "obligation": "S9-PAIRS",
+      "modelRefs": ["TypeOK", "PublicOnly", "ExactPairs", "Complete"]
     },
     {
-      "path": "formal/b21-s6-bulk-review/spec-drift.json",
-      "obligation": "B21-LOCK",
-      "modelRefs": [
-        "Isolation",
-        "BoundPreview",
-        "Untouched",
-        "Atomic",
-        "Once",
-        "CompleteEmpty",
-        "Completion"
-      ]
+      "path": "formal/b25-s9-developers-docs/spec-drift.json",
+      "obligation": "S9-PAIRS",
+      "modelRefs": ["TypeOK", "PublicOnly", "ExactPairs", "Complete"]
     },
     {
-      "path": "packages/cli/src/door-usage.ts",
-      "obligation": "B21-BIND",
-      "modelRefs": ["Isolation", "BoundPreview", "Once"]
+      "path": "packages/i18n/messages/en-GB/docs.json",
+      "obligation": "S9-MESSAGES",
+      "modelRefs": ["PublicOnly", "ExactPairs", "Complete"]
     },
     {
-      "path": "packages/i18n/messages/en-GB/ledger.json",
-      "obligation": "B21-DISPLAY",
-      "modelRefs": ["Untouched", "BoundPreview", "CompleteEmpty"]
+      "path": "packages/i18n/package.json",
+      "obligation": "S9-MESSAGES",
+      "modelRefs": ["PublicOnly", "ExactPairs", "Complete"]
+    },
+    {
+      "path": "packages/i18n/src/catalogue.test.ts",
+      "obligation": "S9-MESSAGES",
+      "modelRefs": ["PublicOnly", "ExactPairs", "Complete"]
+    },
+    {
+      "path": "packages/i18n/src/docs.ts",
+      "obligation": "S9-MESSAGES",
+      "modelRefs": ["PublicOnly", "ExactPairs", "Complete"]
+    },
+    {
+      "path": "packages/i18n/src/namespaces.ts",
+      "obligation": "S9-MESSAGES",
+      "modelRefs": ["PublicOnly", "ExactPairs", "Complete"]
+    },
+    {
+      "path": "tooling/ci/deploy-filters.test.ts",
+      "obligation": "S9-INPUTS",
+      "modelRefs": ["ExactPairs", "Complete"]
     }
   ],
   "domain": {
-    "context": "Ledger — accounts, transactions, transfers, FX",
+    "context": "Agentic surface",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "apps/api/src/services/ledger/duplicate-merge.ts",
-      "symbol": "mergeSelection"
+      "path": "apps/docs/src/lib/inventory.ts",
+      "symbol": "readInventory"
     },
-    "terms": ["Duplicate candidate", "Transaction", "Space", "Activity"],
+    "terms": ["Door", "Scope", "MCP tool", "API key"],
     "invariants": [
       {
-        "name": "Isolation",
-        "modelRef": "Isolation"
+        "name": "TypeOK",
+        "modelRef": "TypeOK"
       },
       {
-        "name": "BoundPreview",
-        "modelRef": "BoundPreview"
+        "name": "PublicOnly",
+        "modelRef": "PublicOnly"
       },
       {
-        "name": "Untouched",
-        "modelRef": "Untouched"
+        "name": "ExactPairs",
+        "modelRef": "ExactPairs"
       },
       {
-        "name": "Atomic",
-        "modelRef": "Atomic"
-      },
-      {
-        "name": "Once",
-        "modelRef": "Once"
-      },
-      {
-        "name": "CompleteEmpty",
-        "modelRef": "CompleteEmpty"
+        "name": "Complete",
+        "modelRef": "Complete"
       }
     ],
     "adrs": [
@@ -356,8 +302,15 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b21-s6-bulk-review/spec-drift.json",
-      "criteria": ["B21-LOCK", "B21-BIND", "B21-AUDIT", "B21-DISPLAY"]
+      "matrix": "formal/b25-s9-developers-docs/spec-drift.json",
+      "criteria": [
+        "S9-PAIRS",
+        "S9-ACCESS",
+        "S9-REFERENCE",
+        "S9-PRESENTATION",
+        "S9-MESSAGES",
+        "S9-INPUTS"
+      ]
     }
   },
   "category": {
@@ -366,171 +319,129 @@
     },
     "objects": [
       {
-        "name": "OpenCards",
+        "name": "CommittedSnapshots",
         "link": {
-          "path": "apps/api/src/services/ledger/review.ts",
-          "symbol": "reviewSummary"
+          "path": "apps/docs/src/lib/inventory.ts",
+          "symbol": "readInventory"
         }
       },
       {
-        "name": "ReviewCounts",
+        "name": "PublicRowsOrRejection",
         "link": {
-          "path": "apps/api/src/services/ledger/review.ts",
-          "symbol": "reviewSummary"
+          "path": "apps/docs/src/lib/inventory.ts",
+          "symbol": "readInventory"
         }
       }
     ],
     "arrows": [
       {
-        "name": "reviewSummary",
-        "from": "OpenCards",
-        "to": "ReviewCounts",
+        "name": "readInventory",
         "link": {
-          "path": "apps/api/src/services/ledger/review.ts",
-          "symbol": "reviewSummary"
+          "path": "apps/docs/src/lib/inventory.ts",
+          "symbol": "readInventory"
         },
-        "effects": []
+        "effects": [],
+        "from": "CommittedSnapshots",
+        "to": "PublicRowsOrRejection"
       }
     ],
     "composites": [],
-    "equality": "Equal sets of open cards yield identical counts and the same earliest time in every order.",
+    "equality": "For fixed permissions, the same snapshots yield the same ordered rows or the same rejection.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "This projection defines no custom composition, functor or monad."
+        "reason": "The inventory check defines one function. It introduces no custom composition, functor or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "This projection defines no custom composition, functor or monad."
+        "reason": "The inventory check defines one function. It introduces no custom composition, functor or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "This projection defines no custom composition, functor or monad."
+        "reason": "The inventory check defines one function. It introduces no custom composition, functor or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "This projection defines no custom composition, functor or monad."
+        "reason": "The inventory check defines one function. It introduces no custom composition, functor or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "This projection defines no custom composition, functor or monad."
+        "reason": "The inventory check defines one function. It introduces no custom composition, functor or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "This projection defines no custom composition, functor or monad."
+        "reason": "The inventory check defines one function. It introduces no custom composition, functor or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "This projection defines no custom composition, functor or monad."
+        "reason": "The inventory check defines one function. It introduces no custom composition, functor or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "This projection defines no custom composition, functor or monad."
+        "reason": "The inventory check defines one function. It introduces no custom composition, functor or monad."
       }
     ],
-    "typedWitness": "apps/api/src/services/ledger/__tests__/review-summary.test.ts"
+    "typedWitness": "apps/docs/src/lib/inventory.test.ts"
   },
   "abstraction": {
-    "hides": "The Ledger locks the combined row set in ID order and validates each pair before applying a decision.",
+    "hides": "The reader checks three snapshots against the portal rules and joins each operation to a unique tool before publication.",
     "callersKnow": [
-      "Each selected pair needs the version from the queue.",
-      "A Confirm token binds the principal, input and every merge effect.",
-      "Each decision returns an audit ID. Undo takes one merge ID."
+      "A failed check stops the build.",
+      "The reference uses public rows and the committed OpenAPI document. A client sees only its grant."
     ],
-    "deletionTest": "Independent requests could commit the first pair before they detect a stale second pair.",
+    "deletionTest": "Separate readers could publish a REST operation without a matching tool or let a credential procedure through.",
     "alternatives": [
       {
-        "name": "Submit each pair separately",
-        "rejectedBecause": "One refusal would leave previous decisions in place."
-      },
-      {
-        "name": "Confirm the count",
-        "rejectedBecause": "Another selection can have the same size."
+        "name": "Compare counts",
+        "rejectedBecause": "The same count can hide different operations or Scopes."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "apps/api/src/services/ledger/duplicate-merge.ts",
-          "symbol": "lockSelection"
+          "path": "apps/docs/src/lib/inventory.ts",
+          "symbol": "readInventory"
         },
-        "modelAction": "Preview"
-      },
-      {
-        "concrete": {
-          "path": "apps/api/src/services/ledger/duplicate-merge.ts",
-          "symbol": "mergeSelection"
-        },
-        "modelAction": "Confirm"
-      },
-      {
-        "concrete": {
-          "path": "apps/api/src/services/ledger/duplicate-merge.ts",
-          "symbol": "dismissSelection"
-        },
-        "modelAction": "Dismiss"
-      },
-      {
-        "concrete": {
-          "path": "apps/api/src/services/ledger/duplicate-merge.ts",
-          "symbol": "unmerge"
-        },
-        "modelAction": "Undo"
-      },
-      {
-        "concrete": {
-          "path": "apps/api/src/services/ledger/review.ts",
-          "symbol": "findReview"
-        },
-        "modelAction": "Read"
-      },
-      {
-        "concrete": {
-          "path": "apps/api/src/services/ledger/review.ts",
-          "symbol": "reviewSummary"
-        },
-        "modelAction": "Read"
+        "modelAction": "Inspect"
       }
     ],
     "omitted": [
-      "Tests exercise the database locks and compare all four Doors.",
-      "The browser tests cover focus, keyboard actions and the displayed conflicts."
+      "Unit tests check the fields that determine validity, catalogue copy and ICU plurals. Browser tests check search, deep links, theme changes, accessibility and the displayed metadata. Deployment tests cover cache inputs and the production filter."
     ]
   },
   "model": {
-    "module": "formal/b21-s6-bulk-review/BulkReview.tla",
-    "config": "formal/b21-s6-bulk-review/BulkReview.cfg",
+    "module": "formal/b25-s9-developers-docs/Inventory.tla",
+    "config": "formal/b25-s9-developers-docs/Inventory.cfg",
     "dependencies": [],
     "bounds": [
-      "Two selected pairs, one optional third pair and two access levels.",
-      "Seven selection conditions, six replay conditions, two inverse conditions and three read states.",
-      "Two requests and two attempts to undo the first merge."
+      "All subsets of a report, a protected write and a portal procedure for each snapshot, metadata conflicts and exception references.",
+      "A Boolean represents a missing or malformed field or duplicate identifier."
     ],
-    "fairness": ["Weak fairness of Next requires the read after the final attempt."],
-    "invariants": ["Isolation", "BoundPreview", "Untouched", "Atomic", "Once", "CompleteEmpty"],
-    "properties": ["Completion"]
+    "fairness": [],
+    "invariants": ["TypeOK", "PublicOnly", "ExactPairs", "Complete"],
+    "properties": []
   },
   "negative": {
-    "file": "formal/b21-s6-bulk-review/BulkReview.tla",
-    "action": "Confirm",
-    "original": "IF token /\\ fresh /\\ openSet",
-    "replacement": "IF token /\\ openSet",
-    "defect": "A changed effect can use the original Confirm token.",
+    "file": "formal/b25-s9-developers-docs/Inventory.tla",
+    "action": "Inspect",
+    "original": "Private \\notin rest",
+    "replacement": "TRUE",
+    "defect": "Matching snapshots can publish a credential procedure without a portal check.",
     "expect": {
       "kind": "invariant",
-      "name": "BoundPreview"
+      "name": "PublicOnly"
     }
   },
   "limits": [
-    "The model represents validity and freshness with finite alternatives. Door tests change Transaction versions, evidence, choices, Splits and principals.",
-    "The model treats the locked write as one step. A database test races requests in opposite orders."
+    "One inspection covers one build. The model assumes fixed permissions and represents metadata differences by identifier.",
+    "The proof covers publication. OAuth, live API calls and runtime filtering remain outside the model."
   ]
 }
