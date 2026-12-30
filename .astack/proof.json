@@ -58,7 +58,7 @@
     },
     {
       "path": "formal/ci-budgets/*",
-      "obligation": "NOISE-WORK",
+      "obligation": "NOISE-LEVEL",
       "modelRefs": ["OnlyStepsFail", "SlowStepFails", "SlowRunWarns", "Judge"]
     },
     {
@@ -92,17 +92,17 @@
     },
     {
       "path": "tooling/ci/budgets.json",
-      "obligation": "NOISE-LIMIT",
+      "obligation": "NOISE-STEP",
       "modelRefs": ["OnlyStepsFail", "SlowStepFails", "SlowRunWarns", "Judge"]
     },
     {
       "path": "tooling/ci/check-budgets.test.ts",
-      "obligation": "NOISE-REPLAY",
+      "obligation": "NOISE-SETUP",
       "modelRefs": ["OnlyStepsFail", "SlowStepFails", "SlowRunWarns", "Judge"]
     },
     {
       "path": "tooling/ci/check-budgets.ts",
-      "obligation": "NOISE-WORK",
+      "obligation": "NOISE-LEVEL",
       "modelRefs": ["OnlyStepsFail", "SlowStepFails", "SlowRunWarns", "Judge"]
     },
     {
