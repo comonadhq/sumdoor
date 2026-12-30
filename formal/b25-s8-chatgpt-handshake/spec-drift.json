@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "specs": ["formal/b25-s8-chatgpt-handshake/contract.md"],
+  "tests": [
+    "tooling/contract/mcp-handshake.test.ts",
+    "packages/mcp/conformance.test.ts",
+    "apps/dashboard/e2e/onboarding.spec.ts"
+  ],
+  "links": [
+    { "criterion": "S8-AUTH", "controls": ["S8-CHATGPT", "B05-MCP-CONTRACT", "S8-RETURN"] },
+    { "criterion": "S8-SCOPE", "controls": ["S8-CHATGPT", "B05-MCP-CONTRACT"] },
+    { "criterion": "S8-WIRE", "controls": ["MCP-conformance", "S8-WIRE", "S8-CHATGPT"] },
+    { "criterion": "S8-UI", "controls": ["S8-RETURN", "ONBOARDING-SURFACE"] }
+  ],
+  "exemptions": [
+    { "control": "S7-UPSTREAM", "kind": "regression", "reason": "B25/S7 checks catalogue dependencies." },
+    { "control": "S7-FUTURE", "kind": "regression", "reason": "B25/S7 checks future catalogue registrations." }
+  ]
+}

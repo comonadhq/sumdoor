@@ -1,132 +1,197 @@
 {
   "version": 1,
-  "change": "B25/S7 MCP resources and prompts follow the caller's visible tools",
-  "base": "27fff509729f663735b3e6fc653166a2d1431fff",
+  "change": "B25/S8 ChatGPT lists only the tools the User approved",
+  "base": "bb83d9f8efb509e0a8884e74c9824e7ef79ed81b",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "S7-VIEW",
-      "modelRefs": ["TypeOK", "Visible", "Guarded", "ReadOnly", "Isolated"]
+      "obligation": "S8-SCOPE",
+      "modelRefs": [
+        "TypeOK",
+        "ExactCallback",
+        "ConsentBound",
+        "Negotiated",
+        "Visible",
+        "ReturnPath"
+      ]
     },
     {
-      "path": "apps/api/src/mcp/catalogue.test.ts",
-      "obligation": "S7-DATA",
-      "modelRefs": ["TypeOK", "Visible", "Guarded", "ReadOnly", "Isolated"]
+      "path": "apps/dashboard/e2e/onboarding.spec.ts",
+      "obligation": "S8-UI",
+      "modelRefs": ["ConsentBound", "ReturnPath"]
     },
     {
-      "path": "apps/api/src/mcp/merchant-resource.test.ts",
-      "obligation": "S7-DATA",
-      "modelRefs": ["Visible", "Guarded", "Isolated"]
+      "path": "apps/dashboard/e2e/screens/onboarding--state-ai_client__dark__1440.png",
+      "obligation": "S8-UI",
+      "modelRefs": ["ConsentBound", "ReturnPath"]
     },
     {
-      "path": "apps/api/src/mcp/report-doors.test.ts",
-      "obligation": "S7-CALL",
-      "modelRefs": ["Visible", "Guarded"]
+      "path": "apps/dashboard/e2e/screens/onboarding--state-ai_client__dark__390.png",
+      "obligation": "S8-UI",
+      "modelRefs": ["ConsentBound", "ReturnPath"]
     },
     {
-      "path": "apps/api/src/mcp/server.ts",
-      "obligation": "S7-DATA",
-      "modelRefs": ["ReadOnly", "Isolated"]
+      "path": "apps/dashboard/e2e/screens/onboarding--state-ai_client__light__1440.png",
+      "obligation": "S8-UI",
+      "modelRefs": ["ConsentBound", "ReturnPath"]
     },
     {
-      "path": "apps/api/src/rest/routers/mcp.ts",
-      "obligation": "S7-CALL",
-      "modelRefs": ["Guarded", "ReadOnly"]
+      "path": "apps/dashboard/e2e/screens/onboarding--state-ai_client__light__390.png",
+      "obligation": "S8-UI",
+      "modelRefs": ["ConsentBound", "ReturnPath"]
+    },
+    {
+      "path": "apps/dashboard/src/components/get-started/optional-step.test.tsx",
+      "obligation": "S8-UI",
+      "modelRefs": ["ConsentBound", "ReturnPath"]
+    },
+    {
+      "path": "apps/dashboard/src/components/get-started/optional-step.tsx",
+      "obligation": "S8-UI",
+      "modelRefs": ["ConsentBound", "ReturnPath"]
+    },
+    {
+      "path": "apps/dashboard/src/components/get-started/render.tsx",
+      "obligation": "S8-UI",
+      "modelRefs": ["ConsentBound", "ReturnPath"]
+    },
+    {
+      "path": "apps/dashboard/src/components/onboarding/registry.ts",
+      "obligation": "S8-UI",
+      "modelRefs": ["ConsentBound", "ReturnPath"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "S7-VIEW",
-      "modelRefs": ["TypeOK", "Visible", "Guarded", "ReadOnly", "Isolated"]
+      "obligation": "S8-SCOPE",
+      "modelRefs": [
+        "TypeOK",
+        "ExactCallback",
+        "ConsentBound",
+        "Negotiated",
+        "Visible",
+        "ReturnPath"
+      ]
     },
     {
       "path": "docs/adr/0011-mcp-sdk-v2-in-hono-descriptors-oauth-contract-test.md",
-      "obligation": "S7-VIEW",
-      "modelRefs": ["TypeOK", "Visible", "Guarded", "ReadOnly", "Isolated"]
+      "obligation": "S8-SCOPE",
+      "modelRefs": [
+        "TypeOK",
+        "ExactCallback",
+        "ConsentBound",
+        "Negotiated",
+        "Visible",
+        "ReturnPath"
+      ]
     },
     {
       "path": "docs/product/blocks/B25.md",
-      "obligation": "S7-VIEW",
-      "modelRefs": ["TypeOK", "Visible", "Guarded", "ReadOnly", "Isolated"]
+      "obligation": "S8-SCOPE",
+      "modelRefs": [
+        "TypeOK",
+        "ExactCallback",
+        "ConsentBound",
+        "Negotiated",
+        "Visible",
+        "ReturnPath"
+      ]
     },
     {
-      "path": "docs/product/pending/alex-b25-s7-mcp-resources-prompts.md",
-      "obligation": "S7-VIEW",
-      "modelRefs": ["TypeOK", "Visible", "Guarded", "ReadOnly", "Isolated"]
+      "path": "formal/b25-s8-chatgpt-handshake/Handshake.cfg",
+      "obligation": "S8-SCOPE",
+      "modelRefs": [
+        "TypeOK",
+        "ExactCallback",
+        "ConsentBound",
+        "Negotiated",
+        "Visible",
+        "ReturnPath"
+      ]
     },
     {
-      "path": "formal/b25-s7-mcp-resources-prompts/Catalogue.cfg",
-      "obligation": "S7-VIEW",
-      "modelRefs": ["TypeOK", "Visible", "Guarded", "ReadOnly", "Isolated"]
+      "path": "formal/b25-s8-chatgpt-handshake/Handshake.tla",
+      "obligation": "S8-SCOPE",
+      "modelRefs": [
+        "TypeOK",
+        "ExactCallback",
+        "ConsentBound",
+        "Negotiated",
+        "Visible",
+        "ReturnPath"
+      ]
     },
     {
-      "path": "formal/b25-s7-mcp-resources-prompts/Catalogue.tla",
-      "obligation": "S7-VIEW",
-      "modelRefs": ["TypeOK", "Visible", "Guarded", "ReadOnly", "Isolated"]
+      "path": "formal/b25-s8-chatgpt-handshake/contract.md",
+      "obligation": "S8-SCOPE",
+      "modelRefs": [
+        "TypeOK",
+        "ExactCallback",
+        "ConsentBound",
+        "Negotiated",
+        "Visible",
+        "ReturnPath"
+      ]
     },
     {
-      "path": "formal/b25-s7-mcp-resources-prompts/contract.md",
-      "obligation": "S7-VIEW",
-      "modelRefs": ["TypeOK", "Visible", "Guarded", "ReadOnly", "Isolated"]
+      "path": "formal/b25-s8-chatgpt-handshake/spec-drift.json",
+      "obligation": "S8-SCOPE",
+      "modelRefs": [
+        "TypeOK",
+        "ExactCallback",
+        "ConsentBound",
+        "Negotiated",
+        "Visible",
+        "ReturnPath"
+      ]
     },
     {
-      "path": "formal/b25-s7-mcp-resources-prompts/spec-drift.json",
-      "obligation": "S7-VIEW",
-      "modelRefs": ["TypeOK", "Visible", "Guarded", "ReadOnly", "Isolated"]
+      "path": "packages/i18n/messages/en-GB/onboarding.json",
+      "obligation": "S8-UI",
+      "modelRefs": ["ConsentBound", "ReturnPath"]
     },
     {
       "path": "packages/mcp/conformance.test.ts",
-      "obligation": "S7-WIRE",
-      "modelRefs": ["Visible", "Guarded", "ReadOnly"]
+      "obligation": "S8-WIRE",
+      "modelRefs": ["Negotiated", "Visible"]
     },
     {
-      "path": "packages/mcp/src/guard.ts",
-      "obligation": "S7-READ",
-      "modelRefs": ["Visible", "ReadOnly"]
-    },
-    {
-      "path": "packages/mcp/src/index.ts",
-      "obligation": "S7-CALL",
-      "modelRefs": ["Guarded"]
-    },
-    {
-      "path": "packages/mcp/src/resources.ts",
-      "obligation": "S7-READ",
-      "modelRefs": ["TypeOK", "Visible", "Guarded", "ReadOnly", "Isolated"]
-    },
-    {
-      "path": "packages/mcp/src/server.ts",
-      "obligation": "S7-VIEW",
-      "modelRefs": ["Visible", "Isolated"]
+      "path": "tooling/contract/mcp-handshake.test.ts",
+      "obligation": "S8-AUTH",
+      "modelRefs": ["ExactCallback", "ConsentBound", "Negotiated", "Visible"]
     }
   ],
   "domain": {
     "context": "Agentic surface",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "packages/mcp/src/resources.ts",
-      "symbol": "visibleCatalogue"
+      "path": "tooling/contract/mcp-handshake.test.ts",
+      "symbol": "runOAuthDcrPkceHandshake"
     },
-    "terms": ["Space", "User", "Door", "Scope", "API key", "MCP tool", "MCP resource / prompt"],
+    "terms": ["User", "AI client", "OAuth token", "Scope", "Door", "MCP tool"],
     "invariants": [
       {
         "name": "TypeOK",
         "modelRef": "TypeOK"
       },
       {
+        "name": "ExactCallback",
+        "modelRef": "ExactCallback"
+      },
+      {
+        "name": "ConsentBound",
+        "modelRef": "ConsentBound"
+      },
+      {
+        "name": "Negotiated",
+        "modelRef": "Negotiated"
+      },
+      {
         "name": "Visible",
         "modelRef": "Visible"
       },
       {
-        "name": "Guarded",
-        "modelRef": "Guarded"
-      },
-      {
-        "name": "ReadOnly",
-        "modelRef": "ReadOnly"
-      },
-      {
-        "name": "Isolated",
-        "modelRef": "Isolated"
+        "name": "ReturnPath",
+        "modelRef": "ReturnPath"
       }
     ],
     "adrs": [
@@ -136,8 +201,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b25-s7-mcp-resources-prompts/spec-drift.json",
-      "criteria": ["S7-READ", "S7-VIEW", "S7-CALL", "S7-DATA", "S7-WIRE"]
+      "matrix": "formal/b25-s8-chatgpt-handshake/spec-drift.json",
+      "criteria": ["S8-AUTH", "S8-SCOPE", "S8-WIRE", "S8-UI"]
     }
   },
   "category": {
@@ -146,150 +211,178 @@
     },
     "objects": [
       {
-        "name": "CatalogueRequest",
+        "name": "RegisteredAndRequestedUris",
         "link": {
-          "path": "packages/mcp/src/resources.ts",
-          "symbol": "catalogueDependencies"
+          "path": "apps/api/src/services/access/oauth.ts",
+          "symbol": "matchesRegisteredRedirect"
         }
       },
       {
-        "name": "RequiredReads",
+        "name": "RedirectMatches",
         "link": {
-          "path": "packages/mcp/src/resources.ts",
-          "symbol": "catalogueDependencies"
+          "path": "apps/api/src/services/access/oauth.ts",
+          "symbol": "matchesRegisteredRedirect"
         }
       }
     ],
     "arrows": [
       {
-        "name": "catalogueDependencies",
+        "name": "matchesRegisteredRedirect",
         "link": {
-          "path": "packages/mcp/src/resources.ts",
-          "symbol": "catalogueDependencies"
+          "path": "apps/api/src/services/access/oauth.ts",
+          "symbol": "matchesRegisteredRedirect"
         },
         "effects": [],
-        "from": "CatalogueRequest",
-        "to": "RequiredReads"
+        "from": "RegisteredAndRequestedUris",
+        "to": "RedirectMatches"
       }
     ],
     "composites": [],
-    "equality": "Equal request parameters, method and report registry give the same ordered read names.",
+    "equality": "A fixed list of registered URIs and the same requested URI give the same decision. ChatGPT requires an exact match.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "Dependency lookup defines no custom composition, functor or monad."
+        "reason": "The callback comparison defines no custom composition, functor or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "Dependency lookup defines no custom composition, functor or monad."
+        "reason": "The callback comparison defines no custom composition, functor or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "Dependency lookup defines no custom composition, functor or monad."
+        "reason": "The callback comparison defines no custom composition, functor or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "Dependency lookup defines no custom composition, functor or monad."
+        "reason": "The callback comparison defines no custom composition, functor or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "Dependency lookup defines no custom composition, functor or monad."
+        "reason": "The callback comparison defines no custom composition, functor or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "Dependency lookup defines no custom composition, functor or monad."
+        "reason": "The callback comparison defines no custom composition, functor or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "Dependency lookup defines no custom composition, functor or monad."
+        "reason": "The callback comparison defines no custom composition, functor or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "Dependency lookup defines no custom composition, functor or monad."
+        "reason": "The callback comparison defines no custom composition, functor or monad."
       }
     ],
-    "typedWitness": "packages/mcp/conformance.test.ts"
+    "typedWitness": "apps/api/src/__tests__/oauth-allowlist.test.ts"
   },
   "abstraction": {
-    "hides": "Registration and batch admission use the same read dependencies, including the secondary read of a prompt.",
+    "hides": "The contract runs discovery, consent and token exchange before it checks the tool list against the Door registry.",
     "callersKnow": [
-      "Supply the current principal and the registered descriptors for each request.",
-      "A read requires its Scope and must be enabled on the key."
+      "The profile supplies the callback, origin, requested Scope string and the grant.",
+      "The client uses the revision from the server response."
     ],
-    "deletionTest": "Without the catalogue each handler would have to repeat the dependency check for discovery and direct calls.",
+    "deletionTest": "Without the common contract each connector would repeat discovery and could mistake the requested Scopes for the grant.",
     "alternatives": [
       {
-        "name": "One global registration",
-        "rejectedBecause": "A subsequent caller could discover a read that only a previous caller could use."
+        "name": "Check one known tool",
+        "rejectedBecause": "A list with extra tools would pass even if the User refused a write."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "packages/mcp/src/resources.ts",
-          "symbol": "visibleCatalogue"
+          "path": "apps/api/src/services/access/oauth.ts",
+          "symbol": "registerDcrClient"
         },
-        "modelAction": "Discover"
+        "modelAction": "Register"
       },
       {
         "concrete": {
-          "path": "apps/api/src/rest/routers/mcp.ts",
-          "symbol": "hiddenToolRefusal"
+          "path": "apps/api/src/services/access/oauth.ts",
+          "symbol": "matchesRegisteredRedirect"
         },
-        "modelAction": "Dispatch"
+        "modelAction": "Consent"
       },
       {
         "concrete": {
-          "path": "packages/mcp/src/resources.ts",
-          "symbol": "registerCatalogue"
+          "path": "apps/api/src/services/access/oauth.ts",
+          "symbol": "decideAuthorization"
         },
-        "modelAction": "Dispatch"
+        "modelAction": "Consent"
       },
       {
         "concrete": {
-          "path": "apps/api/src/mcp/server.ts",
-          "symbol": "handleRequest"
+          "path": "apps/api/src/services/access/oauth.ts",
+          "symbol": "exchangeAuthorizationCode"
         },
-        "modelAction": "Finish"
+        "modelAction": "Exchange"
+      },
+      {
+        "concrete": {
+          "path": "tooling/contract/mcp-handshake.test.ts",
+          "symbol": "initializeAndList"
+        },
+        "modelAction": "Negotiate"
+      },
+      {
+        "concrete": {
+          "path": "tooling/contract/mcp-handshake.test.ts",
+          "symbol": "expectedTools"
+        },
+        "modelAction": "ListTools"
+      },
+      {
+        "concrete": {
+          "path": "apps/dashboard/src/components/get-started/optional-step.tsx",
+          "symbol": "OptionalStep"
+        },
+        "modelAction": "Refocus"
       }
     ],
     "omitted": [
-      "Tests cover both revisions, Zod parsing, response sizes, the Merchant projection and database isolation."
+      "The local tests check HTTP headers, Scope encoding, PKCE S256, the callback parameters and the page after focus."
     ]
   },
   "model": {
-    "module": "formal/b25-s7-mcp-resources-prompts/Catalogue.tla",
-    "config": "formal/b25-s7-mcp-resources-prompts/Catalogue.cfg",
+    "module": "formal/b25-s8-chatgpt-handshake/Handshake.tla",
+    "config": "formal/b25-s8-chatgpt-handshake/Handshake.cfg",
     "dependencies": [],
     "bounds": [
-      "Two Spaces, two reads, one write and every subset of available, granted and disabled reads.",
-      "Three surfaces, four request sets and three target ID cases."
+      "Two registered callback choices and a third path, approval or refusal, and both PKCE outcomes.",
+      "All nonempty subsets of three Scopes, four tools and two protocol revisions."
     ],
     "fairness": [],
-    "invariants": ["TypeOK", "Visible", "Guarded", "ReadOnly", "Isolated"],
+    "invariants": [
+      "TypeOK",
+      "ExactCallback",
+      "ConsentBound",
+      "Negotiated",
+      "Visible",
+      "ReturnPath"
+    ],
     "properties": []
   },
   "negative": {
-    "file": "formal/b25-s7-mcp-resources-prompts/Catalogue.tla",
-    "action": "Dispatch",
-    "original": "Required(request') \\subseteq Allowed",
-    "replacement": "Required(request') \\subseteq (installed \\cap granted \\cap Reads)",
-    "defect": "Dispatch ignores disabled tools and can run a read absent from discovery.",
+    "file": "formal/b25-s8-chatgpt-handshake/Handshake.tla",
+    "action": "ListTools",
+    "original": "Scope(t) \\in token",
+    "replacement": "Scope(t) \\in Requested",
+    "defect": "Listing requested Scopes exposes tools outside the grant.",
     "expect": {
       "kind": "invariant",
-      "name": "Guarded"
+      "name": "Visible"
     }
   },
   "limits": [
-    "The model represents a batch by the union of its dependencies. HTTP tests exercise dispatch order and the refusal body.",
-    "The model abstracts RLS to a comparison of Spaces. API tests use the database and two Users."
+    "Discovery succeeds in the model. HTTP tests check metadata and the two callback formats.",
+    "The model covers one fresh client. Browser tests use local consent and intercept ChatGPT navigation. Hosted revisions remain unverified."
   ]
 }
