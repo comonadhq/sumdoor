@@ -1022,7 +1022,7 @@ They use structural equality and introduce no custom composition, functor, or mo
 > **Note 2026-12-30, B25/S2, tool selection (#745)**
 > In `apps/api/src/services/access/api-keys.ts`, `validateDisabledTools` checks names against the registry and keeps the first occurrence of each name.
 > Equal inputs give the same list or the same refusal. This function defines no custom composition, functor or monad.
-> The typed witness is `apps/api/src/__tests__/api-key-tools.test.ts`.
+> The typed witness is `apps/api/src/services/access/api-keys.test.ts`.
 
 #### Implementation correspondence
 

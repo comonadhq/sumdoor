@@ -29,6 +29,11 @@
       "modelRefs": ["Visible", "Preserved"]
     },
     {
+      "path": "apps/api/src/services/access/api-keys.test.ts",
+      "obligation": "KEY-SAVE",
+      "modelRefs": ["Owned", "Preserved"]
+    },
+    {
       "path": "apps/api/src/services/access/api-keys.ts",
       "obligation": "KEY-SAVE",
       "modelRefs": ["TypeOK", "Owned", "Preserved", "Visible", "Notice"]
@@ -286,7 +291,7 @@
         "reason": "Tool validation defines no custom composition, functor or monad."
       }
     ],
-    "typedWitness": "apps/api/src/__tests__/api-key-tools.test.ts"
+    "typedWitness": "apps/api/src/services/access/api-keys.test.ts"
   },
   "abstraction": {
     "hides": "Access locks the active key, validates the selection and clears cached permissions after commit.",

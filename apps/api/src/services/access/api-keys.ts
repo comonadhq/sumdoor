@@ -232,7 +232,7 @@ const SUMMARY_COLUMNS = sql`
       to_char(revoked_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as revoked_at,
       to_char(created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as created_at`;
 
-function validateDisabledTools(tools: readonly string[], allowed: ReadonlySet<string>) {
+export function validateDisabledTools(tools: readonly string[], allowed: ReadonlySet<string>) {
   const unique = [...new Set(tools)];
   const unknown = unique.find((tool) => !allowed.has(tool));
   if (unknown !== undefined) {
