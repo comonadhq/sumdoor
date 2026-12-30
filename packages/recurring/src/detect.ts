@@ -1,8 +1,18 @@
 import { calendarDay } from "@sumdoor/ledger/candidates";
 import { matchingKey } from "@sumdoor/merchants";
 
-import { inferCadence, lifecycle } from "./cadence";
-import type { DetectionInput, HistoryRow, Identity, Series } from "./types";
+import { membershipTolerancePct, tolerancePct } from "./amounts";
+import { dateAt, dayWindows, forecast, inferCadence } from "./cadence";
+import type {
+  Cadence,
+  DetectionInput,
+  HistoryRow,
+  Identity,
+  MatchRule,
+  Series,
+  SeriesEvent,
+  SeriesStatus,
+} from "./types";
 
 interface Evidence {
   id: string;
@@ -10,6 +20,10 @@ interface Evidence {
   day: number;
   accountId: string;
   amount: bigint;
+  amountAgnostic: boolean;
+  variableAmount: boolean;
+  cadenceHint: HistoryRow["cadenceHint"];
+  nameKey: string;
   spaceId: string;
   currency: string;
   direction: Series["direction"];
@@ -78,6 +92,10 @@ function evidence({ history, detection }: DetectionInput, cutoff: number): Evide
       day,
       accountId,
       amount: magnitude(row.amountMinor),
+      amountAgnostic: row.amountAgnostic ?? false,
+      variableAmount: row.variableAmount ?? false,
+      cadenceHint: row.cadenceHint ?? null,
+      nameKey: matchingKey(row.nameKey ?? ""),
       spaceId,
       currency: row.currency,
       direction: row.amountMinor < 0n ? "outflow" : "inflow",
@@ -91,7 +109,11 @@ function evidence({ history, detection }: DetectionInput, cutoff: number): Evide
       compare(a.spaceId, b.spaceId) ||
       compare(groupKey(a), groupKey(b)) ||
       compare(a.accountId, b.accountId) ||
-      compare(String(a.amount), String(b.amount)),
+      compare(String(a.amount), String(b.amount)) ||
+      compare(a.nameKey, b.nameKey) ||
+      Number(a.amountAgnostic) - Number(b.amountAgnostic) ||
+      Number(a.variableAmount) - Number(b.variableAmount) ||
+      compare(JSON.stringify(a.cadenceHint), JSON.stringify(b.cadenceHint)),
   );
   const seen = new Set<string>();
   return rows.filter((row) => {
@@ -123,7 +145,7 @@ function clusterAmounts(rows: Evidence[]) {
     for (const cluster of group) {
       const delta = magnitude(row.amount - cluster.last.amount);
       if (
-        delta * 100n <= cluster.last.amount * 25n &&
+        delta * 100n <= cluster.last.amount * BigInt(membershipTolerancePct) &&
         (distance === undefined || delta < distance)
       ) {
         closest = cluster;
@@ -143,6 +165,120 @@ function clusterAmounts(rows: Evidence[]) {
   return clusters;
 }
 
+function matchRule(last: Evidence, cadence: Cadence): MatchRule {
+  const margin = (last.amount * BigInt(membershipTolerancePct)) / 100n;
+  const limits = {
+    amountMinMinor: last.amount - margin,
+    amountMaxMinor: last.amount + margin,
+    dayWindow: dayWindows[cadence],
+    accountId: last.accountId,
+  };
+  const identity = last.identity;
+  switch (identity.kind) {
+    case "target":
+      return { ...limits, targetAccountId: identity.targetAccountId };
+    case "name":
+      return { ...limits, nameKey: identity.nameKey };
+    case "merchant":
+      return { ...limits, nameKey: last.nameKey || "merchant:" + identity.merchantId };
+    default: {
+      const unhandled: never = identity;
+      return unhandled;
+    }
+  }
+}
+
+function changes(
+  previous: Evidence,
+  row: Evidence,
+  expectedTolerancePct: number,
+  events: SeriesEvent[],
+) {
+  const { id: transactionId, date: at } = row;
+  if (
+    !row.amountAgnostic &&
+    magnitude(row.amount - previous.amount) * 100n > previous.amount * BigInt(expectedTolerancePct)
+  ) {
+    events.push({
+      kind: "amount_changed",
+      at,
+      payload: { transactionId, from: previous.amount, to: row.amount },
+    });
+  }
+  if (previous.accountId !== row.accountId) {
+    events.push({
+      kind: "account_changed",
+      at,
+      payload: { transactionId, from: previous.accountId, to: row.accountId },
+    });
+  }
+}
+
+function lifecycle(members: readonly Evidence[], cutoff: number, muted: boolean) {
+  const { gaps, cadences } = inferCadence(members);
+  const events: SeriesEvent[] = [];
+  let total = 0n;
+  let squares = 0n;
+  let expectedTolerancePct = 0;
+  let status: SeriesStatus = "early_detection";
+  let nextExpected: string | null = null;
+
+  for (const [i, row] of members.entries()) {
+    const previous = members[i - 1];
+    if (previous) changes(previous, row, expectedTolerancePct, events);
+    total += row.amount;
+    squares += row.amount * row.amount;
+    expectedTolerancePct = tolerancePct(row, i + 1, total, squares);
+    if (!previous) continue;
+
+    const cadence = cadences[i] ?? "irregular";
+    if (status === "early_detection" && (i >= 2 || cadence === "annual")) {
+      status = "mature";
+      events.push({
+        kind: "matured",
+        at: row.date,
+        payload: { transactionId: row.id, count: i + 1 },
+      });
+    }
+
+    const schedule = forecast(cadence, row, previous);
+    nextExpected = schedule ? dateAt(row, schedule.due) : null;
+    if (!schedule || !nextExpected || muted) continue;
+    const next = members[i + 1];
+    const through = next?.day ?? cutoff;
+    const missed = schedule.due + dayWindows[cadence] + 1;
+    if (through < missed) continue;
+    events.push({
+      kind: "missed",
+      at: dateAt(row, missed),
+      payload: { expectedDate: nextExpected, missedBy: missed - schedule.due },
+    });
+    if (through >= schedule.end) {
+      events.push({
+        kind: "tombstoned",
+        at: dateAt(row, schedule.end),
+        payload: { expectedDate: nextExpected, missedBy: schedule.end - schedule.due },
+      });
+      if (!next) status = "tombstoned";
+    }
+    if (next)
+      events.push({
+        kind: "resumed",
+        at: next.date,
+        payload: { transactionId: next.id, expectedDate: nextExpected },
+      });
+  }
+  if (muted) status = "muted";
+  return {
+    gaps,
+    cadence: cadences.at(-1) ?? "irregular",
+    events,
+    status,
+    nextExpected,
+    expectedTolerancePct,
+  };
+}
+
 export function detect(input: DetectionInput): Series[] {
   const series: Series[] = [];
   const cutoff = calendarDay(input.asOf);
@@ -151,7 +287,7 @@ export function detect(input: DetectionInput): Series[] {
     const key = JSON.stringify([groupKey(first), first.id]);
     const decision = input.decisions?.get(key);
     if (decision === "dismissed") continue;
-    const { gaps, cadence } = inferCadence(members);
+    const timeline = lifecycle(members, cutoff, decision === "muted");
     const { identity, spaceId, currency, direction } = first;
     const corroborated =
       identity.kind === "target" &&
@@ -160,7 +296,7 @@ export function detect(input: DetectionInput): Series[] {
           hint.spaceId === spaceId &&
           hint.currency === currency &&
           hint.targetAccountId === identity.targetAccountId &&
-          hint.cadence === cadence,
+          hint.cadence === timeline.cadence,
       );
     series.push({
       key,
@@ -169,11 +305,13 @@ export function detect(input: DetectionInput): Series[] {
       identity,
       direction,
       primaryAccountId: last.accountId,
+      membershipTolerancePct,
+      expectedMinor: last.amount,
+      amountAgnostic: last.amountAgnostic,
+      matchRule: matchRule(last, timeline.cadence),
       lastSeen: last.date,
       memberIds: members.map((row) => row.id),
-      gaps,
-      cadence,
-      status: decision ?? lifecycle(cadence, members.length, last, cutoff),
+      ...timeline,
       corroborated,
     });
   }

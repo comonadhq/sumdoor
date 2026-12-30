@@ -1,18 +1,43 @@
 import { calendarDay } from "@sumdoor/ledger/candidates";
 
-import type { Cadence, SeriesStatus } from "./types";
+import type { Cadence, HistoryRow } from "./types";
 
 interface Observation {
   date: string;
   day: number;
+  cadenceHint: HistoryRow["cadenceHint"];
 }
 
-function monthStart({ date }: Observation, offset: number) {
+function yearMonth({ date }: Observation, offset: number) {
   const month = Number(date.slice(5, 7)) - 1 + offset;
   const year = Number(date.slice(0, 4)) + Math.floor(month / 12);
-  return calendarDay(
-    String(year).padStart(4, "0") + "-" + String(((month + 12) % 12) + 1).padStart(2, "0") + "-01",
-  );
+  return String(year).padStart(4, "0") + "-" + String(((month + 12) % 12) + 1).padStart(2, "0");
+}
+
+function monthStart(row: Observation, offset: number) {
+  return calendarDay(yearMonth(row, offset) + "-01");
+}
+
+export function dateAt(row: Observation, day: number) {
+  let offset = 0;
+  while (monthStart(row, offset + 1) <= day) offset++;
+  return yearMonth(row, offset) + "-" + String(day - monthStart(row, offset) + 1).padStart(2, "0");
+}
+
+function nextMonth(row: Observation) {
+  const hint = row.cadenceHint;
+  if (!hint) return 1;
+  const current = Number(row.date.slice(5, 7));
+  for (let offset = 1; offset <= 12; offset++) {
+    const month = ((current + offset - 1) % 12) + 1;
+    if (
+      "months" in hint
+        ? hint.months.some((value) => Number(value) === month)
+        : (month - Number(hint.starts) + 12) % 12 < hint.count
+    )
+      return offset;
+  }
+  return 1;
 }
 
 function dayOfMonth(row: Observation) {
@@ -41,110 +66,122 @@ function monthlySlots(row: Observation) {
 }
 
 function inFortnightWindow(gap: number) {
-  return Math.abs(gap - 14) <= 3;
+  return Math.abs(gap - 14) <= dayWindows.biweekly;
 }
 
-function bestFortnightPhaseCount(members: readonly Observation[]) {
-  let best = 0;
-  for (let phase = 0; phase < 14; phase++) {
-    let count = 0;
-    let previousMatch: number | undefined;
-    for (const { day } of members) {
-      const offset = Math.abs((day - phase) % 14);
-      const matches = offset <= 1 || offset === 13;
-      if (matches && previousMatch !== undefined && inFortnightWindow(day - previousMatch)) count++;
-      previousMatch = matches ? day : undefined;
-    }
-    best = Math.max(best, count);
-  }
-  return best;
-}
-
-function hasMonthlyPair(members: readonly Observation[], gaps: readonly number[]) {
-  if (gaps.length < 2) return false;
-  const fortnightCount = bestFortnightPhaseCount(members);
-  if (fortnightCount === gaps.length) return false;
-  const slots = members.map(monthlySlots);
-  const pairs = new Map<string, number>();
-  let bestMonthlyPairCount = 0;
-  for (const [i, gap] of gaps.entries()) {
-    if (!inFortnightWindow(gap)) continue;
-    for (const a of slots[i] ?? []) {
-      for (const b of slots[i + 1] ?? []) {
-        if (a === b) continue;
-        const key = a < b ? `${a},${b}` : `${b},${a}`;
-        const count = (pairs.get(key) ?? 0) + 1;
-        pairs.set(key, count);
-        bestMonthlyPairCount = Math.max(bestMonthlyPairCount, count);
-      }
-    }
-  }
-  return bestMonthlyPairCount * 2 > gaps.length && bestMonthlyPairCount > fortnightCount;
-}
+export const dayWindows = {
+  weekly: 2,
+  biweekly: 3,
+  semi_monthly: 3,
+  monthly: 4,
+  quarterly: 7,
+  annual: 14,
+  irregular: 0,
+} satisfies Record<Cadence, number>;
 
 function bin(previous: Observation, gap: number): Cadence {
-  if (Math.abs(gap - 7) <= 2) return "weekly";
+  if (Math.abs(gap - 7) <= dayWindows.weekly) return "weekly";
   if (inFortnightWindow(gap)) return "biweekly";
   const day = previous.day + gap;
-  if (Math.abs(day - anniversary(previous, 1)) <= 4) return "monthly";
-  if (Math.abs(day - anniversary(previous, 3)) <= 7) return "quarterly";
-  if (Math.abs(day - anniversary(previous, 12)) <= 14) return "annual";
+  if (Math.abs(day - anniversary(previous, 1)) <= dayWindows.monthly) return "monthly";
+  const hint = previous.cadenceHint;
+  if (
+    hint &&
+    ("every" in hint ||
+      hint.months.some((month, i) => Number(month) === Number(hint.months[i - 1]) + 1)) &&
+    Math.abs(day - anniversary(previous, nextMonth(previous))) <= dayWindows.monthly
+  )
+    return "monthly";
+  if (Math.abs(day - anniversary(previous, 3)) <= dayWindows.quarterly) return "quarterly";
+  if (Math.abs(day - anniversary(previous, 12)) <= dayWindows.annual) return "annual";
   return "irregular";
 }
 
-export function inferCadence(members: readonly Observation[]): {
-  gaps: number[];
-  cadence: Cadence;
-} {
+function onGrid(day: number, phase: number) {
+  const offset = Math.abs((day - phase) % 14);
+  return offset <= 1 || offset === 13;
+}
+
+function vote(counts: Map<string, number>, key: string) {
+  const count = (counts.get(key) ?? 0) + 1;
+  counts.set(key, count);
+  return count;
+}
+
+export function inferCadence(members: readonly Observation[]) {
   const gaps: number[] = [];
+  const cadences: Cadence[] = ["irregular"];
   const histogram = new Map<Cadence, number>();
+  const grids = new Map<string, number>();
+  const pairs = new Map<string, number>();
+  let bestGrid = 0;
+  let bestPair = 0;
   for (const [i, current] of members.entries()) {
     const previous = members[i - 1];
     if (!previous) continue;
     const gap = current.day - previous.day;
     gaps.push(gap);
-    const cadence = bin(previous, gap);
-    histogram.set(cadence, (histogram.get(cadence) ?? 0) + 1);
+    const binName = bin(previous, gap);
+    histogram.set(binName, (histogram.get(binName) ?? 0) + 1);
+    if (binName === "biweekly") {
+      for (let phase = 0; phase < 14; phase++) {
+        if (onGrid(previous.day, phase) && onGrid(current.day, phase))
+          bestGrid = Math.max(bestGrid, vote(grids, String(phase)));
+      }
+      const slots = monthlySlots(current);
+      for (const a of monthlySlots(previous)) {
+        for (const b of slots) {
+          if (a === b) continue;
+          const key = a < b ? `${a},${b}` : `${b},${a}`;
+          bestPair = Math.max(bestPair, vote(pairs, key));
+        }
+      }
+    }
+    let cadence: Cadence = "irregular";
+    for (const [name, count] of histogram) {
+      if (count * 2 > gaps.length) cadence = name;
+    }
+    if (cadence === "biweekly" && i >= 2 && bestPair * 2 > i && bestPair > bestGrid)
+      cadence = "semi_monthly";
+    cadences.push(cadence);
   }
-  for (const [cadence, count] of histogram) {
-    if (count * 2 <= gaps.length) continue;
-    if (cadence === "biweekly" && hasMonthlyPair(members, gaps))
-      return { gaps, cadence: "semi_monthly" };
-    return { gaps, cadence };
-  }
-  return { gaps, cadence: "irregular" };
+  return { gaps, cadences };
 }
 
-function period(cadence: Cadence, last: Observation) {
+export function forecast(cadence: Cadence, last: Observation, prior: Observation) {
+  const offset = nextMonth(last);
+  let period: number;
   switch (cadence) {
     case "weekly":
-      return 7;
+      period = 7;
+      break;
     case "biweekly":
-      return 14;
-    case "semi_monthly":
-      return (anniversary(last, 1) - last.day) / 2;
+      period = 14;
+      break;
+    case "semi_monthly": {
+      period = (anniversary(last, 1) - last.day) / 2;
+      const slot = anniversary(prior, 1);
+      const due = inFortnightWindow(slot - last.day) ? slot : last.day + Math.round(period);
+      return { due, end: last.day + Math.floor((3 * period) / 2) + 1 };
+    }
     case "monthly":
-      return anniversary(last, 1) - last.day;
+      period = anniversary(last, 1) - last.day;
+      break;
     case "quarterly":
-      return anniversary(last, 3) - last.day;
+      period = anniversary(last, 3) - last.day;
+      break;
     case "annual":
-      return anniversary(last, 12) - last.day;
+      period = anniversary(last, 12) - last.day;
+      break;
     case "irregular":
-      return undefined;
+      if (!last.cadenceHint) return;
+      period = anniversary(last, offset) - last.day;
+      break;
     default: {
       const unhandled: never = cadence;
       return unhandled;
     }
   }
-}
-
-export function lifecycle(
-  cadence: Cadence,
-  count: number,
-  last: Observation,
-  asOf: number,
-): SeriesStatus {
-  const days = period(cadence, last);
-  if (days !== undefined && (asOf - last.day) * 2 > days * 3) return "tombstoned";
-  return count >= 3 || cadence === "annual" ? "mature" : "early_detection";
+  const due = last.cadenceHint ? anniversary(last, offset) : last.day + period;
+  return { due, end: due + Math.floor(period / 2) + 1 };
 }

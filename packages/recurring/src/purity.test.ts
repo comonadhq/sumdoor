@@ -31,7 +31,10 @@ function violations(source: string) {
     "Function",
   ]);
   new Visitor({
-    ImportDeclaration: (node) => dependency(node.source.value),
+    ImportDeclaration: (node) => {
+      if (node.importKind === "type" && node.source.value === "@sumdoor/categories") return;
+      dependency(node.source.value);
+    },
     ExportNamedDeclaration: (node) => {
       if (node.source) dependency(node.source.value);
     },

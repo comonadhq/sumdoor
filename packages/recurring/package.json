@@ -12,6 +12,7 @@
     "test": "bun test"
   },
   "devDependencies": {
+    "@sumdoor/categories": "workspace:*",
     "@sumdoor/tsconfig": "workspace:*",
     "@types/bun": "catalog:",
     "oxc-parser": "catalog:"
