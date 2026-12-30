@@ -6,7 +6,7 @@ import {
   recurringSeries as series,
 } from "@sumdoor/db/schema";
 import { minorUnitsFromDriver } from "@sumdoor/db/types";
-import { projectBills, type ScheduleRow } from "@sumdoor/recurring";
+import { openOccurrences, projectBills, type ScheduleRow } from "@sumdoor/recurring";
 import { and, arrayOverlaps, eq, inArray, isNull, lte, notExists, or, sql } from "drizzle-orm";
 import { z } from "zod";
 
@@ -305,8 +305,11 @@ export async function recurringProjection(
   const rates = mode ? await projectionRates(db, spaceId, asOf, currencies) : [];
   const missingRates = new Set(rates.filter((r) => !r.rate).map((r) => r.currency));
   const targets = new Set(schedules.map((s) => s.targetAccountId));
+  const open = openOccurrences(occurrences);
   const matching = active.filter(
-    (s) => s.direction === "outflow" && s.targetAccountId && targets.has(s.targetAccountId),
+    (s) =>
+      s.direction === "outflow" &&
+      ((s.targetAccountId && targets.has(s.targetAccountId)) || open(s).length > 0),
   );
   const members = await canonicalRecurringMembers(
     db,
@@ -315,6 +318,8 @@ export async function recurringProjection(
   );
   const memberPayments = matching.map((s) => ({
     seriesId: s.id,
+    targetAccountId: s.targetAccountId,
+    cadence: s.cadence,
     dayWindow: s.dayWindow,
     tolerancePct: s.expectedTolerancePct,
     payments: s.memberTransactionIds.flatMap((id) => {

@@ -15,7 +15,7 @@ import {
   transactions,
   transfers,
 } from "@sumdoor/db/schema";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 
 import { asService, rlsContextStatement, serviceContextStatement } from "../api/roles";
 import { setRecurringDetection } from "../services/access/write-contracts";
@@ -913,6 +913,122 @@ async function checking(db: Db, spaceId: string) {
     return { transactionId, accountId: id };
   };
 }
+
+const september = { asOf: "2026-09-11", from: "2026-09-01", to: "2026-09-30" };
+
+async function backfillReminder(db: Db, spaceId: string, accountId: string, balanceMinor: number) {
+  await db.insert(accountBalancesDaily).values({
+    spaceId,
+    accountId,
+    date: september.asOf,
+    balanceMinor,
+    currency: "EUR",
+    source: "derived",
+  });
+  const stored = () =>
+    db
+      .select({ id: billOccurrences.id, version: sql<string>`ctid::text` })
+      .from(billOccurrences)
+      .where(eq(billOccurrences.spaceId, spaceId));
+  const before = await stored();
+  const [bill] = before;
+  if (!bill) throw new Error("Missing September reminder");
+  const events = await detectSeries(db, spaceId, september.asOf, "history");
+  expect(events.filter((e) => e.event === "bill.paid")).toEqual([]);
+  expect(await stored()).toEqual(before);
+  return bill.id;
+}
+
+test.each([
+  { feed: true, status: "expected", posted: "2026-09-10", projected: "paid" },
+  { feed: false, status: "expected", posted: "2026-09-10", projected: "paid" },
+  { feed: true, status: "skipped", posted: "2026-09-10", projected: "skipped" },
+  { feed: true, status: "paid", posted: "2026-09-10", projected: "paid" },
+  { feed: false, status: "expected", posted: "2026-09-11", projected: "late" },
+  { feed: false, status: "expected", posted: "2026-09-09", projected: "paid" },
+] as const)(
+  "[control:B20-REMINDER-LOAN] history maps the $status loan to $projected for $posted with schedule=$feed",
+  ({ feed, status, posted, projected }) =>
+    withProjection(async (db, spaceId) => {
+      const { pay, schedule } = await loan(db, spaceId);
+      for (const date of ["2026-06-10", "2026-07-10", "2026-08-10"]) await pay(date);
+      await detectSeries(db, spaceId, "2026-09-07");
+      await reminderEvents(db, spaceId, "2026-09-07");
+      const dueDate = "2026-09-10";
+      let original = null;
+      if (status === "paid") {
+        const post = await checking(db, spaceId);
+        original = (await post("Original", dueDate, -50_000)).transactionId;
+      }
+      if (status !== "expected")
+        await db
+          .update(billOccurrences)
+          .set({ status, transactionId: original })
+          .where(eq(billOccurrences.spaceId, spaceId));
+      const transactionId = await pay(posted);
+      const occurrenceId = await backfillReminder(db, spaceId, schedule.payingAccountId, 40_000);
+      const schedules = feed ? [{ ...schedule, dueDate }] : [];
+      const read = (from: string) =>
+        recurringProjection(db, spaceId, { ...september, from }, schedules);
+      expect(await read(september.from)).toMatchObject({
+        rows: [
+          {
+            dueDate,
+            occurrenceId,
+            status: projected,
+            transactionId: status === "expected" ? transactionId : original,
+            cashMinor: null,
+            committedMinor: null,
+            projectedBalanceMinor: 40_000,
+            mayNotBeCovered: false,
+          },
+        ],
+        overdue: [],
+        committed: [],
+      });
+      expect(await read(september.asOf)).toMatchObject({ rows: [], overdue: [], committed: [] });
+    }),
+);
+
+test("[control:B20-REMINDER-RENT] history and the daily check leave only October rent due", () =>
+  withProjection(async (db, spaceId) => {
+    const post = await checking(db, spaceId);
+    for (const date of ["2026-06-10", "2026-07-10", "2026-08-10"])
+      await post("Rent", date, -50_000);
+    await detectSeries(db, spaceId, "2026-09-07");
+    await reminderEvents(db, spaceId, "2026-09-07");
+    await db
+      .update(billOccurrences)
+      .set({ overrideAmountMinor: 55_000 })
+      .where(eq(billOccurrences.spaceId, spaceId));
+    const { transactionId, accountId } = await post("Rent", "2026-09-10", -50_000);
+    const occurrenceId = await backfillReminder(db, spaceId, accountId, 60_000);
+    await detectSeries(db, spaceId, september.asOf, "daily");
+    const read = (from: string) =>
+      recurringProjection(db, spaceId, { ...september, from, to: "2026-10-31" });
+    const october = {
+      dueDate: "2026-10-10",
+      projectedBalanceMinor: 10_000,
+      mayNotBeCovered: false,
+    };
+    const totals = { overdue: [], committed: [{ currency: "EUR", amountMinor: 50_000 }] };
+    expect(await read(september.from)).toMatchObject({
+      ...totals,
+      rows: [
+        {
+          dueDate: "2026-09-10",
+          occurrenceId,
+          status: "paid_different",
+          amountMinor: 55_000,
+          transactionId,
+          cashMinor: null,
+          committedMinor: null,
+        },
+        october,
+      ],
+    });
+    expect(await read(september.asOf)).toMatchObject({ ...totals, rows: [october] });
+  }));
 
 test("[control:B20-PAYDAY] off advances confirmed income once and exposes the rent shortfall", () =>
   withProjection(async (db, spaceId) => {

@@ -90,6 +90,8 @@ export interface ProjectionInput {
   schedules?: readonly ScheduleRow[];
   memberPayments?: readonly {
     seriesId: string;
+    targetAccountId: string | null;
+    cadence: Cadence;
     dayWindow: number;
     tolerancePct: number;
     payments: readonly Payment[];
@@ -97,6 +99,38 @@ export interface ProjectionInput {
   accounts: readonly Account[];
   missingRates?: ReadonlySet<string>;
   unavailable?: boolean;
+}
+
+function isOpen({ status, transactionId }: Pick<Bill, "status" | "transactionId">) {
+  return (
+    transactionId === null && (status === "expected" || status === "overdue" || status === "missed")
+  );
+}
+
+export function openOccurrences<
+  T extends Pick<Bill, "seriesId" | "targetAccountId" | "cadence" | "status" | "transactionId">,
+>(rows: readonly T[]) {
+  const bySeries = new Map<string, T[]>();
+  const byTarget = new Map<string, T[]>();
+  function add(index: Map<string, T[]>, id: string, row: T) {
+    const group = index.get(id);
+    if (group) group.push(row);
+    else index.set(id, [row]);
+  }
+  for (const row of rows) {
+    if (!isOpen(row)) continue;
+    if (row.seriesId) add(bySeries, row.seriesId, row);
+    if (row.targetAccountId) add(byTarget, row.targetAccountId, row);
+  }
+  return (series: Pick<CalendarSeries, "id" | "targetAccountId" | "cadence">) => {
+    const own = bySeries.get(series.id) ?? [];
+    if (!series.targetAccountId) return own;
+    const target = byTarget.get(series.targetAccountId) ?? [];
+    return [
+      ...own,
+      ...target.filter((row) => row.seriesId !== series.id && row.cadence === series.cadence),
+    ];
+  };
 }
 
 function key(
@@ -157,12 +191,18 @@ function orderedBills(input: ProjectionInput) {
       if (!bills.has(idKey)) bills.set(idKey, bill);
     }
   }
+  const candidates = new Map<string, Bill>();
   for (const { spaceId: owner, ...schedule } of input.schedules ?? []) {
     if (owner !== spaceId || schedule.dueDate > to) continue;
     const bill = { ...blank, ...schedule };
-    const previous = bills.get(key(bill));
-    if (!previous || (!previous.seriesId && scheduleOrder(bill) < scheduleOrder(previous)))
-      bills.set(key(bill), bill);
+    const id = key(bill);
+    const previous = bills.get(id);
+    const selected =
+      previous && (previous.seriesId || scheduleOrder(previous) <= scheduleOrder(bill))
+        ? previous
+        : bill;
+    bills.set(id, selected);
+    candidates.set(id, selected);
   }
   for (const row of input.occurrences) {
     if (row.spaceId !== spaceId || row.expectedDate > to) continue;
@@ -194,29 +234,24 @@ function orderedBills(input: ProjectionInput) {
       bill.direction = previous.direction;
     }
     bills.set(id, bill);
+    candidates.set(id, bill);
   }
-  const linked = new Set(input.occurrences.map((row) => row.transactionId));
+  const linked = new Set(
+    input.occurrences.filter((row) => row.spaceId === spaceId).map((row) => row.transactionId),
+  );
+  const open = openOccurrences([...candidates.values()]);
   for (const { seriesId, dayWindow, tolerancePct, payments } of input.memberPayments ?? []) {
     const series = byId.get(seriesId);
-    if (!series?.targetAccountId || series.direction !== "outflow") continue;
-    const dates = new Set(
-      (input.schedules ?? []).flatMap((s) =>
-        s.spaceId === spaceId &&
-        s.targetAccountId === series.targetAccountId &&
-        s.cadence === series.cadence &&
-        s.dueDate <= to
-          ? [s.dueDate]
-          : [],
-      ),
-    );
+    if (!series || series.direction !== "outflow") continue;
+    const byDate = new Map(open(series).map((bill) => [bill.dueDate, bill]));
     for (const { payment, dueDate } of matchDates(
-      [...dates].sort(),
-      payments,
+      [...byDate.keys()].sort(),
+      payments.filter((p) => p.effectiveDate <= input.asOf && !linked.has(p.id)),
       dayWindow,
       "candidate",
     )) {
-      const bill = bills.get(key({ ...series, seriesId, dueDate }));
-      if (!bill || bill.occurrenceId || bill.transactionId || linked.has(payment.id)) continue;
+      const bill = byDate.get(dueDate);
+      if (!bill || !isOpen(bill) || linked.has(payment.id)) continue;
       bill.seriesId = seriesId;
       bill.transactionId = payment.id;
       bill.status = paymentStatus(
@@ -261,16 +296,8 @@ function totals(values: Map<string, bigint>) {
 }
 
 function movement(bill: Bill, asOf: string) {
-  const { status, direction, transactionId, amountMinor } = bill;
-  if (
-    transactionId ||
-    status === "paid" ||
-    status === "late" ||
-    status === "paid_different" ||
-    status === "skipped" ||
-    (direction === "inflow" && bill.dueDate < asOf)
-  )
-    return null;
+  const { direction, amountMinor } = bill;
+  if (!isOpen(bill) || (direction === "inflow" && bill.dueDate < asOf)) return null;
   if (amountMinor === null) return null;
   return direction === "outflow" ? -amountMinor : amountMinor;
 }

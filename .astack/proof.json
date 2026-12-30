@@ -582,6 +582,13 @@
       },
       {
         "concrete": {
+          "path": "packages/recurring/src/projection.ts",
+          "symbol": "openOccurrences"
+        },
+        "modelAction": "Backfill"
+      },
+      {
+        "concrete": {
           "path": "packages/recurring/src/payments.ts",
           "symbol": "matchDates"
         },
@@ -636,7 +643,7 @@
       "One target and one due date in the assigned or foreign Space. History, a hint and a schedule can repeat in any order.",
       "One or two minor units of balance and obligation. A bill or Transfer takes one of seven states. An unmatch permits another link.",
       "One calendar rule for the first, the last or two days. February and March have 28 and 31 days here. The payer is a current Account or a card.",
-      "One eligible payment arrives on admission or confirmation. A schedule can match a historical member without a notice. A survivor replaces the evidence or removal reopens the date.",
+      "One eligible payment arrives on admission or confirmation. History can settle an open bill with or without a schedule. The match sends no notice. A survivor replaces the evidence or removal reopens the date.",
       "The current Account has complete history. The card has unknown history with or without a current Account in the Space."
     ],
     "fairness": [],
@@ -669,6 +676,7 @@
     "The model checks one key at a time. Tests cover distinct targets, independent invoices and series, currency separation, detection settings and SQL roles.",
     "Tests check the exact date window, Account changes, price variation and the effect of posted income on the next bill.",
     "Tests check the dates of surviving Transactions after import restore and status changes when no Bill occurrence records the due date.",
-    "Tests cover missed cycles, early and late payments across months, and progress through each cadence up to the last valid date."
+    "Tests cover missed cycles, early and late payments across months, and progress through each cadence up to the last valid date.",
+    "Tests check that history leaves stored bills unchanged. The projection matches by series or by target and cadence. It keeps the edited amount, a skip and an existing payment link."
   ]
 }

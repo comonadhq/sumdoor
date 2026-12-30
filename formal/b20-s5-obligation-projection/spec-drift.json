@@ -80,6 +80,13 @@
         "B20-MEMBERS",
         "B20-EMPTY",
         "B20-BACKFILL",
+        "B20-MEMBER-LOAN",
+        "B20-MEMBER-RENT",
+        "B20-MEMBER-STATE",
+        "B20-MEMBER-KEY",
+        "B20-MEMBER-SERIES",
+        "B20-REMINDER-LOAN",
+        "B20-REMINDER-RENT",
         "B20-SCHEDULE-LINK",
         "B20-SCHEDULE-LINK-MANUAL",
         "B20-LIVE-RULE"
