@@ -504,6 +504,7 @@ function planActivities(
 
     const data = { dedupKey, payload: domainEvent.payload, groupId };
     for (const spec of registration.activities) {
+      if (spec.band === "notify" && spec.when && !spec.when(domainEvent.payload)) continue;
       const batchKey = `${spec.band}\u001f${spec.type}\u001f${dedupKey}`;
       if (seenKeys.has(batchKey)) {
         throw new DuplicateActivityEventError(spec.band, spec.type, dedupKey);
@@ -623,4 +624,23 @@ export async function emit(
   }
 
   return results;
+}
+
+export function postedSource({ envelope: { spaceId }, event: { payload } }: ConsumerInput) {
+  const { transactionId, importBatchId, syncRunId, postedIds } = payload;
+  if (
+    [transactionId, importBatchId, syncRunId].filter((id) => id !== undefined).length > 1 ||
+    payload.to !== undefined
+  )
+    throw new Error("Ambiguous posted Transaction source");
+  if (importBatchId !== undefined)
+    return { spaceId, importBatchId: z.string().parse(importBatchId) };
+  if (syncRunId !== undefined) return { spaceId, syncRunId: z.string().parse(syncRunId) };
+  return {
+    spaceId,
+    transactionId:
+      transactionId === undefined
+        ? z.tuple([z.string()]).parse(postedIds)[0]
+        : z.string().parse(transactionId),
+  };
 }

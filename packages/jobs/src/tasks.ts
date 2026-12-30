@@ -34,6 +34,28 @@ const SPINE_ROUTED_TASKS: readonly TaskId[] = ["fx.daily"];
 
 /* ═══ Lane A — ledger & rhythm (ADR 0005 D1) ═════════════════════════════════════════════════ */
 const LANE_A_TASK_DESCRIPTORS = {
+  "recurring.detect": {
+    id: "recurring.detect",
+    payload: TASK_PAYLOADS["recurring.detect"],
+    routed: true,
+    transactionMode: "explicit",
+    usesDb: true,
+  },
+  "recurring.remind": {
+    id: "recurring.remind",
+    payload: TASK_PAYLOADS["recurring.remind"],
+    routed: true,
+    transactionMode: "explicit",
+    usesDb: true,
+  },
+  "recurring.remind_space": {
+    id: "recurring.remind_space",
+    payload: TASK_PAYLOADS["recurring.remind_space"],
+    routed: true,
+    transactionMode: "explicit",
+    usesDb: true,
+  },
+
   "analytics.rollup": {
     id: "analytics.rollup",
     payload: TASK_PAYLOADS["analytics.rollup"],
@@ -77,6 +99,9 @@ const LANE_A_ROUTED_TASKS: readonly TaskId[] = [
   "ledger.detect_transfers",
   "rules.apply",
   "analytics.rollup",
+  "recurring.detect",
+  "recurring.remind",
+  "recurring.remind_space",
 ];
 
 /* ═══ Lane B — connections & budgets (ADR 0005 D1) ═══════════════════════════════════════════ */

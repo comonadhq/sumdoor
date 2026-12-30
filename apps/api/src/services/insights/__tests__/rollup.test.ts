@@ -402,6 +402,7 @@ async function checkRegistryReplay({ spaceId }: MintedAccount) {
     "ledger.enrich",
     "ledger.detect_transfers",
     "ledger.detect_duplicates",
+    "recurring.detect",
     "inbox.match",
     "analytics.rollup",
   ]);

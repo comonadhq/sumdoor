@@ -13,6 +13,7 @@ import ledger from "../messages/en-GB/ledger.json" with { type: "json" };
 import notifications from "../messages/en-GB/notifications.json" with { type: "json" };
 import onboarding from "../messages/en-GB/onboarding.json" with { type: "json" };
 import pushSpine from "../messages/en-GB/push/spine.json" with { type: "json" };
+import recurring from "../messages/en-GB/recurring.json" with { type: "json" };
 import reports from "../messages/en-GB/reports.json" with { type: "json" };
 import rules from "../messages/en-GB/rules.json" with { type: "json" };
 import settings from "../messages/en-GB/settings.json" with { type: "json" };
@@ -137,6 +138,7 @@ export const enGB = {
   imports,
   inbox,
   ledger,
+  recurring,
   reports,
   transactions,
   rules,
@@ -170,6 +172,7 @@ export const CLIENT_NAMESPACES = [
   "imports",
   "inbox",
   "ledger",
+  "recurring",
   "reports",
   "transactions",
   "rules",
@@ -192,6 +195,7 @@ export function selectClientMessages(messages: Messages): Pick<Messages, ClientN
     imports: messages.imports,
     inbox: messages.inbox,
     ledger: messages.ledger,
+    recurring: messages.recurring,
     reports: messages.reports,
     transactions: messages.transactions,
     rules: messages.rules,

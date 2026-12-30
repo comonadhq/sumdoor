@@ -31,6 +31,11 @@ export const MARK_READ = z.strictObject({ activityIds: z.array(z.uuid()).min(1) 
 export const MARKED = z.object({ activityIds: z.array(z.uuid()) });
 
 const destinations = new Map([
+  ["bill_due", "/calendar"],
+  ["invoice_due", "/calendar"],
+  ["series_amount_changed", "/recurring"],
+  ["series_account_changed", "/recurring"],
+  ["series_missed", "/recurring"],
   ["transaction_needs_review", "/transactions?view=review"],
   ["duplicate_found", "/transactions?view=review"],
   ["import_completed", "/transactions"],

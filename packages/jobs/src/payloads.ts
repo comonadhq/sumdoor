@@ -152,6 +152,9 @@ const postedSource = {
   syncRunId: jobUuid().optional(),
 };
 const LANE_A_TASK_PAYLOADS = {
+  "recurring.detect": z.strictObject({ spaceId: jobUuid(), ...postedSource }).refine(oneSource),
+  "recurring.remind": z.object({}),
+  "recurring.remind_space": z.strictObject({ spaceId: jobUuid() }),
   "analytics.rollup": z
     .strictObject({
       spaceId: jobUuid(),

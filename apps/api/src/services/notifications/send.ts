@@ -5,14 +5,16 @@ import {
 } from "@sumdoor/db/schema";
 import { atCapacity, channelEnabled, quietUntil } from "@sumdoor/notifications/policy";
 import { requireDefinition } from "@sumdoor/notifications/registry";
-import { and, asc, desc, eq, ne, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { doorError } from "../../api/errors";
+import { today } from "../../api/today";
 import { captureUnhandledException } from "../../instrument";
 import type { Transaction } from "../../trpc/context";
 import type { WithServiceTransaction } from "../../trpc/init";
 import { readNotificationPreferences, timeZone } from "../access/read-contracts";
+import { expectedBills, outstandingEssential } from "../recurring/read-contracts";
 import { dueEmailLeader, MAX_ATTEMPTS } from "./jobs";
 import { type EmailConfig, type Outcome, stale, transmit } from "./transport";
 import { canUnsubscribe, currentSubscriptionKeyVersion } from "./unsubscribe";
@@ -26,12 +28,13 @@ const exportPayload = z.object({
   signedUrlExpiresAt: z.iso.datetime({ offset: true }).optional(),
 });
 const email = z.email();
+const reminder = z.object({ occurrenceId: z.guid(), dueDate: z.iso.date(), source: z.string() });
+const miss = z.object({ seriesId: z.guid(), expectedDate: z.iso.date() });
 
 type Claim = typeof deliveries.$inferSelect;
 type Mail = Parameters<typeof transmit>[1];
-type Decision =
-  | { mail: Omit<Mail, "firstAttemptAt"> }
-  | { outcome: Extract<Outcome, { status: "skipped" | "failed" }> };
+type NoSend = { outcome: Extract<Outcome, { status: "skipped" | "failed" }> };
+type Decision = { mail: Omit<Mail, "firstAttemptAt"> } | NoSend;
 
 async function capped(db: Transaction, leader: Claim, type: string, at: number) {
   const previous = await db
@@ -59,6 +62,127 @@ async function capped(db: Transaction, leader: Claim, type: string, at: number) 
   );
 }
 
+type GroupRow = Pick<typeof activities.$inferSelect, "type" | "payload"> & {
+  id: string;
+  activityId: string;
+};
+
+async function freezeGroup(
+  db: Transaction,
+  leader: Claim,
+  group: GroupRow[],
+  kept: GroupRow[],
+  disabled: ReadonlySet<string>,
+) {
+  const first = kept[0];
+  if (!first || group.length === kept.length) return;
+  const surviving = new Set(kept.map((row) => row.id));
+  const reasonFor = (id: string) => (disabled.has(id) ? "setting_off" : "resolved");
+  const skipped = { status: "skipped", combinedIntoId: null, finishedAt: sql`now()` } as const;
+  for (const reason of ["setting_off", "resolved"] as const) {
+    const ids = group
+      .filter(({ id }) => id !== leader.id && !surviving.has(id) && reasonFor(id) === reason)
+      .map(({ id }) => id);
+    if (ids.length)
+      await db
+        .update(deliveries)
+        .set({ ...skipped, reason })
+        .where(inArray(deliveries.id, ids));
+  }
+  if (first.id === leader.id) return;
+  const reason = reasonFor(leader.id);
+  await db
+    .update(deliveries)
+    .set({ ...skipped, reason, activityId: null })
+    .where(eq(deliveries.id, first.id));
+  await db
+    .update(deliveries)
+    .set({ activityId: first.activityId })
+    .where(eq(deliveries.id, leader.id));
+  await db
+    .update(deliveries)
+    .set({ activityId: leader.activityId })
+    .where(eq(deliveries.id, first.id));
+}
+
+async function selectGroup(
+  db: Transaction,
+  leader: Claim,
+  group: GroupRow[],
+  now: number,
+  preferences: Awaited<ReturnType<typeof readNotificationPreferences>>,
+): Promise<{ kept: GroupRow[]; disabled: Set<string> } | NoSend> {
+  const { spaceId } = leader;
+  if (!preferences) return { outcome: { status: "skipped", reason: "resolved" } };
+  const frozen = leader.firstAttemptAt !== null;
+  const overrides = await db
+    .select()
+    .from(cells)
+    .where(and(eq(cells.spaceId, spaceId), eq(cells.channel, "email")));
+  const kept: GroupRow[] = [];
+  const disabled = new Set<string>();
+  const due = new Map<string, Map<string, Awaited<ReturnType<typeof expectedBills>>[number]>>();
+  let asOf: string | undefined;
+  for (const item of group) {
+    const { type, payload } = item;
+    const row = requireDefinition(type);
+    if (
+      !channelEnabled(
+        row,
+        "email",
+        overrides.filter((cell) => cell.type === type),
+      )
+    ) {
+      if (frozen) return { outcome: { status: "skipped", reason: "setting_off" } };
+      disabled.add(item.id);
+      continue;
+    }
+    if (preferences.email_paused && row.class !== "legal")
+      return { outcome: { status: "skipped", reason: "paused" } };
+    if (frozen) continue;
+    const facts = z.record(z.string(), z.unknown()).parse(payload);
+    if (row.event === "bill.due_soon") {
+      const notice = reminder.safeParse(facts);
+      if (!notice.success) continue;
+      const { dueDate, occurrenceId } = notice.data;
+      asOf ??= today(await timeZone(db, spaceId));
+      if (dueDate < asOf) continue;
+      let byId = due.get(dueDate);
+      if (!byId) {
+        const bills = await expectedBills(db, spaceId, { dueDate });
+        byId = new Map(bills.map((bill) => [bill.id, bill]));
+        due.set(dueDate, byId);
+      }
+      const current = byId.get(occurrenceId);
+      if (
+        !current ||
+        current.source !== notice.data.source ||
+        !row.stillRelevant?.({
+          dueDate: notice.data.dueDate,
+          expectedDate: current.expectedDate,
+          status: current.status,
+        })
+      )
+        continue;
+    } else if (row.event === "series.missed") {
+      const notice = miss.safeParse(facts);
+      if (
+        !notice.success ||
+        !(await outstandingEssential(db, spaceId, notice.data.seriesId, notice.data.expectedDate))
+      )
+        continue;
+    } else if (row.stillRelevant && !row.stillRelevant(facts)) continue;
+    kept.push(item);
+  }
+  if (frozen) return { kept: group, disabled };
+  const first = kept[0];
+  if (!first)
+    return { outcome: { status: "skipped", reason: disabled.size ? "setting_off" : "resolved" } };
+  if (await capped(db, leader, first.type, now))
+    return { outcome: { status: "skipped", reason: "cap" } };
+  return { kept, disabled };
+}
+
 async function evaluate(
   db: Transaction,
   leader: Claim,
@@ -69,7 +193,12 @@ async function evaluate(
   if (firstAttemptAt && stale(firstAttemptAt, now))
     return { outcome: { status: "failed", reason: "stale" } };
   const group = await db
-    .select({ type: activities.type, payload: activities.payload })
+    .select({
+      id: deliveries.id,
+      activityId: activities.id,
+      type: activities.type,
+      payload: activities.payload,
+    })
     .from(deliveries)
     .innerJoin(activities, eq(activities.id, deliveries.activityId))
     .where(
@@ -79,44 +208,28 @@ async function evaluate(
       ),
     )
     .orderBy(desc(sql`${deliveries.id} = ${id}`), asc(deliveries.id));
-  const primary = group[0];
-  if (!primary) return { outcome: { status: "skipped", reason: "resolved" } };
-  if (!preferences) return { outcome: { status: "skipped", reason: "resolved" } };
-  const overrides = await db
-    .select()
-    .from(cells)
-    .where(and(eq(cells.spaceId, spaceId), eq(cells.channel, "email")));
+  if (!group.length) return { outcome: { status: "skipped", reason: "resolved" } };
+  const selection = await selectGroup(db, leader, group, now, preferences);
+  if ("outcome" in selection) return selection;
   const notices = [];
-  for (const { type, payload } of group) {
-    const row = requireDefinition(type);
-    if (
-      !channelEnabled(
-        row,
-        "email",
-        overrides.filter((cell) => cell.type === type),
-      )
-    )
-      return { outcome: { status: "skipped", reason: "setting_off" } };
-    if (preferences.email_paused && row.class !== "legal")
-      return { outcome: { status: "skipped", reason: "paused" } };
-    const facts = z.record(z.string(), z.unknown()).parse(payload);
-    if (row.stillRelevant && !row.stillRelevant(facts))
-      return { outcome: { status: "skipped", reason: "resolved" } };
+  for (const { type, payload } of selection.kept) {
     if (type === "export_completed") {
-      const data = exportPayload.safeParse(facts);
+      const data = exportPayload.safeParse(payload);
       if (
         !data.success ||
-        (data.data.signedUrlExpiresAt && Date.parse(data.data.signedUrlExpiresAt) <= now)
+        (firstAttemptAt === null &&
+          data.data.signedUrlExpiresAt &&
+          Date.parse(data.data.signedUrlExpiresAt) <= now)
       )
         return { outcome: { status: "skipped", reason: "resolved" } };
       notices.push({ type, jobId: data.data.jobId });
     } else notices.push({ type });
   }
-  if (await capped(db, leader, primary.type, now))
-    return { outcome: { status: "skipped", reason: "cap" } };
   const [address] = await db.execute(sql`select private.user_email(${spaceId}) as email`);
   const to = email.safeParse(address?.email);
   if (!to.success) return { outcome: { status: "skipped", reason: "suppressed" } };
+  if (firstAttemptAt === null)
+    await freezeGroup(db, leader, group, selection.kept, selection.disabled);
   return { mail: { deliveryId: id, spaceId, notices, detail, to: to.data } };
 }
 
@@ -172,10 +285,10 @@ async function claim(db: Transaction, id: string, env: EmailConfig) {
       .where(eq(deliveries.id, id));
     return { outcome: decision.outcome, spaceId };
   }
-  const needsUnsubscribe = decision.mail.notices.every(({ type }) => canUnsubscribe(type));
-  const plannedKeyVersion = needsUnsubscribe
-    ? currentSubscriptionKeyVersion(env.SUMDOOR_EMAIL_LINK_SECRET)
-    : null;
+  const plannedKeyVersion =
+    first === null && decision.mail.notices.every(({ type }) => canUnsubscribe(type))
+      ? currentSubscriptionKeyVersion(env.SUMDOOR_EMAIL_LINK_SECRET)
+      : leader.linkKeyVersion;
   const [reservation] = await db
     .update(deliveries)
     .set({
@@ -184,7 +297,7 @@ async function claim(db: Transaction, id: string, env: EmailConfig) {
       combineKey: null,
       attempts: sql`${deliveries.attempts}+1`,
       firstAttemptAt: sql`coalesce(${deliveries.firstAttemptAt},clock_timestamp())`,
-      linkKeyVersion: sql`coalesce(${deliveries.linkKeyVersion}, ${plannedKeyVersion})`,
+      linkKeyVersion: plannedKeyVersion,
       scheduledFor: sql`clock_timestamp()+interval '5 minutes'`,
     })
     .where(eq(deliveries.id, id))

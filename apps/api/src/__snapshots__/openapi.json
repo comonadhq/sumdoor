@@ -27663,6 +27663,11 @@
                                 "copyKey": {
                                   "type": "string",
                                   "enum": [
+                                    "recurring.billDue.title",
+                                    "recurring.invoiceDue.title",
+                                    "recurring.amountChanged.title",
+                                    "recurring.accountChanged.title",
+                                    "recurring.missed.title",
                                     "settings.notice.baseCurrencyChanged.title",
                                     "settings.notice.apiKeyCreated.title",
                                     "settings.notice.oauthClientAuthorised.title",
@@ -27681,6 +27686,11 @@
                                 "bodyKey": {
                                   "type": "string",
                                   "enum": [
+                                    "recurring.billDue.body",
+                                    "recurring.invoiceDue.body",
+                                    "recurring.amountChanged.body",
+                                    "recurring.accountChanged.body",
+                                    "recurring.missed.body",
                                     "settings.notice.baseCurrencyChanged.body",
                                     "settings.notice.apiKeyCreated.body",
                                     "settings.notice.oauthClientAuthorised.body",
@@ -27705,6 +27715,11 @@
                                     "actionKey": {
                                       "type": "string",
                                       "enum": [
+                                        "recurring.billDue.action",
+                                        "recurring.invoiceDue.action",
+                                        "recurring.amountChanged.action",
+                                        "recurring.accountChanged.action",
+                                        "recurring.missed.action",
                                         "settings.notice.baseCurrencyChanged.action",
                                         "settings.notice.apiKeyCreated.action",
                                         "settings.notice.oauthClientAuthorised.action",

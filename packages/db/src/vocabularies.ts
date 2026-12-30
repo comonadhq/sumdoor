@@ -304,6 +304,16 @@ export const LANE_A_ACTIVITY_TYPES = [
   "rule_restored",
   "rollup_rebuilt",
   "series_detected",
+  "series_matured",
+  "series_confirmed",
+  "series_muted",
+  "series_tombstoned",
+  "bill_due",
+  "invoice_due",
+  "series_amount_changed",
+  "series_account_changed",
+  "series_missed",
+
   "bill_paid",
 ] as const;
 export type LaneAActivityType = (typeof LANE_A_ACTIVITY_TYPES)[number];

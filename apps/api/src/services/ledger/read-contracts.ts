@@ -41,7 +41,7 @@ import {
   skipsSankeyRow,
 } from "@sumdoor/ledger/sankey";
 import type { Read, Reason } from "@sumdoor/permissions/read";
-import { and, asc, between, desc, eq, gt, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, asc, between, desc, eq, gt, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { baseCurrency as activeCurrency } from "../access/read-contracts";
@@ -1003,4 +1003,66 @@ export async function canonicalRecurringMembers(db: Db, spaceId: string, ids: re
     members.set(original, member);
   }
   return members;
+}
+
+export async function recurringHistory(db: Db, spaceId: string, asOf: string, after?: string) {
+  const page = await db
+    .select({
+      id: transactions.id,
+      spaceId: transactions.spaceId,
+      accountId: transactions.accountId,
+      categoryId: transactions.categoryId,
+      merchantId: transactions.merchantId,
+      nameKey: sql<
+        string | null
+      >`coalesce(nullif(${transactions.displayName}, ''), ${transactions.counterpartyName}, ${transactions.rawDescription})`,
+      currency: transactions.currency,
+      amountMinor: transactions.amountMinor,
+      status: transactions.status,
+      synthetic: transactions.synthetic,
+      bookedDate: transactions.bookedDate,
+      authorizedDate: transactions.authorizedDate,
+      transferId: transactions.transferId,
+      importBatchId: transactions.importBatchId,
+    })
+    .from(transactions)
+    .where(
+      and(
+        eq(transactions.spaceId, spaceId),
+        visibleTransactionsWhere(),
+        eq(transactions.status, "posted"),
+        eq(transactions.synthetic, false),
+        sql`${transactions.effectiveDate} <= ${asOf}`,
+        after ? gt(transactions.id, after) : undefined,
+      ),
+    )
+    .orderBy(transactions.id)
+    .limit(500);
+  const transferIds = [
+    ...new Set(page.flatMap(({ transferId }) => (transferId ? [transferId] : []))),
+  ];
+  const credits = transferIds.length
+    ? await db
+        .select({
+          id: transactions.id,
+          transferId: transactions.transferId,
+          accountId: transactions.accountId,
+        })
+        .from(transactions)
+        .where(
+          and(
+            eq(transactions.spaceId, spaceId),
+            isNotNull(transactions.transferId),
+            inArray(transactions.transferId, transferIds),
+            gt(transactions.amountMinor, 0),
+            eq(transactions.status, "posted"),
+            visibleTransactionsWhere(),
+          ),
+        )
+    : [];
+  const byTransfer = new Map(credits.map((credit) => [credit.transferId, credit]));
+  return page.map((row) => {
+    const credit = byTransfer.get(row.transferId);
+    return { ...row, destination: credit && credit.id !== row.id ? credit.accountId : null };
+  });
 }

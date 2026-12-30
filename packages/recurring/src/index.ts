@@ -1,4 +1,4 @@
-export { detect } from "./detect";
+export { detect, seriesKey } from "./detect";
 export type {
   Cadence,
   DetectionInput,

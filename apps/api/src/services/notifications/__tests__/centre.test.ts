@@ -1,5 +1,7 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 
+import { enGB, selectClientMessages } from "@sumdoor/i18n";
+import { NOTIFICATION_DEFINITIONS } from "@sumdoor/notifications/registry";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
 
@@ -112,6 +114,32 @@ test("[control:B16B-SCOPE] a mixed group filters each row before grouping and ne
   expect(refusalOf(await call("rest", "markRead", { activityIds: [id] }, read))).toMatchObject({
     code: "SCOPE_REQUIRED",
   });
+});
+
+test("the dashboard receives every notice title, body and action", () => {
+  const messages = selectClientMessages(enGB);
+  for (const { copyKey } of NOTIFICATION_DEFINITIONS.values()) {
+    for (const key of [copyKey.title, copyKey.body, copyKey.action])
+      expect(messages).toHaveProperty(key, expect.any(String));
+  }
+});
+
+test("recurring notices link to the calendar or series only with recurring.read", async () => {
+  const recurring = await doors.mintKey(owner, ["notifications.read", "recurring.read"]);
+  const links = new Map<string, string>();
+  for (const type of ["bill_due", "invoice_due"]) links.set(await notice(owner, type), "/calendar");
+  for (const type of ["series_amount_changed", "series_account_changed", "series_missed"])
+    links.set(await notice(owner, type), "/recurring");
+  for (const bearer of [read, recurring, owner.jwt]) {
+    const result = list.parse(dataOf(await call("rest", "list", {}, bearer)));
+    const rows = result.groups.flatMap((group) => group.notices);
+    for (const [activityId, href] of links) {
+      const row = rows.find((n) => n.activityId === activityId);
+      expect(row?.activityId).toBe(activityId);
+      if (bearer === read) expect(row?.detail).toBeUndefined();
+      else expect(row?.detail).toMatchObject({ href });
+    }
+  }
 });
 
 test.each(["approved", "rejected"])(

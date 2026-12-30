@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "B16b/S3 Notification centre v1",
-  "base": "f214a0dcb860c1cc7d09d92b4b67b1dbd5d662b4",
+  "base": "1a0f0669a40becdbf4550715cd5b24bd840c593a",
   "scope": [
     {
       "path": ".astack/proof.json",
