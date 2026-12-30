@@ -194,8 +194,15 @@ async function healthOf(address: string | undefined, path: string) {
   if (address === undefined) return undefined;
   try {
     const answer = await fetch(`http://${address}${path}`, { signal: AbortSignal.timeout(5000) });
-    const body: unknown = await answer.json();
-    return { status: answer.status, body };
+    return { status: answer.status, body: await answer.text() };
+  } catch {
+    return undefined;
+  }
+}
+
+function commitOf(body: string): string | undefined {
+  try {
+    return healthy.safeParse(JSON.parse(body)).data?.sha;
   } catch {
     return undefined;
   }
@@ -246,15 +253,16 @@ export async function checkApiImage(input: ApiImageInput): Promise<string | unde
     while (Date.now() < limit) {
       const format = "{{.State.Status}} {{.State.ExitCode}}";
       const state = capture("docker", ["inspect", "--format", format, container], env);
+      if (state === undefined) return "docker could not inspect the container of the API image";
       if (state !== "running 0") {
-        return `the API image exited with code ${state?.split(" ")[1]} at its start`;
+        return `the API image exited with code ${state.split(" ")[1]} at its start`;
       }
       const address = capture("docker", ["port", container, `${port}/tcp`], env);
       const health = await healthOf(address, path);
       if (health !== undefined) {
         const { status, body } = health;
-        if (status === 200 && healthy.safeParse(body).data?.sha === sha) return undefined;
-        const seen = `${path} answered ${status} ${JSON.stringify(body)}`;
+        if (status === 200 && commitOf(body) === sha) return undefined;
+        const seen = `${path} answered ${status} ${body.trim().replaceAll(/\s+/g, " ")}`;
         return `${seen}, but must answer 200 with the commit ${sha}`;
       }
       await Bun.sleep(200);

@@ -51,7 +51,9 @@ const CASES = {
   healthy: { answer: answer(200, SHA) },
   old: { answer: answer(200, "old") },
   unavailable: { answer: answer(503, SHA) },
+  gateway: { answer: { status: 502, body: "<html>\n  Bad Gateway\n</html>\n" } },
   crash: { state: "exited 1" },
+  "no-inspect": { state: "" },
   silent: {},
   "no-build": { build: 17 },
 } satisfies Readonly<Record<string, Case>>;
@@ -90,6 +92,7 @@ switch (command) {
     console.log("container-1");
     break;
   case "inspect":
+    if (state === "") process.exit(1);
     console.log(state);
     break;
   case "port":
@@ -245,6 +248,11 @@ describe("[control:DEPLOY-BUILD-START] the API image must start and answer /heal
       "unavailable",
       `/health answered 503 {"service":"api","status":"ok","sha":"${SHA}"}, but must answer 200 with the commit ${SHA}`,
     ],
+    [
+      "gateway",
+      `/health answered 502 <html> Bad Gateway </html>, but must answer 200 with the commit ${SHA}`,
+    ],
+    ["no-inspect", "docker could not inspect the container of the API image"],
   ] as const)("fails on the %s case and removes the container", async (name, message) => {
     const { failure, calls } = await start(name);
     expect(failure).toBe(message);
