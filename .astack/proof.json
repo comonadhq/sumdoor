@@ -97,6 +97,18 @@
       ]
     },
     {
+      "path": "docs/product/pending/alex-b25-s8-chatgpt-handshake.md",
+      "obligation": "S8-SCOPE",
+      "modelRefs": [
+        "TypeOK",
+        "ExactCallback",
+        "ConsentBound",
+        "Negotiated",
+        "Visible",
+        "ReturnPath"
+      ]
+    },
+    {
       "path": "formal/b25-s8-chatgpt-handshake/Handshake.cfg",
       "obligation": "S8-SCOPE",
       "modelRefs": [
