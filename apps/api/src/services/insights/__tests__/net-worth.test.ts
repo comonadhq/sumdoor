@@ -394,6 +394,30 @@ describe("readNetWorth over the stored Accounts and rates", () => {
     );
   });
 
+  test("[control:S2-CLOSING] a later current balance cannot explain a different dated close", async () => {
+    await withRates([], async ({ tx, add }) => {
+      const id = await add({ historyCompleteFrom: SEEDED_TODAY, currentMinor: 42 });
+      await tx.insert(accountBalancesDaily).values({
+        spaceId: mine.spaceId,
+        accountId: id,
+        currency: "GBP",
+        date: SEEDED_TODAY,
+        source: "derived",
+        balanceMinor: 40,
+      });
+      const read = await withPinnedDay(SEEDED_TODAY, () =>
+        readNetWorth(tx, mine.spaceId, { range: "All" }),
+      );
+      expect(read).toMatchObject({
+        data: {
+          total: { amountMinor: 42 },
+          series: [{ netWorthMinor: 40 }],
+          change: { state: "not_available", reason: "unexplained" },
+        },
+      });
+    });
+  });
+
   test("[control:S2-COVERAGE] distinct starts, gaps and unknown history never supply a missing balance", async () => {
     await withRates([], async ({ tx, add }) => {
       const from = "2026-10-29";

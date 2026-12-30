@@ -362,12 +362,18 @@ function historyOf(
       currency: { code: part.currency, exponent: part.exponent },
     })),
   });
+  const matchesHeadline = accounts.every(
+    ({ part, byDate }) => byDate.get(asOf)?.balanceMinor === part.currentMinor,
+  );
   return {
     ...position(current, evidence),
     basis: "report_date",
     coverage: coverageOf(accounts.length, current.length, omitted),
     series,
-    change,
+    change:
+      change.state === "ready" && !matchesHeadline
+        ? { state: "not_available", reason: "unexplained" }
+        : change,
   };
 }
 
