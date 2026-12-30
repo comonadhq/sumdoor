@@ -1,6 +1,7 @@
 "use client";
 
 import { Button } from "@sumdoor/ui/components/button";
+import { Checkbox } from "@sumdoor/ui/components/checkbox";
 import { Kbd } from "@sumdoor/ui/components/kbd";
 import { Skeleton } from "@sumdoor/ui/components/skeleton";
 import { StatusChip } from "@sumdoor/ui/components/status-chip";
@@ -20,6 +21,7 @@ import { useTRPC } from "../../trpc/client";
 import { LoadFailed } from "../accounts/load-failed";
 import { MoneyOrNa } from "../accounts/money-or-na";
 import { type MoneyFormat, useMoneyFormat } from "../accounts/use-money-format";
+import { ReviewBulkBar } from "./bulk-bar";
 import { AbsentWord, DateText, SignedMoney } from "./cells";
 import type { ReviewCard } from "./door-types";
 import { MergePreview, useMerge } from "./merge-preview";
@@ -89,20 +91,85 @@ function ActionFailed() {
   );
 }
 
-function Duplicate({ pair, format, action }: { pair: Pair; format: MoneyFormat; action: Actions }) {
+function preferredRows(pair: Pair) {
+  return pair.a.importBatchId && !pair.b.importBatchId
+    ? ([pair.b, pair.a] as const)
+    : ([pair.a, pair.b] as const);
+}
+
+function usePairSelection(items: ReviewCard[]) {
+  const pairs = items.filter((card) => card.kind === "duplicate");
+  const [choices, prefer] = useState(new Map<string, string>());
+  const [selected, setSelected] = useState(new Set<string>());
+  const anchor = useRef<string | null>(null);
+  const choice = (pair: Pair) => choices.get(pair.version) ?? preferredRows(pair)[0].id;
+  const index = (pair: Pair) => pairs.indexOf(pair);
+  function toggle(pair: Pair, checked: boolean, range: boolean) {
+    const start = pairs.findIndex((p) => p.version === anchor.current);
+    const end = index(pair);
+    const changed =
+      range && start >= 0 ? pairs.slice(Math.min(start, end), Math.max(start, end) + 1) : [pair];
+    const next = new Set(selected);
+    for (const item of changed) {
+      if (checked) next.add(item.version);
+      else next.delete(item.version);
+    }
+    anchor.current = next.size ? pair.version : null;
+    setSelected(next);
+  }
+  function clear() {
+    setSelected(new Set());
+    anchor.current = null;
+  }
+  const picked = pairs.filter((pair) => selected.has(pair.version));
+  return {
+    selected,
+    toggle,
+    clear,
+    choice,
+    index,
+    stale: picked.length !== selected.size,
+    selection: picked.map((pair) => ({ pair, choice: choice(pair) })),
+    prefer: (pair: Pair, id: string) => prefer(new Map(choices).set(pair.version, id)),
+  };
+}
+type Selection = ReturnType<typeof usePairSelection>;
+
+function Duplicate({
+  pair,
+  format,
+  action,
+  selection,
+}: {
+  pair: Pair;
+  format: MoneyFormat;
+  action: Actions;
+  selection: Selection;
+}) {
   const t = useTranslations("ledger.review");
   const trpc = useTRPC();
   const dismiss = useMutation(trpc.duplicates.dismiss.mutationOptions());
-  const rows =
-    pair.a.importBatchId && !pair.b.importBatchId
-      ? ([pair.b, pair.a] as const)
-      : ([pair.a, pair.b] as const);
-  const [choice, prefer] = useState(rows[0].id);
+  const rows = preferredRows(pair);
+  const choice = selection.choice(pair);
   const busy = action.busy || dismiss.isPending;
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="font-medium">{t("duplicate")}</h3>
+        <div className="flex items-center gap-2">
+          <Checkbox
+            aria-label={t("selectPair", { number: selection.index(pair) + 1 })}
+            checked={selection.selected.has(pair.version)}
+            disabled={busy}
+            onCheckedChange={(checked, details) =>
+              selection.toggle(
+                pair,
+                checked === true,
+                details.reason === "press" && details.event?.shiftKey === true,
+              )
+            }
+          />
+          <h3 className="font-medium">{t("duplicate")}</h3>
+        </div>
         <OverlapEvidence tier={pair.tier} evidence={pair.evidence} />
       </div>
       <div className="grid gap-3 md:grid-cols-2">
@@ -118,7 +185,7 @@ function Duplicate({ pair, format, action }: { pair: Pair; format: MoneyFormat; 
               variant={choice === row.id ? "outline" : "ghost"}
               aria-pressed={choice === row.id}
               disabled={busy}
-              onClick={() => prefer(row.id)}
+              onClick={() => selection.prefer(pair, row.id)}
             >
               {choice === row.id ? t("preferred") : t("keep")}
             </Button>
@@ -130,7 +197,7 @@ function Duplicate({ pair, format, action }: { pair: Pair; format: MoneyFormat; 
         <Button
           size="sm"
           variant="ghost"
-          disabled={busy}
+          disabled={busy || selection.selected.size > 0}
           data-review-action="d"
           onClick={() => dismiss.mutate({ candidateId: pair.id })}
         >
@@ -139,7 +206,7 @@ function Duplicate({ pair, format, action }: { pair: Pair; format: MoneyFormat; 
         <Button
           size="sm"
           variant="outline"
-          disabled={busy}
+          disabled={busy || selection.selected.size > 0}
           data-review-action="m"
           onClick={() => action.preview(pair, choice)}
         >
@@ -194,7 +261,9 @@ function Card({
   card,
   format,
   action,
+  selection,
 }: {
+  selection: Selection;
   card: ReviewCard;
   format: MoneyFormat;
   action: Actions;
@@ -205,7 +274,7 @@ function Card({
     case "transfer_pair":
       return <TransferReview proposal={card.proposal} format={format} />;
     case "duplicate":
-      return <Duplicate pair={card} format={format} action={action} />;
+      return <Duplicate selection={selection} pair={card} format={format} action={action} />;
     case "receipt_match":
       return <Receipt card={card} format={format} />;
     case "needs_review":
@@ -307,7 +376,7 @@ function DecisionStatus({ action }: { action: Actions }) {
           role="status"
           className="flex items-center justify-between gap-2 rounded-md border border-border p-3"
         >
-          {t("merged")}
+          {action.remaining > 1 ? t("undoRemaining", { count: action.remaining }) : t("merged")}
           <Button
             variant="outline"
             size="sm"
@@ -329,7 +398,14 @@ export function ReviewQueue() {
   const [offset, setOffset] = useQueryState("reviewOffset", reviewOffset);
   const answer = useQuery(trpc.duplicates.find.queryOptions(reviewInput(offset)));
   const { format, queries } = useMoneyFormat();
-  const action = useMerge();
+  const selection = usePairSelection(answer.data?.items ?? []);
+  const heading = useRef<HTMLHeadingElement>(null);
+  function finishSelection() {
+    selection.clear();
+    requestAnimationFrame(() => heading.current?.focus());
+  }
+  const dismiss = useMutation(trpc.duplicates.dismiss.mutationOptions());
+  const action = useMerge(finishSelection);
   const { index, list, select } = useCardKeys(answer.data?.items ?? [], action);
   const reads = [answer, ...queries];
   if (reads.some((q) => q.isError))
@@ -345,9 +421,16 @@ export function ReviewQueue() {
   const { items, checkedAt, complete, summary, unallocated, reconnect, nextOffset } = answer.data;
   const timeZone = profile.timezone ?? "UTC";
   return (
-    <section className="mx-auto max-w-4xl space-y-4 pb-6 text-sm">
+    <section
+      className={cn(
+        "mx-auto max-w-4xl space-y-4 text-sm",
+        selection.selected.size ? "pb-32" : "pb-6",
+      )}
+    >
       <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-        <h2 className="text-lg font-semibold">{t("heading")}</h2>
+        <h2 ref={heading} tabIndex={-1} className={cn("text-lg font-semibold", focusRing)}>
+          {t("heading")}
+        </h2>
         <span className="font-mono text-xs tabular-nums">
           {t("count", { count: summary.total })}
         </span>
@@ -357,10 +440,18 @@ export function ReviewQueue() {
           </span>
         )}
       </div>
-      {!complete && <p role="status">{t("partial")}</p>}
+      {!complete && (
+        <p role="status">
+          <StatusChip variant="warning" word={translate("status.partial")} /> {t("partial")}
+        </p>
+      )}
+      {summary.byKind.duplicate > 1 && (
+        <p className="text-xs text-muted-foreground">{t("shiftSelect")}</p>
+      )}
+      {dismiss.isError && <ActionFailed />}
       {reconnect && <p>{t("reconnect", reconnect)}</p>}
       <DecisionStatus action={action} />
-      {complete && !summary.total && (
+      {complete && summary.total === 0 && items.length === 0 && nextOffset === null && (
         <div className="space-y-1 rounded-md border border-border p-6 text-center">
           <h3 className="font-medium">{t("empty")}</h3>
           <p className="text-muted-foreground">
@@ -383,11 +474,15 @@ export function ReviewQueue() {
               onFocusCapture={() => select(keyOf(card))}
               className={cn(
                 "space-y-3 rounded-md border bg-card p-4",
-                i === index ? "border-ring" : "border-border",
+                card.kind === "duplicate" && selection.selected.has(card.version)
+                  ? "border-primary bg-muted"
+                  : i === index
+                    ? "border-ring"
+                    : "border-border",
                 focusRing,
               )}
             >
-              <Card card={card} format={format} action={action} />
+              <Card selection={selection} card={card} format={format} action={action} />
             </li>
           ))}
         </ul>
@@ -397,12 +492,24 @@ export function ReviewQueue() {
       )}
       <div className="flex flex-wrap gap-3">
         {offset > 0 && (
-          <Button variant="outline" onClick={() => void setOffset(null)}>
+          <Button
+            variant="outline"
+            onClick={() => {
+              selection.clear();
+              void setOffset(null);
+            }}
+          >
             {t("start")}
           </Button>
         )}
         {nextOffset !== null && (
-          <Button variant="outline" onClick={() => void setOffset(nextOffset)}>
+          <Button
+            variant="outline"
+            onClick={() => {
+              selection.clear();
+              void setOffset(nextOffset);
+            }}
+          >
             {t("next")}
           </Button>
         )}
@@ -415,6 +522,30 @@ export function ReviewQueue() {
           </span>
         ))}
       </footer>
+      <ReviewBulkBar
+        count={selection.selected.size}
+        stale={selection.stale}
+        busy={action.busy || dismiss.isPending}
+        onClear={() => {
+          const first = list.current?.querySelector<HTMLElement>(
+            '[role="checkbox"][aria-checked="true"]',
+          );
+          selection.clear();
+          (first ?? heading.current)?.focus();
+        }}
+        onMerge={() => action.previewSelection(selection.selection)}
+        onDismiss={() =>
+          dismiss.mutate(
+            {
+              selection: selection.selection.map(({ pair }) => ({
+                candidateId: pair.id,
+                version: pair.version,
+              })),
+            },
+            { onSuccess: finishSelection },
+          )
+        }
+      />
       <MergePreview action={action} format={format} timeZone={timeZone} />
     </section>
   );

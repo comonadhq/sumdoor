@@ -7,9 +7,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@sumdoor/ui/components/dialog";
+import { ScrollArea } from "@sumdoor/ui/components/scroll-area";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { z } from "zod";
 
 import { useTRPC } from "../../trpc/client";
@@ -62,6 +63,7 @@ const split = z.object({
 });
 const value = z.union([z.string(), z.number(), z.null(), z.array(split)]);
 const plan = z.object({
+  candidateId: z.guid(),
   canonicalId: z.guid(),
   loserId: z.guid(),
   loserValues: z.object({ baseCurrency: z.string().nullable() }),
@@ -86,22 +88,34 @@ const plan = z.object({
   ),
 });
 type Plan = z.infer<typeof plan>;
+type Selected = { pair: Pair; choice: string };
 type Confirmation =
+  | { kind: "selection"; selection: Selected[]; plans: Plan[]; token: string }
   | { kind: "merge"; pair: Pair; choice: string; plan: Plan; token: string }
   | { kind: "undo"; id: string; effect: string; token: string };
 
-function readPlan(text: string) {
+function readPlan(text: string, bulk: boolean) {
   try {
-    return plan.safeParse(JSON.parse(text)).data;
+    const raw: unknown = JSON.parse(text);
+    return bulk
+      ? z.object({ decisions: z.array(plan) }).safeParse(raw).data?.decisions
+      : [plan.parse(raw)];
   } catch {
     return undefined;
   }
 }
 
-export function useMerge() {
+const mergeInput = ({ pair, choice }: Selected) => ({
+  candidateId: pair.id,
+  version: pair.version,
+  choice,
+});
+
+export function useMerge(onSelectionMerged: () => void) {
   const trpc = useTRPC();
   const [confirmation, show] = useState<Confirmation | null>(null);
-  const [lastMerge, remember] = useState<string | null>(null);
+  const [history, remember] = useState<string[]>([]);
+  const trigger = useRef<Element | null>(null);
   const [failed, fail] = useState(false);
   const merge = useMutation(trpc.duplicates.merge.mutationOptions());
   const undo = useMutation(trpc.activities.undo.mutationOptions());
@@ -111,20 +125,45 @@ export function useMerge() {
     show(null);
     fail(true);
   }
-  function preview(pair: Pair, choice: string) {
-    if (busy) return;
+  function previewSelection(selection: Selected[], bulk = true) {
+    const [first] = selection;
+    if (busy || !first) return;
+    trigger.current = document.activeElement;
     fail(false);
     start(async () => {
-      const response = await reviewChallenge({ kind: "merge", candidateId: pair.id, choice }).catch(
-        () => null,
+      const response = await reviewChallenge(
+        bulk
+          ? { kind: "selection", selection: selection.map(mergeInput) }
+          : { kind: "merge", candidateId: first.pair.id, choice: first.choice },
+      ).catch(() => null);
+      const plans = response && readPlan(response.reason, bulk);
+      const plan = plans?.[0];
+      if (
+        !response ||
+        !plans ||
+        !plan ||
+        plans.length !== selection.length ||
+        plans.some((result, index) => {
+          const pair = selection[index]?.pair;
+          if (!pair || result.candidateId !== pair.id) return true;
+          return !(
+            (result.canonicalId === pair.a.id && result.loserId === pair.b.id) ||
+            (result.canonicalId === pair.b.id && result.loserId === pair.a.id)
+          );
+        })
+      )
+        return refuse();
+      const token = response.confirmToken;
+      show(
+        bulk
+          ? { kind: "selection", selection, plans, token }
+          : { kind: "merge", ...first, plan, token },
       );
-      const parsed = response && readPlan(response.reason);
-      if (!parsed || !response) refuse();
-      else show({ kind: "merge", pair, choice, plan: parsed, token: response.confirmToken });
     });
   }
   function previewUndo(id: string) {
     if (busy) return;
+    trigger.current = document.activeElement;
     fail(false);
     start(async () => {
       const response = await reviewChallenge({ kind: "undo", id }).catch(() => null);
@@ -141,20 +180,21 @@ export function useMerge() {
         onError: refuse,
         onSuccess: () => {
           show(null);
-          remember(null);
+          remember((ids) => ids.filter((id) => id !== confirmation.id));
         },
       });
     } else {
-      const input = {
-        candidateId: confirmation.pair.id,
-        choice: confirmation.choice,
-        confirmToken,
-      };
+      const input =
+        confirmation.kind === "selection"
+          ? { selection: confirmation.selection.map(mergeInput), confirmToken }
+          : { candidateId: confirmation.pair.id, choice: confirmation.choice, confirmToken };
       merge.mutate(input, {
         onError: refuse,
-        onSuccess: ({ activityId }) => {
+        onSuccess: (result) => {
           show(null);
-          remember(activityId);
+          const decisions = "decisions" in result ? result.decisions : [result];
+          remember(decisions.map(({ activityId }) => activityId));
+          if (confirmation.kind === "selection") onSelectionMerged();
         },
       });
     }
@@ -163,8 +203,14 @@ export function useMerge() {
     confirmation,
     busy,
     failed,
-    lastMerge,
-    preview,
+    lastMerge: history.at(-1) ?? null,
+    remaining: history.length,
+    preview: (pair: Pair, choice: string) => previewSelection([{ pair, choice }], false),
+    previewSelection,
+    finalFocus: () =>
+      trigger.current instanceof HTMLElement && trigger.current.isConnected
+        ? trigger.current
+        : null,
     previewUndo,
     confirm,
     cancel: () => show(null),
@@ -207,7 +253,7 @@ function Differences({
       ) : (
         <AbsentWord />
       );
-    if (v == null || v === "") return t("missing");
+    if (v == null || v === "") return <AbsentWord />;
     if (field === "categoryId") return typeof v === "string" ? categoryName(v) : <AbsentWord />;
     if (field === "bookedDate" || field === "authorizedDate" || field === "fxRateDate") {
       const date = z.iso.date().safeParse(v);
@@ -227,6 +273,7 @@ function Differences({
         </time>
       );
     }
+    if (typeof v === "number") return new Intl.NumberFormat(format.locale).format(v);
     if (typeof v !== "object") return String(v);
     const parts = z.array(split).parse(v);
     if (!parts.length) return t("missing");
@@ -304,6 +351,8 @@ export function MergePreview({
   const t = useTranslations("ledger.review");
   const { confirmation, busy, confirm, cancel } = action;
   if (!confirmation) return null;
+  const bulk = confirmation.kind === "selection";
+  const merging = confirmation.kind !== "undo";
   return (
     <Dialog
       open
@@ -311,24 +360,68 @@ export function MergePreview({
         if (!open && !busy) cancel();
       }}
     >
-      <DialogContent className="sm:max-w-xl" showCloseButton={!busy}>
+      <DialogContent
+        finalFocus={action.finalFocus}
+        className={
+          bulk
+            ? "grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden p-4 sm:max-w-2xl sm:p-6"
+            : "sm:max-w-xl"
+        }
+        showCloseButton={!busy}
+      >
         <DialogHeader>
           <DialogTitle>
-            {confirmation.kind === "merge" ? t("mergeTitle") : t("undoTitle")}
+            {bulk
+              ? t("bulkTitle", { count: confirmation.plans.length })
+              : merging
+                ? t("mergeTitle")
+                : t("undoTitle")}
           </DialogTitle>
           <DialogDescription>
-            {confirmation.kind === "merge" ? t("mergeHint") : confirmation.effect}
+            {bulk ? t("bulkHint") : merging ? t("mergeHint") : confirmation.effect}
           </DialogDescription>
         </DialogHeader>
         {confirmation.kind === "merge" && (
           <Differences result={confirmation.plan} format={format} timeZone={timeZone} />
+        )}
+        {bulk && (
+          <ScrollArea className="min-h-0">
+            <div className="space-y-5 px-1">
+              {confirmation.plans.map((result, i) => {
+                const pair = confirmation.selection[i]?.pair;
+                const survivor = pair?.a.id === result.canonicalId ? pair.a : pair?.b;
+                return (
+                  <section key={result.candidateId} className="space-y-2">
+                    <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm font-semibold">
+                      <h3>{t("pairNumber", { index: i + 1, count: confirmation.plans.length })}</h3>
+                      {survivor && survivor.amountMinor !== null ? (
+                        <SignedMoney
+                          figure={{
+                            state: "ready",
+                            data: {
+                              amountMinor: survivor.amountMinor,
+                              currency: survivor.currency,
+                            },
+                          }}
+                          format={format}
+                        />
+                      ) : (
+                        <AbsentWord />
+                      )}
+                    </div>
+                    <Differences result={result} format={format} timeZone={timeZone} />
+                  </section>
+                );
+              })}
+            </div>
+          </ScrollArea>
         )}
         <DialogFooter>
           <Button disabled={busy} variant="ghost" onClick={cancel}>
             {t("cancel")}
           </Button>
           <Button disabled={busy} onClick={confirm}>
-            {confirmation.kind === "merge" ? t("confirm") : t("confirmUndo")}
+            {merging ? t("confirm") : t("confirmUndo")}
           </Button>
         </DialogFooter>
       </DialogContent>

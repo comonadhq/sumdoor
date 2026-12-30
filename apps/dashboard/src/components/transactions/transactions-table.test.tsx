@@ -1453,6 +1453,7 @@ test("review shows a neutral status for a missing Transaction amount", async () 
 const duplicate = {
   id: "10000000-0000-4000-8000-000000000005",
   kind: "duplicate",
+  version: "a".repeat(64),
   createdAt: checkedAt,
   tier: 4,
   score: 1,
@@ -1460,6 +1461,51 @@ const duplicate = {
   a: purchase,
   b: { ...purchase, id: "10000000-0000-4000-8000-000000000006", bookedDate: "2026-10-30" },
 } satisfies ReviewCard;
+
+test("review checks an individual pair and clears the selection without a decision", async () => {
+  const { queryClient, api, render, doc, click, mutation, close } = actionDialog();
+  try {
+    queryClient.setQueryData(api.duplicates.find.queryKey({ offset: 0 }), reviewQueue([duplicate]));
+    await render(<ReviewQueue />);
+    await click("checkbox");
+    expect(doc.body?.textContent).toContain("1 pair selected");
+    await click("Clear");
+    expect(doc.body?.textContent).not.toContain("1 pair selected");
+    expect(mutation).not.toHaveBeenCalled();
+  } finally {
+    await close();
+  }
+});
+
+test("partial review never reports an empty queue or a last check", async () => {
+  const { queryClient, api, render, doc, close } = actionDialog();
+  try {
+    queryClient.setQueryData(api.duplicates.find.queryKey({ offset: 0 }), {
+      ...reviewQueue([]),
+      complete: false,
+    });
+    await render(<ReviewQueue />);
+    expect(doc.body?.textContent).toContain(enGB.ledger.review.partial);
+    expect(doc.body?.textContent).not.toContain(enGB.ledger.review.empty);
+    expect(doc.body?.textContent).not.toContain("Last checked");
+  } finally {
+    await close();
+  }
+});
+
+test("an unavailable review shows the failed read without an empty result", async () => {
+  const { query, render, doc, tick, close } = actionDialog();
+  try {
+    query.mockRejectedValue(new Error("offline"));
+    await render(<ReviewQueue />);
+    await tick();
+    expect(doc.body?.textContent).toContain(enGB.ledger.review.failed);
+    expect(doc.body?.textContent).not.toContain(enGB.ledger.review.empty);
+    expect(doc.body?.textContent).not.toContain("Last checked");
+  } finally {
+    await close();
+  }
+});
 
 const survivor = {
   baseCurrency: "EUR",
@@ -1485,6 +1531,9 @@ function mergePreview(plan: Pick<MergePlan, "survivingFields" | "conflicts" | "l
         busy: false,
         failed: false,
         lastMerge: null,
+        remaining: 0,
+        finalFocus: () => null,
+        previewSelection: mock(),
         preview: mock(),
         previewUndo: mock(),
         confirm: mock(),
@@ -1494,7 +1543,12 @@ function mergePreview(plan: Pick<MergePlan, "survivingFields" | "conflicts" | "l
           pair: duplicate,
           choice: purchase.id,
           token: "preview",
-          plan: { canonicalId: purchase.id, loserId: duplicate.b.id, ...plan },
+          plan: {
+            candidateId: duplicate.id,
+            canonicalId: purchase.id,
+            loserId: duplicate.b.id,
+            ...plan,
+          },
         },
       }}
     />

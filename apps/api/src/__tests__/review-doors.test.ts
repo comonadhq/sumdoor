@@ -178,3 +178,260 @@ test("[control:B21-SOURCE] review keeps a reconnect outside the figures and refu
     await owner.user.drop();
   }
 });
+
+async function proposePair(
+  spaceId: string,
+  accountId: string,
+  description: string,
+  first?: string,
+) {
+  const account = { spaceId, accountId, currency: "EUR" };
+  const row = () => insertInBase(db, account, { rawDescription: description });
+  const [aId, bId] = orderedIds(first ?? (await row()), await row());
+  const id = crypto.randomUUID();
+  const evidence = { sameAmount: true, daysApart: 0, descriptorSimilarity: 1 };
+  await db
+    .insert(duplicateCandidates)
+    .values({ spaceId, id, aId, bId, tier: 4, score: 1, evidence });
+  return { candidateId: id, choice: aId, loserId: bId };
+}
+
+const selectedCards = z.object({
+  items: z.array(z.object({ id: z.guid(), version: z.hash("sha256") })),
+});
+
+for (const door of DOORS)
+  test(`[control:B21-BULK] ${door} confirms exactly two pairs and audits and restores each once`, async () => {
+    const owner = await doors.mintPerson("bulk", home);
+    try {
+      const { spaceId } = owner;
+      const scopes = ["transactions.read", "transactions.write", "notifications.write"];
+      const bearer = await doors.mintKey(owner, scopes);
+      const account = await mintAccount(db, spaceId, "EUR");
+      const first = await proposePair(spaceId, account, "Market");
+      const second = await proposePair(spaceId, account, "Station");
+      const untouched = await proposePair(spaceId, account, "Bakery");
+      const find = async () =>
+        dataOf(await doors.call(door, { bearer, procedure: "duplicates.find", input: {} }));
+      const selection = async () => {
+        const { items } = selectedCards.parse(await find());
+        return [second, first].map(({ candidateId, choice }) => {
+          const card = items.find((item) => item.id === candidateId);
+          if (!card) throw new Error("Missing selected pair");
+          return { candidateId, choice, version: card.version };
+        });
+      };
+      const untouchedCard = async () =>
+        selectedCards.parse(await find()).items.find(({ id }) => id === untouched.candidateId);
+      const original = await untouchedCard();
+      expect(original?.id).toBe(untouched.candidateId);
+      const input = { selection: await selection() };
+      const merge = { procedure: "duplicates.merge", bearer, input };
+      const challenge = await doors.call(door, merge);
+      if (challenge.ok || !challenge.confirmToken || !challenge.refusal.reason)
+        throw new Error("Missing selection preview");
+      expect(JSON.parse(challenge.refusal.reason)).toMatchObject({
+        decisions: [second, first].map(({ candidateId, choice, loserId }) => ({
+          candidateId,
+          canonicalId: choice,
+          loserId,
+        })),
+      });
+      const retry = { ...merge, confirmToken: challenge.confirmToken };
+      const result = z
+        .object({ decisions: z.array(audit).length(2) })
+        .parse(dataOf(await doors.call(door, retry)));
+      expect(refusalOf(await doors.call(door, retry)).code).toBe("FORBIDDEN");
+      expect(await find()).toMatchObject({
+        summary: { total: 1 },
+        items: [{ id: untouched.candidateId }],
+      });
+      expect(await untouchedCard()).toEqual(original);
+      expect(
+        await sql`select type,count(*)::int as count from activities where space_id=${spaceId} and type in ('duplicate_merged','transaction_canonical_moved') group by type order by type`,
+      ).toMatchObject([
+        { type: "duplicate_merged", count: 2 },
+        { type: "transaction_canonical_moved", count: 2 },
+      ]);
+      for (const { activityId } of result.decisions) {
+        const undo = { bearer, procedure: "activities.undo", input: { id: activityId } };
+        expect(dataOf(await doors.confirmed(door, undo))).toMatchObject({
+          type: "duplicate_merged",
+        });
+        expect((await doors.confirmed(door, undo)).ok).toBe(false);
+      }
+      const dismiss = {
+        procedure: "duplicates.dismiss",
+        bearer,
+        input: {
+          selection: (await selection()).map(({ candidateId, version }) => ({
+            candidateId,
+            version,
+          })),
+        },
+      };
+      const dismissed = z
+        .object({ decisions: z.array(audit).length(2) })
+        .parse(dataOf(await doors.call(door, dismiss)));
+      expect(refusalOf(await doors.call(door, dismiss)).code).toBe("FORBIDDEN");
+      expect(await find()).toMatchObject({
+        summary: { total: 1 },
+        items: [{ id: untouched.candidateId }],
+      });
+      expect(await untouchedCard()).toEqual(original);
+      for (const { activityId } of dismissed.decisions)
+        expect(await sql`select type from activities where id=${activityId}`).toMatchObject([
+          { type: "duplicate_dismissed" },
+        ]);
+    } finally {
+      await owner.user.drop();
+    }
+  }, 30000);
+
+for (const door of DOORS)
+  test(`[control:B21-SELECTION] ${door} refuses a changed, overlapping or inaccessible set before writing`, async () => {
+    const owner = await doors.mintPerson("selection", home);
+    const other = await doors.mintPerson("separate", home);
+    try {
+      const { spaceId } = owner;
+      const bearer = await doors.mintKey(owner, ["transactions.read", "transactions.write"]);
+      const reader = await doors.mintKey(owner, ["transactions.read"]);
+      const account = await mintAccount(db, spaceId, "EUR");
+      const first = await proposePair(spaceId, account, "Market");
+      const second = await proposePair(spaceId, account, "Library");
+      const shared = await proposePair(spaceId, account, "Market", first.choice);
+      const foreign = await proposePair(
+        other.spaceId,
+        await mintAccount(db, other.spaceId, "EUR"),
+        "Private",
+      );
+      const find = async () =>
+        selectedCards.parse(
+          dataOf(await doors.call(door, { bearer, procedure: "duplicates.find", input: {} })),
+        ).items;
+      const before = await find();
+      const select = ({ candidateId, choice }: typeof first) => ({
+        candidateId,
+        choice,
+        version: z.string().parse(before.find(({ id }) => id === candidateId)?.version),
+      });
+      const one = select(first);
+      const two = select(second);
+      const selection = [one, two];
+      const merge = { bearer, procedure: "duplicates.merge", input: { selection } };
+      const challenge = await doors.call(door, merge);
+      if (challenge.ok || !challenge.confirmToken) throw new Error("Missing preview");
+      const retry = { ...merge, confirmToken: challenge.confirmToken };
+      const hidesAnotherCard = [{ ...one, choice: first.loserId }, two];
+      expect(
+        refusalOf(await doors.call(door, { ...merge, input: { selection: hidesAnotherCard } }))
+          .code,
+      ).toBe("CONFLICT");
+      for (const changed of [[one], [two, one], [one, { ...two, choice: second.loserId }]])
+        expect(
+          refusalOf(await doors.call(door, { ...retry, input: { selection: changed } })).code,
+        ).toBe("CONFIRM_REQUIRED");
+      expect(refusalOf(await doors.call(door, { ...retry, bearer: owner.jwt })).code).toBe(
+        "CONFIRM_REQUIRED",
+      );
+      const unchanged = async () => {
+        expect(
+          await sql`select count(*)::int as decisions from activities where space_id=${spaceId} and type in ('duplicate_merged','duplicate_dismissed','transaction_canonical_moved')`,
+        ).toMatchObject([{ decisions: 0 }]);
+        expect((await find()).map(({ id }) => id)).toEqual(before.map(({ id }) => id));
+      };
+      for (const procedure of ["duplicates.merge", "duplicates.dismiss"]) {
+        const call = (rows: typeof selection, key = bearer) =>
+          doors.call(door, {
+            procedure,
+            bearer: key,
+            input: {
+              selection:
+                procedure === merge.procedure
+                  ? rows
+                  : rows.map(({ candidateId, version }) => ({ candidateId, version })),
+            },
+          });
+        expect(refusalOf(await call(selection, reader)).code).toBe("SCOPE_REQUIRED");
+        const mixed = await call([one, { ...two, candidateId: foreign.candidateId }]);
+        expect(refusalOf(mixed).code).toBe("FORBIDDEN");
+        expect(refusalOf(mixed)).toEqual(
+          refusalOf(await call([one, { ...two, candidateId: crypto.randomUUID() }])),
+        );
+        expect(JSON.stringify(mixed)).not.toContain(foreign.candidateId);
+        expect(JSON.stringify(mixed)).not.toContain("Private");
+        for (const invalid of [
+          [one, one],
+          [one, select(shared)],
+        ])
+          expect(refusalOf(await call(invalid)).code).toBe("CONFLICT");
+      }
+      expect(await find()).toEqual(before);
+      await unchanged();
+      await sql`insert into transaction_splits(space_id,transaction_id,currency,amount_minor,note) values (${spaceId},${second.choice},'EUR',-1000,'New split')`;
+      expect(refusalOf(await doors.call(door, retry)).code).toBe("CONFIRM_REQUIRED");
+      await unchanged();
+      await sql`update duplicate_candidates set evidence=jsonb_set(evidence,'{daysApart}','2') where id=${second.candidateId}`;
+      expect(refusalOf(await doors.call(door, retry)).code).toBe("CONFLICT");
+      const dismiss = {
+        bearer,
+        procedure: "duplicates.dismiss",
+        input: {
+          selection: selection.map(({ candidateId, version }) => ({ candidateId, version })),
+        },
+      };
+      expect(refusalOf(await doors.call(door, dismiss)).code).toBe("CONFLICT");
+      await unchanged();
+      await sql`update transactions set notes='New note' where id=${first.choice}`;
+      expect(
+        refusalOf(
+          await doors.call(door, {
+            ...dismiss,
+            input: { selection: [{ candidateId: one.candidateId, version: one.version }] },
+          }),
+        ).code,
+      ).toBe("CONFLICT");
+      await unchanged();
+      dataOf(
+        await doors.call(door, {
+          bearer,
+          procedure: "duplicates.dismiss",
+          input: { candidateId: two.candidateId },
+        }),
+      );
+      expect(refusalOf(await doors.call(door, dismiss)).code).toBe("FORBIDDEN");
+      expect((await find()).map(({ id }) => id)).toContain(one.candidateId);
+    } finally {
+      await owner.user.drop();
+      await other.user.drop();
+    }
+  }, 30000);
+
+test("[control:B21-RACE] opposite selection orders acquire the same locks and only one request commits", async () => {
+  const owner = await doors.mintPerson("ordered", home);
+  try {
+    const { spaceId } = owner;
+    const account = await mintAccount(db, spaceId, "EUR");
+    await proposePair(spaceId, account, "Tram");
+    await proposePair(spaceId, account, "Station");
+    const bearer = owner.jwt;
+    const { items } = selectedCards.parse(
+      dataOf(await doors.call("rest", { bearer, procedure: "duplicates.find", input: {} })),
+    );
+    const dismiss = (cards: typeof items) =>
+      doors.call("rest", {
+        bearer,
+        procedure: "duplicates.dismiss",
+        input: { selection: cards.map(({ id, version }) => ({ candidateId: id, version })) },
+      });
+    const answers = await Promise.all([dismiss(items), dismiss([...items].reverse())]);
+    expect(answers.filter((answer) => answer.ok)).toHaveLength(1);
+    for (const answer of answers)
+      if (!answer.ok) expect(["CONFLICT", "FORBIDDEN"]).toContain(answer.refusal.code);
+    expect(
+      await sql`select count(*)::int as count from activities where space_id=${spaceId} and type='duplicate_dismissed'`,
+    ).toMatchObject([{ count: 2 }]);
+  } finally {
+    await owner.user.drop();
+  }
+});
