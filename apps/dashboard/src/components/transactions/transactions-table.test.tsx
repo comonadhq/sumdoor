@@ -56,6 +56,7 @@ import type {
 } from "./door-types";
 import { MergePreview, type useMerge } from "./merge-preview";
 import { TRANSACTION_PLACES, type TransactionPlace, type TransactionPlaceRow } from "./registry";
+import * as challenge from "./review-challenge";
 import { ReviewQueue } from "./review-queue";
 import { SplitAmount, SplitEditor, updateSplitLine } from "./split-editor";
 import { TransactionFiles } from "./transaction-files";
@@ -1313,13 +1314,14 @@ function actionDialog() {
     act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
-  const click = async (word: string) => {
+  const click = async (word: string, within?: string) => {
+    const scope = within
+      ? dom.doc.querySelector(within)
+      : (dom.doc.querySelector('[role="dialog"]') ?? dom.doc);
     const node =
       word === "checkbox"
         ? dom.doc.querySelector('[role="checkbox"]')
-        : (dom.doc.querySelector('[role="dialog"]') ?? dom.doc)
-            .querySelectorAll("button")
-            .find((button) => button.textContent === word);
+        : scope?.querySelectorAll("button").find((button) => button.textContent === word);
     if (!node) throw new Error("Missing " + word + " in " + dom.doc.body?.textContent);
     await act(async () => {
       node.dispatchEvent(new DomEvent("click", { bubbles: true }));
@@ -1453,6 +1455,7 @@ test("review shows a neutral status for a missing Transaction amount", async () 
 const duplicate = {
   id: "10000000-0000-4000-8000-000000000005",
   kind: "duplicate",
+  version: "a".repeat(64),
   createdAt: checkedAt,
   tier: 4,
   score: 1,
@@ -1460,6 +1463,161 @@ const duplicate = {
   a: purchase,
   b: { ...purchase, id: "10000000-0000-4000-8000-000000000006", bookedDate: "2026-10-30" },
 } satisfies ReviewCard;
+
+test("review checks an individual pair and clears the selection without a decision", async () => {
+  const { queryClient, api, render, doc, click, mutation, close } = actionDialog();
+  try {
+    queryClient.setQueryData(api.duplicates.find.queryKey({ offset: 0 }), reviewQueue([duplicate]));
+    await render(<ReviewQueue />);
+    await click("checkbox");
+    expect(doc.body?.textContent).toContain("1 pair selected");
+    await click("Clear");
+    expect(doc.body?.textContent).not.toContain("1 pair selected");
+    expect(mutation).not.toHaveBeenCalled();
+  } finally {
+    await close();
+  }
+});
+
+test.each(["Clear", "checkbox"])(
+  "a failed bulk dismissal clears its alert on %s",
+  async (control) => {
+    const { queryClient, api, render, doc, click, mutation, checkAlert, close } = actionDialog();
+    try {
+      queryClient.setQueryData(
+        api.duplicates.find.queryKey({ offset: 0 }),
+        reviewQueue([duplicate]),
+      );
+      mutation.mockRejectedValueOnce(new Error("offline"));
+      await render(<ReviewQueue />);
+      await click("checkbox");
+      await click(enGB.ledger.review.dismiss, '[data-slot="review-bulk-bar"]');
+      checkAlert(enGB.ledger.review.actionFailed);
+      await click(control);
+      expect(doc.body?.textContent).not.toContain("1 pair selected");
+      expect(doc.querySelector('[role="alert"]')?.textContent).toBeUndefined();
+      await click("checkbox");
+      expect(doc.body?.textContent).toContain("1 pair selected");
+      expect(doc.querySelector('[role="alert"]')?.textContent).toBeUndefined();
+    } finally {
+      await close();
+    }
+  },
+);
+
+const reviewBar = '[data-slot="review-bulk-bar"]';
+
+async function failBulkMerge(dialog: ReturnType<typeof actionDialog>) {
+  const { queryClient, api, render, doc, click, checkAlert } = dialog;
+  const alertCount = () => doc.querySelectorAll('[role="alert"]').length;
+  queryClient.setQueryData(api.duplicates.find.queryKey({ offset: 0 }), reviewQueue([duplicate]));
+  await render(<ReviewQueue />);
+  expect(alertCount()).toBe(0);
+  await click("checkbox");
+  expect(alertCount()).toBe(0);
+  const preview = spyOn(challenge, "reviewChallenge").mockResolvedValue(null);
+  try {
+    await click(enGB.ledger.review.merge, reviewBar);
+    expect(preview).toHaveBeenCalledTimes(1);
+    expect(alertCount()).toBe(1);
+    checkAlert(enGB.ledger.review.actionFailed);
+  } finally {
+    preview.mockRestore();
+  }
+  return alertCount;
+}
+
+test.each(["Clear", "checkbox"])("a failed bulk merge clears its alert on %s", async (control) => {
+  const dialog = actionDialog();
+  try {
+    const alertCount = await failBulkMerge(dialog);
+    await dialog.click(control);
+    expect(dialog.doc.querySelector(reviewBar)).toBeNull();
+    expect(alertCount()).toBe(0);
+  } finally {
+    await dialog.close();
+  }
+});
+
+test("a failed bulk merge clears its alert when Dismiss starts and succeeds", async () => {
+  const dialog = actionDialog();
+  try {
+    const alertCount = await failBulkMerge(dialog);
+    const response = Promise.withResolvers<unknown>();
+    dialog.mutation.mockImplementationOnce(() => response.promise);
+    await dialog.click(enGB.ledger.review.dismiss, reviewBar);
+    const pending = alertCount();
+    response.resolve({
+      decisions: [
+        {
+          candidateId: duplicate.id,
+          aId: duplicate.a.id,
+          bId: duplicate.b.id,
+          activityId: "10000000-0000-4000-8000-000000000007",
+        },
+      ],
+    });
+    await dialog.tick();
+    expect(dialog.doc.querySelector(reviewBar)).toBeNull();
+    expect({ pending, succeeded: alertCount() }).toEqual({ pending: 0, succeeded: 0 });
+  } finally {
+    await dialog.close();
+  }
+});
+
+test("a failed bulk merge leaves only the new alert if Dismiss fails after reselection", async () => {
+  const dialog = actionDialog();
+  try {
+    const alertCount = await failBulkMerge(dialog);
+    await dialog.click("Clear");
+    const cleared = alertCount();
+    await dialog.click("checkbox");
+    const reselected = alertCount();
+    dialog.mutation.mockRejectedValueOnce(new Error("offline"));
+    await dialog.click(enGB.ledger.review.dismiss, reviewBar);
+    dialog.checkAlert(enGB.ledger.review.actionFailed);
+    const failed = alertCount();
+    await dialog.click("Clear");
+    expect({ cleared, reselected, failed, final: alertCount() }).toEqual({
+      cleared: 0,
+      reselected: 0,
+      failed: 1,
+      final: 0,
+    });
+  } finally {
+    await dialog.close();
+  }
+});
+
+test("partial review never reports an empty queue or a last check", async () => {
+  const { queryClient, api, render, doc, close } = actionDialog();
+  try {
+    queryClient.setQueryData(api.duplicates.find.queryKey({ offset: 0 }), {
+      ...reviewQueue([]),
+      complete: false,
+    });
+    await render(<ReviewQueue />);
+    expect(doc.body?.textContent).toContain(enGB.ledger.review.partial);
+    expect(doc.body?.textContent).not.toContain(enGB.ledger.review.empty);
+    expect(doc.body?.textContent).not.toContain("Last checked");
+  } finally {
+    await close();
+  }
+});
+
+test("an unavailable review shows the failed read without an empty result", async () => {
+  const { query, render, doc, tick, close } = actionDialog();
+  try {
+    query.mockRejectedValue(new Error("offline"));
+    await render(<ReviewQueue />);
+    await tick();
+    expect(doc.body?.textContent).toContain(enGB.ledger.review.failed);
+    expect(doc.body?.textContent).not.toContain(enGB.ledger.review.empty);
+    expect(doc.body?.textContent).not.toContain("Last checked");
+  } finally {
+    await close();
+  }
+});
 
 const survivor = {
   baseCurrency: "EUR",
@@ -1484,7 +1642,11 @@ function mergePreview(plan: Pick<MergePlan, "survivingFields" | "conflicts" | "l
       action={{
         busy: false,
         failed: false,
+        clearError: mock(),
         lastMerge: null,
+        remaining: 0,
+        finalFocus: () => null,
+        previewSelection: mock(),
         preview: mock(),
         previewUndo: mock(),
         confirm: mock(),
@@ -1494,7 +1656,12 @@ function mergePreview(plan: Pick<MergePlan, "survivingFields" | "conflicts" | "l
           pair: duplicate,
           choice: purchase.id,
           token: "preview",
-          plan: { canonicalId: purchase.id, loserId: duplicate.b.id, ...plan },
+          plan: {
+            candidateId: duplicate.id,
+            canonicalId: purchase.id,
+            loserId: duplicate.b.id,
+            ...plan,
+          },
         },
       }}
     />

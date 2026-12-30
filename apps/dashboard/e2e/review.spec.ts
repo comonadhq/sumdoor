@@ -24,7 +24,16 @@ const button = (page: Page, name: string) => page.getByRole("button", { name, ex
 const evidence = (page: Page) => page.locator('[data-slot="overlap-evidence"]');
 const queue = "/transactions?view=review";
 
-async function capture(page: Page, route: string) {
+function watchErrors(page: Page) {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("console", (message) => {
+    if (message.type() === "error" || /hydrat/i.test(message.text())) errors.push(message.text());
+  });
+  return errors;
+}
+
+async function capture(page: Page, route: string, fullPage = true) {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.evaluate(() => document.fonts.ready);
   for (const theme of ["light", "dark"]) {
@@ -44,7 +53,7 @@ async function capture(page: Page, route: string) {
             requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
           ),
       );
-      if (width === 390)
+      if (fullPage && width === 390)
         await page.setViewportSize({
           width,
           height: await page.evaluate(() => document.documentElement.scrollHeight),
@@ -54,7 +63,7 @@ async function capture(page: Page, route: string) {
       );
       const bytes = await page.screenshot({
         animations: "disabled",
-        fullPage: true,
+        fullPage,
         ...(process.env.SUMDOOR_CAPTURE_SCREENS === "0"
           ? {}
           : { path: join(import.meta.dirname, "screens", `${route}__${theme}__${width}.png`) }),
@@ -71,11 +80,7 @@ test(
   { tag: "@lane:b" },
   async ({ page, mintedUser, browser, request }) => {
     test.setTimeout(120000);
-    const errors: string[] = [];
-    page.on("pageerror", (e) => errors.push(e.message));
-    page.on("console", (message) => {
-      if (message.type() === "error" || /hydrat/i.test(message.text())) errors.push(message.text());
-    });
+    const errors = watchErrors(page);
     const userId = z.uuid().parse(mintedUser.id);
     const space = z.uuid().parse(sql(`select id from public.spaces where owner_id='${userId}'`));
     sql(`with account as (
@@ -105,7 +110,7 @@ test(
       await button(page, "Choose accounts").click();
       await button(page, "Preview transactions").click();
       await expect(previewTable(page)).toContainText("Harbour tram");
-      const id = batchId(page);
+      const id = await batchId(page);
       await expect(evidence(page)).toHaveCount(2);
       const before = await evidence(page).allTextContents();
       expect(before).toEqual([
@@ -202,5 +207,72 @@ test(
         expect(response.ok()).toBe(true);
       }
     }
+  },
+);
+
+test(
+  "[control:B21-BAR] Shift selects a range, cancellation preserves it and decisions respect the remaining card",
+  { tag: "@lane:b" },
+  async ({ page, mintedUser }) => {
+    test.setTimeout(120000);
+    const errors = watchErrors(page);
+    const userId = z.uuid().parse(mintedUser.id);
+    const space = z.uuid().parse(sql(`select id from public.spaces where owner_id='${userId}'`));
+    const fixture = readFileSync(
+      join(import.meta.dirname, "fixtures/duplicate-review.sql"),
+      "utf8",
+    );
+    sql(fixture.replace("SPACE_ID", space));
+    await signInWithLink(stack, page, mintedUser.email);
+    await page.goto(queue);
+    const cards = page.locator('[data-review-card="duplicate"]');
+    const boxes = cards.getByRole("checkbox");
+    const bar = page.getByRole("region", { name: "Selected pairs" });
+    const merge = bar.getByRole("button", { name: "Merge", exact: true });
+    const dialog = page.getByRole("dialog");
+    await expect(boxes).toHaveCount(3);
+    await boxes.first().click();
+    await boxes.last().click({ modifiers: ["Shift"] });
+    await expect(bar).toContainText("3 pairs selected");
+    await boxes.last().click();
+    await expect(bar).toContainText("2 pairs selected");
+    await expect(boxes.nth(1)).toBeChecked();
+    await expect(boxes.last()).not.toBeChecked();
+    await capture(page, "transactions--state-review-selected", false);
+    await merge.click();
+    await expect(dialog).toContainText("Merge 2 pairs?");
+    await expect(dialog).toContainText("Return ticket");
+    await expect(dialog).toContainText("Cookbook");
+    await expect(dialog).not.toContainText("Birch Café");
+    await capture(page, "transactions--state-review-confirmation", false);
+    await page.keyboard.press("Escape");
+    await expect(merge).toBeFocused();
+    await expect(bar).toContainText("2 pairs selected");
+    await button(page, "Clear").click();
+    await expect(boxes.first()).toBeFocused();
+    await expect(bar).toHaveCount(0);
+    await expect(cards).toHaveCount(3);
+    expect(
+      sql(`select count(*) from duplicate_candidates where space_id='${space}' and status='open'`),
+    ).toBe("3");
+    await page.keyboard.press("Space");
+    await boxes.nth(1).click();
+    await merge.click();
+    await button(page, "Confirm merge").click();
+    await expect(cards).toHaveCount(1);
+    await expect(cards.first()).toContainText("Birch Café");
+    await expect(bar).toHaveCount(0);
+    await button(page, "Undo").click();
+    await button(page, "Confirm undo").click();
+    await expect(cards).toHaveCount(2);
+    await boxes.first().click();
+    await boxes.last().click({ modifiers: ["Shift"] });
+    await bar.getByRole("button", { name: "Dismiss" }).click();
+    await expect(cards).toHaveCount(0);
+    await page.reload();
+    await expect(page.getByText("Everything reconciled")).toBeVisible();
+    await expect(page.getByText(/Last checked at .*\d.*\./)).toBeVisible();
+    await capture(page, "transactions--state-review-empty", false);
+    expect(errors).toEqual([]);
   },
 );

@@ -6,10 +6,11 @@ import {
 } from "@sumdoor/db/queries/transactions";
 import { duplicateCandidates as candidates, transactions as t } from "@sumdoor/db/schema";
 import { DUPLICATE_PROPOSAL_TIERS } from "@sumdoor/db/vocabularies";
-import { and, eq, inArray, ne, or } from "drizzle-orm";
+import { and, eq, inArray, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { reviewReceipts } from "../inbox/read-contracts";
+import { CREATION_DIGEST, creationDigest } from "../notifications/events";
 import { latestReconnect, RECONNECT } from "../notifications/read-contracts";
 import { OVERLAP_EVIDENCE } from "./import-contract";
 import { readSuggestions, SUGGESTIONS } from "./transfer-reads";
@@ -33,6 +34,7 @@ const base = z.object({ id: z.guid(), createdAt: z.iso.datetime() });
 const card = z.discriminatedUnion("kind", [
   base.extend({
     kind: z.literal("duplicate"),
+    version: CREATION_DIGEST,
     tier: z.literal(DUPLICATE_PROPOSAL_TIERS),
     score: z.number(),
     evidence: OVERLAP_EVIDENCE.extend({ providerFlags: z.array(z.string()).optional() }),
@@ -118,10 +120,30 @@ export function reviewSummary(cards: readonly Pick<Card, "kind" | "createdAt">[]
 type Access = { transfers: boolean; inbox: boolean; connections: boolean };
 const instant = (date: string) => new Date(date).toISOString();
 
+export function reviewVersion(
+  {
+    id,
+    aId,
+    bId,
+    updatedAt,
+    tier,
+    score,
+    evidence,
+  }: Pick<
+    typeof candidates.$inferSelect,
+    "id" | "aId" | "bId" | "updatedAt" | "tier" | "score" | "evidence"
+  >,
+  a: string,
+  b: string,
+) {
+  return creationDigest({ id, aId, bId, updatedAt, tier, score, evidence, a, b });
+}
+
 export async function reviewCards(db: Db, spaceId: string) {
   const proposals = await db
     .select({
       id: candidates.id,
+      updatedAt: candidates.updatedAt,
       createdAt: candidates.createdAt,
       aId: candidates.aId,
       bId: candidates.bId,
@@ -139,6 +161,7 @@ export async function reviewCards(db: Db, spaceId: string) {
   const rows = await db
     .select({
       id: t.id,
+      version: sql<string>`xmin::text`,
       accountId: t.accountId,
       description: t.rawDescription,
       bookedDate: t.bookedDate,
@@ -187,7 +210,10 @@ export async function reviewCards(db: Db, spaceId: string) {
       b.splitsStale
     )
       continue;
-    cards.push(card.parse({ ...p, kind: "duplicate", createdAt: instant(p.createdAt), a, b }));
+    const version = reviewVersion(p, a.version, b.version);
+    cards.push(
+      card.parse({ ...p, version, kind: "duplicate", createdAt: instant(p.createdAt), a, b }),
+    );
   }
   for (const { id, transactionId, confidence, document } of receipts) {
     const transaction = byId.get(transactionId);

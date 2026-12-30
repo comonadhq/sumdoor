@@ -1,14 +1,64 @@
+import { TRANSACTIONS_LIST_MAX_LIMIT } from "@sumdoor/db/queries/transactions";
 import { z } from "zod";
 
 import { afterMutation } from "../../api/after-mutation";
 import { doorError } from "../../api/errors";
 import { holdsScope } from "../../api/scope";
-import { confirmMerge, dismissDuplicate, previewMerge } from "../../services/ledger/duplicates";
+import type { DomainEvent } from "../../services/emission";
+import {
+  confirmMerge,
+  dismissDuplicate,
+  dismissSelection,
+  mergeSelection,
+  previewMerge,
+} from "../../services/ledger/duplicates";
 import { FIND, findReview, REVIEW } from "../../services/ledger/review";
 import { router, spaceProcedure } from "../init";
 
-const candidate = z.strictObject({ candidateId: z.guid().toLowerCase() });
+const id = z.guid().toLowerCase();
+const selected = z.strictObject({ candidateId: id, version: z.hash("sha256") });
+const mergeInput = z
+  .strictObject({
+    candidateId: id.optional(),
+    choice: id.optional(),
+    selection: z
+      .array(selected.extend({ choice: id }))
+      .min(1)
+      .max(TRANSACTIONS_LIST_MAX_LIMIT)
+      .optional(),
+  })
+  .transform(({ candidateId, choice, selection }, ctx) => {
+    if (selection && !candidateId && !choice) return { selection };
+    if (!selection && candidateId && choice) return { candidateId, choice };
+    ctx.addIssue({ code: "custom", message: "Supply either candidateId and choice or selection" });
+    return z.NEVER;
+  });
+const dismissInput = z
+  .strictObject({
+    candidateId: id.optional(),
+    selection: z.array(selected).min(1).max(TRANSACTIONS_LIST_MAX_LIMIT).optional(),
+  })
+  .transform(({ candidateId, selection }, ctx) => {
+    if (selection && !candidateId) return { selection };
+    if (!selection && candidateId) return { candidateId };
+    ctx.addIssue({ code: "custom", message: "Supply either candidateId or selection" });
+    return z.NEVER;
+  });
 const decision = z.object({ candidateId: z.guid(), activityId: z.guid() });
+const merged = decision.extend({ canonicalId: z.guid(), loserId: z.guid() });
+const dismissed = decision.extend({ aId: z.guid(), bId: z.guid() });
+
+function audit<T>({ result, events }: { result: T; events: readonly DomainEvent[] }) {
+  const activityId = crypto.randomUUID();
+  return {
+    decision: { ...result, activityId },
+    events: events.map((event) =>
+      event.event === "duplicate.merged" || event.event === "duplicate.dismissed"
+        ? { ...event, auditId: activityId }
+        : event,
+    ),
+  };
+}
 
 export const duplicatesRouter = router({
   find: spaceProcedure
@@ -46,7 +96,7 @@ export const duplicatesRouter = router({
         tool: "duplicates_merge",
         title: "Merge a Duplicate candidate",
         description:
-          "Supply candidateId and the preferred Transaction id as choice. Inspect the JSON effect for survivor values and conflicts. Repeat with the confirmToken to merge. Use activityId for activities_undo.",
+          "Supply candidateId and choice, or selection with candidateId, version from duplicates_find and preferred Transaction id as choice per pair. Check each survivor and conflict. Repeat the same input with confirmToken. Use each activityId for activities_undo.",
         readOnlyHint: false,
         destructiveHint: true,
         idempotentHint: false,
@@ -54,24 +104,31 @@ export const duplicatesRouter = router({
       },
       scope: "transactions.write",
     })
-    .input(candidate.extend({ choice: z.guid().toLowerCase() }))
-    .output(decision.extend({ canonicalId: z.guid(), loserId: z.guid() }))
+    .input(mergeInput)
+    .output(z.union([merged, z.object({ decisions: z.array(merged) })]))
     .mutation(async ({ ctx, input }) => {
       const { spaceId } = ctx.principal;
-      const preview = await previewMerge(ctx.db, spaceId, input);
-      if (!preview.ok) throw doorError(preview.refusal);
-      const { effect, ...plan } = preview.result;
-      ctx.confirmation.confirm(JSON.stringify(plan), effect);
-      const written = await confirmMerge(ctx.db, spaceId, { ...input, effect }, ctx);
+      const decide = async () => {
+        if (input.selection)
+          return mergeSelection(ctx.db, spaceId, input.selection, ctx.confirmation.confirm, ctx);
+        const preview = await previewMerge(ctx.db, spaceId, input);
+        if (!preview.ok) return preview;
+        const { effect, ...plan } = preview.result;
+        ctx.confirmation.confirm(JSON.stringify(plan), effect);
+        const change = await confirmMerge(ctx.db, spaceId, { ...input, effect }, ctx);
+        return change.ok ? ({ ok: true, changes: [change] } as const) : change;
+      };
+      const written = await decide();
       if (!written.ok) throw doorError(written.refusal);
-      const activityId = crypto.randomUUID();
+      const changes = written.changes.map((change) => audit(change));
       afterMutation(
         ctx,
-        written.events.map((event) =>
-          event.event === "duplicate.merged" ? { ...event, auditId: activityId } : event,
-        ),
+        changes.flatMap(({ events }) => events),
       );
-      return { ...written.result, activityId };
+      const decisions = changes.map(({ decision }) => decision);
+      const [first] = decisions;
+      if (!first) throw new Error("Missing merge decision");
+      return input.selection ? { decisions } : first;
     }),
   dismiss: spaceProcedure
     .meta({
@@ -84,23 +141,29 @@ export const duplicatesRouter = router({
         tool: "duplicates_dismiss",
         title: "Dismiss a Duplicate candidate",
         description:
-          "Keep both Transactions and remember the decision for this pair. Returns the audit Activity id.",
+          "Supply candidateId or selection with candidateId and version from duplicates_find per pair. Keep both Transactions. Returns each audit Activity id.",
         readOnlyHint: false,
         destructiveHint: false,
         idempotentHint: false,
       },
       scope: "transactions.write",
     })
-    .input(candidate)
-    .output(decision.extend({ aId: z.guid(), bId: z.guid() }))
+    .input(dismissInput)
+    .output(z.union([dismissed, z.object({ decisions: z.array(dismissed) })]))
     .mutation(async ({ ctx, input }) => {
-      const written = await dismissDuplicate(ctx.db, ctx.principal.spaceId, input.candidateId);
+      const { spaceId } = ctx.principal;
+      const written = input.selection
+        ? await dismissSelection(ctx.db, spaceId, input.selection)
+        : await dismissDuplicate(ctx.db, spaceId, input.candidateId);
       if (!written.ok) throw doorError(written.refusal);
-      const activityId = crypto.randomUUID();
+      const changes = ("changes" in written ? written.changes : [written]).map(audit);
       afterMutation(
         ctx,
-        written.events.map((event) => ({ ...event, auditId: activityId })),
+        changes.flatMap(({ events }) => events),
       );
-      return { ...written.result, activityId };
+      const decisions = changes.map(({ decision }) => decision);
+      const [first] = decisions;
+      if (!first) throw new Error("Missing dismissal");
+      return input.selection ? { decisions } : first;
     }),
 });

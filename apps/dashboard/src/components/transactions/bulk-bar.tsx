@@ -1122,3 +1122,44 @@ export function MobileBulkBar({
     </section>
   );
 }
+
+export function ReviewBulkBar({
+  count,
+  busy,
+  stale,
+  onClear,
+  onMerge,
+  onDismiss,
+}: {
+  count: number;
+  busy: boolean;
+  stale: boolean;
+  onClear: () => void;
+  onMerge: () => void;
+  onDismiss: () => void;
+}) {
+  const t = useTranslations("ledger.review");
+  if (!count) return null;
+  return (
+    <section
+      aria-label={t("bulkBar")}
+      data-slot="review-bulk-bar"
+      className="fixed inset-x-4 bottom-4 z-30 mx-auto flex max-w-xl flex-wrap items-center justify-between gap-2 rounded-md border border-input bg-card px-3 py-2 text-sm text-card-foreground"
+    >
+      <span role="status" className="font-medium tabular-nums">
+        {stale ? t("staleSelection") : t("selected", { count })}
+      </span>
+      <div className="flex flex-wrap gap-2">
+        <Button size="sm" disabled={busy || stale} onClick={onMerge}>
+          {t("merge")}
+        </Button>
+        <Button size="sm" variant="outline" disabled={busy || stale} onClick={onDismiss}>
+          {t("dismiss")}
+        </Button>
+        <Button size="sm" variant="ghost" disabled={busy} onClick={onClear}>
+          {t("clear")}
+        </Button>
+      </div>
+    </section>
+  );
+}
