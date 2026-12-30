@@ -32,7 +32,7 @@ import { applyCanonicalEdits, lockState, mergeRow } from "../duplicate-merge";
 import { dismissDuplicate } from "../duplicates";
 import { applyPending } from "../pending";
 import { findReview, REVIEW, reviewCards } from "../review";
-import { canonicalMove, linkPair, moveCanonical } from "../transfers";
+import { canonicalMove, linkPair, moveCanonical, setTransferFees } from "../transfers";
 import { moveLedgerAttachments } from "../write-contracts";
 import { openRecomputeStores, type Transact } from "./recompute-commits";
 import { insertInBase, type MintedAccount } from "./recompute-fixture";
@@ -1401,9 +1401,38 @@ test("[control:B21-RESET-SPACE] a foreign pending ID cannot make the current set
   });
 });
 
-test.each(["reset", "remove"] as const)(
-  "[control:B21-REMOVE-LEG] %s detaches a Transfer leg before hiding it and preserves the other Account",
-  async (kind) => {
+async function holdLinkedRow(
+  context: Parameters<typeof applyPending>[0],
+  spaceId: string,
+  id: string,
+) {
+  const row = await getTransactionById(db, spaceId, id);
+  if (!row?.providerTxnId || row.amountMinor === null) throw new Error("Missing Provider row");
+  const result = await applyPending(context, {
+    spaceId,
+    accountId: row.accountId,
+    provider: "plaid",
+    source: { origin: "live" },
+    kind: "modify",
+    providerTxnId: row.providerTxnId,
+    amountMinor: row.amountMinor + 1,
+  });
+  expect(result.review).toEqual([{ transactionId: id, reason: "splits_stale" }]);
+  expect(await getTransactionById(db, spaceId, id)).toMatchObject({
+    amountMinor: row.amountMinor,
+    splitsStale: true,
+  });
+}
+
+test.each([
+  ["reset", "ordinary"],
+  ["remove", "ordinary"],
+  ["remove", "held leg"],
+  ["reset", "held leg"],
+  ["remove", "held opposite"],
+] as const)(
+  "[control:B21-REMOVE-LEG] %s detaches a Transfer leg and preserves the other Account (%s)",
+  async (kind, state) => {
     await stores.withCommittedSpace("EUR", "EUR", async (space) => {
       const { spaceId, accountId } = space;
       const pending = { status: "pending", authorizedDate: "2026-10-23" } as const;
@@ -1419,6 +1448,11 @@ test.each(["reset", "remove"] as const)(
       });
       const opposite = await linkOutflow(space, leg, [fee]);
       const context = userContext(space);
+      if (state === "held leg") await holdLinkedRow(context, spaceId, leg);
+      if (state === "held opposite") {
+        await db.update(tx).set({ providerTxnId: "opposite" }).where(eq(tx.id, opposite));
+        await holdLinkedRow(context, spaceId, opposite);
+      }
       const key = { spaceId, accountId, source: { origin: "live" } } as const;
       if (kind === "reset") {
         const plain = await insertInBase(db, space, pending);
@@ -1446,13 +1480,14 @@ test.each(["reset", "remove"] as const)(
       }
       expect(await getTransactionById(db, spaceId, leg)).toBeNull();
       expect(await db.select().from(tx).where(eq(tx.id, leg))).toMatchObject([
-        { transferId: null, removedAt: expect.any(String) },
+        { transferId: null, removedAt: expect.any(String), splitsStale: state === "held leg" },
       ]);
       expect(await db.select().from(transfers).where(eq(transfers.spaceId, spaceId))).toEqual([]);
       expect(await getTransactionById(db, spaceId, opposite)).toMatchObject({
         transferId: null,
         kind: "standard",
         flowType: "income",
+        splitsStale: state === "held opposite",
       });
       expect(await getTransactionById(db, spaceId, fee)).toMatchObject({
         flowType: "fees_interest",
@@ -1462,9 +1497,15 @@ test.each(["reset", "remove"] as const)(
   },
 );
 
-test.each(["reset", "remove"] as const)(
-  "[control:B21-REMOVE-FEE] %s detaches a Transfer fee before hiding it and keeps the pair",
-  async (kind) => {
+test.each([
+  ["reset", "none"],
+  ["remove", "none"],
+  ["remove", "other"],
+  ["remove", "outflow"],
+  ["remove", "fee"],
+] as const)(
+  "[control:B21-REMOVE-FEE] %s detaches a Transfer fee and keeps the pair (held row %s)",
+  async (kind, held) => {
     await stores.withCommittedSpace("EUR", "EUR", async (space) => {
       const { spaceId, accountId } = space;
       const feeFields = { method: "fee", flowType: "fees_interest", amountMinor: -20 } as const;
@@ -1475,8 +1516,11 @@ test.each(["reset", "remove"] as const)(
         authorizedDate: "2026-10-23",
       });
       const other = await insertInBase(db, space, { ...feeFields, providerTxnId: "other" });
-      const outflowTxnId = await insertInBase(db, space);
+      const outflowTxnId = await insertInBase(db, space, { providerTxnId: "outflow" });
       const inflowTxnId = await linkOutflow(space, outflowTxnId, [fee, other]);
+      const context = stores.jobContext(crypto.randomUUID());
+      const linked = { fee, other, outflow: outflowTxnId };
+      if (held !== "none") await holdLinkedRow(context, spaceId, linked[held]);
       if (kind === "reset") {
         expect((await reset(space, "2026-10-31")).review).toEqual([
           { transactionId: fee, reason: "pending_expired" },
@@ -1485,7 +1529,7 @@ test.each(["reset", "remove"] as const)(
           { payload: { transactionId: fee, reason: "pending_expired" } },
         ]);
       } else {
-        await applyPending(stores.jobContext(crypto.randomUUID()), {
+        await applyPending(context, {
           spaceId,
           accountId,
           kind,
@@ -1502,9 +1546,41 @@ test.each(["reset", "remove"] as const)(
       expect(await db.select().from(transfers).where(eq(transfers.spaceId, spaceId))).toMatchObject(
         [{ outflowTxnId, inflowTxnId, feeTxnIds: [other] }],
       );
+      if (held !== "none")
+        expect(await db.select().from(tx).where(eq(tx.id, linked[held]))).toMatchObject([
+          { splitsStale: true },
+        ]);
     });
   },
 );
+
+test("[control:B21-HELD-FEE] neither a new Transfer nor an existing pair accepts a new held fee", async () => {
+  await stores.withCommittedSpace("EUR", "EUR", async (space) => {
+    const { spaceId } = space;
+    const fee = await insertInBase(db, space, {
+      providerTxnId: "held",
+      method: "fee",
+      flowType: "fees_interest",
+      amountMinor: -20,
+      splitsStale: true,
+    });
+    const outflowId = await insertInBase(db, space);
+    const other = { ...space, accountId: await mintAccount(db, spaceId, "EUR") };
+    const inflowId = await insertInBase(db, other, { amountMinor: 1000 });
+    const link = (feeTxnIds: string[]) =>
+      db.transaction((write) => linkPair(write, spaceId, { outflowId, inflowId, feeTxnIds }));
+    await expect(link([fee])).rejects.toThrow("Transfer leg unavailable");
+    await link([]);
+    const [pair] = await db.select().from(transfers).where(eq(transfers.spaceId, spaceId));
+    if (!pair) throw new Error("Missing Transfer");
+    await expect(
+      db.transaction((write) => setTransferFees(write, spaceId, pair.id, [fee])),
+    ).rejects.toThrow("Transfer leg unavailable");
+    expect(await db.select().from(transfers).where(eq(transfers.id, pair.id))).toMatchObject([
+      { outflowTxnId: outflowId, inflowTxnId: inflowId, feeTxnIds: [] },
+    ]);
+  });
+});
 
 test("[control:B21-LATE-FETCH] day eight links a timely posting before expiring the remaining missing rows", async () => {
   await stores.withCommittedSpace("EUR", "EUR", async (space) => {
