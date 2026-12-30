@@ -448,3 +448,28 @@ test("[control:S3-BASE] both surfaces retain the previous currency during an upd
     }
   }
 });
+
+test("a carried rate retains its date and partial daily coverage in both disclosures", () => {
+  const last = history.series?.at(-1);
+  if (!last || last.state !== "ready") throw new Error("missing dated fixture");
+  const read = {
+    ...partialRead,
+    data: {
+      ...history,
+      series: [
+        {
+          ...last,
+          state: "partial" as const,
+          reason: "missing_rate" as const,
+          coverage: { ...coverage, enabled: 2, missing_rate: 1 },
+          rates: [{ currency: "EUR", rateDate: "2026-10-30", rate: "0.8500000000" }],
+        },
+      ],
+    },
+  };
+  for (const view of [widget(read), pageOf([ACCOUNT], read)]) {
+    const table = view.match(/<tbody[^>]*>.*?<\/tbody>/)?.[0];
+    expect(table).toContain("EUR rate from 2026-10-30");
+    expect(table).toContain("1 of 2 accounts included.");
+  }
+});

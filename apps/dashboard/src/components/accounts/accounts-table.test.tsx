@@ -155,3 +155,41 @@ describe("groupAccounts", () => {
     ]);
   });
 });
+
+test("one Wallet can span a confirmed Wrapper group and the Account kind fallback", () => {
+  const accounts = [
+    account("manual", { walletId: "w", kind: "savings" }),
+    account("csv", { walletId: "w", manual: false, kind: "savings" }),
+    account("cash", { kind: "cash" }),
+  ];
+  const rows = groupAccounts(accounts, [wallet("w")], {
+    asOf: "2026-10-31",
+    from: "2026-09-30",
+    total: { currency: "GBP", amountMinor: 3750 },
+    accounts: [
+      {
+        accountId: "manual",
+        name: "Account manual",
+        group: "cash",
+        wrapperCode: "gb.isa.cash",
+        source: "current",
+        amountMinor: 1250,
+      },
+    ],
+  });
+  expect(
+    rows.map((row) =>
+      row.type === "group" ? row.group : row.type === "wallet" ? row.name : row.id,
+    ),
+  ).toEqual([
+    "cash",
+    "Wallet w",
+    "manual",
+    "cash-without-wallet",
+    "cash",
+    "savings",
+    "Wallet w",
+    "csv",
+  ]);
+  expect(new Set(rows.map((row) => row.id)).size).toBe(rows.length);
+});
