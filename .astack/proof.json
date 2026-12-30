@@ -287,7 +287,8 @@
     "hides": "The checker splits each job into setup and work by the step names that the runner records.",
     "callersKnow": [
       "A budget limits work. Slow setup gives a warning.",
-      "An unknown step, and a job with no recorded step, count as work.",
+      "An unknown step, and a job with no recorded step, count as work. A Post step takes the class of its main step.",
+      "No wall limit is lower than the limit of static or build, because each run does both jobs in full.",
       "The kernel gives no outgoing connection a port of the local stack. A second stack on such a port still stops the start.",
       "The proof reads its diff from the base of the event. The base in the record must be an ancestor of it."
     ],
@@ -388,6 +389,9 @@
   "limits": [
     "The migration replay in setup-supabase counts as setup, so a slow migration only warns.",
     "The sample holds green runs only.",
+    "Only 43 runs had no DB jobs, so the limit of build is their wall limit.",
+    "The repository does not hold the setup times behind the warning levels.",
+    "The logs of the four port failures do not name the holder of the port.",
     "No Linux kernel ran the reservation before the first hosted run. The tests run the script of the step with a stand-in for sysctl."
   ]
 }
