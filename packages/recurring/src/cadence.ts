@@ -243,11 +243,11 @@ function semiMonthly(last: Observation, { first, second }: AnchorPair): Schedule
   const month = through < monthStart(last, 1) ? 0 : 1;
   const offset = anniversary(last, month, second) > through ? month : month + 1;
   const anchor = anniversary(last, offset, first) > through ? first : second;
-  const next = anniversary(last, offset, anchor);
-  const due = anniversary(last, nextMonth(last, offset), anchor);
-  const period = (anniversary(last, 1) - last.day) / 2;
-  const end = last.day + Math.floor((3 * period) / 2) + 1 + (due - next);
-  return { due, dayWindow, end };
+  const dueMonth = nextMonth(last, offset);
+  const due = anniversary(last, dueMonth, anchor);
+  const next =
+    anchor === first ? anniversary(last, dueMonth, second) : anniversary(last, dueMonth + 1, first);
+  return scheduled(due, next - due, dayWindow);
 }
 
 function withinMonths(last: Observation, slot: number, step: number) {

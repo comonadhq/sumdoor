@@ -1028,6 +1028,100 @@ for (const { dates, due, lastActive, after } of [
   });
 }
 
+for (const { dates, due, missed, ended, missedBy } of [
+  {
+    dates: ["2025-11-15", "2025-11-28", "2025-12-15", "2025-12-28", "2026-01-15", "2026-01-25"],
+    due: "2026-02-15",
+    missed: "2026-02-19",
+    ended: "2026-02-22",
+    missedBy: 7,
+  },
+  {
+    dates: ["2025-11-02", "2025-11-15", "2025-12-02", "2025-12-15", "2026-01-02", "2026-01-12"],
+    due: "2026-02-02",
+    missed: "2026-02-06",
+    ended: "2026-02-09",
+    missedBy: 7,
+  },
+  {
+    dates: ["2025-11-01", "2025-11-15", "2025-12-01", "2025-12-15", "2026-01-01", "2026-01-12"],
+    due: "2026-02-01",
+    missed: "2026-02-05",
+    ended: "2026-02-09",
+    missedBy: 8,
+  },
+  {
+    dates: ["2025-12-15", "2025-12-31", "2026-01-15", "2026-01-31", "2026-02-15", "2026-02-25"],
+    due: "2026-03-15",
+    missed: "2026-03-19",
+    ended: "2026-03-24",
+    missedBy: 9,
+  },
+  {
+    dates: ["2025-11-15", "2025-11-30", "2025-12-15", "2025-12-31", "2026-01-15", "2026-01-31"],
+    due: "2026-02-15",
+    missed: "2026-02-19",
+    ended: "2026-02-22",
+    missedBy: 7,
+  },
+]) {
+  test(`[control:I8-EXPIRY] semi-monthly expiry after ${dates.at(-1)} counts from ${due}`, () => {
+    const history = dated(...dates);
+    const miss: SeriesEvent = {
+      kind: "missed",
+      at: missed,
+      payload: { expectedDate: due, missedBy: 4 },
+    };
+    const [active] = detect({ history, asOf: missed });
+    expect(active?.events.at(-1)).toEqual(miss);
+    expect(active).toMatchObject({ cadence: "semi_monthly", nextExpected: due, status: "mature" });
+    const [expired] = detect({ history, asOf: ended });
+    expect(expired?.events.slice(-2)).toEqual([
+      miss,
+      { kind: "tombstoned", at: ended, payload: { expectedDate: due, missedBy } },
+    ]);
+    expect(expired?.status).toBe("tombstoned");
+  });
+}
+
+test("[control:I8-EXPIRY-PAUSE] semi-monthly expiry uses the next regular slot during a pause", () => {
+  const history = scheduled(
+    tenMonths,
+    "2025-11-15",
+    "2025-11-28",
+    "2025-12-15",
+    "2025-12-28",
+    "2026-01-15",
+  );
+  const [series] = detect({ history, asOf: "2026-02-07" });
+  expect(series?.events.at(-1)).toEqual({
+    kind: "tombstoned",
+    at: "2026-02-07",
+    payload: { expectedDate: "2026-01-28", missedBy: 10 },
+  });
+});
+
+test("[control:I8-EXPIRY-SHIFT] semi-monthly expiry follows the miss for every shift in the window", () => {
+  const dates = ["2025-11-15", "2025-11-28", "2025-12-15", "2025-12-28"];
+  for (const { day, prior, due } of [
+    { day: 15, prior: dates, due: "2026-01-28" },
+    { day: 28, prior: [...dates, "2026-01-15"], due: "2026-04-15" },
+  ]) {
+    for (let shift = -3; shift <= 3; shift++) {
+      const last = new Date(Date.UTC(2026, 0, day + shift)).toISOString().slice(0, 10);
+      const history = scheduled(tenMonths, ...prior, last);
+      const [series] = detect({ history, asOf: "2026-04-30" });
+      expect(series, last).toMatchObject({ cadence: "semi_monthly", matchRule: { dayWindow: 3 } });
+      const missed = series?.events.at(-2);
+      const ended = series?.events.at(-1);
+      if (missed?.kind !== "missed" || ended?.kind !== "tombstoned")
+        throw new Error(`missing expiry events after ${last}`);
+      expect(missed.payload, last).toEqual({ expectedDate: due, missedBy: 4 });
+      expect(ended.at > missed.at, last).toBe(true);
+    }
+  }
+});
+
 for (const { cadence, dates, due, lastActive, ended, missedBy } of [
   {
     cadence: "quarterly",
