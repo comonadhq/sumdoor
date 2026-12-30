@@ -44,14 +44,31 @@ const workflow = z.looseObject({
 });
 
 // Strict tables refuse a build setting that the PR build does not copy.
-const flyConfig = z.looseObject({
+const flyConfig = z.strictObject({
+  app: z.string(),
+  primary_region: z.string(),
   build: z.strictObject({ dockerfile: z.string() }),
   env: z.record(z.string(), z.string()),
   processes: z.strictObject({ web: z.string() }),
-  http_service: z.looseObject({
+  http_service: z.strictObject({
     internal_port: z.number().int(),
-    checks: z.tuple([z.looseObject({ method: z.literal("GET"), path: z.string() })]),
+    force_https: z.boolean(),
+    auto_stop_machines: z.string(),
+    auto_start_machines: z.boolean(),
+    min_machines_running: z.number().int(),
+    processes: z.tuple([z.literal("web")]),
+    concurrency: z.looseObject({}),
+    checks: z.tuple([
+      z.strictObject({
+        interval: z.string(),
+        timeout: z.string(),
+        grace_period: z.string(),
+        method: z.literal("GET"),
+        path: z.string(),
+      }),
+    ]),
   }),
+  vm: z.array(z.looseObject({})),
 });
 
 // The probe job of production.yml reads the same three fields.
@@ -180,11 +197,20 @@ async function healthOf(address: string | undefined, path: string): Promise<unkn
   }
 }
 
+function readFlyConfig(root: string, file: string) {
+  const { data, error } = flyConfig.safeParse(
+    Bun.TOML.parse(readFileSync(join(root, file), "utf8")),
+  );
+  if (data !== undefined) return data;
+  const issues = error.issues.map(({ path, message }) => [...path, message].join(": "));
+  throw new Error(`the PR build does not read ${file}: ${issues.join(", ")}`);
+}
+
 /** Builds the image of deploy-api, starts it as Fly does and gives the failure, if any. */
 export async function checkApiImage(input: ApiImageInput): Promise<string | undefined> {
   const { root, sha, startLimitMs, env } = input;
   const deploy = parseApiDeploy(readFileSync(join(root, PRODUCTION), "utf8"));
-  const fly = flyConfig.parse(Bun.TOML.parse(readFileSync(join(root, deploy.config), "utf8")));
+  const fly = readFlyConfig(root, deploy.config);
   const [{ path }] = fly.http_service.checks;
   const port = fly.http_service.internal_port;
   const build = [

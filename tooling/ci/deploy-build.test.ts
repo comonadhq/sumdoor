@@ -26,7 +26,9 @@ import {
 
 const ROOT = resolve(import.meta.dir, "../..");
 const PRODUCTION = ".github/workflows/production.yml";
+const FLY = "apps/api/fly.toml";
 const production = readFileSync(join(ROOT, PRODUCTION), "utf8");
+const fly = readFileSync(join(ROOT, FLY), "utf8");
 const budgets = parseBudgetConfig(
   JSON.parse(readFileSync(join(ROOT, "tooling/ci/budgets.json"), "utf8")),
 );
@@ -34,9 +36,6 @@ const SHA = "0123456789abcdef0123456789abcdef01234567";
 
 const temp = mkdtempSync(join(tmpdir(), "deploy-build-"));
 afterAll(() => rmSync(temp, { recursive: true, force: true }));
-for (const file of [PRODUCTION, "apps/api/fly.toml"]) {
-  cpSync(join(ROOT, file), join(temp, file), { recursive: true });
-}
 
 // Each case gives the state that `docker inspect` reports and the body of /health.
 const STAND_IN = `#!${process.execPath}
@@ -64,33 +63,39 @@ if (command === "logs") console.log("error: Cannot find package 'zod'");
 if (command === "rm") try { process.kill(Number(readFileSync(pid, "utf8"))); } catch {}
 `;
 
-function dockerCase(name: string) {
+type Edit = (text: string) => string;
+const unchanged: Edit = (text) => text;
+
+function dockerCase(name: string, editFly = unchanged) {
   const state = mkdtempSync(join(temp, "case-"));
   writeFileSync(join(state, "docker"), STAND_IN, { mode: 0o755 });
+  for (const file of [PRODUCTION, FLY]) cpSync(join(ROOT, file), join(state, file));
+  writeFileSync(join(state, FLY), editFly(fly));
   return { state, env: { PATH: `${state}:${process.env.PATH}`, STATE: state, CASE: name } };
 }
 
-function runCommand(target: string, env: Readonly<Record<string, string>>) {
+function runCommand(target: string, root: string, env: Readonly<Record<string, string>>) {
   const command = join(ROOT, "tooling/ci/deploy-build.ts");
-  const { status, stdout, stderr } = spawnSync(process.execPath, [command, target, temp], {
+  const { status, stdout, stderr } = spawnSync(process.execPath, [command, target, root], {
     encoding: "utf8",
     env: { ...env, GITHUB_SHA: SHA },
   });
   const errors = [...stderr.matchAll(/^::error::(.*)$/gm)].map(([, message]) => message);
-  return { status, errors, last: stdout.trimEnd().split("\n").at(-1) };
+  return { status, errors, stderr, last: stdout.trimEnd().split("\n").at(-1) };
 }
 
-async function start(name: string) {
-  const { state, env } = dockerCase(name);
+async function start(name: string, editFly?: Edit) {
+  const { state, env } = dockerCase(name, editFly);
   const failure = await checkApiImage({
-    root: temp,
+    root: state,
     sha: SHA,
     startLimitMs: name === "silent" ? 600 : 10_000,
     env,
   }).catch((error: unknown) => String(error));
-  const calls = readFileSync(join(state, "calls"), "utf8")
-    .trim()
+  const log = join(state, "calls");
+  const calls = (existsSync(log) ? readFileSync(log, "utf8") : "")
     .split("\n")
+    .filter((line) => line !== "")
     .map((line): unknown => JSON.parse(line));
   return { failure, calls, state };
 }
@@ -200,6 +205,19 @@ describe("[control:DEPLOY-BUILD-START] the API image must start and answer /heal
     ]);
   });
 
+  test.each([
+    ["deploy", '[deploy]\nrelease_command = "false"'],
+    ["experimental", '[experimental]\nentrypoint = ["false"]'],
+    ["mounts", '[mounts]\nsource = "data"\ndestination = "/app"'],
+    ["services", "[[services]]\ninternal_port = 3503"],
+    ["checks", '[checks.other]\ntype = "tcp"\nport = 3503'],
+    ["machine_checks", '[[http_service.machine_checks]]\ncommand = ["false"]'],
+  ])("refuses a [%s] table in fly.toml before the build", async (key, table) => {
+    const { failure, calls } = await start("healthy", (text) => `${text}\n${table}\n`);
+    expect(failure).toContain(`Unrecognized key: "${key}"`);
+    expect(calls).toEqual([]);
+  });
+
   test("fails when the build fails, and starts nothing", async () => {
     const { failure, calls, state } = await start("no-build");
     expect(failure).toContain("docker build exited with code 17");
@@ -210,7 +228,8 @@ describe("[control:DEPLOY-BUILD-START] the API image must start and answer /heal
 
 describe("the api command of deploy-build", () => {
   test("exits 0 and says so when the image answers with the commit of the run", () => {
-    expect(runCommand("api", dockerCase("healthy").env)).toEqual({
+    const { state, env } = dockerCase("healthy");
+    expect(runCommand("api", state, env)).toMatchObject({
       status: 0,
       errors: [],
       last: "The api build is ready to deploy.",
@@ -221,15 +240,19 @@ describe("the api command of deploy-build", () => {
     ["crash", "the API image exited with code 1 at its start"],
     ["no-build", "docker build exited with code 17"],
   ])("exits 1 and names the failure of the %s case", (name, message) => {
-    const { status, errors, last } = runCommand("api", dockerCase(name).env);
+    const { state, env } = dockerCase(name);
+    const { status, errors, last } = runCommand("api", state, env);
     expect({ status, errors }).toEqual({ status: 1, errors: [message] });
     expect(last).not.toContain("ready to deploy");
   });
 });
 
-const TRIGGER_TASKS = [{ id: "ledger.export" }, { id: "fx.daily", schedule: { timezone: "UTC" } }];
+const TRIGGER_TASKS: readonly unknown[] = [
+  { id: "ledger.export" },
+  { id: "fx.daily", schedule: { timezone: "UTC" } },
+];
 
-function triggerCase(tasks: readonly unknown[], install = "npm i --no-audit") {
+function runTrigger({ tasks = TRIGGER_TASKS, install = "npm i --no-audit", layer = {} } = {}) {
   const state = mkdtempSync(join(temp, "case-"));
   const cli = "modules/trigger.dev/dist/esm";
   const containerfile = JSON.stringify(`FROM node AS build\nRUN ${install}\n`);
@@ -244,7 +267,8 @@ function triggerCase(tasks: readonly unknown[], install = "npm i --no-audit") {
     [`${cli}/build/buildWorker.js`]: `import { writeFileSync } from "node:fs";
     export const buildWorker = async ({ destination }) => {
       writeFileSync(destination + "/Containerfile", ${containerfile});
-      return { runtime: "node-24", indexWorkerEntryPoint: "index.mjs", build: {} };
+      const manifest = { runtime: "node-24", indexWorkerEntryPoint: "index.mjs", build: {} };
+      return { ...manifest, ...${JSON.stringify(layer)} };
     };`,
     [`${cli}/indexing/indexWorkerManifest.js`]: `export const indexWorkerManifest = async () =>
       (${JSON.stringify({ tasks })});`,
@@ -255,12 +279,13 @@ function triggerCase(tasks: readonly unknown[], install = "npm i --no-audit") {
     mkdirSync(dirname(join(state, file)), { recursive: true });
     writeFileSync(join(state, file), text, { mode: 0o755 });
   }
-  return { PATH: `${state}:${process.env.PATH}`, HOME: state };
+  cpSync(join(ROOT, PRODUCTION), join(state, PRODUCTION));
+  return runCommand("trigger", state, { PATH: `${state}:${process.env.PATH}`, HOME: state });
 }
 
 describe("the trigger command of deploy-build", () => {
   test("exits 0 and says so when the service accepts each schedule", () => {
-    expect(runCommand("trigger", triggerCase(TRIGGER_TASKS))).toEqual({
+    expect(runTrigger()).toMatchObject({
       status: 0,
       errors: [],
       last: "The trigger build is ready to deploy.",
@@ -269,7 +294,7 @@ describe("the trigger command of deploy-build", () => {
 
   test("exits 1 and names each schedule that the service refuses", () => {
     const refused = { id: "ledger.snapshot", schedule: { timezone: "Etc/UTC" } };
-    const { status, errors } = runCommand("trigger", triggerCase([...TRIGGER_TASKS, refused]));
+    const { status, errors } = runTrigger({ tasks: [...TRIGGER_TASKS, refused] });
     expect({ status, errors }).toEqual({
       status: 1,
       errors: ['ledger.snapshot: Trigger.dev refuses the timezone "Etc/UTC"'],
@@ -277,9 +302,18 @@ describe("the trigger command of deploy-build", () => {
   });
 
   test("exits 1 when the image cannot install the external packages", () => {
-    const { status, errors } = runCommand("trigger", triggerCase(TRIGGER_TASKS, "npm i --broken"));
+    const { status, errors } = runTrigger({ install: "npm i --broken" });
     expect(status).toBe(1);
     expect(errors).toHaveLength(1);
+  });
+
+  test.each([
+    ["image", { image: { instructions: [], pkgs: ["no-such-package"] } }],
+    ["build.commands", { build: { commands: ["false"] } }],
+  ])("exits 1 when a build extension adds %s to the image", (name, layer) => {
+    const { status, stderr } = runTrigger({ layer });
+    expect(status).toBe(1);
+    expect(stderr).toContain(`a build extension adds ${name}, which the PR build does not run`);
   });
 });
 

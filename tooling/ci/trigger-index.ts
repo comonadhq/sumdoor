@@ -10,8 +10,11 @@ const isCallable = (value: unknown): value is Callable => typeof value === "func
 const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
   typeof value === "object" && value !== null;
 
+const optionalField = (value: unknown, name: string): unknown =>
+  isRecord(value) ? value[name] : undefined;
+
 function field(value: unknown, name: string): unknown {
-  const found = isRecord(value) ? value[name] : undefined;
+  const found = optionalField(value, name);
   if (found === undefined) throw new Error(`the Trigger.dev CLI gave no ${name}`);
   return found;
 }
@@ -46,6 +49,16 @@ const manifest = await call(`${CLI}/build/buildWorker.js`, "buildWorker", {
   envVars: {},
   plain: true,
 });
+
+const layers = {
+  image: optionalField(manifest, "image"),
+  "build.commands": optionalField(field(manifest, "build"), "commands"),
+};
+for (const [name, layer] of Object.entries(layers)) {
+  if (layer !== undefined) {
+    throw new Error(`a build extension adds ${name}, which the PR build does not run`);
+  }
+}
 
 // The image installs the packages that the bundle leaves out, and then indexes the tasks.
 const containerfile = readFileSync(join(destination, "Containerfile"), "utf8");
