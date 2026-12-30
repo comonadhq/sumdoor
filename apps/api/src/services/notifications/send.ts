@@ -5,7 +5,7 @@ import {
 } from "@sumdoor/db/schema";
 import { atCapacity, channelEnabled, quietUntil } from "@sumdoor/notifications/policy";
 import { requireDefinition } from "@sumdoor/notifications/registry";
-import { and, asc, desc, eq, ne, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { doorError } from "../../api/errors";
@@ -33,9 +33,8 @@ const miss = z.object({ seriesId: z.guid(), expectedDate: z.iso.date() });
 
 type Claim = typeof deliveries.$inferSelect;
 type Mail = Parameters<typeof transmit>[1];
-type Decision =
-  | { mail: Omit<Mail, "firstAttemptAt"> }
-  | { outcome: Extract<Outcome, { status: "skipped" | "failed" }> };
+type NoSend = { outcome: Extract<Outcome, { status: "skipped" | "failed" }> };
+type Decision = { mail: Omit<Mail, "firstAttemptAt"> } | NoSend;
 
 async function capped(db: Transaction, leader: Claim, type: string, at: number) {
   const previous = await db
@@ -63,37 +62,68 @@ async function capped(db: Transaction, leader: Claim, type: string, at: number) 
   );
 }
 
-async function evaluate(
+type GroupRow = Pick<typeof activities.$inferSelect, "type" | "payload"> & {
+  id: string;
+  activityId: string;
+};
+
+async function freezeGroup(
   db: Transaction,
   leader: Claim,
+  group: GroupRow[],
+  kept: GroupRow[],
+  disabled: ReadonlySet<string>,
+) {
+  const first = kept[0];
+  if (!first || group.length === kept.length) return;
+  const surviving = new Set(kept.map((row) => row.id));
+  const reasonFor = (id: string) => (disabled.has(id) ? "setting_off" : "resolved");
+  const skipped = { status: "skipped", combinedIntoId: null, finishedAt: sql`now()` } as const;
+  for (const reason of ["setting_off", "resolved"] as const) {
+    const ids = group
+      .filter(({ id }) => id !== leader.id && !surviving.has(id) && reasonFor(id) === reason)
+      .map(({ id }) => id);
+    if (ids.length)
+      await db
+        .update(deliveries)
+        .set({ ...skipped, reason })
+        .where(inArray(deliveries.id, ids));
+  }
+  if (first.id === leader.id) return;
+  const reason = reasonFor(leader.id);
+  await db
+    .update(deliveries)
+    .set({ ...skipped, reason, activityId: null })
+    .where(eq(deliveries.id, first.id));
+  await db
+    .update(deliveries)
+    .set({ activityId: first.activityId })
+    .where(eq(deliveries.id, leader.id));
+  await db
+    .update(deliveries)
+    .set({ activityId: leader.activityId })
+    .where(eq(deliveries.id, first.id));
+}
+
+async function selectGroup(
+  db: Transaction,
+  leader: Claim,
+  group: GroupRow[],
   now: number,
   preferences: Awaited<ReturnType<typeof readNotificationPreferences>>,
-): Promise<Decision> {
-  const { id, spaceId, firstAttemptAt, detail } = leader;
-  if (firstAttemptAt && stale(firstAttemptAt, now))
-    return { outcome: { status: "failed", reason: "stale" } };
-  const group = await db
-    .select({ type: activities.type, payload: activities.payload })
-    .from(deliveries)
-    .innerJoin(activities, eq(activities.id, deliveries.activityId))
-    .where(
-      and(
-        eq(deliveries.spaceId, spaceId),
-        or(eq(deliveries.id, id), eq(deliveries.combinedIntoId, id)),
-      ),
-    )
-    .orderBy(desc(sql`${deliveries.id} = ${id}`), asc(deliveries.id));
-  if (!group.length) return { outcome: { status: "skipped", reason: "resolved" } };
+): Promise<{ kept: GroupRow[]; disabled: Set<string> } | NoSend> {
+  const { spaceId } = leader;
   if (!preferences) return { outcome: { status: "skipped", reason: "resolved" } };
   const overrides = await db
     .select()
     .from(cells)
     .where(and(eq(cells.spaceId, spaceId), eq(cells.channel, "email")));
-  const notices = [];
+  const kept: GroupRow[] = [];
+  const disabled = new Set<string>();
   const due = new Map<string, Map<string, Awaited<ReturnType<typeof expectedBills>>[number]>>();
   let asOf: string | undefined;
-  let disabled = false;
-  for (const { type, payload } of group) {
+  for (const item of group) {
+    const { type, payload } = item;
     const row = requireDefinition(type);
     if (
       !channelEnabled(
@@ -102,7 +132,7 @@ async function evaluate(
         overrides.filter((cell) => cell.type === type),
       )
     ) {
-      disabled = true;
+      disabled.add(item.id);
       continue;
     }
     if (preferences.email_paused && row.class !== "legal")
@@ -139,24 +169,66 @@ async function evaluate(
       )
         continue;
     } else if (row.stillRelevant && !row.stillRelevant(facts)) continue;
+    kept.push(item);
+  }
+  const first = kept[0];
+  if (!first)
+    return { outcome: { status: "skipped", reason: disabled.size ? "setting_off" : "resolved" } };
+  if (await capped(db, leader, first.type, now))
+    return { outcome: { status: "skipped", reason: "cap" } };
+  return { kept, disabled };
+}
+
+async function evaluate(
+  db: Transaction,
+  leader: Claim,
+  now: number,
+  preferences: Awaited<ReturnType<typeof readNotificationPreferences>>,
+): Promise<Decision> {
+  const { id, spaceId, firstAttemptAt, detail } = leader;
+  if (firstAttemptAt && stale(firstAttemptAt, now))
+    return { outcome: { status: "failed", reason: "stale" } };
+  const group = await db
+    .select({
+      id: deliveries.id,
+      activityId: activities.id,
+      type: activities.type,
+      payload: activities.payload,
+    })
+    .from(deliveries)
+    .innerJoin(activities, eq(activities.id, deliveries.activityId))
+    .where(
+      and(
+        eq(deliveries.spaceId, spaceId),
+        or(eq(deliveries.id, id), eq(deliveries.combinedIntoId, id)),
+      ),
+    )
+    .orderBy(desc(sql`${deliveries.id} = ${id}`), asc(deliveries.id));
+  if (!group.length) return { outcome: { status: "skipped", reason: "resolved" } };
+  const selection =
+    firstAttemptAt === null
+      ? await selectGroup(db, leader, group, now, preferences)
+      : { kept: group, disabled: new Set<string>() };
+  if ("outcome" in selection) return selection;
+  const notices = [];
+  for (const { type, payload } of selection.kept) {
     if (type === "export_completed") {
-      const data = exportPayload.safeParse(facts);
+      const data = exportPayload.safeParse(payload);
       if (
         !data.success ||
-        (data.data.signedUrlExpiresAt && Date.parse(data.data.signedUrlExpiresAt) <= now)
+        (firstAttemptAt === null &&
+          data.data.signedUrlExpiresAt &&
+          Date.parse(data.data.signedUrlExpiresAt) <= now)
       )
         return { outcome: { status: "skipped", reason: "resolved" } };
       notices.push({ type, jobId: data.data.jobId });
     } else notices.push({ type });
   }
-  const first = notices[0];
-  if (!first)
-    return { outcome: { status: "skipped", reason: disabled ? "setting_off" : "resolved" } };
-  if (await capped(db, leader, first.type, now))
-    return { outcome: { status: "skipped", reason: "cap" } };
   const [address] = await db.execute(sql`select private.user_email(${spaceId}) as email`);
   const to = email.safeParse(address?.email);
   if (!to.success) return { outcome: { status: "skipped", reason: "suppressed" } };
+  if (firstAttemptAt === null)
+    await freezeGroup(db, leader, group, selection.kept, selection.disabled);
   return { mail: { deliveryId: id, spaceId, notices, detail, to: to.data } };
 }
 
@@ -212,10 +284,10 @@ async function claim(db: Transaction, id: string, env: EmailConfig) {
       .where(eq(deliveries.id, id));
     return { outcome: decision.outcome, spaceId };
   }
-  const needsUnsubscribe = decision.mail.notices.every(({ type }) => canUnsubscribe(type));
-  const plannedKeyVersion = needsUnsubscribe
-    ? currentSubscriptionKeyVersion(env.SUMDOOR_EMAIL_LINK_SECRET)
-    : null;
+  const plannedKeyVersion =
+    first === null && decision.mail.notices.every(({ type }) => canUnsubscribe(type))
+      ? currentSubscriptionKeyVersion(env.SUMDOOR_EMAIL_LINK_SECRET)
+      : leader.linkKeyVersion;
   const [reservation] = await db
     .update(deliveries)
     .set({
@@ -224,7 +296,7 @@ async function claim(db: Transaction, id: string, env: EmailConfig) {
       combineKey: null,
       attempts: sql`${deliveries.attempts}+1`,
       firstAttemptAt: sql`coalesce(${deliveries.firstAttemptAt},clock_timestamp())`,
-      linkKeyVersion: sql`coalesce(${deliveries.linkKeyVersion}, ${plannedKeyVersion})`,
+      linkKeyVersion: plannedKeyVersion,
       scheduledFor: sql`clock_timestamp()+interval '5 minutes'`,
     })
     .where(eq(deliveries.id, id))

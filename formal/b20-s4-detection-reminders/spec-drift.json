@@ -52,6 +52,7 @@
       "controls": [
         "B20-COMBINE",
         "B20-DELIVERY",
+        "B20-RETRY",
         "B16B-TIME",
         "B16B-CAP"
       ]

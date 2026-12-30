@@ -543,6 +543,10 @@ test("[control:B20-FALLBACK] rollback drops detection and a committed source run
 async function pendingPair(db: Db, spaceId: string, dueDate = "2026-10-28") {
   await setRecurringDetection(db, spaceId, "auto");
   await history(db, spaceId, dueDate);
+  await pendingInvoice(db, spaceId, dueDate);
+}
+
+async function pendingInvoice(db: Db, spaceId: string, dueDate: string) {
   const inboxItemId = uuid();
   await db.insert(inboxItems).values({
     id: inboxItemId,
@@ -736,6 +740,25 @@ test.each([
   }
 });
 
+function emailGroup(database: ReturnType<typeof openDatabase>, spaceId: string) {
+  return asService(database, "read only", (db) =>
+    db
+      .select({
+        id: deliveries.id,
+        type: activities.type,
+        reason: deliveries.reason,
+        status: deliveries.status,
+        attempts: deliveries.attempts,
+        leader: deliveries.combinedIntoId,
+        key: deliveries.combineKey,
+      })
+      .from(deliveries)
+      .innerJoin(activities, eq(deliveries.activityId, activities.id))
+      .where(and(eq(deliveries.spaceId, spaceId), eq(deliveries.channel, "email")))
+      .orderBy(deliveries.id),
+  );
+}
+
 test.each([
   "both",
   "paid",
@@ -780,22 +803,7 @@ test.each([
           await setRecurringDetection(db, spaceId, "off");
         }
       });
-      const group = () =>
-        asService(database, "read only", (db) =>
-          db
-            .select({
-              id: deliveries.id,
-              type: activities.type,
-              reason: deliveries.reason,
-              status: deliveries.status,
-              leader: deliveries.combinedIntoId,
-              key: deliveries.combineKey,
-            })
-            .from(deliveries)
-            .innerJoin(activities, eq(deliveries.activityId, activities.id))
-            .where(and(eq(deliveries.spaceId, spaceId), eq(deliveries.channel, "email")))
-            .orderBy(deliveries.id),
-        );
+      const group = () => emailGroup(database, spaceId);
       await job.run(spaceId, "2026-10-24T22:59:59Z");
       expect(await group()).toEqual([]);
       await job.run(spaceId, "2026-10-24T23:00:00Z");
@@ -935,6 +943,99 @@ test.each([
     } finally {
       clock.mockRestore();
       network.mockRestore();
+      await job.close();
+      await person.drop();
+      await database.$client.end();
+    }
+  },
+);
+
+test.each(["neither", "series", "invoice"] as const)(
+  "[control:B20-RETRY] retry keeps the first request after paying %s during quiet hours",
+  async (paid) => {
+    const database = openDatabase();
+    const person = await mintUser(`retry-${uuid()}@sumdoor.localhost`);
+    const job = reminderJob();
+    const midnight = "2026-10-25T00:00Z";
+    const clock = spyOn(Date, "now").mockReturnValue(Date.parse(midnight));
+    const network = spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(new Response(null, { status: 503 }))
+      .mockResolvedValue(Response.json({ id: "accept" }));
+    try {
+      const spaceId = await spaceIdOf(database, person.id);
+      await asService(database, "read write", async (db) => {
+        await setRecurringDetection(db, spaceId, "auto");
+        await history(db, spaceId);
+      });
+      await job.run(spaceId, midnight);
+      await asService(database, "read write", (db) => pendingInvoice(db, spaceId, "2026-10-28"));
+      await job.run(spaceId, midnight);
+      const group = () => emailGroup(database, spaceId);
+      const held = await group();
+      const leader = held.find((row) => row.type === "bill_due");
+      if (!leader) throw new Error("Missing bill");
+      expect(leader).toMatchObject({ status: "held", reason: "quiet_hours", attempts: 0 });
+      expect(held.find((row) => row.type === "invoice_due")?.leader).toBe(leader.id);
+      const pay = (source: "series" | "invoice") =>
+        asService(database, "read write", (db) =>
+          db
+            .update(billOccurrences)
+            .set({ status: "paid" })
+            .where(and(eq(billOccurrences.spaceId, spaceId), eq(billOccurrences.source, source))),
+        );
+      if (paid !== "neither") await pay(paid);
+      clock.mockReturnValue(Date.parse("2026-10-25T12:00Z"));
+      await asService(database, "read write", (db) =>
+        db
+          .update(deliveries)
+          .set({ scheduledFor: sql`now()` })
+          .where(eq(deliveries.id, leader.id)),
+      );
+      const attempt = () =>
+        withPinnedDay(asOf, () =>
+          send(leader.id, (run) => asService(database, "read write", run), emailConfig),
+        );
+      await expect(attempt()).rejects.toThrow("Service unavailable");
+      const first = network.mock.calls[0]?.[1];
+      expect(new Headers(first?.headers).get("Idempotency-Key")).toBe(leader.id);
+      const mail = z
+        .object({
+          subject: z.literal("You have payments due soon"),
+          text: z.string(),
+          html: z.string().min(1),
+          headers: z.object({
+            "List-Unsubscribe": z.string().min(1),
+            "List-Unsubscribe-Post": z.literal("List-Unsubscribe=One-Click"),
+          }),
+        })
+        .parse(JSON.parse(String(first?.body)));
+      expect(mail.text.includes("A BILL IS DUE SOON")).toBe(paid !== "series");
+      expect(mail.text.includes("AN INVOICE IS DUE SOON")).toBe(paid !== "invoice");
+      await pay(paid === "series" ? "invoice" : "series");
+      await attempt();
+      expect(network).toHaveBeenCalledTimes(2);
+      const retry = network.mock.calls[1]?.[1];
+      expect(new Headers(retry?.headers).get("Idempotency-Key")).toBe(leader.id);
+      expect(retry?.body).toBe(first?.body);
+      const finished = await group();
+      expect(finished.find((row) => row.id === leader.id)).toMatchObject({
+        type: paid === "series" ? "invoice_due" : "bill_due",
+        status: "sent",
+        attempts: 2,
+      });
+      expect(finished.find((row) => row.id !== leader.id)).toMatchObject(
+        paid === "neither"
+          ? { status: "combined", leader: leader.id, type: "invoice_due" }
+          : {
+              status: "skipped",
+              reason: "resolved",
+              leader: null,
+              type: paid === "series" ? "bill_due" : "invoice_due",
+            },
+      );
+    } finally {
+      network.mockRestore();
+      clock.mockRestore();
       await job.close();
       await person.drop();
       await database.$client.end();
