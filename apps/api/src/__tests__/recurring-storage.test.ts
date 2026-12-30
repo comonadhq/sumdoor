@@ -13,7 +13,7 @@ import {
   transactions,
 } from "@sumdoor/db/schema";
 import { openOwnerTestDb } from "@sumdoor/db/test/owner";
-import type { Series } from "@sumdoor/recurring";
+import { detect, type HistoryRow, type Series } from "@sumdoor/recurring";
 import { eq, inArray, sql } from "drizzle-orm";
 
 import "../services/emission";
@@ -759,6 +759,77 @@ test("[control:B20-MEMBERS] projection removes hidden and repeated IDs without c
   expect(original).toEqual(["old", "winner", "removed", "next", "old"]);
   expect(members(original, new Map())).toEqual({ memberTransactionIds: [], lastSeen: null });
 });
+
+test.each(["missed", "tombstoned"])(
+  "[control:B20-LIFECYCLE] only new evidence can resume a %s payment",
+  (stage) =>
+    store.withRolledBackTransaction(async (db) => {
+      const { payer, target, first, next, survivor } = await fixture(db);
+      await db
+        .update(transactions)
+        .set({ bookedDate: "2025-12-01" })
+        .where(eq(transactions.id, survivor));
+      const history: HistoryRow[] = [
+        { id: survivor, bookedDate: "2025-12-01" },
+        { id: first, bookedDate: "2026-01-01" },
+        { id: next, bookedDate: "2026-02-01" },
+      ].map((payment) => ({
+        ...payment,
+        spaceId,
+        accountId: payer,
+        currency: "EUR",
+        amountMinor: -500n,
+        authorizedDate: null,
+        merchantId: null,
+        nameKey: null,
+        status: "posted",
+        synthetic: false,
+        leg: "debit",
+        targetAccountId: target,
+      }));
+      function detection(asOf: string) {
+        const [series] = detect({ history, asOf });
+        if (!series) throw new Error("Missing detection");
+        return series;
+      }
+      const mature = detection("2026-03-01");
+      const missed = detection("2026-03-10");
+      const early: Series = { ...mature, status: "early_detection", events: [] };
+      const id = await recordSeries(db, spaceId, early);
+      if (!id) throw new Error("Missing Recurring series");
+      async function record(proposal: Series) {
+        expect(await recordSeries(db, spaceId, proposal)).toBe(id);
+        const [row] = await db
+          .select()
+          .from(recurringSeries)
+          .where(eq(recurringSeries.targetAccountId, target));
+        return row;
+      }
+      expect((await record(mature))?.status).toBe("mature");
+      expect((await record(missed))?.status).toBe("mature");
+      if (stage === "tombstoned") {
+        expect((await record(detection("2026-03-20")))?.status).toBe("tombstoned");
+      }
+      const status = stage === "missed" ? "mature" : "tombstoned";
+      for (const replay of [mature, missed, early]) {
+        expect((await record(replay))?.status).toBe(status);
+      }
+      const events = await db
+        .select({ kind: recurringEvents.kind })
+        .from(recurringEvents)
+        .where(eq(recurringEvents.seriesId, id))
+        .orderBy(recurringEvents.at);
+      expect(events.map((event) => event.kind)).toEqual(
+        stage === "missed" ? ["matured", "missed"] : ["matured", "missed", "tombstoned"],
+      );
+      const paid = await thirdPayment(db, mature);
+      expect(await record(paid)).toMatchObject({
+        status: "mature",
+        memberTransactionIds: paid.memberIds,
+        lastSeen: "2026-03-01",
+      });
+    }),
+);
 
 test("[control:B20-REPLAY] an older detection cannot shorten history or replace a newer payment", () =>
   store.withRolledBackTransaction(async (db) => {

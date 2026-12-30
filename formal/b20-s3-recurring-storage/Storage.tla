@@ -1,10 +1,10 @@
 ---- MODULE Storage ----
 EXTENDS Naturals, FiniteSets
 
-VARIABLES visibleDays, stored, refused, proposed, merchant, remembered, original, canonical, active, memory,
+VARIABLES visibleDays, stored, stage, refused, proposed, merchant, remembered, original, canonical, active, memory,
           invoice, paid, link, confirmed, structural, signal, foreign
 
-history == <<original, canonical, active, memory, visibleDays, stored>>
+history == <<original, canonical, active, memory, visibleDays, stored, stage>>
 decisions == <<refused, proposed, merchant, remembered>>
 settlement == <<invoice, paid, link>>
 classification == <<confirmed, structural, signal>>
@@ -18,6 +18,10 @@ ForeignRow == <<"old", "paid", {1}>>
 RekeyOwner(rowSpace, name) == IF rowSpace = 1 /\ name = "old" THEN "winner" ELSE name
 Resolve(id) == IF id = 0 THEN {} ELSE {id}
 LastSeen(days) == IF days = {} THEN 0 ELSE CHOOSE d \in days : \A other \in days : d >= other
+Stages == {"early_detection", "mature", "tombstoned"}
+Advance(current, incoming, fresh) ==
+  IF fresh THEN incoming
+  ELSE IF current = "tombstoned" \/ incoming = "early_detection" THEN current ELSE incoming
 Classify(c, k) == IF k THEN "transfer" ELSE IF c THEN "essential_regular" ELSE "uncategorised"
 Dismissed(existing, sameRule, members, evidence) ==
   \/ members \cap memory # {}
@@ -26,6 +30,7 @@ Dismissed(existing, sameRule, members, evidence) ==
 
 Init ==
   /\ visibleDays = {1} /\ stored = 1
+  /\ stage = "early_detection"
   /\ original = 1
   /\ canonical = 1
   /\ active = {1}
@@ -66,12 +71,13 @@ Recheck ==
   /\ memory' = Resolve(canonical')
   /\ visibleDays' \in SUBSET (1..3)
   /\ stored' = LastSeen(visibleDays')
-  /\ UNCHANGED <<original, decisions, settlement, classification, foreign>>
+  /\ UNCHANGED <<stage, original, decisions, settlement, classification, foreign>>
 
 Record ==
-  /\ \E day \in 1..3 :
+  /\ \E day \in 1..3, incoming \in Stages :
        /\ visibleDays' = visibleDays \cup {day}
        /\ stored' = IF day >= stored THEN day ELSE stored
+       /\ stage' = IF day < stored THEN stage ELSE Advance(stage, incoming, day \notin visibleDays)
   /\ UNCHANGED <<original, canonical, active, memory, decisions, settlement, classification, foreign>>
 
 Receive ==
@@ -115,7 +121,7 @@ TypeOK ==
   /\ remembered \in Winners
   /\ original = 1
   /\ canonical \in 0..3
-  /\ visibleDays \subseteq 1..3 /\ stored \in 0..3
+  /\ stage \in Stages /\ visibleDays \subseteq 1..3 /\ stored \in 0..3
   /\ active \subseteq 1..3 /\ memory \subseteq 1..3
   /\ invoice \in {"absent", "paid", "expected"}
   /\ paid \in BOOLEAN /\ link \in BOOLEAN
@@ -133,6 +139,13 @@ TwoRules ==
         /\ Dismissed(FALSE, sameRule, {4}, {4}) = sameRule
   /\ active # {} => Dismissed(FALSE, "old" = remembered, active, {})
 Current ==
+  /\ \A incoming \in Stages :
+       /\ Advance(stage, incoming, TRUE) = incoming
+       /\ LET nextStage == Advance(stage, incoming, FALSE)
+          IN /\ (stage = "tombstoned" => nextStage = "tombstoned")
+             /\ (stage = "mature" => nextStage # "early_detection")
+             /\ (incoming = "tombstoned" => nextStage = "tombstoned")
+             /\ (stage = "early_detection" => nextStage = incoming)
   /\ active = Resolve(canonical) /\ memory = active /\ stored = LastSeen(visibleDays)
   /\ Dismissed(TRUE, FALSE, {}, {original})
   /\ active # {} => Dismissed(TRUE, FALSE, active, {})

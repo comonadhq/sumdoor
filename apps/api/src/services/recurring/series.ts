@@ -187,8 +187,15 @@ export async function recordSeries(db: Db, spaceId: string, proposal: Series) {
       })
       .onConflictDoUpdate({
         target: [series.spaceId, series.amountClusterId],
-        setWhere: sql`${series.lastSeen} is null or (excluded.last_seen, cardinality(excluded.member_transaction_ids))
-          >= (${series.lastSeen}, cardinality(${series.memberTransactionIds}))`,
+        setWhere: sql`${series.lastSeen} is null or excluded.last_seen > ${series.lastSeen}
+          or (excluded.last_seen = ${series.lastSeen}
+            and cardinality(excluded.member_transaction_ids) >= cardinality(${series.memberTransactionIds})
+            and (not (excluded.member_transaction_ids <@ ${series.memberTransactionIds})
+              or case ${series.status}
+                when 'tombstoned' then excluded.status in ('tombstoned', 'muted')
+                when 'mature' then excluded.status <> 'early_detection'
+                else true
+              end))`,
         set: {
           ...timeline,
           status: sql`case when ${series.status} = 'muted' then 'muted' else excluded.status end`,
