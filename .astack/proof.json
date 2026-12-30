@@ -12,9 +12,9 @@
       "path": ".astack/proof.json",
       "obligation": "NOISE-WORK",
       "modelRefs": [
-        "SetupNeverFails",
-        "SlowWorkFails",
-        "SlowSetupWarns",
+        "OnlyStepsFail",
+        "SlowStepFails",
+        "SlowRunWarns",
         "KeptReservations",
         "StackPortsFree",
         "SecondStackRefused",
@@ -36,9 +36,9 @@
       "path": "docs/adr/0010-adr-process.md",
       "obligation": "NOISE-WORK",
       "modelRefs": [
-        "SetupNeverFails",
-        "SlowWorkFails",
-        "SlowSetupWarns",
+        "OnlyStepsFail",
+        "SlowStepFails",
+        "SlowRunWarns",
         "KeptReservations",
         "StackPortsFree",
         "SecondStackRefused",
@@ -54,12 +54,12 @@
     {
       "path": "docs/product/decision-log.md",
       "obligation": "NOISE-LIMIT",
-      "modelRefs": ["SetupNeverFails", "SlowWorkFails", "SlowSetupWarns", "Judge"]
+      "modelRefs": ["OnlyStepsFail", "SlowStepFails", "SlowRunWarns", "Judge"]
     },
     {
       "path": "formal/ci-budgets/*",
       "obligation": "NOISE-WORK",
-      "modelRefs": ["SetupNeverFails", "SlowWorkFails", "SlowSetupWarns", "Judge"]
+      "modelRefs": ["OnlyStepsFail", "SlowStepFails", "SlowRunWarns", "Judge"]
     },
     {
       "path": "formal/ci-pin/contract.md",
@@ -75,9 +75,9 @@
       "path": "formal/s0-ci-noise/*",
       "obligation": "NOISE-WORK",
       "modelRefs": [
-        "SetupNeverFails",
-        "SlowWorkFails",
-        "SlowSetupWarns",
+        "OnlyStepsFail",
+        "SlowStepFails",
+        "SlowRunWarns",
         "KeptReservations",
         "StackPortsFree",
         "SecondStackRefused",
@@ -88,37 +88,37 @@
     {
       "path": "formal/s0-ci-shard-scaling/*",
       "obligation": "NOISE-LIMIT",
-      "modelRefs": ["SetupNeverFails", "SlowWorkFails", "SlowSetupWarns", "Judge"]
+      "modelRefs": ["OnlyStepsFail", "SlowStepFails", "SlowRunWarns", "Judge"]
     },
     {
       "path": "tooling/ci/budgets.json",
       "obligation": "NOISE-LIMIT",
-      "modelRefs": ["SetupNeverFails", "SlowWorkFails", "SlowSetupWarns", "Judge"]
+      "modelRefs": ["OnlyStepsFail", "SlowStepFails", "SlowRunWarns", "Judge"]
     },
     {
       "path": "tooling/ci/check-budgets.test.ts",
       "obligation": "NOISE-REPLAY",
-      "modelRefs": ["SetupNeverFails", "SlowWorkFails", "SlowSetupWarns", "Judge"]
+      "modelRefs": ["OnlyStepsFail", "SlowStepFails", "SlowRunWarns", "Judge"]
     },
     {
       "path": "tooling/ci/check-budgets.ts",
       "obligation": "NOISE-WORK",
-      "modelRefs": ["SetupNeverFails", "SlowWorkFails", "SlowSetupWarns", "Judge"]
+      "modelRefs": ["OnlyStepsFail", "SlowStepFails", "SlowRunWarns", "Judge"]
     },
     {
       "path": "tooling/ci/fixtures/green-budget-runs.csv",
       "obligation": "NOISE-LIMIT",
-      "modelRefs": ["SetupNeverFails", "SlowWorkFails", "SlowSetupWarns", "Judge"]
+      "modelRefs": ["OnlyStepsFail", "SlowStepFails", "SlowRunWarns", "Judge"]
     },
     {
       "path": "tooling/ci/fixtures/red-budget-runs.json",
       "obligation": "NOISE-REPLAY",
-      "modelRefs": ["SetupNeverFails", "SlowWorkFails", "SlowSetupWarns", "Judge"]
+      "modelRefs": ["OnlyStepsFail", "SlowStepFails", "SlowRunWarns", "Judge"]
     },
     {
       "path": "tooling/ci/fixtures/step-budget-runs.csv",
       "obligation": "NOISE-LIMIT",
-      "modelRefs": ["SetupNeverFails", "SlowWorkFails", "SlowSetupWarns", "Judge"]
+      "modelRefs": ["OnlyStepsFail", "SlowStepFails", "SlowRunWarns", "Judge"]
     },
     {
       "path": "tooling/ci/stack-ports.test.ts",
@@ -160,16 +160,16 @@
         "modelRef": "TypeOK"
       },
       {
-        "name": "SetupNeverFails",
-        "modelRef": "SetupNeverFails"
+        "name": "OnlyStepsFail",
+        "modelRef": "OnlyStepsFail"
       },
       {
-        "name": "SlowWorkFails",
-        "modelRef": "SlowWorkFails"
+        "name": "SlowStepFails",
+        "modelRef": "SlowStepFails"
       },
       {
-        "name": "SlowSetupWarns",
-        "modelRef": "SlowSetupWarns"
+        "name": "SlowRunWarns",
+        "modelRef": "SlowRunWarns"
       },
       {
         "name": "KeptReservations",
@@ -293,17 +293,17 @@
   "abstraction": {
     "hides": "The checker splits each job into setup and work by the step names that the runner records.",
     "callersKnow": [
-      "A budget limits work. Slow setup gives a warning.",
+      "Only a step over its hard limit, or a run with no budgeted job, fails. A slow step, job, critical path or setup gives a warning.",
       "An unknown step, and a job with no recorded step, count as work. A Post step takes the class of its main step.",
       "No wall limit is lower than the limit of static or build, because each run does both jobs in full.",
       "The kernel gives no outgoing connection a port of the local stack. A second stack on such a port still stops the start.",
       "The proof reads its diff from the base of the event. The base in the record must be an ancestor of it."
     ],
-    "deletionTest": "Without the split, a slow checkout fails a run whose tests are fast.",
+    "deletionTest": "Without the split, a slow checkout looks like slow work. Without the hard step limits, no slow test fails a run.",
     "alternatives": [
       {
-        "name": "Raise the whole-job limits",
-        "rejectedBecause": "A slow test would pass under the room that setup needs."
+        "name": "Raise the job and wall limits again",
+        "rejectedBecause": "The static limit failed run 52724951796 with no defect, and the review found a wall limit that one slow build exceeds. The owner decided on 2026-12-30 that these limits only warn."
       },
       {
         "name": "Rerun a red run",
@@ -353,8 +353,8 @@
       }
     ],
     "omitted": [
-      "The model gives setup and work small integers. Tests use the recorded durations.",
-      "The step limits do not change, so the model leaves them out.",
+      "The model gives setup, the plan job, one budgeted step and other work small integers. Tests use the recorded durations.",
+      "The model has one job after plan and one budgeted step. A run with no budgeted job is in the tests and in formal/ci-budgets.",
       "The model has one stack port, one port that was reserved before and one free port.",
       "The model takes the paths that main changed and a path outside the scope rows as two Booleans."
     ]
@@ -364,16 +364,16 @@
     "config": "formal/s0-ci-noise/CiNoise.cfg",
     "dependencies": [],
     "bounds": [
-      "Setup takes 0 to 3 units. Known and unknown work take 0 to 2 units each.",
+      "Setup and other work take 0 to 2 units, the plan job 0 to 1 and the budgeted step 0 to 3.",
       "One outgoing connection and at most one second stack.",
       "One record, one move of main and one path outside the scope rows."
     ],
     "fairness": [],
     "invariants": [
       "TypeOK",
-      "SetupNeverFails",
-      "SlowWorkFails",
-      "SlowSetupWarns",
+      "OnlyStepsFail",
+      "SlowStepFails",
+      "SlowRunWarns",
       "KeptReservations",
       "StackPortsFree",
       "SecondStackRefused",
@@ -385,18 +385,18 @@
   "negative": {
     "file": "formal/s0-ci-noise/CiNoise.tla",
     "action": "Judge",
-    "original": "IF known + unknown > WorkLimit",
-    "replacement": "IF known + unknown + setup > WorkLimit",
-    "defect": "The budget measures setup, so a slow runner fails a fast run.",
+    "original": "IF step > StepLimit",
+    "replacement": "IF step > StepLimit \\/ step + other > JobLevel",
+    "defect": "A job over its level fails the run, so a cold cache fails a run with no defect.",
     "expect": {
       "kind": "invariant",
-      "name": "SetupNeverFails"
+      "name": "OnlyStepsFail"
     }
   },
   "limits": [
     "The migration replay in setup-supabase counts as setup, so a slow migration only warns.",
-    "The sample holds green runs only.",
-    "Only 43 runs had no DB jobs, so the limit of build is their wall limit.",
+    "The sample of the jobs holds green runs only. The step sample holds the 251 finished runs of 35 hours.",
+    "The plan and build jobs have no budgeted step, so slow work there gives a warning and no failure.",
     "The repository does not hold the setup times behind the warning levels.",
     "The logs of the four port failures do not name the holder of the port.",
     "No Linux kernel ran the reservation before the first hosted run. The tests run the script of the step with a stand-in for sysctl."

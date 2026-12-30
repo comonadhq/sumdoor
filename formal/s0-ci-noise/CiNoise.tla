@@ -1,23 +1,30 @@
 ---- MODULE CiNoise ----
 EXTENDS Naturals
 
-CONSTANTS WorkLimit, WarnLevel, Ephemeral, StackPorts, Before, ScopeRows
+CONSTANTS
+  SetupLevel, StepLevel, StepLimit, JobLevel, WallLevel,
+  Ephemeral, StackPorts, Before, ScopeRows
 
 VARIABLES
-  setup, known, unknown, budget, warned,
+  setup, plan, step, other, budget, warned,
   reserved, outgoing, second, stack,
   moved, change, proof
-budgetVars == <<setup, known, unknown, budget, warned>>
+budgetVars == <<setup, plan, step, other, budget, warned>>
 portVars == <<reserved, outgoing, second, stack>>
 proofVars == <<moved, change, proof>>
 vars == <<budgetVars, portVars, proofVars>>
 
+Over(row) ==
+  CASE row = "setup" -> setup > SetupLevel
+    [] row = "step" -> step > StepLevel /\ step <= StepLimit
+    [] row = "job" -> step + other > JobLevel
+    [] row = "wall" -> plan + step + other > WallLevel
 NoPort == 0
 Since(base) == IF base = "event" THEN change ELSE moved \cup change
 
 Init ==
-  /\ setup \in 0..3 /\ known \in 0..2 /\ unknown \in 0..2
-  /\ budget = "pending" /\ warned = FALSE
+  /\ setup \in 0..2 /\ plan \in 0..1 /\ step \in 0..3 /\ other \in 0..2
+  /\ budget = "pending" /\ warned = {}
   /\ reserved = Before /\ outgoing = NoPort
   /\ second \in BOOLEAN /\ stack = "waiting"
   /\ moved \in SUBSET {"main"} /\ change \in (SUBSET {"row", "hole"}) \ {{}}
@@ -25,9 +32,9 @@ Init ==
 
 Judge ==
   /\ budget = "pending"
-  /\ budget' = IF known + unknown > WorkLimit THEN "fail" ELSE "pass"
-  /\ warned' = (setup > WarnLevel)
-  /\ UNCHANGED <<setup, known, unknown, portVars, proofVars>>
+  /\ budget' = IF step > StepLimit THEN "fail" ELSE "pass"
+  /\ warned' = {row \in {"setup", "step", "job", "wall"} : Over(row)}
+  /\ UNCHANGED <<setup, plan, step, other, portVars, proofVars>>
 
 Reserve ==
   /\ stack = "waiting"
@@ -54,15 +61,20 @@ Next == Judge \/ Reserve \/ Connect \/ Start \/ Prove \/ UNCHANGED vars
 Spec == Init /\ [][Next]_vars
 
 TypeOK ==
-  /\ setup \in 0..3 /\ known \in 0..2 /\ unknown \in 0..2
-  /\ budget \in {"pending", "pass", "fail"} /\ warned \in BOOLEAN
+  /\ setup \in 0..2 /\ plan \in 0..1 /\ step \in 0..3 /\ other \in 0..2
+  /\ budget \in {"pending", "pass", "fail"}
+  /\ warned \subseteq {"setup", "step", "job", "wall"}
   /\ reserved \subseteq Ephemeral /\ outgoing \in Ephemeral \cup {NoPort}
   /\ second \in BOOLEAN /\ stack \in {"waiting", "reserved", "refused", "up"}
   /\ moved \subseteq {"main"} /\ change \subseteq {"row", "hole"}
   /\ proof \in {"pending", "pass", "fail"}
-SetupNeverFails == budget = "fail" => known + unknown > WorkLimit
-SlowWorkFails == budget = "pass" => known + unknown <= WorkLimit
-SlowSetupWarns == budget # "pending" => warned = (setup > WarnLevel)
+OnlyStepsFail == budget = "fail" => step > StepLimit
+SlowStepFails == budget = "pass" => step <= StepLimit
+SlowRunWarns ==
+  budget # "pending" =>
+    (budget = "pass" /\ warned = {}) =
+      ( /\ setup <= SetupLevel /\ step <= StepLevel
+        /\ step + other <= JobLevel /\ plan + step + other <= WallLevel )
 KeptReservations == Before \subseteq reserved
 StackPortsFree == stack = "refused" => second
 SecondStackRefused == stack = "up" => ~second

@@ -24,9 +24,9 @@ The step sample in `tooling/ci/fixtures/step-budget-runs.csv` comes from the sam
 | db test shard | 58 s | 111 s | 90 s | 125 s |
 | pgTAP | 8 s | 68 s | 30 s | 80 s |
 
-`Judge` represents `evaluateRunBudgets`. The model gives setup, known work and unknown work small integers.
-`SetupNeverFails` allows a failure only for work over the limit. `SlowWorkFails` allows no pass over it. `SlowSetupWarns` ties the warning to the setup time.
-The negative control adds setup to the measured work and must violate `SetupNeverFails`.
+`Judge` represents `evaluateRunBudgets`. The model gives small integers to setup, the `plan` job, one budgeted step and the other work of its job.
+`OnlyStepsFail` allows a failure only for a step over its hard limit, so a job, a wall or setup over its level never fails. `SlowStepFails` allows no pass over a hard limit. `SlowRunWarns` allows a pass with no warning only when setup, step, job and wall are each within their level.
+The negative control also fails a job over its level and must violate `OnlyStepsFail`.
 
 ## Stack ports
 
@@ -53,7 +53,9 @@ The earlier CLI, `0c930d747`, took `--base` only when it equalled the base in th
 
 `setup-supabase` replays the migrations and the seed. A migration that becomes slow now gives a warning and no failure.
 
-The sample holds only green runs, so the old limits cut its tail.
+The `plan` and `build` jobs have no budgeted step. Slow work there, or in another step with no budget, gives a warning and no failure. Only `timeout-minutes` stops such a job.
+
+The sample of the jobs holds only green runs, so the old limits cut its tail. The step sample has no such cut, because it also holds the steps of failed runs.
 The recorded work of `static` and `unit` leaves out the Post steps of `change-proof` and of the licences cache, which now count as work. They took at most 1 second in the ten red runs. One more second for these two jobs changes no limit.
 Only 43 runs had no DB jobs. Their maximum of 52 seconds gives 65, which is lower than one slow `build`. So the limit of `build`, 90 seconds, is their wall limit.
 

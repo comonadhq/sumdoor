@@ -215,7 +215,7 @@ The matrix in `formal/b21-s5-review-queue/spec-drift.json` links each criterion 
 For B20/S2 (#757), `formal/b20-s2-events-tolerances/Lifecycle.tla` and `formal/b20-s2-events-tolerances/Lifecycle.cfg` check I8.
 The matrix in `formal/b20-s2-events-tolerances/spec-drift.json` links the rules to tests.
 
-For S0, CI noise, `formal/s0-ci-noise/CiNoise.tla` and `formal/s0-ci-noise/CiNoise.cfg` check `SetupNeverFails`, `SlowWorkFails` and `SlowSetupWarns` for the duration budget.
+For S0, CI noise, `formal/s0-ci-noise/CiNoise.tla` and `formal/s0-ci-noise/CiNoise.cfg` check `OnlyStepsFail`, `SlowStepFails` and `SlowRunWarns` for the duration budget.
 They check `KeptReservations`, `StackPortsFree` and `SecondStackRefused` for the ports of the local stack.
 They check `MainMoveIgnored` and `ScopeHoleFails` for the base of the proof.
 The matrix in `formal/s0-ci-noise/spec-drift.json` links each criterion to its tests.
@@ -570,6 +570,7 @@ They use structural equality and introduce no custom composition, functor, or mo
 > `evaluateRunBudgets` maps `BudgetEvaluationInput` to `BudgetEvaluationVerdict` without I/O effects.
 > `tooling/ci/check-budgets.test.ts` is its compiled typed witness.
 > The selected model is `formal/ci-budgets/CiBudgets.tla` with `formal/ci-budgets/CiBudgets.cfg`, checking `AdmittedRunWithinBudgets` and `AdmittedRunNonEmpty`.
+> Since 2026-12-30 only a step over its hard limit fails (DS-408), so the model checks `AdmittedRunWithinStepLimits`, `AdmittedRunNonEmpty` and `SlowJobOrWallAdmitted`.
 > `formal/ci-budgets/spec-drift.json` links the implementation controls.
 > It uses structural equality and introduces no custom composition, functor, or monad.
 
@@ -1337,6 +1338,7 @@ Check 2 of `schema:drift`, `pullCheck`, is its catcher of the shape class.
 > **Note 2026-12-02, S0 — CI duration budget enforcement (Change 9).**
 > Source: `formal/ci-budgets/contract.md` and `tooling/ci/check-budgets.ts`.
 > `evaluateRunBudgets` corresponds to `AdmitWithinBudget` and `RejectBudgetViolation`, preserving `AdmittedRunWithinBudgets` and `AdmittedRunNonEmpty` across `.github/workflows/check.yml`, `tooling/ci/budgets.json`, and `tooling/ci/check-budgets.ts`.
+> Since 2026-12-30 `AdmittedRunWithinStepLimits` replaces `AdmittedRunWithinBudgets`, and `SlowJobOrWallAdmitted` admits a slow job or critical path with a warning.
 > `formal/ci-budgets/CiBudgets.tla`, `formal/ci-budgets/CiBudgets.cfg`, and `formal/ci-budgets/spec-drift.json` record the finite correspondence and controls.
 > ADR 0010 D4 governs the gate proof record.
 
@@ -1676,7 +1678,7 @@ ADR 0026 remains Proposed. Its planned procedure is a checked candidate rather t
 > `Assign` models one append in `assignShards`. Replacing the contents of a used shard loses a file and violates `NoOmissions`.
 > For DS-408, `CheckBudget` models the comparisons in `evaluateRunBudgets` after assignment.
 > `BudgetBoundary` rejects a DB step over 90 seconds or a full run over 260 seconds.
-> Since 2026-12-30 the full run limit is 115 seconds of work (`formal/s0-ci-noise/contract.md`).
+> Since 2026-12-30 it rejects only a DB step over 125 seconds. A DB step over 90 seconds or a full run over 115 seconds of work gives a warning (`formal/s0-ci-noise/contract.md`).
 
 > **S0 broadcasts for a Space (#439), 2026-12-29**
 > `CheckLayout` models the owner test in `checkSchemas` and the migration as in `realtimeAmendments`.
@@ -1838,7 +1840,7 @@ ADR 0026 remains Proposed. Its planned procedure is a checked candidate rather t
 > See `formal/b21-s7-pending-carry/contract.md` for the bounds.
 
 > **Note 2026-12-30, S0, CI noise**
-> `Judge` represents `evaluateRunBudgets` with the split of `splitJobTime`. The budget of DS-408 now limits work, so `CheckBudget` in `formal/s0-ci-shard-scaling/ShardScaling.tla` tests 115 seconds of work.
+> `Judge` represents `evaluateRunBudgets` with the split of `splitJobTime`. Under DS-408 only a step over its hard limit fails. A slow step, job, critical path or setup warns. So `CheckBudget` in `formal/s0-ci-shard-scaling/ShardScaling.tla` fails a DB step over 125 seconds, and it warns over 90 seconds or over 115 seconds of work.
 > `Reserve` represents the step of `.github/actions/setup-supabase/action.yml` that `verifyStackPorts` checks. `Start` represents `supabase start`.
 > `Prove` represents the scope check of the proof command with the base from `baseRef`.
 > See `formal/s0-ci-noise/contract.md` for the measure, the sample and the bounds.

@@ -14,6 +14,6 @@ The model checks each prefix and counts occupied positions separately from disti
 The negative check replaces a shard's contents on reuse and loses the earlier file.
 Weak fairness requires the checks and assignments to finish.
 
-After assignment, the model tests all nine pairs of durations around the two thresholds.
-The longest DB step takes 89 to 91 seconds. The work on the critical path ranges from 114 to 116 seconds.
+After assignment, the model tests eight pairs of durations, at each threshold and one second over it.
+The longest DB step takes 90, 91, 125 or 126 seconds. The work on the critical path takes 115 or 116 seconds.
 It assumes that the other checks pass. Hosted CI measures actual durations.
