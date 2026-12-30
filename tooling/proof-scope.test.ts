@@ -295,7 +295,8 @@ describe("[control:P-step] the change-proof step on a test merge commit", () => 
     const bin = join(dirname(output), "bin");
     const seen = join(dirname(output), "arguments");
     mkdirSync(bin, { recursive: true });
-    writeFileSync(join(bin, "astack"), '#!/bin/sh\nprintf "%s\\n" "$@" > "$SEEN"\n', {
+    const [command = ""] = String(field(proof, "run")).split(" ");
+    writeFileSync(join(bin, command), '#!/bin/sh\nprintf "%s\\n" "$@" > "$SEEN"\n', {
       mode: 0o755,
     });
     const run = spawnSync(
