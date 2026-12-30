@@ -23,6 +23,7 @@ let other: Person;
 let token: string;
 let read: string;
 let scoped: string;
+let merchants: string;
 const transactionId = crypto.randomUUID();
 
 async function notice(person: Person, type: string, group: string | null = null) {
@@ -41,6 +42,7 @@ beforeAll(async () => {
   token = await doors.mintKey(owner, ["notifications.read", "notifications.write"]);
   read = await doors.mintKey(owner, ["notifications.read"]);
   scoped = await doors.mintKey(owner, ["notifications.read", "transactions.read"]);
+  merchants = await doors.mintKey(owner, ["notifications.read", "merchants.read"]);
   const accountId = crypto.randomUUID();
   await admin.execute(sql`insert into public.accounts (id,space_id,name,kind,classification,currency,manual,history_complete_from)
     values (${accountId},${owner.spaceId},'Travel','checking','asset','EUR',true,'2026-10-01')`);
@@ -111,6 +113,26 @@ test("[control:B16B-SCOPE] a mixed group filters each row before grouping and ne
     code: "SCOPE_REQUIRED",
   });
 });
+
+test.each(["approved", "rejected"])(
+  "merchant review %s links to Transactions only with merchants.read",
+  async (outcome) => {
+    const id = await notice(owner, `merchant_${outcome}`);
+    const review = async (bearer: string) => {
+      const result = list.parse(dataOf(await call("rest", "list", {}, bearer)));
+      return result.groups.flatMap((group) => group.notices).find((row) => row.activityId === id);
+    };
+    const redacted = await review(read);
+    expect(redacted?.activityId).toBe(id);
+    expect(redacted?.detail).toBeUndefined();
+    for (const bearer of [merchants, owner.jwt]) {
+      expect((await review(bearer))?.detail).toEqual({
+        href: "/transactions",
+        actionKey: `ui.merchants.notice.${outcome}.action`,
+      });
+    }
+  },
+);
 
 test("[control:B16B-ISOLATION] foreign and audit IDs refuse the whole batch, including for an outside Platform Admin", async () => {
   const id = await notice(owner, "export_completed");

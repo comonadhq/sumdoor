@@ -34,6 +34,8 @@ const destinations = new Map([
   ["transaction_needs_review", "/transactions?view=review"],
   ["duplicate_found", "/transactions?view=review"],
   ["import_completed", "/transactions"],
+  ["merchant_approved", "/transactions"],
+  ["merchant_rejected", "/transactions"],
   ["api_key_created", "/settings/developer"],
   ["oauth_client_authorised", "/settings/developer"],
   ["base_currency_changed", "/settings"],

@@ -259,6 +259,16 @@
       "modelRefs": ["PrivateView", "Completion"]
     },
     {
+      "path": "packages/notifications/src/policy.test.ts",
+      "obligation": "CENTRE-SETTINGS",
+      "modelRefs": ["Preferences"]
+    },
+    {
+      "path": "packages/notifications/src/policy.ts",
+      "obligation": "CENTRE-SETTINGS",
+      "modelRefs": ["Preferences"]
+    },
+    {
       "path": "packages/supabase/supabase/seed/lanes/b.sql",
       "obligation": "CENTRE-LIVE",
       "modelRefs": ["RowScope", "AllOrNone", "Once", "Preferences", "PrivateView", "Completion"]
