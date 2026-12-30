@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from "node:util";
 
-import type { RuleChange } from "@sumdoor/categories";
+import type { RuleChange, SeriesSignal } from "@sumdoor/categories";
 import type { Db } from "@sumdoor/db/queries/db";
 import {
   ruleTransactionRows,
@@ -46,6 +46,7 @@ export async function ruleProjectionInputs(
   spaceId: string,
   rows: readonly Row[],
   changes: readonly RuleChange[],
+  targetMemberships: ReadonlyMap<string, SeriesSignal>,
 ) {
   const merchants = new Map(
     changes.flatMap(({ id, actions }) =>
@@ -59,15 +60,21 @@ export async function ruleProjectionInputs(
   const versions = dependencies.length
     ? [...rows, ...dependencies].sort((a, b) => a.id.localeCompare(b.id))
     : rows;
-  return { versions, dependencies, ...credits };
+  const memberships = ids.length
+    ? new Map([...targetMemberships, ...(await confirmedMemberships(db, spaceId, ids))])
+    : targetMemberships;
+  return { versions, dependencies, memberships, ...credits };
 }
 
-type ProjectionInputs = Awaited<ReturnType<typeof ruleCredits>> & { versions: readonly Row[] };
+type ProjectionInputs = Awaited<ReturnType<typeof ruleCredits>> & {
+  versions: readonly Row[];
+  memberships: ReadonlyMap<string, SeriesSignal>;
+};
 
 export async function projectRuleChanges(
   db: Db,
   spaceId: string,
-  { versions, merchants, dependent, creditIds }: ProjectionInputs,
+  { versions, merchants, dependent, creditIds, memberships }: ProjectionInputs,
   changes: readonly RuleChange[],
   defaults: ReadonlyMap<string, CategoryFlowTypeDefault | null>,
 ): Promise<ProjectedChange[]> {
@@ -125,11 +132,6 @@ export async function projectRuleChanges(
     db,
     spaceId,
     plans.map((plan) => plan.input),
-  );
-  const memberships = await confirmedMemberships(
-    db,
-    spaceId,
-    plans.map(({ row }) => row.id),
   );
   const updates = new Map<string, ProjectedChange>(requests);
   for (const [index, { row, kind, change, match }] of plans.entries()) {
