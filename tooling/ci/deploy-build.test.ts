@@ -40,7 +40,12 @@ afterAll(() => rmSync(temp, { recursive: true, force: true }));
 
 interface Reading {
   readonly state?: string;
-  readonly answer?: { readonly status: number; readonly body: string; readonly movedTo?: string };
+  readonly answer?: {
+    readonly status: number;
+    readonly body: string;
+    readonly movedTo?: string;
+    readonly hangs?: true;
+  };
 }
 
 interface Case extends Reading {
@@ -64,6 +69,7 @@ const CASES = {
   "no-inspect": { state: "" },
   "no-container": { state: "", logs: 1 },
   silent: {},
+  hanging: { answer: { ...answer(200, SHA), hangs: true } },
   "late-crash": { answer: answer(200, SHA), afterAnswer: { state: "exited 1" } },
   "late-fault": { answer: answer(200, SHA), afterAnswer: { answer: answer(500, SHA) } },
   "no-build": { build: 17 },
@@ -79,10 +85,11 @@ const SERVER = `
     port: 0,
     hostname: "127.0.0.1",
     fetch: async ({ url }) => {
-      const { status, body, movedTo } = ((await answered.exists()) && afterAnswer.answer) || answer;
+      const { status, body, movedTo, hangs } = ((await answered.exists()) && afterAnswer.answer) || answer;
       const { pathname } = new URL(url);
       if (pathname === movedTo) return new Response(${JSON.stringify(answer(200, SHA).body)});
       if (pathname !== "/health") return new Response("", { status: 404 });
+      if (hangs) return new Promise(() => {});
       await Bun.write(answered, "");
       return new Response(body, { status, headers: movedTo ? { location: movedTo } : {} });
     },
@@ -346,6 +353,18 @@ describe("[control:DEPLOY-BUILD-START] the API image must start and answer /heal
     );
     expect(failure).toBe("the API image gave no answer on /health in 1 s");
     expect(Date.now() - before).toBeLessThan(10_000);
+    expect(calls.at(-1)).toEqual(["rm", "--force", "container-1"]);
+  });
+
+  test("stops each read of the health path at the timeout of fly.toml", async () => {
+    const before = Date.now();
+    const { failure, calls } = await start("hanging", (text) =>
+      text
+        .replace('interval = "30s"', 'interval = "1s"')
+        .replace('timeout = "5s"', 'timeout = "1s"'),
+    );
+    expect(failure).toBe("the API image gave no answer on /health in 1 s");
+    expect(Date.now() - before).toBeLessThan(4_500);
     expect(calls.at(-1)).toEqual(["rm", "--force", "container-1"]);
   });
 

@@ -62,7 +62,7 @@ const flyConfig = z.strictObject({
     checks: z.tuple([
       z.strictObject({
         interval: milliseconds,
-        timeout: z.string(),
+        timeout: milliseconds,
         grace_period: milliseconds,
         method: z.literal("GET"),
         path: z.string(),
@@ -192,12 +192,12 @@ function capture(command: string, args: readonly string[], env: Env): string | u
   return status === 0 ? stdout.trim() : undefined;
 }
 
-async function healthOf(address: string | undefined, path: string) {
+async function healthOf(address: string | undefined, path: string, timeout: number) {
   if (address === undefined) return undefined;
   try {
     const answer = await fetch(`http://${address}${path}`, {
       redirect: "manual",
-      signal: AbortSignal.timeout(5000),
+      signal: AbortSignal.timeout(timeout),
     });
     return { status: answer.status, body: await answer.text() };
   } catch {
@@ -233,12 +233,13 @@ interface ProbeInput {
   readonly container: string;
   readonly port: number;
   readonly path: string;
+  readonly timeout: number;
   readonly sha: string;
   readonly env: Env;
 }
 
 async function probeContainer(input: ProbeInput): Promise<Probe> {
-  const { container, port, path, sha, env } = input;
+  const { container, port, path, timeout, sha, env } = input;
   const failed = (failure: string): Probe => ({ kind: "failed", failure });
   const format = "{{.State.Status}} {{.State.ExitCode}}";
   const state = capture("docker", ["inspect", "--format", format, container], env);
@@ -246,7 +247,8 @@ async function probeContainer(input: ProbeInput): Promise<Probe> {
   if (state !== "running 0") {
     return failed(`the API image exited with code ${state.split(" ")[1]}`);
   }
-  const health = await healthOf(capture("docker", ["port", container, `${port}/tcp`], env), path);
+  const address = capture("docker", ["port", container, `${port}/tcp`], env);
+  const health = await healthOf(address, path, timeout);
   if (health === undefined) return { kind: "silent" };
   const { status, body } = health;
   if (status === 200 && commitOf(body) === sha) return { kind: "healthy" };
@@ -259,7 +261,7 @@ export async function checkApiImage(input: ApiImageInput): Promise<string | unde
   const { root, sha, env } = input;
   const deploy = parseApiDeploy(readFileSync(join(root, PRODUCTION), "utf8"));
   const fly = readFlyConfig(root, deploy.config);
-  const [{ interval, grace_period: steady, path }] = fly.http_service.checks;
+  const [{ interval, timeout, grace_period: steady, path }] = fly.http_service.checks;
   const port = fly.http_service.internal_port;
   const build = [
     "build",
@@ -285,7 +287,7 @@ export async function checkApiImage(input: ApiImageInput): Promise<string | unde
   ];
   const container = capture("docker", start, env);
   if (container === undefined) return "docker could not start the API image";
-  const probe = (): Promise<Probe> => probeContainer({ container, port, path, sha, env });
+  const probe = (): Promise<Probe> => probeContainer({ container, port, path, timeout, sha, env });
   const outcome = async (): Promise<string | undefined> => {
     const limit = Date.now() + interval;
     let first = await probe();
