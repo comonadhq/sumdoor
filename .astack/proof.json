@@ -179,6 +179,31 @@
       "modelRefs": ["PublicOnly", "ExactPairs", "Complete"]
     },
     {
+      "path": "docs/adr/0006-one-annotated-procedure-four-doors-registry-is-the-only-openapi-generator.md",
+      "obligation": "S9-ACCESS",
+      "modelRefs": ["TypeOK", "PublicOnly", "ExactPairs", "Complete"]
+    },
+    {
+      "path": "docs/adr/0010-adr-process.md",
+      "obligation": "S9-PAIRS",
+      "modelRefs": ["TypeOK", "PublicOnly", "ExactPairs", "Complete"]
+    },
+    {
+      "path": "docs/adr/0011-mcp-sdk-v2-in-hono-descriptors-oauth-contract-test.md",
+      "obligation": "S9-PAIRS",
+      "modelRefs": ["TypeOK", "PublicOnly", "ExactPairs", "Complete"]
+    },
+    {
+      "path": "docs/product/blocks/B25.md",
+      "obligation": "S9-PAIRS",
+      "modelRefs": ["TypeOK", "PublicOnly", "ExactPairs", "Complete"]
+    },
+    {
+      "path": "docs/product/pending/alex-b25-s9-developers-docs.md",
+      "obligation": "S9-PAIRS",
+      "modelRefs": ["TypeOK", "PublicOnly", "ExactPairs", "Complete"]
+    },
+    {
       "path": "formal/b25-s9-developers-docs/Inventory.cfg",
       "obligation": "S9-PAIRS",
       "modelRefs": ["TypeOK", "PublicOnly", "ExactPairs", "Complete"]

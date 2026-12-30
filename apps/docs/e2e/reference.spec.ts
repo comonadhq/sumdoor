@@ -22,7 +22,7 @@ async function checkPage(page: Page, name: string) {
         frame.evaluate(() => {
           const controls = [
             ...document.querySelectorAll(
-              "button, input, .tool-list a, .endpoint-label-name, .scalar-code-block .custom-scroll",
+              "button, input, .tool-list a, [data-scalar-operation] h3 > div, .scalar-code-block .custom-scroll",
             ),
           ];
           return {
@@ -98,7 +98,6 @@ for (const width of [1440, 390]) {
       await capture("doors");
       await page
         .getByRole("link", { name: "developer reference", exact: true })
-
         .and(page.locator("#nd-page p a"))
         .click();
       await expect(page).toHaveURL(origin + "/developers");
@@ -162,7 +161,9 @@ for (const width of [1440, 390]) {
       await merge.getByText("POST /v1/duplicates/merge").click();
       await expect(page).toHaveURL(origin + "/developers/rest#v1/duplicates.merge");
       const operation = page.locator('section[id="v1/duplicates.merge"]');
-      await expect(operation.locator(".endpoint-label")).toBeInViewport({ timeout: 10000 });
+      const heading = operation.locator("h3");
+      await expect(heading).toBeInViewport({ timeout: 10000 });
+      await expect(heading).toHaveAttribute("aria-level", "2");
       await expect(operation).toContainText("Sumdoor-Confirm-Token");
       await capture("developers-rest");
       expect(errors).toEqual([]);

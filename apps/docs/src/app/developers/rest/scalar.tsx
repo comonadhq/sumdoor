@@ -12,22 +12,22 @@ const Reference = dynamic(
 // Scalar mounts operations as they scroll into view. Untagged operations have no parent tag heading.
 function labelOperations(root: HTMLDivElement | null) {
   if (!root) return;
-  function label(section: Element) {
-    for (const heading of section.querySelectorAll("h3.endpoint-label")) {
+  function updateOutline(section: Element) {
+    for (const heading of section.querySelectorAll("[data-scalar-operation] h3")) {
       heading.setAttribute("aria-level", "2");
     }
-    for (const heading of section.querySelectorAll("h4.section-header-label")) {
+    for (const heading of section.querySelectorAll("[data-scalar-operation] h4")) {
       heading.setAttribute("aria-level", "3");
     }
     for (const picker of section.querySelectorAll("button.response-example-selector")) {
-      if (picker.textContent?.trim()) picker.removeAttribute("aria-label");
+      if (picker.textContent?.trim()) picker.ariaLabel = null;
     }
   }
-  label(root);
+  updateOutline(root);
   const observer = new MutationObserver((records) => {
     for (const record of records) {
       for (const added of record.addedNodes) {
-        if (added instanceof Element) label(added);
+        if (added instanceof Element) updateOutline(added);
       }
     }
   });
