@@ -345,6 +345,9 @@ export async function listLinkCandidates(
 
 export type AccountFigure = {
   readonly accountId: string;
+  readonly name: string;
+  readonly kind: AccountKind;
+  readonly wrapperCode: string | null;
   readonly currency: string;
   readonly exponent: number;
   readonly classification: AccountClassification;
@@ -362,6 +365,9 @@ export async function listAccountFigures(
   return db
     .select({
       accountId: accounts.id,
+      name: accounts.name,
+      kind: accounts.kind,
+      wrapperCode: accounts.wrapperCode,
       currency: accounts.currency,
       exponent: currencies.exponent,
       classification: accounts.classification,
