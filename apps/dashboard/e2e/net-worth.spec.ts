@@ -196,7 +196,7 @@ test.describe("Net worth", { tag: "@lane:c" }, () => {
     await expect(view.locator(".recharts-line-curve")).toHaveAttribute("d", /^M[^M]+M[^M]+$/);
     const cursor = view.getByRole("link", { name: /arrow keys/ });
     await cursor.hover({ position: { x: 1, y: 10 } });
-    await expect(slot(view, "daily-composition")).toContainText("31 Oct 2025");
+    await expect(slot(view, "daily-composition")).toContainText("31 Oct 2025 to 30 Apr 2026");
     await page.mouse.move(0, 0);
     await button(view, "All").focus();
     await page.keyboard.press("Tab");
@@ -207,7 +207,7 @@ test.describe("Net worth", { tag: "@lane:c" }, () => {
     await expect(slot(view, "daily-composition")).toContainText("30 Oct 2026");
     await expect(slot(view, "net-worth-crosshair")).toBeVisible();
     await page.keyboard.press("Home");
-    await expect(slot(view, "daily-composition")).toContainText("31 Oct 2025");
+    await expect(slot(view, "daily-composition")).toContainText("31 Oct 2025 to 30 Apr 2026");
     await page.keyboard.press("End");
     await page.keyboard.press("Enter");
     await expect(slot(view, "table-container")).toBeFocused();

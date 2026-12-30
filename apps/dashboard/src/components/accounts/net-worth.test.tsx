@@ -8,10 +8,12 @@ import { createTRPCClient } from "@trpc/client";
 import { createTRPCOptionsProxy } from "@trpc/tanstack-react-query";
 import { NextIntlClientProvider } from "next-intl";
 import { NuqsTestingAdapter } from "nuqs/adapters/testing";
-import type { ReactNode } from "react";
+import { act, type ReactNode } from "react";
+import { createRoot } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import { sanitizeTableSettings } from "../../lib/table-settings";
+import { createMountedRoot, createTestDom, DomEvent } from "../../test/dom";
 import * as client from "../../trpc/client";
 import { createRefreshQueue } from "../../trpc/refresh-queue";
 import { resolveHomeWidgets, WIDGET_REGISTRY } from "../widgets/registry";
@@ -19,6 +21,7 @@ import { ACCOUNTS_TABLE_DEFAULTS } from "./accounts-table-config";
 import { AccountsView } from "./accounts-view";
 import type { Account, NetWorth, NetWorthRead } from "./door-types";
 import { MoneyOrNa } from "./money-or-na";
+import { NetWorthAxis } from "./net-worth-axis";
 import { Change } from "./net-worth-heading";
 import { NET_WORTH_INPUT } from "./net-worth-input";
 import { datedSeries, hatchedShare } from "./net-worth-series";
@@ -330,6 +333,47 @@ const partialRead = {
   detail: "",
   completeFrom: "2026-10-30",
 } as const;
+
+test("keyboard focus shows both dates of a collapsed gap in the daily composition", async () => {
+  const gap = history.series?.[0];
+  const last = history.series?.at(-1);
+  if (gap?.state !== "not_available" || last?.state !== "ready") throw new Error("missing history");
+  const data = {
+    ...history,
+    from: "2025-10-31",
+    asOf: "2026-05-01",
+    earliestCompleteFrom: "2026-05-01",
+    series: [
+      { ...gap, date: "2025-10-31", through: "2026-04-30" },
+      { ...last, date: "2026-05-01" },
+    ],
+  };
+  const dom = createTestDom();
+  const container = dom.doc.createElement("div");
+  const root = createMountedRoot(createRoot, container);
+  try {
+    await act(async () =>
+      root.render(
+        <NextIntlClientProvider locale="en-GB" timeZone="UTC" messages={selectClientMessages(enGB)}>
+          <NetWorthAxis data={data} format={FORMAT} compact={false} />
+        </NextIntlClientProvider>,
+      ),
+    );
+    const cursor = container.querySelector("a");
+    if (!cursor) throw new Error("missing chart cursor");
+    const composition = container.querySelector('[data-slot="daily-composition"]');
+    expect(composition?.textContent).toContain("1 May 2026");
+    await act(async () => {
+      cursor.focus();
+      cursor.dispatchEvent(new DomEvent("focusin", { bubbles: true }));
+      cursor.dispatchEvent(new DomEvent("keydown", { key: "Home", bubbles: true }));
+    });
+    expect(composition?.textContent).toContain("31 Oct 2025 to 30 Apr 2026");
+  } finally {
+    await act(async () => root.unmount());
+    dom.restore();
+  }
+});
 
 test("[control:S3-SERIES] both surfaces keep a dated 0 and a gap separate from the current figure", () => {
   for (const html of [widget(partialRead), pageOf([ACCOUNT], partialRead)]) {

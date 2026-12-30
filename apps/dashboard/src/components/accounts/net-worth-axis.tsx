@@ -23,6 +23,27 @@ const sourceKeys = {
   adjustment: "reports.netWorth.source.adjustment",
 } as const;
 
+function GapDescription({
+  gap,
+  locale,
+}: {
+  gap: Extract<Day, { state: "not_available" }>;
+  locale: string;
+}) {
+  const t = useTranslations();
+  const from = calendarDate(gap.date, locale);
+  return (
+    <>
+      {gap.date === gap.through ? (
+        <time dateTime={gap.date}>{from}</time>
+      ) : (
+        t("reports.netWorth.gap", { from, through: calendarDate(gap.through, locale) })
+      )}{" "}
+      {t(READ_REASON_MESSAGE_KEYS[gap.reason])}
+    </>
+  );
+}
+
 function DailyComposition({ day, format, code }: { day: Day; format: MoneyFormat; code: string }) {
   const t = useTranslations();
   return (
@@ -31,11 +52,13 @@ function DailyComposition({ day, format, code }: { day: Day; format: MoneyFormat
       aria-live="polite"
       className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs"
     >
-      <time dateTime={day.date}>{calendarDate(day.date, format.locale)}</time>
       {day.state === "not_available" ? (
-        t(READ_REASON_MESSAGE_KEYS[day.reason])
+        <span>
+          <GapDescription gap={day} locale={format.locale} />
+        </span>
       ) : (
         <>
+          <time dateTime={day.date}>{calendarDate(day.date, format.locale)}</time>
           {day.state === "partial" && (
             <span className="text-warning-ink">{t("reports.netWorth.partial", day.coverage)}</span>
           )}
@@ -273,11 +296,7 @@ export function NetWorthAxis({
           {data.coverage && <p>{t("reports.netWorth.coverage", data.coverage)}</p>}
           {gaps.map((gap) => (
             <p key={gap.date} data-slot="net-worth-gap">
-              {t("reports.netWorth.gap", {
-                from: calendarDate(gap.date, locale),
-                through: calendarDate(gap.through, locale),
-              })}{" "}
-              {t(READ_REASON_MESSAGE_KEYS[gap.reason])}
+              <GapDescription gap={gap} locale={locale} />
             </p>
           ))}
         </div>
