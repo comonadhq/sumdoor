@@ -6,14 +6,14 @@ import { OptionalStep, type StepProps } from "./optional-step";
 
 const prefetchProgress = cache(() => prefetch(trpc.onboarding.get.queryOptions()));
 
-export async function renderOptionalStep(id: StepProps["id"]) {
+export async function renderOptionalStep(step: StepProps) {
   await Promise.all([
     prefetchProgress(),
-    id === "inbox_address" ? prefetch(trpc.inbox.address.queryOptions()) : undefined,
+    step.id === "inbox_address" ? prefetch(trpc.inbox.address.queryOptions()) : undefined,
   ]);
   return (
     <HydrateClient>
-      <OptionalStep id={id} />
+      <OptionalStep {...step} />
     </HydrateClient>
   );
 }

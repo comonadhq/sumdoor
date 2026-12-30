@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "B20/S3 Series, invoices and dismissals survive replay and Merchant merges",
-  "base": "863694cd55dafab8a17be8df0c2c3d5c100bfdfb",
+  "base": "8c0956350463ce5e6c303b482501230e438f26b8",
   "scope": [
     {
       "path": ".astack/proof.json",

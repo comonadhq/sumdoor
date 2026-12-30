@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { createApp } from "@sumdoor/api/app";
+import { buildRegistry } from "@sumdoor/api/registry";
 import { appRouter } from "@sumdoor/api/trpc";
 import {
   deriveCodeChallenge,
@@ -16,11 +17,12 @@ import {
   runLoopbackLogin,
 } from "@sumdoor/cli";
 import { createDatabase, type Database } from "@sumdoor/db";
+import { expandScopes, type Scope, type ScopeAlias } from "@sumdoor/permissions/scopes";
 import { sql } from "drizzle-orm";
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import { z } from "zod";
 
-// Source: ADR 0011 D6, B05/S5 contract, B05 Open question 2 (Claude Code + Claude.ai + CLI loopback).
+// Source: ADR 0011 D6, B25/S8, DS-383.
 const CI_STACK_URL = "postgresql://sumdoor_api:sumdoor_api@127.0.0.1:54822/postgres";
 const OWNER_ID = "00000000-0000-4000-8000-000000000001";
 
@@ -35,6 +37,7 @@ const AUTH_SERVER = z.object({
   issuer: z.string(),
   authorization_endpoint: z.string(),
   token_endpoint: z.string(),
+  token_endpoint_auth_methods_supported: z.array(z.string()),
   registration_endpoint: z.string(),
   revocation_endpoint: z.string().optional(),
   code_challenge_methods_supported: z.array(z.string()),
@@ -52,6 +55,7 @@ const REGISTERED_CLIENT = z.object({
   client_id: z.string(),
   redirect_uris: z.array(z.string()),
   token_endpoint_auth_method: z.literal("none"),
+  scope: z.string(),
 });
 
 const AUTHORIZE_DECISION = z.object({
@@ -64,6 +68,17 @@ const TOKEN_RESPONSE = z.object({
   expires_in: z.number().positive(),
   refresh_token: z.string(),
   scope: z.string(),
+});
+
+const INITIALIZED = z.object({
+  result: z.object({
+    protocolVersion: z.literal("2025-11-25"),
+    serverInfo: z.object({ name: z.literal("sumdoor") }),
+  }),
+});
+
+const DISCOVERED = z.object({
+  result: z.object({ supportedVersions: z.array(z.string()) }),
 });
 
 const JSONRPC_TOOLS_LIST = z.object({
@@ -100,18 +115,10 @@ async function parseJsonOrSse(response: Response): Promise<unknown> {
       .split("\n")
       .map((line) => line.trim())
       .find((line) => line.startsWith("data:"));
-    if (dataLine === undefined) throw new Error(`Missing SSE data frame: ${text}`);
+    if (dataLine === undefined) throw new Error("Missing SSE data frame");
     return JSON.parse(dataLine.slice("data:".length).trim());
   }
   return JSON.parse(text);
-}
-
-function parseResourceMetadataUrl(wwwAuthenticate: string): string {
-  const match = /resource_metadata="([^"]+)"/.exec(wwwAuthenticate);
-  if (match?.[1] === undefined) {
-    throw new Error(`Missing resource_metadata in WWW-Authenticate: ${wwwAuthenticate}`);
-  }
-  return match[1];
 }
 
 let database: Database | undefined;
@@ -131,7 +138,7 @@ const tempDirs: string[] = [];
 function assertProfileMatchesMode(profileJson: unknown): void {
   const parsed = PROFILE_SHAPE.parse(profileJson);
   if (!isExternal) {
-    expect(parsed).toMatchObject({ id: OWNER_ID, space: { baseCurrency: "GBP" } });
+    expect(parsed.id === OWNER_ID && parsed.space.baseCurrency === "GBP").toBe(true);
   }
 }
 
@@ -221,13 +228,9 @@ afterAll(async () => {
             client_id: entry.clientId,
           }).toString(),
         });
-        if (!revokeRes.ok) {
-          console.warn(
-            `Contract test token revocation for ${entry.clientId} returned HTTP ${revokeRes.status}`,
-          );
-        }
-      } catch (err) {
-        console.warn(`Failed to revoke contract test token for ${entry.clientId}:`, err);
+        if (!revokeRes.ok) console.warn("Contract token revocation failed");
+      } catch {
+        console.warn("Contract token revocation failed");
       }
     }
   }
@@ -235,33 +238,61 @@ afterAll(async () => {
   await jwksServer?.stop(true);
 });
 
-async function runOAuthDcrPkceHandshake(options: {
+const JSON_HEADERS = {
+  "content-type": "application/json",
+  accept: "application/json, text/event-stream",
+};
+
+type Grant = readonly (Scope | ScopeAlias)[];
+
+function expectedTools(grant: Grant): string[] {
+  const scopes = new Set(expandScopes(grant));
+  return buildRegistry(appRouter)
+    .flatMap(({ mcp, scope }) => (mcp !== null && scopes.has(scope) ? [mcp.tool] : []))
+    .sort();
+}
+
+async function checkTools(response: Response, grant: Grant) {
+  expect(response.status).toBe(200);
+  expect(response.headers.has("mcp-session-id")).toBe(false);
+  const listed = JSONRPC_TOOLS_LIST.parse(await parseJsonOrSse(response));
+  const names = listed.result.tools.map(({ name }) => name).sort();
+  expect(names).toEqual(expectedTools(grant));
+  expect(names).toEqual(expect.arrayContaining(["profile_get", "profile_options"]));
+  expect(names).not.toContain("profile_update");
+}
+
+type ConnectorProfile = {
   readonly clientName: string;
   readonly redirectUri: string;
   readonly scope: string;
+  readonly grant: Grant;
   readonly origin?: string;
-}): Promise<{
-  readonly clientId: string;
-  readonly accessToken: string;
-  readonly refreshToken: string;
-  readonly authServer: z.output<typeof AUTH_SERVER>;
-}> {
+  readonly otherRedirect?: string;
+};
+
+async function runOAuthDcrPkceHandshake(options: ConnectorProfile): Promise<string> {
+  const origin: Record<string, string> = options.origin ? { origin: options.origin } : {};
   const challengeRes = await fetch(`${baseUrl}/mcp`, {
     method: "POST",
-    headers: {
-      "content-type": "application/json",
-      ...(options.origin !== undefined ? { origin: options.origin } : {}),
-    },
+    headers: { ...JSON_HEADERS, ...origin },
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list", params: {} }),
   });
   expect(challengeRes.status).toBe(401);
   const wwwAuth = challengeRes.headers.get("www-authenticate") ?? "";
-  const protectedResourceUrl = parseResourceMetadataUrl(wwwAuth);
+  const protectedResourceUrl = `${baseUrl}/.well-known/oauth-protected-resource`;
+  expect(wwwAuth).toBe(`Bearer resource_metadata="${protectedResourceUrl}", scope="read"`);
 
   const prRes = await fetch(protectedResourceUrl);
   expect(prRes.status).toBe(200);
   const protectedResource = PROTECTED_RESOURCE.parse(await prRes.json());
-  const authServerBase = protectedResource.authorization_servers[0] ?? baseUrl;
+  expect(protectedResource.resource).toBe(baseUrl);
+  expect(protectedResource.bearer_methods_supported).toEqual(["header"]);
+  expect(protectedResource.scopes_supported).toEqual(
+    expect.arrayContaining(options.scope.split(" ")),
+  );
+  const [authServerBase] = protectedResource.authorization_servers;
+  expect(authServerBase).toBe(baseUrl);
 
   const asRes = await fetch(`${authServerBase}/.well-known/oauth-authorization-server`);
   expect(asRes.status).toBe(200);
@@ -270,14 +301,17 @@ async function runOAuthDcrPkceHandshake(options: {
     typeof asRaw === "object" && asRaw !== null && "client_id_metadata_document_supported" in asRaw,
   ).toBe(false);
   const authServer = AUTH_SERVER.parse(asRaw);
-  expect(authServer.code_challenge_methods_supported).toContain("S256");
+  expect(authServer.issuer).toBe(baseUrl);
+  expect(authServer.registration_endpoint).toBe(`${baseUrl}/oauth/register`);
+  expect(authServer.token_endpoint).toBe(`${baseUrl}/oauth/token`);
+  expect(new URL(authServer.authorization_endpoint).pathname).toBe("/oauth/authorize");
+  expect(authServer.authorization_response_iss_parameter_supported).toBe(true);
+  expect(authServer.token_endpoint_auth_methods_supported).toEqual(["none"]);
+  expect(authServer.code_challenge_methods_supported).toEqual(["S256"]);
 
   const dcrRes = await fetch(authServer.registration_endpoint, {
     method: "POST",
-    headers: {
-      "content-type": "application/json",
-      ...(options.origin !== undefined ? { origin: options.origin } : {}),
-    },
+    headers: { ...JSON_HEADERS, ...origin },
     body: JSON.stringify({
       client_name: options.clientName,
       redirect_uris: [options.redirectUri],
@@ -291,53 +325,82 @@ async function runOAuthDcrPkceHandshake(options: {
   const registered = REGISTERED_CLIENT.parse(await dcrRes.json());
   createdClientIds.push(registered.client_id);
 
+  expect(registered.redirect_uris).toEqual([options.redirectUri]);
+  expect(registered.scope).toBe(options.scope);
+
   const verifier = generateCodeVerifier();
-  const challenge = deriveCodeChallenge(verifier);
-  const state = generateState();
-
-  const previewUrl = new URL(`${authServerBase}/oauth/authorize`);
-  previewUrl.searchParams.set("client_id", registered.client_id);
-  previewUrl.searchParams.set("redirect_uri", options.redirectUri);
-  previewUrl.searchParams.set("response_type", "code");
-  previewUrl.searchParams.set("scope", options.scope);
-  previewUrl.searchParams.set("state", state);
-  previewUrl.searchParams.set("code_challenge", challenge);
-  previewUrl.searchParams.set("code_challenge_method", "S256");
-  previewUrl.searchParams.set("resource", baseUrl);
-
-  const previewRes = await fetch(previewUrl.toString());
+  const authorization = {
+    client_id: registered.client_id,
+    redirect_uri: options.redirectUri,
+    response_type: "code",
+    scope: options.scope,
+    state: generateState(),
+    code_challenge: deriveCodeChallenge(verifier),
+    code_challenge_method: "S256",
+    resource: protectedResource.resource,
+  };
+  const authorize = `${authServerBase}/oauth/authorize`;
+  const query = new URLSearchParams(authorization);
+  const previewRes = await fetch(`${authorize}?${query}`);
   expect(previewRes.status).toBe(200);
+  const preview = z
+    .object({
+      client: z.object({ redirectUri: z.string() }),
+      requestedScopes: z.array(z.string()),
+      codeChallengeMethod: z.literal("S256"),
+    })
+    .parse(await previewRes.json());
+  expect(preview.client.redirectUri).toBe(options.redirectUri);
+  expect(preview.requestedScopes).toEqual(options.scope.split(" "));
 
-  const decideRes = await fetch(`${authServerBase}/oauth/authorize`, {
-    method: "POST",
-    headers: {
-      "content-type": "application/json",
-      authorization: `Bearer ${ownerJwt}`,
-    },
-    body: JSON.stringify({
-      decision: "allow",
-      client_id: registered.client_id,
-      redirect_uri: options.redirectUri,
-      response_type: "code",
-      scope: options.scope,
-      granted_scopes: [options.scope],
-      state,
-      code_challenge: challenge,
-      code_challenge_method: "S256",
-      resource: baseUrl,
-    }),
-  });
-  expect(decideRes.status).toBe(200);
-  const { redirectUrl } = AUTHORIZE_DECISION.parse(await decideRes.json());
-  const parsedRedirect = new URL(redirectUrl);
-  expect(parsedRedirect.searchParams.get("state")).toBe(state);
-  expect(parsedRedirect.searchParams.get("iss")).toBe(authServer.issuer);
-  const code = parsedRedirect.searchParams.get("code") ?? "";
-  expect(code).not.toBe("");
+  async function decide(decision: "allow" | "deny", redirect = options.redirectUri) {
+    return fetch(authorize, {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${ownerJwt}` },
+      body: JSON.stringify({
+        ...authorization,
+        redirect_uri: redirect,
+        decision,
+        ...(decision === "allow" ? { granted_scopes: options.grant } : {}),
+      }),
+    });
+  }
+
+  async function callback(response: Response) {
+    expect(response.status).toBe(200);
+    const { redirectUrl } = AUTHORIZE_DECISION.parse(await response.json());
+    const url = new URL(redirectUrl);
+    expect(redirectUrl.split("?")[0] === options.redirectUri && url.hash === "").toBe(true);
+    expect(url.searchParams.get("state") === authorization.state).toBe(true);
+    expect(url.searchParams.get("iss")).toBe(authServer.issuer);
+    return url.searchParams;
+  }
+
+  if (options.otherRedirect) {
+    expect(query.toString().includes("&scope=profile.read+accounts.read+profile.write&")).toBe(
+      true,
+    );
+    const mismatch = new URLSearchParams({ ...authorization, redirect_uri: options.otherRedirect });
+    for (const res of [
+      await fetch(`${authorize}?${mismatch}`),
+      await decide("allow", options.otherRedirect),
+    ]) {
+      expect(res.status).toBe(400);
+      expect(z.object({ error: z.string() }).parse(await res.json()).error).toBe("invalid_request");
+    }
+  }
+  const denied = await callback(await decide("deny"));
+  expect(denied.get("error")).toBe("access_denied");
+  expect([...denied.keys()].sort()).toEqual(["error", "iss", "state"]);
+
+  const approved = await callback(await decide("allow"));
+  expect([...approved.keys()].sort()).toEqual(["code", "iss", "state"]);
+  const code = approved.get("code") ?? "";
+  expect(code.length > 0).toBe(true);
 
   const tokenRes = await fetch(authServer.token_endpoint, {
     method: "POST",
-    headers: { "content-type": "application/x-www-form-urlencoded" },
+    headers: { "content-type": "application/x-www-form-urlencoded", ...origin },
     body: new URLSearchParams({
       grant_type: "authorization_code",
       code,
@@ -354,20 +417,49 @@ async function runOAuthDcrPkceHandshake(options: {
     { revocationEndpoint, token: tokens.access_token, clientId: registered.client_id },
     { revocationEndpoint, token: tokens.refresh_token, clientId: registered.client_id },
   );
-  return {
-    clientId: registered.client_id,
-    accessToken: tokens.access_token,
-    refreshToken: tokens.refresh_token,
-    authServer,
-  };
+  expect(tokens.scope).toBe(expandScopes(options.grant).join(" "));
+  return tokens.access_token;
 }
 
-describe("[control:B05-MCP-CONTRACT] connector handshakes (Claude Code, Claude.ai, CLI loopback) (ADR 0011 D6)", () => {
+async function initializeAndList(client: string, token: string, grant: Grant, origin?: string) {
+  const headers = {
+    ...JSON_HEADERS,
+    ...(origin ? { origin } : {}),
+    authorization: `Bearer ${token}`,
+  };
+  const init = await fetch(`${baseUrl}/mcp`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify({
+      jsonrpc: "2.0",
+      id: 1,
+      method: "initialize",
+      params: {
+        protocolVersion: "2025-11-25",
+        capabilities: {},
+        clientInfo: { name: client, version: "1.0.0" },
+      },
+    }),
+  });
+  expect(init.status).toBe(200);
+  expect(init.headers.has("mcp-session-id")).toBe(false);
+  const { protocolVersion } = INITIALIZED.parse(await parseJsonOrSse(init)).result;
+  const list = await fetch(`${baseUrl}/mcp`, {
+    method: "POST",
+    headers: { ...headers, "mcp-protocol-version": protocolVersion },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 2, method: "tools/list", params: {} }),
+  });
+  await checkTools(list, grant);
+  console.log(client, protocolVersion);
+}
+
+describe("[control:B05-MCP-CONTRACT] connector handshakes (ADR 0011 D6)", () => {
   test("Claude Code profile completes 401 -> discovery -> DCR -> PKCE -> 2026-07-28 server/discover, tools/list, and tools/call", async () => {
-    const { accessToken } = await runOAuthDcrPkceHandshake({
+    const accessToken = await runOAuthDcrPkceHandshake({
       clientName: "Claude Code",
       redirectUri: "http://127.0.0.1:49152/callback",
       scope: "profile.read",
+      grant: ["profile.read"],
     });
 
     const discoverRes = await fetch(`${baseUrl}/mcp`, {
@@ -387,6 +479,9 @@ describe("[control:B05-MCP-CONTRACT] connector handshakes (Claude Code, Claude.a
       }),
     });
     expect(discoverRes.status).toBe(200);
+    const discover = DISCOVERED.parse(await parseJsonOrSse(discoverRes));
+    const revision = MODERN_META["io.modelcontextprotocol/protocolVersion"];
+    expect(discover.result.supportedVersions).toContain(revision);
 
     const listRes = await fetch(`${baseUrl}/mcp`, {
       method: "POST",
@@ -404,11 +499,8 @@ describe("[control:B05-MCP-CONTRACT] connector handshakes (Claude Code, Claude.a
         params: { _meta: MODERN_META },
       }),
     });
-    expect(listRes.status).toBe(200);
-    const listed = JSONRPC_TOOLS_LIST.parse(await parseJsonOrSse(listRes));
-    const toolNames = listed.result.tools.map((tool) => tool.name);
-    expect(toolNames).toEqual(expect.arrayContaining(["profile_get", "profile_options"]));
-    expect(toolNames).not.toContain("profile_update");
+    await checkTools(listRes, ["profile.read"]);
+    console.log("Claude Code", revision);
 
     const callRes = await fetch(`${baseUrl}/mcp`, {
       method: "POST",
@@ -460,57 +552,43 @@ describe("[control:B05-MCP-CONTRACT] connector handshakes (Claude Code, Claude.a
     });
   });
 
-  test("Claude.ai connector profile completes 401 -> discovery -> DCR -> PKCE -> 2025-11-25 initialize and tools/list", async () => {
-    const { accessToken } = await runOAuthDcrPkceHandshake({
+  const platform = "https://chatgpt.com/connector_platform_oauth_redirect";
+  const callback = "https://chatgpt.com/connector/oauth/sumdoor";
+  const chatgpt = {
+    clientName: "ChatGPT",
+    origin: "https://chatgpt.com",
+    scope: "profile.read accounts.read profile.write",
+  };
+  for (const profile of [
+    {
+      ...chatgpt,
+      redirectUri: platform,
+      otherRedirect: callback,
+      grant: ["profile.read", "accounts.read"],
+    },
+    {
+      ...chatgpt,
+      redirectUri: callback,
+      otherRedirect: callback + "-other",
+      grant: ["profile.read"],
+    },
+  ] satisfies ConnectorProfile[]) {
+    test(`ChatGPT ${new URL(profile.redirectUri).pathname} [control:S8-CHATGPT]`, async () => {
+      const token = await runOAuthDcrPkceHandshake(profile);
+      await initializeAndList(profile.clientName, token, profile.grant, profile.origin);
+    });
+  }
+
+  test("Claude.ai connector", async () => {
+    const profile = {
       clientName: "Claude.ai Connector",
       redirectUri: "https://claude.ai/api/mcp/auth_callback",
       scope: "read",
+      grant: ["read"],
       origin: "https://claude.ai",
-    });
-
-    const initRes = await fetch(`${baseUrl}/mcp`, {
-      method: "POST",
-      headers: {
-        authorization: `Bearer ${accessToken}`,
-        origin: "https://claude.ai",
-        "content-type": "application/json",
-        accept: "application/json, text/event-stream",
-      },
-      body: JSON.stringify({
-        jsonrpc: "2.0",
-        id: 1,
-        method: "initialize",
-        params: {
-          protocolVersion: "2025-11-25",
-          capabilities: {},
-          clientInfo: { name: "claude.ai", version: "1.0.0" },
-        },
-      }),
-    });
-    expect(initRes.status).toBe(200);
-    expect(initRes.headers.get("mcp-session-id")).toBeNull();
-
-    const listRes = await fetch(`${baseUrl}/mcp`, {
-      method: "POST",
-      headers: {
-        authorization: `Bearer ${accessToken}`,
-        origin: "https://claude.ai",
-        "content-type": "application/json",
-        accept: "application/json, text/event-stream",
-        "mcp-protocol-version": "2025-11-25",
-      },
-      body: JSON.stringify({
-        jsonrpc: "2.0",
-        id: 2,
-        method: "tools/list",
-        params: {},
-      }),
-    });
-    expect(listRes.status).toBe(200);
-    const listed = JSONRPC_TOOLS_LIST.parse(await parseJsonOrSse(listRes));
-    const toolNames = listed.result.tools.map((tool) => tool.name);
-    expect(toolNames).toEqual(expect.arrayContaining(["profile_get", "profile_options"]));
-    expect(toolNames).not.toContain("profile_update");
+    } satisfies ConnectorProfile;
+    const token = await runOAuthDcrPkceHandshake(profile);
+    await initializeAndList("claude.ai", token, profile.grant, profile.origin);
   });
 
   test("CLI loopback profile runs sumdoor auth login end-to-end against live API and reads profile.get --json", async () => {
@@ -555,13 +633,13 @@ describe("[control:B05-MCP-CONTRACT] connector handshakes (Claude Code, Claude.a
       },
     });
     const storedProfile = readCliConfig(configPath).profiles.contract;
-    if (storedProfile?.authKind === "oauth") {
-      const revocationEndpoint = `${authServerBase}/oauth/revoke`;
-      createdTokens.push(
-        { revocationEndpoint, token: storedProfile.accessToken, clientId: login.clientId },
-        { revocationEndpoint, token: storedProfile.refreshToken, clientId: login.clientId },
-      );
-    }
+    if (storedProfile?.authKind !== "oauth") throw new Error("Expected loopback grant");
+    const revocationEndpoint = `${authServerBase}/oauth/revoke`;
+    createdTokens.push(
+      { revocationEndpoint, token: storedProfile.accessToken, clientId: login.clientId },
+      { revocationEndpoint, token: storedProfile.refreshToken, clientId: login.clientId },
+    );
+    await initializeAndList("CLI loopback", storedProfile.accessToken, ["profile.read"]);
     expect(statSync(configPath).mode & 0o777).toBe(0o600);
 
     const out: string[] = [];
