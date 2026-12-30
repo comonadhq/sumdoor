@@ -1,6 +1,12 @@
 import { expect, test } from "bun:test";
 
-import { decomposeNetWorth, type NetWorthAccount, type NetWorthDay } from "./net-worth";
+import { MoneyError } from "./money";
+import {
+  decomposeNetWorth,
+  type NetWorthAccount,
+  type NetWorthDay,
+  type NetWorthRange,
+} from "./net-worth";
 import { EUR, JPY, PRICED_ACCOUNT, PRICED_HISTORY, rolledHistory } from "./net-worth-fixtures";
 
 test("[control:S1-ROLL] I7: both DS-224 rolls gain 450 on the asset and 18,500 on the debt", () => {
@@ -159,7 +165,111 @@ test("[control:S1-CLOSE] a closed Account leaves the comparison without a gain o
     state: "not_available",
     reason: "coverage_changed",
   });
-  expect(decomposeNetWorth({ ...history, from: third.date })).toEqual(
-    decomposeNetWorth({ ...history, from: third.date, accounts: [emptyAccount] }),
+  expect(decomposeNetWorth({ ...history, from: third.date })).toMatchObject({
+    state: "ready",
+    openingMinor: 0,
+    closingMinor: 0,
+    deltaMinor: 0,
+  });
+});
+
+function comparable(history: NetWorthRange, from: string, asOf: string) {
+  const change = decomposeNetWorth({ ...history, from, asOf });
+  if (change.state !== "ready") throw new Error(change.reason);
+  expect(change.deltaMinor).toBe(change.closingMinor - change.openingMinor);
+  expect(change.flowsMinor + change.marketMinor + change.fxMinor + change.adjustmentsMinor).toBe(
+    change.deltaMinor,
+  );
+  return change;
+}
+
+test("[control:S1-RANGES] every split including an empty interval preserves each component", () => {
+  for (const history of [rolledHistory("forward"), rolledHistory("reverse"), PRICED_HISTORY]) {
+    const dates = history.accounts.flatMap((account) => account.days.map((day) => day.date));
+    const ordered = [...new Set(dates)].sort();
+    for (const [i, from] of ordered.entries()) {
+      for (const [j, middle] of ordered.entries()) {
+        if (j < i) continue;
+        for (const asOf of ordered.slice(j)) {
+          const whole = comparable(history, from, asOf);
+          const left = comparable(history, from, middle);
+          const right = comparable(history, middle, asOf);
+          expect(left.closingMinor).toBe(right.openingMinor);
+          expect(whole.openingMinor).toBe(left.openingMinor);
+          expect(whole.closingMinor).toBe(right.closingMinor);
+          for (const key of [
+            "flowsMinor",
+            "marketMinor",
+            "fxMinor",
+            "adjustmentsMinor",
+            "deltaMinor",
+          ] as const) {
+            expect(left[key] + right[key]).toBe(whole[key]);
+          }
+        }
+      }
+    }
+  }
+});
+
+test("[control:S1-REPLAY] replay preserves the input and reproduces identical JSON", () => {
+  const history = rolledHistory("reverse");
+  const before = structuredClone(history);
+  const result = JSON.stringify(decomposeNetWorth(history));
+  expect(JSON.stringify(decomposeNetWorth(history))).toBe(result);
+  expect(history).toEqual(before);
+  const accounts = [...history.accounts].reverse().map((account) => ({
+    ...account,
+    days: [...account.days].reverse(),
+    flows: [...account.flows].reverse(),
+  }));
+  expect(JSON.stringify(decomposeNetWorth({ ...history, accounts }))).toBe(result);
+});
+
+test("[control:S1-DEBT] a payment reduces debt at the carried rate and an anchor explains the rest", () => {
+  const liability: NetWorthAccount = {
+    ...PRICED_ACCOUNT,
+    classification: "liability",
+    flows: [{ date: third.date, amountMinor: 2 }],
+    days: [second, { ...third, rate: second.rate, marketMinor: 0, balanceMinor: 1 }],
+  };
+  expect(
+    decomposeNetWorth({ ...PRICED_HISTORY, from: second.date, accounts: [liability] }),
+  ).toEqual({
+    state: "ready",
+    currency: "EUR",
+    openingMinor: -4,
+    closingMinor: 0,
+    deltaMinor: 4,
+    flowsMinor: 2,
+    marketMinor: 0,
+    fxMinor: 0,
+    adjustmentsMinor: 2,
+  });
+});
+
+test("[control:S1-SAFE] exact sums can cancel, but no unsafe total or component can leave Ledger", () => {
+  const max = Number.MAX_SAFE_INTEGER;
+  const asset: NetWorthAccount = {
+    ...emptyAccount,
+    days: emptyAccount.days.map((day) => ({ ...day, balanceMinor: max })),
+  };
+  const debt: NetWorthAccount = { ...asset, classification: "liability" };
+  const report = (...accounts: NetWorthAccount[]) =>
+    decomposeNetWorth({ ...PRICED_HISTORY, accounts });
+  expect(report(asset, asset, debt)).toMatchObject({
+    state: "ready",
+    openingMinor: max,
+    closingMinor: max,
+  });
+  expect(() => report(asset, asset)).toThrow(MoneyError);
+  const offset = {
+    ...emptyAccount,
+    flows: [{ date: second.date, amountMinor: max }],
+    days: emptyAccount.days.map((day) => ({ ...day, source: "valuation" as const })),
+  };
+  expect(() => report(offset, offset)).toThrow(MoneyError);
+  expect(() => report({ ...asset, flows: [{ date: second.date, amountMinor: 0.5 }] })).toThrow(
+    MoneyError,
   );
 });
