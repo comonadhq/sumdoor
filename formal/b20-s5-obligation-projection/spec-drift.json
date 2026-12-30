@@ -96,6 +96,8 @@
         "B20-CANONICAL-AMOUNT",
         "B20-CLAIM-INVOICES",
         "B20-CLAIM-SERIES",
+        "B20-RELINK",
+        "B20-RELINK-UNMATCH",
         "B20-CLAIM-REMOVAL",
         "B20-MATCH",
         "B20-FALLBACK",

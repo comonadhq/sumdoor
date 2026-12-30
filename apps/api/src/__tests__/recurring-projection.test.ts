@@ -3054,3 +3054,93 @@ test("[control:B20-CANONICAL-AMOUNT] an unchanged member keeps the series tolera
       ]);
     }
   }));
+
+test.each([
+  { date: rentDates.posted, status: "paid" },
+  { date: "2026-09-16", status: "late" },
+])(
+  "[control:B20-RELINK] undo returns the $status September payment to its series",
+  ({ date, status }) =>
+    withProjection(async (db, spaceId, userId) => {
+      const asOf = "2026-09-17";
+      await withPinnedDay(asOf, async () => {
+        const { post, series, stored } = await unpaidRent(db, spaceId, "auto", [
+          "2026-05-10",
+          ...monthlyHistory,
+        ]);
+        expect(series.matchRule).toMatchObject({ day_window: 4 });
+        const { transactionId: rent, accountId } = await post("Rent", date, -50_000);
+        const events = await detectSeries(db, spaceId, asOf, { transactionId: rent });
+        await emit(db, { spaceId, actorKind: "system", door: null, correlationId: uuid() }, events);
+        const { transactionId: invoice } = await post("Rent", rentDates.posted, -50_000);
+        const inboxItemId = await confirmInvoice(db, spaceId, invoice);
+        const original = await stored();
+        const bill = original.find((row) => row.source === "series");
+        expect(bill).toMatchObject({ expectedDate: rentDates.posted, status, transactionId: rent });
+        expect(original.find((row) => row.inboxItemId === inboxItemId)).toMatchObject({
+          status: "paid",
+          transactionId: invoice,
+        });
+        await db.insert(accountBalancesDaily).values({
+          spaceId,
+          accountId,
+          date: asOf,
+          balanceMinor: 80_000,
+          currency: "EUR",
+          source: "derived",
+        });
+        const project = () =>
+          recurringProjection(db, spaceId, { asOf, from: "2026-10-01", to: "2026-10-31" });
+        const before = await project();
+        expect(before).toMatchObject({
+          overdue: [],
+          committed: committedPayment,
+          rows: [{ projectedBalanceMinor: 30_000, mayNotBeCovered: false }],
+        });
+        const undo = await mergePayments(db, spaceId, userId, invoice, rent);
+        const merged = await stored();
+        expect(merged.find((row) => row.inboxItemId === inboxItemId)).toMatchObject({
+          status,
+          transactionId: rent,
+        });
+        expect(merged.find((row) => row.id === bill?.id)).toMatchObject({
+          status: "overdue",
+          transactionId: null,
+        });
+        await undo();
+        const restored = await stored();
+        expect(restored.find((row) => row.inboxItemId === inboxItemId)).toMatchObject({
+          status: "paid",
+          transactionId: invoice,
+        });
+        expect(restored.find((row) => row.id === bill?.id)).toMatchObject({
+          status,
+          transactionId: rent,
+        });
+        const audit = await db.select().from(activities).where(eq(activities.spaceId, spaceId));
+        expect(audit.filter((row) => row.type === "bill_paid")).toHaveLength(2);
+        expect(await project()).toEqual(before);
+      });
+    }),
+);
+
+test.each(["mature", "muted"] as const)(
+  "[control:B20-RELINK-UNMATCH] an invoice releases a payment to a %s series only if eligible",
+  (status) =>
+    withProjection(async (db, spaceId) => {
+      const { post, series, stored } = await unpaidRent(db, spaceId, "auto");
+      const { transactionId } = await post("Rent", rentDates.posted, -50_000);
+      await detectSeries(db, spaceId, september.asOf, { transactionId });
+      const inboxItemId = await confirmInvoice(db, spaceId, transactionId);
+      const read = async () => (await stored()).find((row) => row.seriesId === series.id);
+      expect(await read()).toMatchObject({ status: "overdue", transactionId: null });
+      await db.update(recurringSeries).set({ status }).where(eq(recurringSeries.id, series.id));
+      await db.delete(attachments).where(eq(attachments.inboxItemId, inboxItemId));
+      await deliverHistory(db, spaceId, "receipt.unmatched", { inboxItemId, transactionId });
+      expect(await read()).toMatchObject(
+        status === "mature"
+          ? { status: "paid", transactionId }
+          : { status: "overdue", transactionId: null },
+      );
+    }),
+);

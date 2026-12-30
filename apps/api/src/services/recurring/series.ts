@@ -10,14 +10,14 @@ import { nextAfterMembers, nextDueDate, type Series, type SeriesEvent } from "@s
 import { and, arrayOverlaps, eq, isNull, or, sql } from "drizzle-orm";
 
 import { today } from "../../api/today";
-import { timeZone } from "../access/read-contracts";
+import { recurringDetection, timeZone } from "../access/read-contracts";
 import {
   canonicalRecurringMembers,
   recurringEvidenceIds,
   type RecurringMember,
 } from "../ledger/read-contracts";
 import { reconcileSeriesPayments } from "./payments";
-import { calendarSeries } from "./read-contracts";
+import { calendarSeries, eligibleSeries } from "./read-contracts";
 import { withRecurringWrite } from "./write";
 
 function evidence(spaceId: string, proposal: Series) {
@@ -281,12 +281,23 @@ export async function recheckHistory(db: Db, spaceId: string, transactionId?: st
     spaceId,
     rows.flatMap((row) => [...row.evidenceIds, ...row.memberTransactionIds]),
   );
+  const mode = rows.length ? await recurringDetection(db, spaceId) : null;
+  const eligible = new Set(
+    mode
+      ? (
+          await db
+            .select({ id: series.id })
+            .from(series)
+            .where(and(eligibleSeries(db, spaceId, mode), eq(series.direction, "outflow")))
+        ).map((row) => row.id)
+      : [],
+  );
   const histories = rows.map((previous) => {
     const current = members(previous.evidenceIds, canonical);
     const changed =
       current.lastSeen !== previous.lastSeen ||
       !sameIds(previous.memberTransactionIds, current.memberTransactionIds);
-    return { previous, ...current, changed };
+    return { previous, ...current, changed, eligible: eligible.has(previous.id) };
   });
   const asOf = today(await timeZone(db, spaceId));
   const { decisions, lastDue } = await reconcileSeriesPayments(

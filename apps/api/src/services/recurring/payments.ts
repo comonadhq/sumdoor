@@ -15,7 +15,7 @@ import {
 import { and, eq, inArray, isNotNull, isNull, lt, ne, or, sql } from "drizzle-orm";
 
 import type { DomainEvent } from "../emission";
-import { canonicalRecurringMembers, postedPayment } from "../ledger/read-contracts";
+import { canonicalRecurringMembers, type postedPayment } from "../ledger/read-contracts";
 import { calendarSeries } from "./read-contracts";
 import { withRecurringWrite } from "./write";
 
@@ -381,6 +381,7 @@ export async function reconcileSeriesPayments(
   asOf: string,
   histories: readonly {
     changed: boolean;
+    eligible: boolean;
     previous: typeof recurringSeries.$inferSelect;
     memberTransactionIds: string[];
     lastSeen: string | null;
@@ -388,7 +389,7 @@ export async function reconcileSeriesPayments(
   canonical: Awaited<ReturnType<typeof canonicalRecurringMembers>>,
   affected: string[] | undefined,
 ) {
-  const changes = histories.filter(({ changed }) => changed);
+  const changes = histories.filter(({ changed, eligible }) => changed || eligible);
   const bySeries = new Map(histories.map((history) => [history.previous.id, history]));
   const rows = await db
     .select()
@@ -399,7 +400,13 @@ export async function reconcileSeriesPayments(
         ne(bills.source, "invoice"),
         or(
           affected ? inArray(bills.transactionId, affected) : isNotNull(bills.transactionId),
-          ...changes.map(({ previous }) => paymentIdentity(previous)),
+          inArray(
+            bills.seriesId,
+            changes.map(({ previous }) => previous.id),
+          ),
+          ...changes
+            .filter(({ previous }) => previous.targetAccountId)
+            .map(({ previous }) => paymentIdentity(previous)),
         ),
       ),
     )
@@ -419,14 +426,17 @@ export async function reconcileSeriesPayments(
       decisions.set(previous.id, new Map());
   }
   const lastDue = new Map<string, string>();
-  const incoming = changes.flatMap(({ previous, memberTransactionIds }) =>
-    memberTransactionIds.filter((id) => !previous.memberTransactionIds.includes(id)),
-  );
+  const incoming = changes.flatMap(({ memberTransactionIds }) => memberTransactionIds);
   const owners = incoming.length
     ? await db
         .select({ transactionId: bills.transactionId })
         .from(bills)
-        .where(and(eq(bills.spaceId, spaceId), inArray(bills.transactionId, incoming)))
+        .where(
+          and(
+            eq(bills.spaceId, spaceId),
+            sql`${bills.transactionId} = any(${sql.param(incoming)}::uuid[])`,
+          ),
+        )
     : [];
   const linked = new Set(owners.map((row) => row.transactionId));
   for (const bill of rows) {
@@ -487,20 +497,27 @@ export async function reconcileSeriesPayments(
     open.push(candidate);
     outstanding.set(seriesId, open);
   }
-  for (const { previous, memberTransactionIds, lastSeen } of changes) {
+  const byId = new Map(Array.from(canonical.values(), (payment) => [payment.id, payment]));
+  for (const { previous, memberTransactionIds, lastSeen, eligible } of changes) {
     const open = outstanding.get(previous.id);
     const first = open?.[0];
     if (!open || !first) continue;
-    const restored = [];
-    for (const id of memberTransactionIds) {
-      if (previous.memberTransactionIds.includes(id) || linked.has(id)) continue;
-      const payment = await postedPayment(db, spaceId, id);
-      if (payment) restored.push(payment);
-    }
+    const known = new Set(previous.memberTransactionIds);
+    const restored = memberTransactionIds.flatMap((id) => {
+      if (linked.has(id) || (!eligible && known.has(id))) return [];
+      const payment = byId.get(id);
+      return payment && payment.amountMinor !== null && payment.amountMinor < 0n
+        ? [{ ...payment, amountMinor: payment.amountMinor }]
+        : [];
+    });
     const rule = { ...calendarSeries(previous), nextExpected: first.expectedDate };
-    for (const { dueDate, payment } of paymentDates(rule, restored, rule.dayWindow)) {
+    for (const { dueDate, payment } of paymentDates(rule, restored, rule.dayWindow, "member")) {
       const bill = open.find((b) => b.expectedDate === dueDate);
-      if (!bill || !(await linkPayment(db, bill, payment, previous.expectedTolerancePct, asOf)))
+      if (
+        !bill ||
+        (bill.status === "missed" && known.has(payment.id)) ||
+        !(await linkPayment(db, bill, payment, previous.expectedTolerancePct, asOf))
+      )
         continue;
       linked.add(payment.id);
       decisions.get(previous.id)?.set(dueDate, "closed");

@@ -123,13 +123,16 @@ for (const schema of change.options) {
             case "receipt.extracted":
             case "receipt.match_confirmed":
               return syncInvoice(write, spaceId, input.payload.inboxItemId);
-            case "receipt.unmatched":
-              return syncInvoice(
+            case "receipt.unmatched": {
+              const linked = await syncInvoice(
                 write,
                 spaceId,
                 input.payload.inboxItemId,
                 input.payload.transactionId,
               );
+              await recheckHistory(write, spaceId, input.payload.transactionId);
+              return linked;
+            }
             case "merchant.merged":
               return rekeyMerchant(write, spaceId, input.payload.loserId, input.payload.winnerId);
             case "transaction.updated":
