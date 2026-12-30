@@ -97,6 +97,7 @@ export function oauthRouter(deps: {
   readonly env: OAuthEnv;
   readonly now?: () => number;
 }) {
+  const now = deps.now ?? Date.now;
   const allowedOrigins = allowedOAuthOrigins(deps.serverUrl, deps.appUrl, deps.env);
 
   return new Hono<{ Variables: AuthVariables }>()
@@ -107,7 +108,7 @@ export function oauthRouter(deps: {
       }
       await next();
     })
-    .post("/oauth/register", dcrRateLimit(deps.now ?? Date.now), async (c) => {
+    .post("/oauth/register", dcrRateLimit(now), async (c) => {
       const parsed = await readJsonBody(c);
       if (!parsed.ok) {
         return c.json(
@@ -115,23 +116,27 @@ export function oauthRouter(deps: {
           400,
         );
       }
-      const result = await registerDcrClient(deps.database, parsed.value);
+      const result = await registerDcrClient(deps.database, parsed.value, now());
       if (!result.ok) {
         return c.json({ error: result.error, error_description: result.description }, 400);
       }
       return c.json(result.client, 201);
     })
     .get("/oauth/authorize", async (c) => {
-      const result = await readAuthorizationRequest(deps.database, {
-        client_id: c.req.query("client_id"),
-        redirect_uri: c.req.query("redirect_uri"),
-        response_type: c.req.query("response_type"),
-        scope: c.req.query("scope"),
-        state: c.req.query("state"),
-        code_challenge: c.req.query("code_challenge"),
-        code_challenge_method: c.req.query("code_challenge_method"),
-        resource: c.req.query("resource"),
-      });
+      const result = await readAuthorizationRequest(
+        deps.database,
+        {
+          client_id: c.req.query("client_id"),
+          redirect_uri: c.req.query("redirect_uri"),
+          response_type: c.req.query("response_type"),
+          scope: c.req.query("scope"),
+          state: c.req.query("state"),
+          code_challenge: c.req.query("code_challenge"),
+          code_challenge_method: c.req.query("code_challenge_method"),
+          resource: c.req.query("resource"),
+        },
+        now(),
+      );
       if (!result.ok) {
         return c.json({ error: result.error, error_description: result.description }, 400);
       }
@@ -160,6 +165,7 @@ export function oauthRouter(deps: {
         deps.serverUrl,
         parsed.value,
         c.get("requestId"),
+        now(),
       );
       if (!result.ok) {
         if ("kind" in result) {
@@ -190,6 +196,7 @@ export function oauthRouter(deps: {
           deps.evict,
           parsed.params,
           c.get("requestId"),
+          now(),
         );
         if (!result.ok) {
           return c.json({ error: result.error, error_description: result.description }, 400);
@@ -202,6 +209,7 @@ export function oauthRouter(deps: {
           deps.evict,
           parsed.params,
           c.get("requestId"),
+          now(),
         );
         if (!result.ok) {
           return c.json({ error: result.error, error_description: result.description }, 400);
@@ -221,7 +229,7 @@ export function oauthRouter(deps: {
       if (!parsed.ok || !parsed.params.token) {
         return c.json({ error: "invalid_request", error_description: "token is required" }, 400);
       }
-      await revokeOAuthToken(deps.database, deps.evict, parsed.params, c.get("requestId"));
+      await revokeOAuthToken(deps.database, deps.evict, parsed.params, c.get("requestId"), now());
       return c.body(null, 200);
     });
 }
