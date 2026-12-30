@@ -3341,3 +3341,103 @@ test("[control:B20-CYCLE-STORED] a stored date between monthly bills can take it
       { expectedDate: octoberPayment, status: "paid", transactionId: octoberId },
     ]);
   }));
+
+async function postRent(
+  db: Db,
+  spaceId: string,
+  rent: Awaited<ReturnType<typeof unpaidRent>>,
+  date: string,
+  asOf: string,
+  path: "detection" | "reconciliation" = "detection",
+) {
+  const { transactionId } = await rent.post("Rent", date, -50_000);
+  const events = await detectSeries(
+    db,
+    spaceId,
+    asOf,
+    path === "detection" ? { transactionId } : "history",
+  );
+  const [current] = await db
+    .select()
+    .from(recurringSeries)
+    .where(eq(recurringSeries.id, rent.series.id));
+  expect(current?.memberTransactionIds).toContain(transactionId);
+  if (path === "reconciliation") {
+    await withPinnedDay(asOf, () =>
+      deliverHistory(db, spaceId, "transaction.updated", {
+        transactionId,
+        diff: [{ field: "status" }],
+      }),
+    );
+  }
+  return {
+    transactionId,
+    dayRule: current?.dayRule,
+    paid: events.filter((e) => e.event === "bill.paid"),
+  };
+}
+
+for (const mode of ["suggest", "auto"] as const) {
+  for (const path of ["detection", "reconciliation"] as const) {
+    test.each([
+      { day: 12, duplicate: "2026-10-07" },
+      { day: 14, duplicate: "2026-10-09" },
+    ])(
+      `[control:B20-STORED-DATE-LATE] October rent paid on day $day keeps September due during ${path} under ${mode}`,
+      ({ day, duplicate }) =>
+        withProjection(async (db, spaceId) => {
+          const rent = await unpaidRent(db, spaceId, mode, rentHistory);
+          const asOf = "2026-10-15";
+          const october = await postRent(db, spaceId, rent, "2026-10-" + day, asOf);
+          expect(october.dayRule).toMatchObject({ day });
+          const before = await rent.stored();
+          expect(before).toMatchObject([
+            overdueSeptember,
+            { expectedDate: octoberPayment, status: "late", transactionId: october.transactionId },
+          ]);
+          const { paid } = await postRent(db, spaceId, rent, duplicate, asOf, path);
+          expect(paid).toEqual([]);
+          expect(await rent.stored()).toEqual(before);
+          expect(
+            (await recurringProjection(db, spaceId, { ...afterOctober, asOf })).overdue,
+          ).toMatchObject([septemberDebt]);
+        }),
+    );
+  }
+
+  for (const status of ["skipped", "paid"] as const) {
+    test.each([
+      { expectedDate: octoberPayment, payment: "2026-10-07", later: "2026-11-12", day: 12 },
+      { expectedDate: "2026-09-22", payment: "2026-09-22", later: octoberPayment, day: 10 },
+    ])(
+      `[control:B20-STORED-DATE-CLOSED] a ${status} bill on $expectedDate keeps September due under ${mode}`,
+      ({ expectedDate, payment, later, day }) =>
+        withProjection(async (db, spaceId) => {
+          const rent = await unpaidRent(db, spaceId, mode, rentHistory);
+          await db.insert(billOccurrences).values({
+            spaceId,
+            seriesId: rent.series.id,
+            source: "series",
+            expectedDate,
+            status,
+            currency: "EUR",
+            expectedMinor: 50_000,
+          });
+          const settled = await postRent(db, spaceId, rent, later, later);
+          expect(settled.dayRule).toMatchObject({ day });
+          const before = await rent.stored();
+          expect(before).toMatchObject([
+            overdueSeptember,
+            { expectedDate, status, transactionId: null },
+            { transactionId: settled.transactionId },
+          ]);
+          const { paid } = await postRent(db, spaceId, rent, payment, later);
+          expect(paid).toEqual([]);
+          expect(await rent.stored()).toEqual(before);
+          expect(
+            (await recurringProjection(db, spaceId, { ...afterOctober, asOf: later })).overdue,
+          ).toMatchObject([septemberDebt]);
+        }),
+    );
+  }
+}

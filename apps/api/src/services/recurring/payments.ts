@@ -1,6 +1,7 @@
 import type { Db } from "@sumdoor/db/queries/db";
 import { billOccurrences as bills, recurringSeries } from "@sumdoor/db/schema";
 import { minorUnitsFromDriver } from "@sumdoor/db/types";
+import { calendarDay } from "@sumdoor/ledger/candidates";
 import { matchingKey } from "@sumdoor/merchants";
 import {
   amountMargin,
@@ -12,7 +13,7 @@ import {
   paymentDates,
   paymentStatus,
 } from "@sumdoor/recurring";
-import { and, eq, inArray, isNotNull, isNull, lt, ne, or, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, isNotNull, isNull, lt, ne, or, sql } from "drizzle-orm";
 
 import type { DomainEvent } from "../emission";
 import { canonicalRecurringMembers, type postedPayment } from "../ledger/read-contracts";
@@ -198,6 +199,7 @@ function paymentIdentity({
 function matchOpenPayments(
   series: ReturnType<typeof calendarSeries>,
   openDates: readonly string[],
+  storedDates: readonly string[],
   payments: readonly Payment[],
   evidence: "member" | "candidate",
 ) {
@@ -208,10 +210,14 @@ function matchOpenPayments(
     first,
   );
   const open = new Set(openDates);
-  const schedule = new Set(open);
+  const schedule = new Set([...openDates, ...storedDates]);
+  const storedDays = [...schedule].map(calendarDay);
+  const through = calendarDay(latest) + series.dayWindow;
   for (let date: string | null = first; date; date = nextDueDate(series, date)) {
-    schedule.add(date);
-    if (date > latest) break;
+    const day = calendarDay(date);
+    if (day > through) break;
+    if (!storedDays.some((stored) => Math.abs(stored - day) <= series.dayWindow))
+      schedule.add(date);
   }
   return matchDates([...schedule].sort(), payments, series.dayWindow, evidence).filter(
     ({ dueDate }) => open.has(dueDate),
@@ -259,11 +265,15 @@ export async function settleSeries(
   return withRecurringWrite(db, spaceId, async (write) => {
     const events: DomainEvent[] = [];
     const settled = [];
-    const open = and(
+    const identity = and(
       eq(bills.spaceId, spaceId),
+      ne(bills.source, "invoice"),
+      paymentIdentity(previous),
+    );
+    const open = and(
+      identity,
       inArray(bills.status, ["expected", "overdue", "missed"]),
       isNull(bills.transactionId),
-      paymentIdentity(previous),
     );
     if (earlier.length && previous.nextExpected) {
       const dates = await write
@@ -271,14 +281,22 @@ export async function settleSeries(
         .from(bills)
         .where(and(open, lt(bills.expectedDate, previous.nextExpected)))
         .orderBy(bills.expectedDate);
-      matches.unshift(
-        ...matchOpenPayments(
-          previous,
-          dates.map(({ date }) => date),
-          earlier,
-          evidence,
-        ),
-      );
+      const [firstOpen] = dates;
+      if (firstOpen) {
+        const stored = await write
+          .select({ date: bills.expectedDate })
+          .from(bills)
+          .where(and(identity, gte(bills.expectedDate, firstOpen.date)));
+        matches.unshift(
+          ...matchOpenPayments(
+            previous,
+            dates.map(({ date }) => date),
+            stored.map(({ date }) => date),
+            earlier,
+            evidence,
+          ),
+        );
+      }
     }
     const occurrence = {
       spaceId,
@@ -443,6 +461,7 @@ export async function reconcileSeriesPayments(
     ),
   );
   const outstanding = new Map<string, Bill[]>();
+  const storedDates = new Map<string, string[]>();
   const decisions = new Map<string, Map<string, "open" | "closed">>();
   for (const { previous, lastSeen } of changes) {
     if (lastSeen && previous.lastSeen && lastSeen < previous.lastSeen)
@@ -473,6 +492,11 @@ export async function reconcileSeriesPayments(
             (!bill.transactionId || previous.memberTransactionIds.includes(bill.transactionId)),
         );
     const seriesId = change?.previous.id;
+    if (seriesId) {
+      const stored = storedDates.get(seriesId) ?? [];
+      stored.push(bill.expectedDate);
+      storedDates.set(seriesId, stored);
+    }
     const dates = seriesId ? decisions.get(seriesId) : undefined;
     dates?.set(bill.expectedDate, "closed");
     let candidate = bill;
@@ -535,6 +559,7 @@ export async function reconcileSeriesPayments(
     const matches = matchOpenPayments(
       calendarSeries(previous),
       open.map((bill) => bill.expectedDate),
+      storedDates.get(previous.id) ?? [],
       restored,
       "member",
     );

@@ -105,6 +105,8 @@
         "B20-CYCLE-DECISION",
         "B20-CYCLE-DUPLICATE",
         "B20-CYCLE-STORED",
+        "B20-STORED-DATE-LATE",
+        "B20-STORED-DATE-CLOSED",
         "B20-CLAIM-REMOVAL",
         "B20-MATCH",
         "B20-FALLBACK",
