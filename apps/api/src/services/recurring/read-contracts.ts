@@ -14,6 +14,7 @@ import {
   projectBills,
   type ScheduleRow,
   slotMargin,
+  targetKey,
 } from "@sumdoor/recurring";
 import {
   and,
@@ -130,7 +131,11 @@ export function paymentIdentity({
   id,
   targetAccountId,
   cadence,
-}: Pick<typeof series.$inferSelect | typeof series, "id" | "targetAccountId" | "cadence">) {
+  currency,
+}: Pick<
+  typeof series.$inferSelect | typeof series,
+  "id" | "targetAccountId" | "cadence" | "currency"
+>) {
   return or(
     eq(bills.seriesId, id),
     targetAccountId
@@ -138,6 +143,7 @@ export function paymentIdentity({
           inArray(bills.source, ["loan_payment", "card_due"]),
           eq(bills.targetAccountId, targetAccountId),
           eq(bills.cadence, cadence),
+          eq(bills.currency, currency),
         )
       : undefined,
   );
@@ -425,12 +431,15 @@ export async function recurringProjection(
   );
   const rates = mode ? await projectionRates(db, spaceId, asOf, currencies) : [];
   const missingRates = new Set(rates.filter((r) => !r.rate).map((r) => r.currency));
-  const targets = new Set(schedules.map((s) => s.targetAccountId));
+  const targets = new Set(
+    schedules.map((s) => targetKey(s.targetAccountId, s.cadence, s.currency)),
+  );
   const open = openOccurrences(inRange);
   const matching = active.filter(
     (s) =>
       s.direction === "outflow" &&
-      ((s.targetAccountId && targets.has(s.targetAccountId)) || open(s).length > 0),
+      ((s.targetAccountId && targets.has(targetKey(s.targetAccountId, s.cadence, s.currency))) ||
+        open(s).length > 0),
   );
   const memberIds = [...new Set(matching.flatMap((s) => s.memberTransactionIds))];
   const members = await canonicalRecurringMembers(db, spaceId, memberIds);

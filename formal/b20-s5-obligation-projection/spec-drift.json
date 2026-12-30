@@ -178,7 +178,11 @@
         "B20-DRIFT-DB",
         "B20-EXACT-REMINDER",
         "B20-RESERVED",
-        "B20-RESERVED-DB"
+        "B20-RESERVED-DB",
+        "B20-TARGET-CURRENCY",
+        "B20-TARGET-CURRENCY-HISTORY",
+        "B20-TARGET-CURRENCY-RESTORE",
+        "B20-TARGET-CURRENCY-MEMBER"
       ]
     },
     {

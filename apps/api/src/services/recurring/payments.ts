@@ -457,6 +457,7 @@ export async function reconcileSeriesPayments(
             bill.targetAccountId &&
             previous.targetAccountId === bill.targetAccountId &&
             previous.cadence === bill.cadence &&
+            previous.currency === bill.currency &&
             (!bill.transactionId || previous.memberTransactionIds.includes(bill.transactionId)),
         );
     const seriesId = change?.previous.id;

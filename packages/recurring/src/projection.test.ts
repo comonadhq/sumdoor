@@ -1454,3 +1454,18 @@ test.each(["skipped", "expected"] as const)(
     });
   },
 );
+
+test.each(["loan_payment", "card_due"] as const)(
+  "[control:B20-TARGET-CURRENCY-MEMBER] a nearer USD %s cannot take a EUR payment",
+  (source) => {
+    const result = projectBills({
+      ...backfilled("loan"),
+      schedules: [{ ...septemberSchedule, source, dueDate: "2026-09-12" }],
+      occurrences: [{ ...septemberBill, seriesId: null, source, currency: "USD" }],
+    });
+    expect(result.rows).toMatchObject([
+      { currency: "USD", transactionId: null, status: "overdue" },
+      { currency: "EUR", transactionId: payment.id, status: "paid" },
+    ]);
+  },
+);

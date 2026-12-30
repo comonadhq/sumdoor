@@ -122,7 +122,7 @@ export function isOpenBill({ status, transactionId }: Pick<Bill, "status" | "tra
 
 type SeriesOccurrence = Pick<
   Bill,
-  "seriesId" | "targetAccountId" | "cadence" | "status" | "transactionId"
+  "seriesId" | "targetAccountId" | "cadence" | "currency" | "status" | "transactionId"
 >;
 
 export function openOccurrences<T extends SeriesOccurrence>(rows: readonly T[]) {
@@ -139,16 +139,15 @@ function occurrencesBySeries<T extends SeriesOccurrence>(rows: readonly T[]) {
   }
   for (const row of rows) {
     if (row.seriesId) add(bySeries, row.seriesId, row);
-    if (row.targetAccountId) add(byTarget, row.targetAccountId, row);
+    if (row.targetAccountId && row.cadence && row.currency)
+      add(byTarget, targetKey(row.targetAccountId, row.cadence, row.currency), row);
   }
-  return (series: Pick<CalendarSeries, "id" | "targetAccountId" | "cadence">) => {
+  return (series: Pick<CalendarSeries, "id" | "targetAccountId" | "cadence" | "currency">) => {
     const own = bySeries.get(series.id) ?? [];
     if (!series.targetAccountId) return own;
-    const target = byTarget.get(series.targetAccountId) ?? [];
-    return [
-      ...own,
-      ...target.filter((row) => row.seriesId !== series.id && row.cadence === series.cadence),
-    ];
+    const target =
+      byTarget.get(targetKey(series.targetAccountId, series.cadence, series.currency)) ?? [];
+    return [...own, ...target.filter((row) => row.seriesId !== series.id)];
   };
 }
 
@@ -168,7 +167,7 @@ function key(
   ]);
 }
 
-function targetKey(targetAccountId: string, cadence: Cadence, currency: string) {
+export function targetKey(targetAccountId: string, cadence: Cadence, currency: string) {
   return JSON.stringify([targetAccountId, cadence, currency]);
 }
 
@@ -222,7 +221,7 @@ function orderedBills(input: ProjectionInput) {
     }
     const storedDates = new Set(
       stored(series)
-        .filter((row) => row.seriesId === id || (!row.seriesId && row.currency === currency))
+        .filter((row) => row.seriesId === id || !row.seriesId)
         .map((row) => row.expectedDate),
     );
     const storedDays = [...storedDates].map(calendarDay);

@@ -16,6 +16,7 @@ export {
   isOpenBill,
   openOccurrences,
   projectBills,
+  targetKey,
   type CalendarSeries,
   type Occurrence,
   type ScheduleRow,
