@@ -36,6 +36,7 @@ import { CREATED, IMPORT_UNDONE } from "../services/ledger/import-contract";
 import { importPath, removeImports } from "../services/ledger/import-storage";
 import { recurringHistory } from "../services/ledger/read-contracts";
 import { send } from "../services/notifications/send";
+import { applyEmailAction } from "../services/notifications/unsubscribe";
 import { detectSeries } from "../services/recurring/detection";
 import { remind, remindSpace } from "../services/recurring/jobs";
 import {
@@ -1236,6 +1237,92 @@ test.each([
     } finally {
       clock.mockRestore();
       network.mockRestore();
+      await job.close();
+      await person.drop();
+      await database.$client.end();
+    }
+  },
+);
+
+test.each(["unsubscribe", "disable combined bill", "pause"] as const)(
+  "[control:B20-PERMISSION] skip the whole retry after a 503 and %s",
+  async (change) => {
+    const database = openDatabase();
+    const person = await mintUser(`permission-${uuid()}@sumdoor.localhost`);
+    const job = reminderJob();
+    const noon = "2026-10-25T12:00Z";
+    const clock = spyOn(Date, "now").mockReturnValue(Date.parse(noon));
+    const network = spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(new Response(null, { status: 503 }))
+      .mockResolvedValue(Response.json({ id: "unexpected" }));
+    try {
+      const spaceId = await spaceIdOf(database, person.id);
+      const combined = change === "disable combined bill";
+      if (combined) {
+        await asService(database, "read write", (db) => pendingInvoice(db, spaceId, "2026-10-28"));
+        await job.run(spaceId, noon);
+      }
+      await asService(database, "read write", (db) =>
+        db.insert(billOccurrences).values({
+          spaceId,
+          source: "manual",
+          expectedDate: "2026-10-28",
+          currency: "EUR",
+          expectedMinor: 500,
+        }),
+      );
+      await job.run(spaceId, noon);
+      const group = () => emailGroup(database, spaceId);
+      const held = await group();
+      const leader = held.find((row) => !row.leader);
+      if (!leader) throw new Error("Missing leader");
+      expect(leader.type).toBe(combined ? "invoice_due" : "bill_due");
+      await asService(database, "read write", (db) =>
+        db
+          .update(deliveries)
+          .set({ scheduledFor: sql`now()` })
+          .where(eq(deliveries.id, leader.id)),
+      );
+      const attempt = () =>
+        withPinnedDay(asOf, () =>
+          send(leader.id, (run) => asService(database, "read write", run), emailConfig),
+        );
+      await expect(attempt()).rejects.toThrow("Service unavailable");
+      const frozen = await group();
+      expect(frozen.find((row) => row.id === leader.id)).toMatchObject({
+        status: "pending",
+        attempts: 1,
+      });
+      if (combined)
+        expect(frozen.find((row) => row.type === "bill_due")).toMatchObject({
+          status: "combined",
+          leader: leader.id,
+        });
+      await asService(database, "read write", async (db) => {
+        if (change === "pause") {
+          const email_paused = { reason: "complained", at: "2026-10-25T12:01:00Z" };
+          await db
+            .update(spaces)
+            .set({ settings: { notifications: { email_paused } } })
+            .where(eq(spaces.id, spaceId));
+        } else {
+          await applyEmailAction(db, { v: 1, spaceId, types: ["bill_due"] }, "unsubscribe");
+        }
+      });
+      await attempt();
+      expect(network).toHaveBeenCalledTimes(1);
+      const finished = await group();
+      expect(finished.find((row) => row.id === leader.id)).toMatchObject({
+        status: "skipped",
+        reason: change === "pause" ? "paused" : "setting_off",
+        attempts: 1,
+      });
+      expect(finished.filter((row) => row.id !== leader.id)).toEqual(
+        frozen.filter((row) => row.id !== leader.id),
+      );
+    } finally {
+      network.mockRestore();
+      clock.mockRestore();
       await job.close();
       await person.drop();
       await database.$client.end();

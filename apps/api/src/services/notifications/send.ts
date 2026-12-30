@@ -114,6 +114,7 @@ async function selectGroup(
 ): Promise<{ kept: GroupRow[]; disabled: Set<string> } | NoSend> {
   const { spaceId } = leader;
   if (!preferences) return { outcome: { status: "skipped", reason: "resolved" } };
+  const frozen = leader.firstAttemptAt !== null;
   const overrides = await db
     .select()
     .from(cells)
@@ -132,11 +133,13 @@ async function selectGroup(
         overrides.filter((cell) => cell.type === type),
       )
     ) {
+      if (frozen) return { outcome: { status: "skipped", reason: "setting_off" } };
       disabled.add(item.id);
       continue;
     }
     if (preferences.email_paused && row.class !== "legal")
       return { outcome: { status: "skipped", reason: "paused" } };
+    if (frozen) continue;
     const facts = z.record(z.string(), z.unknown()).parse(payload);
     if (row.event === "bill.due_soon") {
       const notice = reminder.safeParse(facts);
@@ -171,6 +174,7 @@ async function selectGroup(
     } else if (row.stillRelevant && !row.stillRelevant(facts)) continue;
     kept.push(item);
   }
+  if (frozen) return { kept: group, disabled };
   const first = kept[0];
   if (!first)
     return { outcome: { status: "skipped", reason: disabled.size ? "setting_off" : "resolved" } };
@@ -205,10 +209,7 @@ async function evaluate(
     )
     .orderBy(desc(sql`${deliveries.id} = ${id}`), asc(deliveries.id));
   if (!group.length) return { outcome: { status: "skipped", reason: "resolved" } };
-  const selection =
-    firstAttemptAt === null
-      ? await selectGroup(db, leader, group, now, preferences)
-      : { kept: group, disabled: new Set<string>() };
+  const selection = await selectGroup(db, leader, group, now, preferences);
   if ("outcome" in selection) return selection;
   const notices = [];
   for (const { type, payload } of selection.kept) {

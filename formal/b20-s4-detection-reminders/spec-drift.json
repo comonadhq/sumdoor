@@ -55,6 +55,7 @@
         "B20-COMBINE",
         "B20-DELIVERY",
         "B20-RETRY",
+        "B20-PERMISSION",
         "B16B-TIME",
         "B16B-CAP"
       ]

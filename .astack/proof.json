@@ -400,7 +400,7 @@
     "hides": "Notifications receives current expected occurrences without reading the series or rejection tables.",
     "callersKnow": [
       "Use the assigned Space and its local date.",
-      "Dispatch after commit. Check each payment before the first attempt. Keep the same delivery ID and notices for retries."
+      "Dispatch after commit. Check each payment before the first attempt. Recheck email permission for every notice on retry. Send the same group under the same delivery ID or skip the whole delivery."
     ],
     "deletionTest": "A second eligibility rule in the sender could keep a bill after the User mutes its series.",
     "alternatives": [
@@ -472,7 +472,7 @@
     "bounds": [
       "One assigned Space and one foreign Space. One series and one invoice share a date.",
       "Three settings, two confirmation states, five series states, live and historical sources, and two to four calendar days before payment.",
-      "Annual and other cadences have zero to three canonical payments. Either payment can leave before or after the first attempt. A retry keeps the first selection."
+      "Annual and other cadences have zero to three canonical payments. Either payment can leave before or after the first attempt. One retry checks all combinations of enabled notices and paused email."
     ],
     "fairness": [],
     "invariants": ["TypeOK", "Isolation", "Admission", "Timing", "Quiet", "Current", "OneEmail"],
