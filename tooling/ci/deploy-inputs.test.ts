@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, relative, resolve } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 
 import { gitEnv } from "../never-name";
 import { DEPLOY_CHECKS, parseDeployFilters, selectDeployBuilds } from "./deploy-filters";
@@ -77,6 +77,26 @@ const gitFiles = (path: string) =>
     .split("\n")
     .filter((file) => file !== "");
 
+/** esbuild reads the closest package.json and tsconfig.json above each file, and its metafile names neither. */
+function withConfigs(files: readonly string[]): readonly string[] {
+  const tracked = new Set(gitFiles("."));
+  const closest = (file: string, name: string): readonly string[] => {
+    const directory = dirname(file);
+    const config = join(directory, name);
+    if (tracked.has(config)) return [config];
+    return directory === "." ? [] : closest(directory, name);
+  };
+  return [
+    ...new Set(
+      files.flatMap((file) => [
+        file,
+        ...closest(file, "package.json"),
+        ...closest(file, "tsconfig.json"),
+      ]),
+    ),
+  ].sort();
+}
+
 const missedBy = (patterns: readonly string[], files: readonly string[]) => {
   const globs = patterns.map((pattern) => new Bun.Glob(pattern));
   return files.filter((file) => !globs.some((glob) => glob.match(file)));
@@ -89,7 +109,7 @@ describe("the inputs of the deploy builds", () => {
     const bundle = [
       ...installed,
       "apps/jobs/trigger.config.ts",
-      ...(await readTriggerBundleFiles()),
+      ...withConfigs(await readTriggerBundleFiles()),
     ];
     const image = await readApiImageFiles();
     expect(REPO_INVARIANT_TESTS).toContain("tooling/ci/deploy-inputs.test.ts");
@@ -98,6 +118,8 @@ describe("the inputs of the deploy builds", () => {
     for (const [patterns, files, pattern, file] of [
       [trigger, bundle, "bunfig.toml", "bunfig.toml"],
       [trigger, bundle, "packages/db/**", "packages/db/src/client.ts"],
+      [trigger, bundle, "apps/api/package.json", "apps/api/package.json"],
+      [trigger, bundle, "apps/api/tsconfig.json", "apps/api/tsconfig.json"],
       [api, image, ".dockerignore", ".dockerignore"],
       [api, image, "bunfig.toml", "bunfig.toml"],
       [api, image, "packages/i18n/**", "packages/i18n/package.json"],
@@ -115,6 +137,8 @@ describe("the inputs of the deploy builds", () => {
       ["packages/supabase/supabase/seed.sql", []],
       ["apps/api/Dockerfile", ["api"]],
       ["tooling/stubs/sharp/index.js", ["api"]],
+      ["apps/api/package.json", ["trigger", "api"]],
+      ["apps/api/tsconfig.json", ["trigger", "api"]],
       ["apps/jobs/src/tasks/fx/daily.ts", ["trigger"]],
       ["packages/i18n/package.json", ["trigger", "api"]],
       [".github/workflows/production.yml", ["trigger", "api"]],
