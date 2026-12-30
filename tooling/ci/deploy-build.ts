@@ -195,7 +195,10 @@ function capture(command: string, args: readonly string[], env: Env): string | u
 async function healthOf(address: string | undefined, path: string) {
   if (address === undefined) return undefined;
   try {
-    const answer = await fetch(`http://${address}${path}`, { signal: AbortSignal.timeout(5000) });
+    const answer = await fetch(`http://${address}${path}`, {
+      redirect: "manual",
+      signal: AbortSignal.timeout(5000),
+    });
     return { status: answer.status, body: await answer.text() };
   } catch {
     return undefined;

@@ -40,7 +40,7 @@ afterAll(() => rmSync(temp, { recursive: true, force: true }));
 
 interface Reading {
   readonly state?: string;
-  readonly answer?: { readonly status: number; readonly body: string };
+  readonly answer?: { readonly status: number; readonly body: string; readonly movedTo?: string };
 }
 
 interface Case extends Reading {
@@ -58,6 +58,7 @@ const CASES = {
   old: { answer: answer(200, "old") },
   unavailable: { answer: answer(503, SHA) },
   gateway: { answer: { status: 502, body: "<html>\n  Bad Gateway\n</html>\n" } },
+  moved: { answer: { status: 302, body: "Found", movedTo: "/ready" } },
   crash: { state: "exited 1" },
   "no-inspect": { state: "" },
   silent: {},
@@ -76,10 +77,12 @@ const SERVER = `
     port: 0,
     hostname: "127.0.0.1",
     fetch: async ({ url }) => {
-      if (new URL(url).pathname !== "/health") return new Response("", { status: 404 });
-      const { status, body } = ((await answered.exists()) && afterAnswer.answer) || answer;
+      const { status, body, movedTo } = ((await answered.exists()) && afterAnswer.answer) || answer;
+      const { pathname } = new URL(url);
+      if (pathname === movedTo) return new Response(${JSON.stringify(answer(200, SHA).body)});
+      if (pathname !== "/health") return new Response("", { status: 404 });
       await Bun.write(answered, "");
-      return new Response(body, { status });
+      return new Response(body, { status, headers: movedTo ? { location: movedTo } : {} });
     },
   });
   await Bun.write(STATE + "/port", String(server.port));
@@ -300,6 +303,7 @@ describe("[control:DEPLOY-BUILD-START] the API image must start and answer /heal
       "gateway",
       `/health answered 502 <html> Bad Gateway </html>, but must answer 200 with the commit ${SHA}`,
     ],
+    ["moved", `/health answered 302 Found, but must answer 200 with the commit ${SHA}`],
     ["late-crash", "1 s after a good answer, the API image exited with code 1"],
     [
       "late-fault",
