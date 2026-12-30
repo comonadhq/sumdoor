@@ -46,6 +46,9 @@
         "B20-UNPAID-DECISION",
         "B20-UNPAID-FIRST",
         "B20-UNPAID-LATER",
+        "B20-ROLLBACK",
+        "B20-ROLLBACK-CLOSED",
+        "B20-ROLLBACK-GAP",
         "B20-UNPAID-HISTORY",
         "B20-UNPAID-INCOME"
       ]

@@ -125,7 +125,7 @@ export async function expectedBills(
 ) {
   const mode = await recurringDetection(db, spaceId);
   if (!mode) return [];
-  return db
+  const due = await db
     .select()
     .from(bills)
     .where(
@@ -134,7 +134,12 @@ export async function expectedBills(
         "dueDate" in filter
           ? eq(bills.expectedDate, filter.dueDate)
           : eq(bills.id, filter.occurrenceId),
-        eq(bills.status, "expected"),
+        or(
+          eq(bills.status, "expected"),
+          "dueDate" in filter
+            ? and(isNotNull(bills.seriesId), eq(bills.status, "overdue"))
+            : undefined,
+        ),
         isNull(bills.transactionId),
         or(
           isNull(bills.seriesId),
@@ -155,6 +160,7 @@ export async function expectedBills(
       ),
     )
     .orderBy(bills.id);
+  return due.map((bill) => ({ ...bill, status: "expected" as const }));
 }
 
 export async function currentOccurrence(db: Db, spaceId: string, occurrenceId: string) {

@@ -208,8 +208,15 @@ export async function settleSeries(
   const newer = lastSeen ? payments.filter((p) => p.effectiveDate > lastSeen) : payments;
   const matches = paymentDates(previous, newer, dayWindow, evidence);
   if (previous.direction === "inflow") return { events: [], matches };
-  const earlier =
-    eligibleAsOf && lastSeen ? payments.filter((p) => p.effectiveDate <= lastSeen) : [];
+  const matchedIds = new Set(matches.map(({ payment }) => payment.id));
+  const earlier = eligibleAsOf
+    ? payments.filter(
+        (p) =>
+          !matchedIds.has(p.id) &&
+          ((lastSeen && p.effectiveDate <= lastSeen) ||
+            (previous.nextExpected && p.effectiveDate < previous.nextExpected)),
+      )
+    : [];
   if (!matches.length && !earlier.length) return { events: [], matches };
   return withRecurringWrite(db, spaceId, async (write) => {
     const events: DomainEvent[] = [];
@@ -389,7 +396,11 @@ export async function reconcileSeriesPayments(
     ),
   );
   const outstanding = new Map<string, Bill[]>();
-  const reopened = new Map<string, string>();
+  const decisions = new Map<string, Map<string, "open" | "closed">>();
+  for (const { previous, lastSeen } of changes) {
+    if (lastSeen && previous.lastSeen && lastSeen < previous.lastSeen)
+      decisions.set(previous.id, new Map());
+  }
   const lastDue = new Map<string, string>();
   const incoming = changes.flatMap(({ previous, memberTransactionIds }) =>
     memberTransactionIds.filter((id) => !previous.memberTransactionIds.includes(id)),
@@ -412,6 +423,8 @@ export async function reconcileSeriesPayments(
             (!bill.transactionId || previous.memberTransactionIds.includes(bill.transactionId)),
         );
     const seriesId = change?.previous.id;
+    const dates = seriesId ? decisions.get(seriesId) : undefined;
+    dates?.set(bill.expectedDate, "closed");
     let candidate = bill;
     if (bill.transactionId) {
       const current = canonical.get(bill.transactionId) ?? otherLinks.get(bill.transactionId);
@@ -448,12 +461,11 @@ export async function reconcileSeriesPayments(
           ),
         );
       if (transactionId || !seriesId) continue;
-      if (change?.lastSeen && bill.expectedDate > change.lastSeen && !reopened.has(seriesId))
-        reopened.set(seriesId, bill.expectedDate);
       candidate = { ...bill, transactionId, status };
     } else if (bill.status !== "expected" && bill.status !== "overdue" && bill.status !== "missed")
       continue;
     if (!seriesId) continue;
+    if (candidate.status !== "missed") dates?.set(candidate.expectedDate, "open");
     const open = outstanding.get(seriesId) ?? [];
     open.push(candidate);
     outstanding.set(seriesId, open);
@@ -474,8 +486,9 @@ export async function reconcileSeriesPayments(
       if (!bill || !(await linkPayment(db, bill, payment, previous.expectedTolerancePct, asOf)))
         continue;
       linked.add(payment.id);
+      decisions.get(previous.id)?.set(dueDate, "closed");
       if (payment.effectiveDate === lastSeen) lastDue.set(previous.id, dueDate);
     }
   }
-  return { reopened, lastDue };
+  return { decisions, lastDue };
 }

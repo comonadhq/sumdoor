@@ -291,7 +291,7 @@ export async function recheckHistory(db: Db, spaceId: string, transactionId?: st
     return [{ previous, ...current }];
   });
   const asOf = today(await timeZone(db, spaceId));
-  const { reopened, lastDue } = await reconcileSeriesPayments(
+  const { decisions, lastDue } = await reconcileSeriesPayments(
     db,
     spaceId,
     asOf,
@@ -303,11 +303,18 @@ export async function recheckHistory(db: Db, spaceId: string, transactionId?: st
     let nextExpected = previous.nextExpected;
     if (lastSeen && lastSeen !== previous.lastSeen) {
       const due = lastDue.get(previous.id);
+      const rule = calendarSeries(previous);
       nextExpected =
-        reopened.get(previous.id) ??
-        (due === undefined && dates.length > 0
-          ? nextAfterMembers(calendarSeries(previous), dates)
-          : nextDueDate(calendarSeries(previous), due ?? lastSeen));
+        due === undefined && dates.length > 0
+          ? nextAfterMembers(rule, dates)
+          : nextDueDate(rule, due ?? lastSeen);
+      const stored = decisions.get(previous.id);
+      while (nextExpected && stored?.get(nextExpected) === "closed")
+        nextExpected = nextDueDate(rule, nextExpected);
+      for (const [date, state] of stored ?? []) {
+        if (date > lastSeen && state === "open" && (!nextExpected || date < nextExpected))
+          nextExpected = date;
+      }
     }
     await db
       .update(series)
