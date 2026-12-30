@@ -1256,3 +1256,86 @@ test("[control:B21-CARRY-SPACE] only the owner can carry an Inbox link and see t
     ]);
   });
 });
+
+function reset(
+  { spaceId, accountId }: MintedAccount,
+  asOf: string,
+  currentPendingIds: string[] = [],
+) {
+  return applyPending(stores.jobContext(crypto.randomUUID()), {
+    spaceId,
+    accountId,
+    provider: "saltedge",
+    kind: "reset",
+    asOf,
+    currentPendingIds,
+    source: { origin: "live" },
+  });
+}
+
+test("[control:B21-DROP] a dropped pending payment carries its edit and Tag when it posts two days later", async () => {
+  await stores.withCommittedSpace("EUR", "EUR", async (space) => {
+    const { spaceId } = space;
+    const pending = await insertInBase(db, space, {
+      ...before,
+      providerTxnId: null,
+      lockedFields: ["notes"],
+    });
+    const tagId = crypto.randomUUID();
+    await db.insert(tags).values({ spaceId, id: tagId, name: "Lunch" });
+    await db.insert(transactionTags).values({ spaceId, tagId, transactionId: pending });
+    await reset(space, "2026-10-26", [pending]);
+    await reset(space, "2026-10-27");
+    expect(await getTransactionById(db, spaceId, pending)).toMatchObject({ status: "pending" });
+    const posted = await insertInBase(db, space, {
+      ...after,
+      authorizedDate: "2026-10-28",
+      bookedDate: "2026-10-28",
+    });
+    expect((await reset(space, "2026-10-28")).moved).toEqual([posted]);
+    expect((await reset(space, "2026-10-28")).moved).toEqual([]);
+    expect(await getTransactionById(db, spaceId, posted)).toMatchObject({
+      notes: before.notes,
+      lockedFields: ["notes"],
+      tags: [{ id: tagId }],
+    });
+    expect(await db.select().from(tx).where(eq(tx.id, pending))).toMatchObject([
+      { supersededById: posted, removedAt: null },
+    ]);
+  });
+});
+
+test("[control:B21-EXPIRE] only missing rows past day seven expire and edited history remains available for recovery", async () => {
+  await stores.withCommittedSpace("EUR", "EUR", async (space) => {
+    const { spaceId } = space;
+    const row = { ...before, providerTxnId: null, notes: null, authorizedDate: "2026-10-23" };
+    const edited = await insertInBase(db, space, {
+      ...row,
+      notes: "Save",
+      lockedFields: ["notes"],
+    });
+    const plain = await insertInBase(db, space, row);
+    const present = await insertInBase(db, space, row);
+    const read = (id: string) => getTransactionById(db, spaceId, id);
+    await reset(space, "2026-10-30");
+    expect(await read(edited)).toMatchObject({ status: "pending", notes: "Save" });
+    const expire = () => reset(space, "2026-10-31", [present]);
+    expect((await expire()).review).toEqual([{ transactionId: edited, reason: "pending_expired" }]);
+    expect((await expire()).review).toEqual([]);
+    expect(await read(present)).toMatchObject({ status: "pending" });
+    expect(await read(plain)).toBeNull();
+    expect(await read(edited)).toBeNull();
+    const [expired] = await db.select().from(tx).where(eq(tx.id, edited));
+    expect(expired).toMatchObject({
+      status: "excluded",
+      supersededById: null,
+      mergedIntoId: null,
+      notes: "Save",
+      lockedFields: ["notes"],
+    });
+    expect(Date.parse(expired?.removedAt ?? "")).toBe(Date.parse("2026-10-31T00:00:00Z"));
+    expect(await recorded(spaceId, "transaction_needs_review")).toMatchObject([
+      { payload: { transactionId: edited, reason: "pending_expired" } },
+    ]);
+  });
+});

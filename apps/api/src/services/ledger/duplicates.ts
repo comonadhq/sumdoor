@@ -9,7 +9,13 @@ import {
 import type { ImportBatchRow } from "@sumdoor/db/queries/import-batches";
 import { DUPLICATE_PROPOSAL_TIERS } from "@sumdoor/db/vocabularies";
 import type { ImportRow } from "@sumdoor/import";
-import { type DuplicateRow, scoreDuplicateCandidate } from "@sumdoor/matching";
+import {
+  type DuplicateCandidate,
+  type DuplicateIdentity,
+  type DuplicateRow,
+  type PendingCarry,
+  scoreDuplicateCandidate,
+} from "@sumdoor/matching";
 import thresholds from "@sumdoor/matching/thresholds.json";
 import type { NoticeSource } from "@sumdoor/notifications/policy";
 import { z } from "zod";
@@ -23,6 +29,57 @@ export const duplicateRules = z
     maxTipPercent: z.int().nonnegative().max(100),
   })
   .parse(thresholds);
+
+type DuplicateDecision =
+  | { kind: "preview" | "dismissed" }
+  | { kind: "automatic"; tier: DuplicateIdentity["tier"] | PendingCarry["tier"] }
+  | { kind: "confirmed"; tier: DuplicateCandidate["tier"]; ownerId: string; actorId: string };
+
+type FlagRow = Pick<
+  DuplicateRow,
+  | "id"
+  | "accountId"
+  | "spaceId"
+  | "provider"
+  | "providerTxnId"
+  | "synthetic"
+  | "status"
+  | "mergedIntoId"
+  | "supersededById"
+  | "removedAt"
+>;
+
+function isSaltEdgePosting(row: FlagRow) {
+  return (
+    row.provider === "saltedge" &&
+    row.status === "posted" &&
+    !row.synthetic &&
+    !row.removedAt &&
+    !row.supersededById &&
+    Boolean(row.providerTxnId?.trim())
+  );
+}
+
+export function eligibleForSaltEdgeDuplicate(
+  decision: DuplicateDecision,
+  canonical: FlagRow,
+  loser: FlagRow,
+) {
+  return (
+    decision.kind === "confirmed" &&
+    decision.actorId === decision.ownerId &&
+    decision.ownerId.trim().length > 0 &&
+    DUPLICATE_PROPOSAL_TIERS.includes(decision.tier) &&
+    isSaltEdgePosting(canonical) &&
+    isSaltEdgePosting(loser) &&
+    canonical.spaceId === loser.spaceId &&
+    canonical.accountId === loser.accountId &&
+    canonical.id !== loser.id &&
+    canonical.providerTxnId !== loser.providerTxnId &&
+    !canonical.mergedIntoId &&
+    loser.mergedIntoId === canonical.id
+  );
+}
 
 function ledgerRow(
   row: Awaited<ReturnType<typeof lockDuplicateWindow>>["rows"][number],
