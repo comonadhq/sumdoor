@@ -11,6 +11,7 @@ import { DUPLICATE_PROPOSAL_TIERS } from "@sumdoor/db/vocabularies";
 import type { ImportRow } from "@sumdoor/import";
 import { type DuplicateRow, scoreDuplicateCandidate } from "@sumdoor/matching";
 import thresholds from "@sumdoor/matching/thresholds.json";
+import type { NoticeSource } from "@sumdoor/notifications/policy";
 import { z } from "zod";
 
 import type { DomainEvent } from "../emission";
@@ -101,8 +102,16 @@ export async function detectDuplicates(
   const ordered = matches
     .map(({ result: { aId, bId, tier, score, evidence } }) => ({ aId, bId, tier, score, evidence }))
     .sort((a, b) => a.aId.localeCompare(b.aId) || a.bId.localeCompare(b.bId));
-  const inserted = await storeProposals(db, spaceId, ordered);
   const key = "transactionId" in source ? source.transactionId : source.importBatchId;
+  const inserted = await storeProposals(db, spaceId, ordered);
+  return duplicateNotices(inserted, key, { origin: batchId ? "import" : "live" });
+}
+
+export function duplicateNotices(
+  inserted: Awaited<ReturnType<typeof storeProposals>>,
+  key: string,
+  noticeSource: NoticeSource,
+) {
   return DUPLICATE_PROPOSAL_TIERS.flatMap((tier): DomainEvent[] => {
     const candidateIds = inserted.filter((row) => row.tier === tier).map((row) => row.id);
     if (!candidateIds.length) return [];
@@ -111,7 +120,7 @@ export async function detectDuplicates(
         event: "duplicate.found",
         keyParts: [key, String(tier)],
         payload: { candidateIds, tier, count: candidateIds.length },
-        noticeSource: { origin: batchId ? "import" : "live" },
+        noticeSource,
       },
     ];
   });

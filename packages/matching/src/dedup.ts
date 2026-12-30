@@ -149,6 +149,26 @@ function similarity(a: string, b: string): number {
   return shared / (left.size + right.size - shared);
 }
 
+export function pendingTie(pending: DuplicateRow, posted: DuplicateRow) {
+  const [aId, bId] = orderedIds(pending.id, posted.id);
+  const descriptorSimilarity = similarity(
+    stripPrefixes(pending.description),
+    stripPrefixes(posted.description),
+  );
+  return {
+    aId,
+    bId,
+    tier: 3,
+    score: descriptorSimilarity,
+    evidence: {
+      reason: "tie",
+      sameAmount: pending.amountMinor === posted.amountMinor,
+      daysApart: dayGap(pending, posted),
+      descriptorSimilarity,
+    },
+  } as const;
+}
+
 function isCardPresentPurchase(pending: DuplicateRow, posted: DuplicateRow) {
   const method = pending.method ?? posted.method;
   const channel = pending.paymentChannel ?? posted.paymentChannel;

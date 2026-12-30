@@ -3,11 +3,11 @@ EXTENDS Naturals
 
 VARIABLES owner, first, scenario, parts, amountLock, fxLock, rate, live,
           arrived, attempts, deliveries, hidden, edits, parent, amount, fx,
-          review, moves, expired, notices
+          review, moves, expired, notices, lifecycle
 
 inputs == <<owner, first, scenario, parts, amountLock, fxLock, rate, live>>
 money == <<parent, amount, fx>>
-ledger == <<hidden, edits, money, review, moves>>
+ledger == <<hidden, edits, money, review, moves, lifecycle>>
 effects == <<expired, notices>>
 vars == <<inputs, arrived, attempts, deliveries, ledger, effects>>
 both == {"pending", "posted"}
@@ -20,7 +20,7 @@ initial == IF parts THEN (IF same THEN "active" ELSE "pending") ELSE "none"
 ready == fxLock \/ rate
 changed == target # 100
 eligible == scenario \in {"equal", "tip", "named"}
-original == <<FALSE, FALSE, <<initial, 100, "old">>, "none", 0>>
+original == <<FALSE, FALSE, <<initial, 100, "old">>, "none", 0, both>>
 snapshot == IF fxLock THEN "old" ELSE "dated"
 
 Init ==
@@ -28,6 +28,7 @@ Init ==
   /\ scenario \in {"equal", "tip", "large", "named", "tie", "claimed", "modify"}
   /\ parts \in BOOLEAN /\ amountLock \in BOOLEAN /\ fxLock \in BOOLEAN
   /\ rate \in BOOLEAN /\ live \in BOOLEAN
+  /\ lifecycle = both
   /\ arrived = {first} /\ attempts = 0 /\ deliveries = 0
   /\ hidden = FALSE /\ edits = FALSE /\ moves = 0
   /\ parent = initial /\ amount = 100 /\ fx = "old"
@@ -43,6 +44,7 @@ Attempt ==
 
 Carry ==
   /\ Attempt /\ ~same
+  /\ UNCHANGED lifecycle
   /\ IF owner /\ eligible /\ ready /\ ~hidden
      THEN /\ hidden' = TRUE /\ edits' = TRUE /\ moves' = moves + 1
           /\ parent' = IF parts /\ ~changed THEN "posted" ELSE parent
@@ -53,7 +55,7 @@ Carry ==
 
 Modify ==
   /\ Attempt /\ same
-  /\ UNCHANGED <<hidden, edits, moves, parent>>
+  /\ UNCHANGED <<hidden, edits, moves, parent, lifecycle>>
   /\ IF owner /\ ~amountLock /\ amount # target
      THEN IF parts
           THEN /\ review' = "stale" /\ UNCHANGED <<amount, fx>>
@@ -65,7 +67,7 @@ Modify ==
 Deliver ==
   /\ deliveries < attempts /\ deliveries' = deliveries + 1
   /\ expired' = IF hidden /\ expired = 0 THEN 1 ELSE expired
-  /\ notices' = IF live /\ review = "stale" /\ notices = 0 THEN 1 ELSE notices
+  /\ notices' = IF live /\ review \in {"tie", "stale"} /\ notices = 0 THEN 1 ELSE notices
   /\ UNCHANGED <<inputs, arrived, attempts, ledger>>
 
 Next == Arrive \/ Carry \/ Modify \/ Deliver \/ (deliveries = 2 /\ UNCHANGED vars)
@@ -74,7 +76,7 @@ Spec == Init /\ [][Next]_vars /\ WF_vars(Next)
 Isolation == ~owner => ledger = original /\ effects = <<0, 0>>
 Selection ==
   /\ hidden = (attempts > 0 /\ owner /\ eligible /\ ready)
-  /\ (owner /\ attempts > 0 /\ scenario = "tie" => review = "tie")
+  /\ (owner /\ attempts > 0 /\ scenario = "tie" => review = "tie" /\ lifecycle = both)
   /\ (hidden => amount = target /\ (review = "stale") = changed)
 ExactSum ==
   /\ (parent # "none") = parts
@@ -91,6 +93,6 @@ Locks ==
 Once == edits = hidden /\ moves = (IF hidden THEN 1 ELSE 0)
 Delivery ==
   /\ expired = (IF deliveries > 0 /\ hidden THEN 1 ELSE 0)
-  /\ notices = (IF deliveries > 0 /\ review = "stale" /\ live THEN 1 ELSE 0)
+  /\ notices = (IF deliveries > 0 /\ review \in {"tie", "stale"} /\ live THEN 1 ELSE 0)
 Completion == <>(deliveries = 2)
 ====

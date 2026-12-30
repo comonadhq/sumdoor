@@ -1,5 +1,6 @@
 export {
   assignPendingLinks,
+  pendingTie,
   scoreDuplicateCandidate,
   type DuplicateCandidate,
   type DuplicateIdentity,

@@ -140,21 +140,134 @@ test.each([-1250, -1251])(
   },
 );
 
-test("[control:B21-TIE] two equally strong claims need review and neither wins on replay", async () => {
+async function cafeTie(space: MintedAccount, lockedFields: string[] = [], amountMinor = -1000) {
+  const one = await insertInBase(db, space, { ...before, lockedFields });
+  const two = await insertInBase(db, space, { ...before, providerTxnId: "second" });
+  const to = await insertInBase(db, space, { ...after, amountMinor });
+  return { one, two, to };
+}
+
+async function bakery(space: MintedAccount) {
+  const from = await insertInBase(db, space, {
+    ...before,
+    rawDescription: "PENDING BAKERY",
+    providerTxnId: "p3",
+  });
+  const to = await insertInBase(db, space, {
+    ...after,
+    rawDescription: "BAKERY",
+    providerTxnId: "q3",
+  });
+  return { from, to };
+}
+
+async function linkOutflow(space: MintedAccount, outflowId: string, feeTxnIds: string[] = []) {
+  const { spaceId } = space;
+  const other = { ...space, accountId: await mintAccount(db, spaceId, "EUR") };
+  const inflowId = await insertInBase(db, other, { amountMinor: 1000 });
+  await db.transaction((write) => linkPair(write, spaceId, { outflowId, inflowId, feeTxnIds }));
+  return inflowId;
+}
+
+test("[control:B21-TIE-LEG] a tied Transfer keeps both legs and their status", async () => {
   await stores.withCommittedSpace("EUR", "EUR", async (space) => {
-    const one = await insertInBase(db, space, before);
-    const two = await insertInBase(db, space, { ...before, providerTxnId: "second" });
-    const to = await insertInBase(db, space, after);
+    const { spaceId } = space;
+    const { one, two, to } = await cafeTie(space);
+    const inflowTxnId = await linkOutflow(space, one);
     expect((await link(space)).moved).toEqual([]);
-    expect(await getTransactionById(db, space.spaceId, to)).toMatchObject({
-      status: "needs_review",
-      notes: null,
+    const pairs = await db.select().from(transfers).where(eq(transfers.spaceId, spaceId));
+    expect(pairs).toMatchObject([{ outflowTxnId: one, inflowTxnId }]);
+    expect(await getTransactionById(db, spaceId, one)).toMatchObject({
+      status: "pending",
+      transferId: pairs[0]?.id,
     });
-    for (const id of [one, two])
-      expect(await getTransactionById(db, space.spaceId, id)).toMatchObject({
-        supersededById: null,
+    expect(await getTransactionById(db, spaceId, two)).toMatchObject({ status: "pending" });
+    expect(await getTransactionById(db, spaceId, to)).toMatchObject({ status: "posted" });
+  });
+});
+
+test("[control:B21-TIE-LOCK] a status lock on a tie allows an independent carry", async () => {
+  await stores.withCommittedSpace("EUR", "EUR", async (space) => {
+    const { one } = await cafeTie(space, ["status"]);
+    const { from, to } = await bakery(space);
+    expect((await link(space)).moved).toEqual([to]);
+    expect(await getTransactionById(db, space.spaceId, one)).toMatchObject({
+      status: "pending",
+      lockedFields: ["status"],
+      supersededById: null,
+    });
+    expect(await getTransactionById(db, space.spaceId, from)).toBeNull();
+    expect(await getTransactionById(db, space.spaceId, to)).toMatchObject({ notes: before.notes });
+  });
+});
+
+test.each(["live", "first_sync"] as const)(
+  "[control:B21-TIE] %s preserves both lifecycle states and records each tied pair once",
+  async (origin) => {
+    await stores.withCommittedSpace("EUR", "EUR", async (space) => {
+      const { spaceId, accountId } = space;
+      const { one, two, to } = await cafeTie(space);
+      const run = () =>
+        applyPending(stores.jobContext(crypto.randomUUID()), {
+          spaceId,
+          accountId,
+          provider: "saltedge",
+          kind: "link",
+          source: { origin },
+        });
+      expect((await run()).moved).toEqual([]);
+      const { cards, summary } = await reviewCards(db, spaceId);
+      expect(summary.byKind.needs_review).toBe(0);
+      expect(summary.byKind.duplicate).toBe(2);
+      expect(cards).toHaveLength(2);
+      for (const id of [one, two]) {
+        const [a, b] = orderedIds(id, to);
+        expect(cards).toContainEqual(
+          expect.objectContaining({
+            kind: "duplicate",
+            tier: 3,
+            evidence: expect.objectContaining({
+              reason: "tie",
+              sameAmount: true,
+              daysApart: 3,
+              descriptorSimilarity: 1,
+            }),
+            a: expect.objectContaining({ id: a }),
+            b: expect.objectContaining({ id: b }),
+          }),
+        );
+        expect(await getTransactionById(db, spaceId, id)).toMatchObject({
+          status: "pending",
+          supersededById: null,
+        });
+      }
+      expect(await getTransactionById(db, spaceId, to)).toMatchObject({
+        status: "posted",
+        notes: null,
       });
+      expect((await run()).moved).toEqual([]);
+      expect((await reviewCards(db, spaceId)).cards).toEqual(cards);
+      expect(await recorded(spaceId, "duplicate_found")).toMatchObject(
+        origin === "live" ? [{ band: "notify", payload: { tier: 3, count: 2 } }] : [],
+      );
+    });
+  },
+);
+
+test("[control:B21-TIE-TIP] a tie with a tip keeps both amounts and shows the difference", async () => {
+  await stores.withCommittedSpace("EUR", "EUR", async (space) => {
+    const { spaceId } = space;
+    const { to } = await cafeTie(space, [], -1250);
     expect((await link(space)).moved).toEqual([]);
+    expect((await reviewCards(db, spaceId)).cards).toMatchObject([
+      {
+        id: to,
+        kind: "needs_review",
+        reason: "amount_changed",
+        evidence: { reason: "tie", sameAmount: false },
+        transaction: { amountMinor: -1250 },
+      },
+    ]);
   });
 });
 

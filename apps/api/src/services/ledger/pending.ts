@@ -1,6 +1,6 @@
 import { lockAccount } from "@sumdoor/db/queries/accounts";
 import type { Db } from "@sumdoor/db/queries/db";
-import { type MergeState, mergeState } from "@sumdoor/db/queries/duplicates";
+import { type MergeState, mergeState, storeProposals } from "@sumdoor/db/queries/duplicates";
 import { joinTransactionUpdatedEvents } from "@sumdoor/db/queries/events";
 import { holdSpaceBaseCurrency } from "@sumdoor/db/queries/space_base_currency";
 import {
@@ -11,17 +11,18 @@ import {
 import { transactions as t } from "@sumdoor/db/schema";
 import { snapshotKey } from "@sumdoor/ledger/balances";
 import { fingerprint } from "@sumdoor/ledger/fingerprint";
-import { assignPendingLinks, planSupersession } from "@sumdoor/matching";
+import { assignPendingLinks, pendingTie, planSupersession } from "@sumdoor/matching";
 import type { NoticeSource } from "@sumdoor/notifications/policy";
 import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
 
 import type { DomainEvent } from "../emission";
 import type { ExplicitJobContext } from "../jobs/context";
 import { applyCanonicalEdits, canonicalEdits, lockState, mergeRow } from "./duplicate-merge";
-import { duplicateRules } from "./duplicates";
+import { duplicateNotices, duplicateRules } from "./duplicates";
 import { previewSnapshot } from "./fx";
 import { classifyTransactions } from "./refunds";
 import { balanceSnapshot } from "./snapshot-trigger";
+import { withLedgerWrite } from "./write-contracts";
 
 type Input = {
   spaceId: string;
@@ -167,18 +168,22 @@ async function linkRows(
     .map((row) => ({ ...row, provider, description: row.rawDescription }));
   const { links, review } = assignPendingLinks(candidates, duplicateRules);
   const events: DomainEvent[] = [];
-  const ties = new Set(
-    review.filter((row) => row.reason === "tie").flatMap((row) => [row.pendingId, row.postedId]),
-  );
-  for (const id of ties) {
-    const update = await updateTransactions(db, spaceId, {
-      ids: [id],
-      actor: "system",
-      patch: { status: "needs_review" },
+  const ties = review.filter((row) => row.reason === "tie");
+  if (ties.length) {
+    const byId = new Map(candidates.map((row) => [row.id, row]));
+    const proposals = ties.map(({ pendingId, postedId }) => {
+      const pending = byId.get(pendingId);
+      const posted = byId.get(postedId);
+      if (!pending || !posted) throw new Error("Transaction unavailable");
+      return pendingTie(pending, posted);
     });
-    if (!update.ok || !update.events.length) throw new Error("Cannot reserve a tied Transaction");
-    events.push(...update.events);
-    result.review.push({ transactionId: id, reason: "tie" });
+    const inserted = await withLedgerWrite(db, spaceId, (write) =>
+      storeProposals(write, spaceId, proposals),
+    );
+    const [first] = inserted;
+    if (first) events.push(...duplicateNotices(inserted, first.id, input.source));
+    for (const transactionId of new Set(proposals.flatMap(({ aId, bId }) => [aId, bId])))
+      result.review.push({ transactionId, reason: "tie" });
   }
   const changed = review.filter((row) => row.reason === "amount_changed");
   for (const { pendingId, postedId } of [...links, ...changed]) {
@@ -225,7 +230,9 @@ export async function applyPending(ctx: ExplicitJobContext, input: Input) {
       spaceId,
       events.map((event) => ({ ...event, undo: null })),
     );
-    return balanceSnapshot(db, spaceId);
+    return events.some((event) => event.event !== "duplicate.found")
+      ? balanceSnapshot(db, spaceId)
+      : null;
   });
   if (snapshot)
     await ctx.triggerTask("ledger.snapshot_balances", snapshot, {

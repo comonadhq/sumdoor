@@ -31,13 +31,17 @@ const row = z.object({
   importBatchId: z.guid().nullable(),
 });
 const base = z.object({ id: z.guid(), createdAt: z.iso.datetime() });
+const tieEvidence = OVERLAP_EVIDENCE.extend({ reason: z.literal("tie"), sameAmount: z.boolean() });
 const card = z.discriminatedUnion("kind", [
   base.extend({
     kind: z.literal("duplicate"),
     version: CREATION_DIGEST,
     tier: z.literal(DUPLICATE_PROPOSAL_TIERS),
     score: z.number(),
-    evidence: OVERLAP_EVIDENCE.extend({ providerFlags: z.array(z.string()).optional() }),
+    evidence: OVERLAP_EVIDENCE.extend({
+      reason: z.literal("tie").optional(),
+      providerFlags: z.array(z.string()).optional(),
+    }),
     a: row,
     b: row,
   }),
@@ -49,7 +53,8 @@ const card = z.discriminatedUnion("kind", [
   }),
   base.extend({
     kind: z.literal("needs_review"),
-    reason: z.enum(["missing_amount", "check_currency"]),
+    reason: z.enum(["missing_amount", "check_currency", "amount_changed"]),
+    evidence: tieEvidence.optional(),
     transaction: row,
   }),
   base.extend({
@@ -198,18 +203,30 @@ export async function reviewCards(db: Db, spaceId: string) {
         transaction,
       });
   }
+  const changedTies = new Set<string>();
   for (const p of proposals) {
     const a = byId.get(p.aId),
       b = byId.get(p.bId);
-    if (
-      !a ||
-      !b ||
-      a.status !== "posted" ||
-      b.status !== "posted" ||
-      a.splitsStale ||
-      b.splitsStale
-    )
-      continue;
+    if (!a || !b || a.splitsStale || b.splitsStale) continue;
+    const tie = tieEvidence.safeParse(p.evidence);
+    if (tie.success) {
+      const [pending, transaction] = a.status === "pending" ? [a, b] : [b, a];
+      if (p.tier !== 3 || pending.status !== "pending" || transaction.status !== "posted") continue;
+      if (!tie.data.sameAmount) {
+        if (!changedTies.has(transaction.id)) {
+          changedTies.add(transaction.id);
+          cards.push({
+            id: transaction.id,
+            kind: "needs_review",
+            createdAt: instant(p.createdAt),
+            transaction,
+            reason: "amount_changed",
+            evidence: tie.data,
+          });
+        }
+        continue;
+      }
+    } else if (a.status !== "posted" || b.status !== "posted") continue;
     const version = reviewVersion(p, a.version, b.version);
     cards.push(
       card.parse({ ...p, version, kind: "duplicate", createdAt: instant(p.createdAt), a, b }),

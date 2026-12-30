@@ -29,6 +29,11 @@
       "modelRefs": ["Isolation", "Selection", "ExactSum", "Locks", "Once", "Delivery", "Completion"]
     },
     {
+      "path": "apps/api/src/services/ledger/review.ts",
+      "obligation": "B21-SELECT",
+      "modelRefs": ["Selection", "Isolation"]
+    },
+    {
       "path": "docs/adr/0010-adr-process.md",
       "obligation": "B21-SUM",
       "modelRefs": ["Isolation", "Selection", "ExactSum", "Locks", "Once", "Delivery", "Completion"]
