@@ -3474,7 +3474,7 @@
   {
     "name": "reconcile_start",
     "title": "Compare a statement with the Ledger",
-    "description": "Supply the closing balance in Account minor units. Enter debt as positive. Agreement marks covered Transactions. Reuse the input to retry or supply a fresh requestId for a new check. An optional statement ID requires inbox.read.",
+    "description": "Supply the closing balance in Account minor units. Enter debt as positive. Agreement marks covered Transactions. Reuse the input to retry or supply a fresh requestId for a new check. Requires transactions.write and accounts.read. An optional statement ID requires inbox.read.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -3523,7 +3523,7 @@
   {
     "name": "reconcile_status",
     "title": "Read a statement comparison",
-    "description": "Read the stored balances, signed difference or reason the comparison was unavailable. The statement ID requires inbox.read.",
+    "description": "Read the stored balances, signed difference or reason the comparison was unavailable. Requires transactions.read and accounts.read. The statement ID requires inbox.read.",
     "inputSchema": {
       "type": "object",
       "properties": {
