@@ -3589,8 +3589,7 @@ for (const mode of ["suggest", "auto", "off"] as const) {
         const events = await detectSeries(db, spaceId, decemberRent.asOf, { transactionId });
         expect(events.filter((event) => event.event === "bill.paid")).toEqual([]);
         expect(await rent.stored()).toEqual(before);
-        if (mode === "off")
-          expect(await recurringProjection(db, spaceId, decemberRent)).toMatchObject(shortfall);
+        expect(await recurringProjection(db, spaceId, decemberRent)).toMatchObject(shortfall);
       }),
   );
 }
@@ -3771,3 +3770,35 @@ for (const mode of ["suggest", "auto", "off"] as const) {
       }),
   );
 }
+
+test("[control:B20-CLOSED-HISTORY-DB] an unlinked October 8 payment leaves October 10 rent overdue", () =>
+  withProjection(async (db, spaceId) => {
+    const rent = await unpaidRent(db, spaceId, "suggest", throughSeptember, "2026-09-11");
+    const october = await rent.post("Rent", "2026-10-08", -50_000);
+    const november = await rent.post("Rent", "2026-11-10", -50_000);
+    await detectSeries(db, spaceId, decemberRent.asOf, "history");
+    const [current] = await db
+      .select()
+      .from(recurringSeries)
+      .where(eq(recurringSeries.id, rent.series.id));
+    expect(current?.memberTransactionIds).toContain(october.transactionId);
+    expect(current?.memberTransactionIds).toContain(november.transactionId);
+    await storeRent(db, rent, "2026-10-08", "skipped");
+    const occurrenceId = await storeRent(db, rent, octoberPayment, "overdue");
+    const before = await rent.stored();
+    expect(
+      await recurringProjection(db, spaceId, { ...afterOctober, asOf: decemberRent.asOf }),
+    ).toMatchObject({
+      overdue: [
+        {
+          occurrenceId,
+          dueDate: octoberPayment,
+          status: "overdue",
+          transactionId: null,
+          committedMinor: 50_000,
+        },
+      ],
+      committed: committedPayment,
+    });
+    expect(await rent.stored()).toEqual(before);
+  }));

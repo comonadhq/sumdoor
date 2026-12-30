@@ -295,11 +295,11 @@ function orderedBills(input: ProjectionInput) {
   const linked = new Set(
     input.occurrences.filter((row) => row.spaceId === spaceId).map((row) => row.transactionId),
   );
-  const open = openOccurrences([...candidates.values()]);
+  const bySeries = occurrencesBySeries([...candidates.values()]);
   for (const { seriesId, dayWindow, tolerancePct, payments } of input.memberPayments ?? []) {
     const series = byId.get(seriesId);
     if (!series || series.direction !== "outflow") continue;
-    const byDate = new Map(open(series).map((bill) => [bill.dueDate, bill]));
+    const byDate = new Map(bySeries(series).map((bill) => [bill.dueDate, bill]));
     for (const { payment, dueDate } of matchDates(
       [...byDate.keys()].sort(),
       payments.filter((p) => p.effectiveDate <= input.asOf && !linked.has(p.id)),

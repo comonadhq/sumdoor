@@ -153,7 +153,9 @@
         "B20-SCHEDULE-LINK-MANUAL",
         "B20-LIVE-RULE",
         "B20-CLOSED-FIRST",
-        "B20-LATE-DRIFT"
+        "B20-LATE-DRIFT",
+        "B20-CLOSED-HISTORY",
+        "B20-CLOSED-HISTORY-DB"
       ]
     },
     {

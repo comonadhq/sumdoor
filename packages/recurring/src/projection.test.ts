@@ -1163,3 +1163,47 @@ test.each(["series", "loan_payment"] as const)(
     ]);
   },
 );
+
+test.each(["skipped", "paid", "paid_different", "late"] as const)(
+  "[control:B20-CLOSED-HISTORY] a bill marked %s keeps its date during payment backfill",
+  (status) => {
+    const series = { ...monthly(), targetAccountId: null, nextExpected: "2026-12-10" };
+    const rent = { ...septemberBill, targetAccountId: null, cadence: null };
+    const result = projectBills({
+      ...november,
+      asOf: "2026-11-16",
+      series: [series],
+      accounts: [{ ...payer, balanceMinor: 80_000n }],
+      occurrences: [
+        { ...rent, id: "closed", expectedDate: "2026-10-08", status },
+        { ...rent, id: "open", expectedDate: "2026-10-10", status: "overdue" },
+      ],
+      memberPayments: [
+        {
+          seriesId: series.id,
+          targetAccountId: null,
+          cadence: series.cadence,
+          dayWindow: 4,
+          tolerancePct: 2,
+          payments: [
+            { ...payment, id: "oct", effectiveDate: "2026-10-08" },
+            { ...payment, id: "nov", effectiveDate: "2026-11-10" },
+          ],
+        },
+      ],
+    });
+    expect(result).toMatchObject({
+      overdue: [
+        {
+          occurrenceId: "open",
+          dueDate: "2026-10-10",
+          status: "overdue",
+          transactionId: null,
+          cashMinor: -50_000n,
+          projectedBalanceMinor: 30_000n,
+        },
+      ],
+      committed: [{ currency: "EUR", amountMinor: 50_000n }],
+    });
+  },
+);
