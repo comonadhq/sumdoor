@@ -3,6 +3,7 @@ import { SOURCE_LOCALE } from "@sumdoor/i18n/locales";
 import {
   createMcpHttpHandler,
   createSumdoorMcpServer,
+  isReadTool,
   type McpDescriptor,
   type McpDoor,
   type McpToolCallEvent,
@@ -10,7 +11,6 @@ import {
   type SumdoorMcpHttpHandler,
 } from "@sumdoor/mcp";
 import { callTRPCProcedure } from "@trpc/server";
-import { z } from "zod";
 
 import { joinConfirmToken, splitConfirmToken } from "../api/confirm";
 import { canConfirm } from "../api/meta";
@@ -27,12 +27,6 @@ import type { LadderRouter } from "../trpc/init";
 import { translateMcpConfirmation, translateMcpError } from "./error-translation";
 import { boundSankey, sanitizeOutput, truncateListResponse } from "./limits";
 import { withResolvedAccount } from "./resolvers";
-
-const merchantList = z.array(z.object({ id: z.guid(), canonicalName: z.string() }));
-const merchantResults = z.union([
-  merchantList,
-  z.object({ items: merchantList }).transform((page) => page.items),
-]);
 
 export type McpInstructionsContext = {
   readonly today: string;
@@ -137,8 +131,8 @@ export function createApiMcpRuntime(deps: {
       door?.type === "query" &&
       door.scope === "reports.read" &&
       door.rest.path.startsWith("/reports/") &&
-      door.input?.shape.period &&
-      descriptor.annotations.readOnlyHint
+      descriptor.inputSchema.required === undefined &&
+      isReadTool(descriptor)
     )
       reports.set("sumdoor:/" + door.rest.path, descriptor);
   }
@@ -149,17 +143,6 @@ export function createApiMcpRuntime(deps: {
     return createSumdoorMcpServer({
       descriptors,
       reports,
-      idResources: [
-        {
-          uriTemplate: "sumdoor://merchants/{id}",
-          readTool: "merchants_get",
-          listTool: "merchants_search",
-          entries: (result) =>
-            merchantResults
-              .parse(result)
-              .map(({ id, canonicalName }) => ({ id, name: canonicalName })),
-        },
-      ],
       principal: binding.principal,
       instructions,
       door: binding.door ?? "mcp",

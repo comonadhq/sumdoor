@@ -208,7 +208,9 @@ test("[control:S6-PREFLIGHT] hidden tool, prompt and resource calls stop the ent
         expect(body).toMatchObject(
           code === "FORBIDDEN" ? { code } : { code, requiredScope: "reports.read" },
         );
-        if (code === "FORBIDDEN") expect(body).not.toHaveProperty("requiredScope");
+        if (code === "FORBIDDEN" && request.method === "tools/call")
+          expect(body).not.toHaveProperty("requiredScope");
+        else expect(body).toHaveProperty("requiredScope", "reports.read");
         expect(calls).toEqual([]);
       }
     }
@@ -264,14 +266,25 @@ function checkDiscovery(
     .result.resourceTemplates.map((t) => t.uriTemplate);
   for (const [, slug] of reports)
     expect(toolsList.includes("reports_" + slug.replaceAll("-", "_"))).toBe(visible.includes(slug));
-  expect(uris.sort()).toEqual(visible.map((s) => "sumdoor://reports/" + s).sort());
+  const reportTypes = toolsList.includes("reports_net_worth") ? [...visible, "net-worth"] : visible;
+  expect(uris.sort()).toEqual(reportTypes.map((s) => "sumdoor://reports/" + s).sort());
   expect(patterns.includes("sumdoor://reports/{type}")).toBe(visible.length > 0);
-  expect(
-    z
-      .object({ result: z.object({ prompts: named.array() }) })
-      .parse(prompts)
-      .result.prompts.map((p) => p.name),
-  ).toEqual(visible.includes("sankey") ? [promptName] : []);
+  const names: string[] = z
+    .union([
+      z
+        .object({ result: z.object({ prompts: named.array() }) })
+        .transform(({ result }) => result.prompts.map((p) => p.name)),
+      z.object({ error: z.object({ code: z.literal(-32601) }) }).transform(() => []),
+    ])
+    .parse(prompts);
+  expect(names.includes(promptName)).toBe(visible.includes("sankey"));
+  expect(names.includes("monthly_review")).toBe(
+    visible.includes("cash-flow") && visible.includes("spending-by-category"),
+  );
+  expect(names.includes("net_worth_check")).toBe(toolsList.includes("reports_net_worth"));
+  expect(names.includes("tax_year_pack")).toBe(
+    visible.includes("cash-flow") && visible.includes("fees-and-interest"),
+  );
 }
 const direct = [tool("reports_sankey"), prompt({}), resource("sankey")] as const;
 function readResults([a, b, c]: unknown[]) {
