@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "B23/S3 Accounts and Home show the same net worth and gaps",
-  "base": "6bbd6e94daecf566b00aa1a19a1a0e659b5494b6",
+  "base": "a2aaddb3d0b265a7c242504b5b61f63c74c773c1",
   "scope": [
     {
       "path": ".astack/proof.json",
