@@ -11,8 +11,8 @@ import { recurringDetection } from "../access/read-contracts";
 import type { DomainEvent } from "../emission";
 import { categoriesByIds } from "../enrichment/read-contracts";
 import { recurringHistory } from "../ledger/read-contracts";
-import { settleSeries } from "./payments";
-import { eligibleSeries, outstandingEssential } from "./read-contracts";
+import { firstAnnualSchedule, settleSeries } from "./payments";
+import { calendarSeries, eligibleSeries, outstandingEssential } from "./read-contracts";
 import { saveSeries } from "./series";
 import { withRecurringWrite } from "./write";
 
@@ -227,21 +227,30 @@ export async function detectSeries(
     const result = await saveSeries(db, spaceId, proposal, hint);
     if (!result?.change) continue;
     const { created, previous, saved, transitions } = result.change;
-    if (
-      previous &&
-      eligible.has(previous.id) &&
-      previous.direction === "outflow" &&
-      previous.nextExpected
-    ) {
-      events.push(
-        ...(await settleSeries(
-          db,
-          previous,
-          proposal.memberIds,
-          byId,
-          proposal.matchRule.dayWindow,
-        )),
-      );
+    const firstAnnual = created && proposal.cadence === "annual" && proposal.memberIds.length === 2;
+    if (proposal.direction === "outflow" && (previous?.nextExpected || firstAnnual)) {
+      const wasEligible = previous && eligible.has(previous.id);
+      const [admitted] =
+        !wasEligible && mode === "auto" && saved.status === "mature"
+          ? await db
+              .select()
+              .from(recurringSeries)
+              .where(and(eq(recurringSeries.id, saved.id), eligibleSeries(db, spaceId, mode)))
+          : [];
+      const schedule =
+        previous && (wasEligible || admitted)
+          ? calendarSeries(previous)
+          : admitted && firstAnnualSchedule(admitted, byId);
+      if (schedule)
+        events.push(
+          ...(await settleSeries(
+            db,
+            schedule,
+            proposal.memberIds,
+            byId,
+            proposal.matchRule.dayWindow,
+          )),
+        );
     }
     const seriesId = result.id;
     const { importance, status, userConfirmed } = saved;

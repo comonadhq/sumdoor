@@ -49,6 +49,11 @@ function anniversary(row: Observation, months: number, anchor = dayOfMonth(row))
   return Math.min(monthStart(row, months) + anchor - 1, end);
 }
 
+export function annualDueDate(date: string) {
+  const first = { date, day: calendarDay(date), cadenceHint: null };
+  return dateAt(first, anniversary(first, stepMonths.annual));
+}
+
 function monthlySlots(row: Observation) {
   const day = dayOfMonth(row);
   const length = monthStart(row, 1) - (row.day - day + 1);

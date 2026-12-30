@@ -433,21 +433,24 @@ test.each(["intact", "excluded", "restored"])(
       const bills = await db
         .select()
         .from(billOccurrences)
-        .where(eq(billOccurrences.seriesId, annual.id));
+        .where(eq(billOccurrences.seriesId, annual.id))
+        .orderBy(billOccurrences.expectedDate);
+      const paid = { expectedDate: "2025-10-28", status: "paid", transactionId: second };
+      const upcoming = { expectedDate: dueDate, status: "expected", transactionId: null };
+      expect(bills).toMatchObject(scenario === "excluded" ? [paid] : [paid, upcoming]);
       const emails = (await emailGroup(database, spaceId)).filter((row) => row.type === "bill_due");
       const essential = await outstandingEssential(db, spaceId, annual.id, dueDate);
       const missed = (await detectSeries(db, spaceId, "2026-11-12", "daily")).filter(
         (event) => event.event === "series.missed" && event.payload.seriesId === annual.id,
       );
       expect({
-        bills: bills.length,
         emails: emails.length,
         essential,
         missed: missed.length,
       }).toEqual(
         scenario === "excluded"
-          ? { bills: 0, emails: 0, essential: false, missed: 0 }
-          : { bills: 1, emails: 1, essential: true, missed: 1 },
+          ? { emails: 0, essential: false, missed: 0 }
+          : { emails: 1, essential: true, missed: 1 },
       );
     } finally {
       await job.close();

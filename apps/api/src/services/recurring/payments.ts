@@ -1,6 +1,7 @@
 import type { Db } from "@sumdoor/db/queries/db";
 import { billOccurrences as bills, type recurringSeries } from "@sumdoor/db/schema";
-import { type HistoryRow, paymentDates, paymentStatus } from "@sumdoor/recurring";
+import { minorUnitsFromDriver } from "@sumdoor/db/types";
+import { annualDueDate, type HistoryRow, paymentDates, paymentStatus } from "@sumdoor/recurring";
 import { and, eq, inArray, isNull, or } from "drizzle-orm";
 
 import type { DomainEvent } from "../emission";
@@ -53,9 +54,27 @@ export async function settlePayment(
   };
 }
 
+export function firstAnnualSchedule(
+  annual: typeof recurringSeries.$inferSelect,
+  history: ReadonlyMap<string, HistoryRow>,
+) {
+  const [id] = annual.memberTransactionIds;
+  const first = id && history.get(id);
+  if (!first || first.amountMinor === null) return;
+  const lastSeen = first.authorizedDate ?? first.bookedDate;
+  if (!lastSeen) return;
+  return {
+    ...calendarSeries(annual),
+    memberTransactionIds: [first.id],
+    lastSeen,
+    nextExpected: annualDueDate(lastSeen),
+    expectedMinor: -first.amountMinor,
+  };
+}
+
 export async function settleSeries(
   db: Db,
-  previous: typeof recurringSeries.$inferSelect,
+  previous: ReturnType<typeof calendarSeries>,
   memberIds: readonly string[],
   history: ReadonlyMap<string, HistoryRow>,
   dayWindow: number,
@@ -71,7 +90,7 @@ export async function settleSeries(
       : [];
   });
   if (!payments.length) return [];
-  const matches = paymentDates(calendarSeries(previous), payments, dayWindow);
+  const matches = paymentDates(previous, payments, dayWindow);
   return withRecurringWrite(db, spaceId, async (write) => {
     const events: DomainEvent[] = [];
     for (const { dueDate, payment } of matches) {
@@ -82,7 +101,7 @@ export async function settleSeries(
           source: "series",
           seriesId: id,
           expectedDate: dueDate,
-          expectedMinor: previous.expectedMinor,
+          expectedMinor: minorUnitsFromDriver(previous.expectedMinor),
           currency: previous.currency,
           targetAccountId,
           cadence: targetAccountId ? cadence : null,

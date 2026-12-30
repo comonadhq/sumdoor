@@ -8,6 +8,7 @@ import {
   attachments,
   billOccurrences,
   inboxItems,
+  recurringRejections,
   recurringSeries,
   spaces,
   transactions,
@@ -483,5 +484,89 @@ test.each([
         dayRule,
         dates: [...expected],
       });
+    }),
+);
+
+test.each(["monthly", "annual"] as const)(
+  "[control:B20-MATURITY] auto settles the payment that admits the %s loan exactly once",
+  (cadence) =>
+    withProjection(async (db, spaceId) => {
+      const { pay, schedule } = await loan(db, spaceId);
+      const asOf = "2026-09-11";
+      const dueDate = "2026-09-10";
+      const period = { asOf, from: "2026-09-01", to: "2026-09-30" };
+      await db.insert(accountBalancesDaily).values({
+        spaceId,
+        accountId: schedule.payingAccountId,
+        date: asOf,
+        balanceMinor: 40_000,
+        currency: "EUR",
+        source: "derived",
+      });
+      if (cadence === "monthly") {
+        await pay("2026-07-10");
+        await pay("2026-08-10");
+      } else await pay("2025-09-10");
+      await detectSeries(db, spaceId, "2026-09-01");
+      const schedules = [{ ...schedule, cadence, dueDate }];
+      const before = await recurringProjection(db, spaceId, period, schedules);
+      expect(before.rows).toMatchObject([
+        { status: "overdue", cashMinor: -50_000, mayNotBeCovered: true },
+      ]);
+      const transactionId = await pay(dueDate);
+      const run = () => detectSeries(db, spaceId, asOf, { transactionId });
+      const events = await run();
+      expect(await run()).toEqual([]);
+      const result = await recurringProjection(db, spaceId, period, schedules);
+      expect(result.rows).toMatchObject([
+        {
+          dueDate,
+          status: "paid",
+          transactionId,
+          cashMinor: null,
+          committedMinor: null,
+          projectedBalanceMinor: 40_000,
+          mayNotBeCovered: false,
+        },
+      ]);
+      expect(result.overdue).toEqual([]);
+      expect(result.committed).toEqual([]);
+      expect(events.filter((event) => event.event === "bill.paid")).toMatchObject([
+        { payload: { transactionId, occurrenceId: result.rows[0]?.occurrenceId } },
+      ]);
+    }),
+);
+
+test.each(["suggest", "off", "rejected", "muted"] as const)(
+  "[control:B20-MATURITY] %s leaves an unconfirmed payment off the calendar",
+  (scenario) =>
+    withProjection(async (db, spaceId) => {
+      const { pay } = await loan(db, spaceId);
+      await pay("2026-07-10");
+      await pay("2026-08-10");
+      await detectSeries(db, spaceId, "2026-09-01");
+      const [early] = await db
+        .select()
+        .from(recurringSeries)
+        .where(eq(recurringSeries.spaceId, spaceId));
+      if (!early) throw new Error("Missing early series");
+      expect(early).toMatchObject({ status: "early_detection", nextExpected: "2026-09-10" });
+      if (scenario === "rejected") {
+        const { direction, currency, matchRule, evidenceIds, memberTransactionIds } = early;
+        await db
+          .insert(recurringRejections)
+          .values({ spaceId, direction, currency, matchRule, evidenceIds, memberTransactionIds });
+      } else if (scenario === "muted") {
+        await db
+          .update(recurringSeries)
+          .set({ status: "muted" })
+          .where(eq(recurringSeries.id, early.id));
+      } else await setRecurringDetection(db, spaceId, scenario);
+      const transactionId = await pay("2026-09-10");
+      const events = await detectSeries(db, spaceId, "2026-09-11", { transactionId });
+      expect(events.filter((event) => event.event === "bill.paid")).toEqual([]);
+      expect(
+        await db.select().from(billOccurrences).where(eq(billOccurrences.spaceId, spaceId)),
+      ).toEqual([]);
     }),
 );
