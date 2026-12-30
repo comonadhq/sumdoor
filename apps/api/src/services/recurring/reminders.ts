@@ -16,7 +16,7 @@ export async function reminderEvents(
   asOf: string,
 ): Promise<DomainEvent[]> {
   const mode = await recurringDetection(db, spaceId);
-  if (!mode || mode === "off") return [];
+  if (!mode) return [];
   const dueDate = reminderDate(asOf);
   const due = await db
     .select()

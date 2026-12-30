@@ -15,6 +15,7 @@
       "criterion": "B20-ADMISSION",
       "controls": [
         "B20-MODE",
+        "B20-OFF",
         "B20-HINTS"
       ]
     },

@@ -94,7 +94,7 @@ export async function expectedBills(
   filter: { dueDate: string } | { occurrenceId: string },
 ) {
   const mode = await recurringDetection(db, spaceId);
-  if (!mode || mode === "off") return [];
+  if (!mode) return [];
   return db
     .select()
     .from(bills)
@@ -139,7 +139,7 @@ export async function outstandingEssential(
   expectedDate: string,
 ) {
   const mode = await recurringDetection(db, spaceId);
-  if (!mode || mode === "off") return false;
+  if (!mode) return false;
   const [row] = await db
     .select({ id: series.id })
     .from(series)

@@ -34,7 +34,11 @@ import { createJobDispatcher, withAfterCommitWindow } from "../services/jobs/dis
 import { send } from "../services/notifications/send";
 import { detectSeries } from "../services/recurring/detection";
 import { remind, remindSpace } from "../services/recurring/jobs";
-import { currentOccurrence } from "../services/recurring/read-contracts";
+import {
+  currentOccurrence,
+  expectedBills,
+  outstandingEssential,
+} from "../services/recurring/read-contracts";
 import { reminderDate, reminderEvents } from "../services/recurring/reminders";
 import type { Transaction } from "../trpc/context";
 import {
@@ -147,12 +151,69 @@ test("[control:B20-MODE] suggestions stay silent, auto admits maturity and off p
       .where(eq(recurringSeries.id, suggestion.id));
     expect((await currentOccurrence(db, spaceId, bill.id))?.id).toBe(bill.id);
     await setRecurringDetection(db, spaceId, "off");
-    expect(await reminderEvents(db, spaceId, asOf)).toEqual([]);
+    expect((await reminderEvents(db, spaceId, asOf)).map((e) => e.payload.occurrenceId)).toContain(
+      bill.id,
+    );
     expect((await read())[0]?.userConfirmed).toBe(true);
     expect(
       (await db.select({ settings: spaces.settings }).from(spaces).where(eq(spaces.id, spaceId)))[0]
         ?.settings,
     ).toEqual({ recurring: { detection: "off", keep: true }, unrelated: 42 });
+  }));
+
+test("[control:B20-OFF] detection off keeps confirmed and scheduled payments without admitting suggestions", () =>
+  store.withRolledBackTransaction(async (db) => {
+    const dueDate = "2026-10-28";
+    await pendingPair(db, spaceId);
+    const confirmed = await history(db, spaceId);
+    await detectSeries(db, spaceId, asOf);
+    const [series] = await db
+      .update(recurringSeries)
+      .set({ userConfirmed: true, importance: "essential" })
+      .where(eq(recurringSeries.primaryAccountId, confirmed.accountId))
+      .returning();
+    if (!series) throw new Error("Missing confirmed series");
+    const payment = { spaceId, expectedDate: dueDate, currency: "EUR", expectedMinor: 500 };
+    const card = uuid(),
+      loan = uuid();
+    await db.insert(accounts).values([
+      {
+        id: card,
+        spaceId,
+        name: card,
+        kind: "credit_card",
+        classification: "liability",
+        currency: "EUR",
+      },
+      { id: loan, spaceId, name: loan, kind: "loan", classification: "liability", currency: "EUR" },
+    ]);
+    await db.insert(billOccurrences).values([
+      { ...payment, source: "manual" },
+      { ...payment, source: "card_due", targetAccountId: card, cadence: "monthly" },
+      { ...payment, source: "loan_payment", targetAccountId: loan, cadence: "monthly" },
+    ]);
+    await setRecurringDetection(db, spaceId, "off");
+    const fresh = await history(db, spaceId);
+    expect(await detectSeries(db, spaceId, asOf, "daily")).toEqual([]);
+    expect(
+      await db
+        .select()
+        .from(recurringSeries)
+        .where(eq(recurringSeries.primaryAccountId, fresh.accountId)),
+    ).toEqual([]);
+    const sources: (typeof billOccurrences.$inferSelect)["source"][] = [
+      "card_due",
+      "invoice",
+      "loan_payment",
+      "manual",
+      "series",
+    ];
+    const notices = await reminderEvents(db, spaceId, asOf);
+    expect(notices.map((event) => event.payload.source).sort()).toEqual(sources);
+    const bills = await expectedBills(db, spaceId, { dueDate });
+    expect(bills.map((bill) => bill.source).sort()).toEqual(sources);
+    expect(bills.find((bill) => bill.source === "series")?.seriesId).toBe(series.id);
+    expect(await outstandingEssential(db, spaceId, series.id, dueDate)).toBe(true);
   }));
 
 test("[control:B20-HISTORY-EVENTS] history records each transition once without replaying old notices", () =>
@@ -590,6 +651,7 @@ test.each([
   "all",
   "expired",
   "off",
+  "confirmed_off",
   "dismissed",
   "tombstoned",
 ] as const)(
@@ -606,7 +668,24 @@ test.each([
         await db.execute(rlsContextStatement(userPrincipal(person.id, spaceId)));
         await db.update(users).set({ timezone: "Europe/London" }).where(eq(users.id, person.id));
       });
-      await asService(database, "read write", (db) => pendingPair(db, spaceId));
+      await asService(database, "read write", async (db) => {
+        await pendingPair(db, spaceId);
+        if (scenario === "confirmed_off") {
+          await detectSeries(db, spaceId, asOf);
+          await db
+            .update(recurringSeries)
+            .set({ userConfirmed: true })
+            .where(eq(recurringSeries.spaceId, spaceId));
+          await db.insert(billOccurrences).values({
+            spaceId,
+            source: "manual",
+            expectedDate: "2026-10-28",
+            currency: "EUR",
+            expectedMinor: 500,
+          });
+          await setRecurringDetection(db, spaceId, "off");
+        }
+      });
       const group = () =>
         asService(database, "read only", (db) =>
           db
@@ -627,7 +706,11 @@ test.each([
       expect(await group()).toEqual([]);
       await job.run(spaceId, "2026-10-24T23:00:00Z");
       const held = await group();
-      expect(held.map((r) => r.type).sort()).toEqual(["bill_due", "invoice_due"]);
+      expect(held.map((r) => r.type).sort()).toEqual(
+        scenario === "confirmed_off"
+          ? ["bill_due", "bill_due", "invoice_due"]
+          : ["bill_due", "invoice_due"],
+      );
       const leader = held.find((row) => !row.leader);
       if (!leader) throw new Error("Missing leader");
       expect(leader).toMatchObject({
@@ -698,6 +781,7 @@ test.each([
                 );
             break;
           case "expired":
+          case "confirmed_off":
           case "both":
             break;
           default: {
@@ -716,7 +800,7 @@ test.each([
         await attempt();
       });
       const finished = (await group()).find((r) => r.id === leader.id);
-      if (scenario === "all" || scenario === "expired" || scenario === "off") {
+      if (scenario === "all" || scenario === "expired") {
         expect(finished).toMatchObject({ status: "skipped", reason: "resolved" });
         expect(network).not.toHaveBeenCalled();
         return;
@@ -735,13 +819,23 @@ test.each([
       expect(mail.headers["List-Unsubscribe-Post"]).toBe("List-Unsubscribe=One-Click");
       expect(mail.subject).toBe("You have payments due soon");
       const seriesGone =
-        scenario === "muted" || scenario === "dismissed" || scenario === "tombstoned";
+        scenario === "off" ||
+        scenario === "muted" ||
+        scenario === "dismissed" ||
+        scenario === "tombstoned";
       expect(mail.text.includes("A BILL IS DUE SOON")).toBe(
-        scenario === "both" || (!seriesGone && leader.type !== "bill_due"),
+        scenario === "both" ||
+          scenario === "confirmed_off" ||
+          (!seriesGone && leader.type !== "bill_due"),
       );
       expect(mail.text.includes("AN INVOICE IS DUE SOON")).toBe(
-        scenario === "both" || seriesGone || leader.type !== "invoice_due",
+        scenario === "both" ||
+          scenario === "confirmed_off" ||
+          seriesGone ||
+          leader.type !== "invoice_due",
       );
+      if (scenario === "confirmed_off")
+        expect(mail.text.match(/A BILL IS DUE SOON/g)).toHaveLength(2);
       expect(mail.text).not.toContain(spaceId);
       expect(mail.text).not.toContain("500");
     } finally {

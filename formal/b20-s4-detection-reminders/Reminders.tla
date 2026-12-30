@@ -13,7 +13,7 @@ Statuses == {"early","mature","muted","tombstoned","dismissed"}
 Bills == {"series","invoice"}
 Active == status \in {"early","mature"}
 Allowed == confirmed \/ (mode = "auto" /\ status = "mature")
-Eligible == IF ~owner \/ ~live \/ days # 3 \/ mode = "off" THEN {}
+Eligible == IF ~owner \/ ~live \/ days # 3 THEN {}
             ELSE IF Active /\ Allowed THEN Bills ELSE {"invoice"}
 
 Init ==
@@ -66,9 +66,11 @@ TypeOK ==
   /\ attempts \in 0..1
 Isolation == foreign = {} /\ (~owner => (~recorded /\ queued = {} /\ sent = {}))
 Admission ==
-  /\ (mode = "off" => (~recorded /\ queued = {}))
+  /\ (mode = "off" => ~recorded)
   /\ (status = "dismissed" => ~recorded)
-  /\ ("series" \in queued => (recorded /\ Active /\ Allowed))
+  /\ ("series" \in queued => (Active /\ (confirmed \/ (recorded /\ mode = "auto" /\ status = "mature"))))
+  /\ (stage \in {"held","released","finished"} /\ owner /\ live /\ days = 3 /\ mode = "off"
+      => ("invoice" \in queued /\ ("series" \in queued <=> Active /\ confirmed)))
   /\ (stage \in {"held","released","finished"} => queued = Eligible)
 Timing == (days # 3 \/ ~live) => queued = {}
 Quiet == stage # "finished" => (sent = {} /\ attempts = 0)

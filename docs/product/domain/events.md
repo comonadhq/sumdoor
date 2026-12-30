@@ -155,7 +155,8 @@ A Category restore leaves matching Rules inactive.
 
 Access reads and updates `spaces.settings.recurring.detection` without replacing other settings.
 The default `suggest` keeps proposals silent until confirmation. Under `auto`, mature series also qualify.
-Under `off`, detection and reminders stop. Confirmations remain stored.
+Under `off`, detection stops. Only confirmed series can supply reminders.
+Invoices, manual bills, card due dates and loan payments remain eligible. Notification settings control delivery (ADR 0019 D4).
 A muted, dismissed or tombstoned series cannot supply a reminder.
 Either leg can trigger detection. Only the debit supplies evidence and the Transfer target. A target can identify a series without a Merchant or name.
 
