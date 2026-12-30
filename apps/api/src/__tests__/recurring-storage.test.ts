@@ -318,6 +318,131 @@ test("[control:B20-EMPTY] a merge keeps original evidence when both dismissals h
     ]);
   }));
 
+async function thirdPayment(db: Db, proposal: Series): Promise<Series> {
+  const third = uuid();
+  await db.insert(transactions).values({
+    spaceId,
+    id: third,
+    accountId: proposal.primaryAccountId,
+    amountMinor: -500,
+    currency: "EUR",
+    status: "posted",
+    bookedDate: "2026-03-01",
+  });
+  return {
+    ...proposal,
+    memberIds: [...proposal.memberIds, third],
+    lastSeen: "2026-03-01",
+    nextExpected: "2026-04-01",
+    status: "mature",
+  };
+}
+
+async function expectDismissed(db: Db, id: string, proposal: Series) {
+  await dismissSeries(db, spaceId, proposal);
+  const replay = await recordSeries(db, spaceId, await thirdPayment(db, proposal));
+  const [saved] = await db.select().from(recurringSeries).where(eq(recurringSeries.id, id));
+  expect({ replay, status: saved?.status }).toEqual({ replay: null, status: "early_detection" });
+}
+
+test("[control:B20-DISMISS-WINNER] dismissing the winner after a Merchant merge blocks its third payment", () =>
+  store.withRolledBackTransaction(async (db) => {
+    const { loserId, winnerId, named, base, survivor, replacement } = await merchantStreams(db);
+    const winner = named(winnerId, "monthly fee", [survivor, replacement]);
+    await dismissSeries(db, spaceId, named(loserId, "monthly fee", base.memberIds));
+    const id = await recordSeries(db, spaceId, winner);
+    if (!id) throw new Error("Missing winner series");
+    await deliver(db, "merchant.merged", { loserId, winnerId });
+    await expectDismissed(db, id, winner);
+  }));
+
+test("[control:B20-DISMISS-TARGET] a second dismissal blocks the existing series for the same target", () =>
+  store.withRolledBackTransaction(async (db) => {
+    const { candidate, target, second, survivor, replacement } = await fixture(db);
+    const kept = candidate(target);
+    const id = await recordSeries(db, spaceId, kept);
+    if (!id) throw new Error("Missing target series");
+    await dismissSeries(db, spaceId, {
+      ...candidate(target, second),
+      memberIds: [survivor, replacement],
+    });
+    await expectDismissed(db, id, kept);
+  }));
+
+test("[control:B20-DISMISS-LOCKED] both locked streams stay dismissed when their Merchant changes", () =>
+  store.withRolledBackTransaction(async (db) => {
+    const { loserId, winnerId, named, base, survivor, replacement } = await merchantStreams(db);
+    const second = named(loserId, "paper", [survivor, replacement]);
+    const ids = [...base.memberIds, ...second.memberIds];
+    await db
+      .update(transactions)
+      .set({ merchantId: loserId, merchantSource: "user", lockedFields: ["merchant_id"] })
+      .where(inArray(transactions.id, ids));
+    const first = named(loserId, "paper", base.memberIds);
+    await dismissSeries(db, spaceId, first);
+    await dismissSeries(db, spaceId, second);
+    await deliver(db, "merchant.merged", { loserId, winnerId, skippedTransactionIds: ids });
+    expect(await recordSeries(db, spaceId, first)).toBeNull();
+    const replay = await recordSeries(db, spaceId, second);
+    const inserted = await db
+      .select({ id: recurringSeries.id })
+      .from(recurringSeries)
+      .where(inArray(recurringSeries.merchantId, [loserId, winnerId]));
+    expect({ replay, inserted }).toEqual({ replay: null, inserted: [] });
+  }));
+
+test.each(["current", "removed"])(
+  "[control:B20-DISMISS-UNION] repeated dismissals in either order combine evidence with %s payments",
+  (state) =>
+    store.withRolledBackTransaction(async (db) => {
+      const { candidate, target, another, second, first, next, survivor, replacement } =
+        await fixture(db);
+      const evidenceIds = [first, next, survivor, replacement].sort();
+      await db
+        .update(transactions)
+        .set({ mergedIntoId: survivor })
+        .where(eq(transactions.id, first));
+      if (state === "removed")
+        await db
+          .update(transactions)
+          .set({ removedAt: "2026-03-01" })
+          .where(inArray(transactions.id, evidenceIds));
+      const memberTransactionIds = state === "removed" ? [] : [next, survivor, replacement].sort();
+      await db.execute(
+        sql`grant sumdoor_service, sumdoor_jobs to postgres with set true, inherit false`,
+      );
+      for (const account of [target, another]) {
+        await db.execute(
+          account === target
+            ? sql`set local role sumdoor_service`
+            : sql`set local role sumdoor_jobs`,
+        );
+        const left = candidate(account);
+        const right = { ...candidate(account, second), memberIds: [survivor, replacement] };
+        const [initial, later]: [Series, Series] =
+          account === target ? [left, right] : [right, left];
+        const read = () =>
+          db
+            .select()
+            .from(recurringRejections)
+            .where(eq(recurringRejections.targetAccountId, account));
+        await dismissSeries(db, spaceId, initial);
+        await db
+          .update(recurringRejections)
+          .set({ at: "2026-02-01" })
+          .where(eq(recurringRejections.targetAccountId, account));
+        const [original] = await read();
+        if (!original) throw new Error("Missing first dismissal");
+        await dismissSeries(db, spaceId, later);
+        const combined = await read();
+        expect(combined).toEqual([{ ...original, evidenceIds, memberTransactionIds }]);
+        await dismissSeries(db, spaceId, later);
+        await dismissSeries(db, spaceId, initial);
+        expect(await read()).toEqual(combined);
+      }
+    }),
+);
+
 test.each(["fallback", "monthly fee"])(
   "[control:B20-WINNER] a merged %s dismissal lets the confirmed winner mature",
   (name) =>
@@ -334,31 +459,13 @@ test.each(["fallback", "monthly fee"])(
         .set({ userConfirmed: true })
         .where(eq(recurringSeries.id, id));
       await deliver(db, "merchant.merged", { loserId, winnerId });
-      const third = uuid();
-      await db.insert(transactions).values({
-        spaceId,
-        id: third,
-        accountId: base.primaryAccountId,
-        amountMinor: -500,
-        currency: "EUR",
-        status: "posted",
-        bookedDate: "2026-03-01",
-      });
-      const memberIds = [...kept.memberIds, third];
-      expect(
-        await recordSeries(db, spaceId, {
-          ...kept,
-          memberIds,
-          lastSeen: "2026-03-01",
-          nextExpected: "2026-04-01",
-          status: "mature",
-        }),
-      ).toBe(id);
+      const mature = await thirdPayment(db, kept);
+      expect(await recordSeries(db, spaceId, mature)).toBe(id);
       const [saved] = await db.select().from(recurringSeries).where(eq(recurringSeries.id, id));
       expect(saved).toMatchObject({
         status: "mature",
         userConfirmed: true,
-        memberTransactionIds: memberIds,
+        memberTransactionIds: mature.memberIds,
         lastSeen: "2026-03-01",
         nextExpected: "2026-04-01",
       });

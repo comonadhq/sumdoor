@@ -52,7 +52,7 @@ export async function dismissSeries(db: Db, spaceId: string, proposal: Series) {
     await write
       .insert(refusals)
       .values({ ...row, memberTransactionIds })
-      .onConflictDoNothing({
+      .onConflictDoUpdate({
         target: [
           refusals.spaceId,
           refusals.direction,
@@ -60,6 +60,16 @@ export async function dismissSeries(db: Db, spaceId: string, proposal: Series) {
           refusals.merchantId,
           refusals.rejectionKey,
         ],
+        set: {
+          evidenceIds: sql`array(
+            select distinct id from unnest(${refusals.evidenceIds} || excluded.evidence_ids) as evidence(id)
+            order by id
+          )`,
+          memberTransactionIds: sql`array(
+            select distinct id from unnest(${refusals.memberTransactionIds} || excluded.member_transaction_ids) as members(id)
+            order by id
+          )`,
+        },
       });
   });
 }

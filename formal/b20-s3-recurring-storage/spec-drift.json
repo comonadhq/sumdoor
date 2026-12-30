@@ -19,7 +19,9 @@
       "criterion": "B20-TARGET",
       "controls": [
         "B20-REFUSAL",
-        "B20-TARGET-UPDATE"
+        "B20-TARGET-UPDATE",
+        "B20-DISMISS-TARGET",
+        "B20-DISMISS-UNION"
       ]
     },
     {
@@ -39,7 +41,9 @@
         "B20-EMPTY",
         "B20-LOCKED",
         "B20-WINNER",
-        "B20-NEW"
+        "B20-NEW",
+        "B20-DISMISS-WINNER",
+        "B20-DISMISS-LOCKED"
       ]
     },
     {
