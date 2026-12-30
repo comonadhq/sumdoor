@@ -224,6 +224,41 @@ test("REST and tRPC share one reconciliation when optional keys are omitted or u
   }
 });
 
+test("a reconciliation roll overflow returns 400 without a comparison, mark or audit", async () => {
+  const owner = await doors.mintPerson("overflow", home);
+  try {
+    const { spaceId, jwt: bearer } = owner;
+    const accountId = await mintAccount(db, spaceId, "EUR");
+    await sql`update accounts set history_complete_from='2026-10-28' where id=${accountId}`;
+    await sql`insert into valuations(space_id,account_id,currency,date,value_minor,kind)
+      values (${spaceId},${accountId},'EUR','2026-10-28',9007199254740990,'opening_anchor')`;
+    const transactionId = await insertInBase(
+      db,
+      { spaceId, accountId, currency: "EUR" },
+      {
+        bookedDate: "2026-10-29",
+        amountMinor: 100,
+      },
+    );
+    const response = await doors.call("rest", {
+      bearer,
+      procedure: "reconcile.start",
+      input: { accountId, currency: "EUR", statementDate, statementBalanceMinor: 0 },
+    });
+    expect(await reconciliationCounts(spaceId)).toEqual({ rowCount: 0, auditCount: 0 });
+    expect(
+      await sql`select reconciled_at from transactions where id=${transactionId}`,
+    ).toMatchObject([{ reconciled_at: null }]);
+    expect(response).toMatchObject({
+      ok: false,
+      status: 400,
+      refusal: { code: "BAD_REQUEST", reason: "difference_out_of_range" },
+    });
+  } finally {
+    await owner.user.drop();
+  }
+});
+
 const empty = {
   duplicate: 0,
   transfer_pair: 0,

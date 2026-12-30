@@ -8,6 +8,7 @@ import {
 } from "@sumdoor/db/queries/reconciliations";
 import { RECONCILIATION_REASONS, RECONCILIATION_STATUSES } from "@sumdoor/db/vocabularies";
 import { rollAccount, rollEnd, snapshotDate } from "@sumdoor/ledger/balances";
+import { MoneyError } from "@sumdoor/ledger/money";
 import { z } from "zod";
 
 import { today } from "../../api/today";
@@ -57,6 +58,9 @@ type Result = z.output<typeof RECONCILIATION>;
 type Comparison = {
   [S in Result["status"]]: Omit<Result & { status: S }, keyof z.output<typeof common>>;
 }[Result["status"]];
+
+const differenceOutOfRange = () =>
+  refused({ code: "BAD_REQUEST", reason: "difference_out_of_range" });
 
 function unavailable(reason: (typeof RECONCILIATION_REASONS)[number]): Comparison {
   return { status: "not_available", reason, ledgerBalanceMinor: null, differenceMinor: null };
@@ -154,9 +158,16 @@ export async function startReconciliation(
   if (currency !== account.currency || statementDate > localToday)
     return refused({ code: "BAD_REQUEST", reason: "statement_date_or_currency" });
   const snapshot = await statementSnapshot(db, account, localToday);
-  const { comparison, covered } = compareStatement(account, input, snapshot);
+  let compared: ReturnType<typeof compareStatement>;
+  try {
+    compared = compareStatement(account, input, snapshot);
+  } catch (error) {
+    if (error instanceof MoneyError && error.code === "out_of_range") return differenceOutOfRange();
+    throw error;
+  }
+  const { comparison, covered } = compared;
   if (comparison.differenceMinor !== null && !Number.isSafeInteger(comparison.differenceMinor))
-    return refused({ code: "BAD_REQUEST", reason: "difference_out_of_range" });
+    return differenceOutOfRange();
   const row = await saveReconciliation(
     db,
     {
