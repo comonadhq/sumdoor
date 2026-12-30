@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "B21/S10 Replay keeps losers hidden and statement balances exact",
-  "base": "c7909b2b431857e1773f5ea7e5df366977ef45f2",
+  "base": "e2683592f0516454d027c5588558ffc8da118490",
   "scope": [
     {
       "path": ".astack/proof.json",
