@@ -1,7 +1,9 @@
 import { afterMutation } from "../../api/after-mutation";
 import { doorError } from "../../api/errors";
+import { holdsScope } from "../../api/scope";
 import {
   ACCOUNT,
+  ACCOUNT_CHANGED,
   ACCOUNT_CREATE,
   ACCOUNT_KINDS_READ,
   ACCOUNT_READ,
@@ -14,6 +16,7 @@ import {
   readAccountKinds,
   readAccounts,
   spaceOfAccount,
+  withoutFigures,
 } from "../../services/ledger/accounts";
 import {
   BALANCES_QUERY,
@@ -139,7 +142,7 @@ export const accountsRouter = router({
         tool: "accounts_update",
         title: "Update an Account",
         description:
-          "Changes the name, Wallet, kind or classification of an Account, or enables or disables it. Only the fields given change, and a null walletId takes the Account out of its Wallet. The classification is fixed once the Account holds Transactions or balances.",
+          "Changes the name, Wallet, kind or classification of an Account, or enables or disables it. Only the fields given change, and a null walletId takes the Account out of its Wallet. The classification is fixed once the Account holds Transactions or balances. The answer holds the balance, the available balance and the credit limit only with accounts.read.",
         readOnlyHint: false,
         destructiveHint: false,
         idempotentHint: true,
@@ -147,12 +150,14 @@ export const accountsRouter = router({
       scope: "accounts.write",
     })
     .input(ACCOUNT_UPDATE)
-    .output(ACCOUNT)
+    .output(ACCOUNT_CHANGED)
     .mutation(async ({ ctx, input: { id, ...patch } }) => {
       const updated = await changeAccount(ctx.db, ctx.principal.spaceId, id, patch, ctx);
       if (!updated.ok) throw doorError(updated.refusal);
       afterMutation(ctx, updated.events);
-      return updated.account;
+      return holdsScope(ctx.principal, "accounts.read")
+        ? updated.account
+        : withoutFigures(updated.account);
     }),
   history: rowScoped(ACCOUNT_ROW, spaceOfAccount)
     .meta({
