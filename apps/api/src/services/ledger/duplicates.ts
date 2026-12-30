@@ -11,11 +11,12 @@ import { DUPLICATE_PROPOSAL_TIERS } from "@sumdoor/db/vocabularies";
 import type { ImportRow } from "@sumdoor/import";
 import { type DuplicateRow, scoreDuplicateCandidate } from "@sumdoor/matching";
 import thresholds from "@sumdoor/matching/thresholds.json";
+import type { NoticeSource } from "@sumdoor/notifications/policy";
 import { z } from "zod";
 
 import type { DomainEvent } from "../emission";
 
-const rules = z
+export const duplicateRules = z
   .object({
     windowDays: z.int().positive(),
     minDescriptorSimilarity: z.number().positive().max(1),
@@ -39,7 +40,7 @@ async function proposals(
   rows: readonly DuplicateRow[],
   lookup: DuplicateLookup,
 ) {
-  const matches = await duplicateWindow(db, spaceId, rows, rules.windowDays, lookup);
+  const matches = await duplicateWindow(db, spaceId, rows, duplicateRules.windowDays, lookup);
   return scoreOverlaps(rows, matches);
 }
 
@@ -50,7 +51,7 @@ export function scoreOverlaps(
   return matches.flatMap((match) => {
     const source = rows[match.position];
     if (!source) throw new Error("Missing statement row");
-    const result = scoreDuplicateCandidate(source, ledgerRow(match), rules);
+    const result = scoreDuplicateCandidate(source, ledgerRow(match), duplicateRules);
     return result.kind === "proposal"
       ? [{ position: match.position, transactionId: match.id, result }]
       : [];
@@ -85,7 +86,12 @@ export async function detectDuplicates(
   spaceId: string,
   source: DuplicateSource,
 ): Promise<DomainEvent[]> {
-  const { rows, lockedIds } = await lockDuplicateWindow(db, spaceId, source, rules.windowDays);
+  const { rows, lockedIds } = await lockDuplicateWindow(
+    db,
+    spaceId,
+    source,
+    duplicateRules.windowDays,
+  );
   const batchId =
     "importBatchId" in source ? source.importBatchId : (rows[0]?.importBatchId ?? undefined);
   const matches = await proposals(db, spaceId, rows.map(ledgerRow), {
@@ -96,8 +102,16 @@ export async function detectDuplicates(
   const ordered = matches
     .map(({ result: { aId, bId, tier, score, evidence } }) => ({ aId, bId, tier, score, evidence }))
     .sort((a, b) => a.aId.localeCompare(b.aId) || a.bId.localeCompare(b.bId));
-  const inserted = await storeProposals(db, spaceId, ordered);
   const key = "transactionId" in source ? source.transactionId : source.importBatchId;
+  const inserted = await storeProposals(db, spaceId, ordered);
+  return duplicateNotices(inserted, key, { origin: batchId ? "import" : "live" });
+}
+
+export function duplicateNotices(
+  inserted: Awaited<ReturnType<typeof storeProposals>>,
+  key: string,
+  noticeSource: NoticeSource,
+) {
   return DUPLICATE_PROPOSAL_TIERS.flatMap((tier): DomainEvent[] => {
     const candidateIds = inserted.filter((row) => row.tier === tier).map((row) => row.id);
     if (!candidateIds.length) return [];
@@ -106,7 +120,7 @@ export async function detectDuplicates(
         event: "duplicate.found",
         keyParts: [key, String(tier)],
         payload: { candidateIds, tier, count: candidateIds.length },
-        noticeSource: { origin: batchId ? "import" : "live" },
+        noticeSource,
       },
     ];
   });

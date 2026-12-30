@@ -1314,9 +1314,9 @@ function actionDialog() {
     act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
-  const click = async (word: string, within?: string) => {
+  const click = async (word: string, within?: string, index = 0) => {
     const scope = within
-      ? dom.doc.querySelector(within)
+      ? dom.doc.querySelectorAll(within)[index]
       : (dom.doc.querySelector('[role="dialog"]') ?? dom.doc);
     const node =
       word === "checkbox"
@@ -1447,6 +1447,93 @@ test("review shows a neutral status for a missing Transaction amount", async () 
       ?.querySelectorAll('[data-slot="status-chip"]')
       .find((node) => node.textContent === enGB.status.notAvailable);
     expect(chip?.className ?? "").toContain("text-neutral-ink");
+  } finally {
+    await close();
+  }
+});
+
+const pendingMatch = {
+  id: purchase.id,
+  kind: "needs_review",
+  reason: "tie",
+  createdAt: checkedAt,
+  transaction: purchase,
+  ties: [
+    {
+      candidateId: "10000000-0000-4000-8000-000000000009",
+      pending: {
+        ...purchase,
+        id: "10000000-0000-4000-8000-000000000010",
+        description: "PENDING Harbour",
+        bookedDate: null,
+        effectiveDate: "2026-10-27",
+      },
+      evidence: { reason: "tie", sameAmount: true, daysApart: 2, descriptorSimilarity: 1 },
+    },
+    {
+      candidateId: "10000000-0000-4000-8000-000000000011",
+      pending: {
+        ...purchase,
+        id: "10000000-0000-4000-8000-000000000012",
+        description: "Harbour station",
+        amountMinor: -950,
+        bookedDate: null,
+        effectiveDate: "2026-10-28",
+      },
+      evidence: { reason: "tie", sameAmount: false, daysApart: 1, descriptorSimilarity: 1 },
+    },
+  ],
+} satisfies ReviewCard;
+
+test("review compares every pending match with the posted transaction", async () => {
+  const { queryClient, api, render, doc, close } = actionDialog();
+  try {
+    queryClient.setQueryData(
+      api.duplicates.find.queryKey({ offset: 0 }),
+      reviewQueue([pendingMatch]),
+    );
+    await render(<ReviewQueue />);
+    const card = doc.querySelector('[data-review-card="needs_review"]');
+    expect(card?.textContent).not.toContain(enGB.ledger.review.checkCurrency);
+    expect(card?.textContent).toContain(enGB.ledger.review.tie);
+    expect(card?.textContent).toContain("Harbour tram");
+    const rows = card?.querySelectorAll('[data-slot="pending-match"]');
+    expect(rows).toHaveLength(2);
+    expect(rows?.[0]?.textContent).toContain("PENDING Harbour");
+    expect(rows?.[0]?.textContent).toContain("27 Oct 2026");
+    expect(rows?.[0]?.textContent).toContain("-€10.00");
+    expect(rows?.[1]?.textContent).toContain("Harbour station");
+    expect(rows?.[1]?.textContent).toContain("28 Oct 2026");
+    expect(rows?.[1]?.textContent).toContain("-€9.50");
+  } finally {
+    await close();
+  }
+});
+
+test("review dismisses just the chosen pending match and clears a failed attempt", async () => {
+  const { queryClient, api, render, doc, mutation, click, checkAlert, close } = actionDialog();
+  try {
+    queryClient.setQueryData(
+      api.duplicates.find.queryKey({ offset: 0 }),
+      reviewQueue([pendingMatch]),
+    );
+    mutation.mockRejectedValueOnce(new Error("offline"));
+    await render(<ReviewQueue />);
+    await click(enGB.ledger.review.dismiss, '[data-slot="pending-match"]');
+    checkAlert(enGB.ledger.review.actionFailed);
+    const candidateId = "10000000-0000-4000-8000-000000000011";
+    mutation.mockResolvedValueOnce({
+      candidateId,
+      aId: purchase.id,
+      bId: "10000000-0000-4000-8000-000000000012",
+      activityId: "10000000-0000-4000-8000-000000000013",
+    });
+    await click(enGB.ledger.review.dismiss, '[data-slot="pending-match"]', 1);
+    expect(mutation.mock.calls.map(([path, input]) => [path, input])).toEqual([
+      ["duplicates.dismiss", { candidateId: "10000000-0000-4000-8000-000000000009" }],
+      ["duplicates.dismiss", { candidateId }],
+    ]);
+    expect(doc.querySelector('[role="alert"]')).toBeNull();
   } finally {
     await close();
   }

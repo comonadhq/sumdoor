@@ -1,5 +1,6 @@
 export {
   assignPendingLinks,
+  pendingTie,
   scoreDuplicateCandidate,
   type DuplicateCandidate,
   type DuplicateIdentity,
@@ -9,4 +10,4 @@ export {
   type DuplicateRules,
   type PendingCarry,
 } from "./dedup";
-export { mergeConflicts, mergeFields, planMerge, type MergeRow } from "./merge";
+export { mergeConflicts, mergeFields, planMerge, planSupersession, type MergeRow } from "./merge";

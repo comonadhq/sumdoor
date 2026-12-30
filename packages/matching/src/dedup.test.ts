@@ -321,6 +321,25 @@ describe("[control:B21-PENDING] pending links", () => {
     ).toEqual({ kind: "refusal", reason: "conflicting_reference" });
   });
 
+  test("[control:B21-PLAID-SIGN] reject an opposite-sign reference before a weaker guess", () => {
+    const a = { ...pending, provider: "plaid" as const };
+    const b = {
+      ...posted,
+      provider: "plaid" as const,
+      providerTxnId: "new",
+      pendingProviderId: a.providerTxnId,
+      amountMinor: 500,
+    };
+    const guess = { ...posted, id: "guess", provider: "plaid" as const, providerTxnId: "guess" };
+    expect(score(a, b)).toEqual({ kind: "refusal", reason: "opposite_sign" });
+    const outcome = assignPendingLinks([a, b, guess], rules);
+    expect(outcome).toMatchObject({
+      links: [],
+      review: [{ pendingId: a.id, postedId: b.id, reason: "opposite_sign" }],
+    });
+    expect(assignPendingLinks([guess, b, a], rules)).toEqual(outcome);
+  });
+
   test("unstable Salt Edge pending IDs do not give identity and the booked date can be absent", () => {
     expect(score(pending, posted)).toEqual({
       kind: "carry",
@@ -449,6 +468,21 @@ describe("[control:B21-PENDING] pending links", () => {
 });
 
 describe("[control:B21-ASSIGN] one-to-one assignment", () => {
+  test("only advertised Salt Edge references block a tier 2b match", () => {
+    const a = { ...pending, bankRefSupported: true, providerBankRef: "REF-A" };
+    const b = { ...posted, bankRefSupported: true, providerBankRef: "REF-B" };
+    expect(score(a, b)).toEqual({ kind: "refusal", reason: "conflicting_reference" });
+    expect(assignPendingLinks([b, a], rules)).toEqual({ links: [], review: [] });
+    for (const other of [
+      { ...b, bankRefSupported: false },
+      { ...b, providerBankRef: null },
+    ])
+      expect(assignPendingLinks([a, other], rules)).toMatchObject({
+        links: [{ tier: "2b", pendingId: "a", postedId: "b" }],
+        review: [],
+      });
+  });
+
   test("pending identity matches require review for changed amounts and ties", () => {
     for (const [tier, fields] of [
       [1, { provider: "plaid", providerTxnId: "stable" }],
@@ -558,4 +592,36 @@ describe("[control:B21-ASSIGN] one-to-one assignment", () => {
       ["c", "d", "2b"],
     ]);
   });
+});
+
+test("[control:B21-RESERVED] a second pending row cannot claim a posted row on replay", () => {
+  const prior = { ...pending, supersededById: posted.id };
+  const late = { ...pending, id: "late" };
+  for (const rows of [
+    [prior, posted, late],
+    [late, posted, prior],
+  ]) {
+    expect(assignPendingLinks(rows, rules)).toEqual({ links: [], review: [] });
+  }
+});
+
+test("[control:B21-PREFIX] a missing booked date and a processor prefix use the Effective date", () => {
+  for (const prefix of ["PENDING ", "PENDING - ", "SQ *", "PAYPAL *", "PENDING - PAYPAL *"]) {
+    const before = { ...pending, description: prefix + "Cafe" };
+    const after = { ...posted, description: "Cafe", amountMinor: -625 };
+    expect(assignPendingLinks([after, before], rules)).toMatchObject({
+      links: [],
+      review: [
+        {
+          tier: "2b",
+          reason: "amount_changed",
+          evidence: { descriptorSimilarity: 1, daysApart: 3 },
+        },
+      ],
+    });
+    expect(assignPendingLinks([before, { ...after, amountMinor: -626 }], rules)).toEqual({
+      links: [],
+      review: [],
+    });
+  }
 });
