@@ -8,16 +8,12 @@
     "heading": "Data"
   },
   "developer": {
-    "aal2NoticeBody": "Two-factor verification (AAL2) is required to create or revoke API keys and OAuth clients.",
+    "aal2NoticeBody": "Verify your identity to create, edit or revoke API keys and revoke access for OAuth clients.",
     "aal2NoticeTitle": "Verification required for changes",
     "apiKeys": {
-      "colActions": "Actions",
       "colExpires": "Expires",
-      "colKey": "Key",
       "colLastUsed": "Last used",
-      "colName": "Name",
       "colScopes": "Scopes",
-      "colStatus": "Status",
       "createAction": "Create API key",
       "createCancel": "Cancel",
       "createConfirm": "Create key",
@@ -25,8 +21,11 @@
       "createDescription": "Mint a personal access token for scripts, the CLI, or MCP clients.",
       "createTitle": "Create API key",
       "customScopesLabel": "Custom scopes",
-      "disabledToolsDescription": "Checked tools are hidden from MCP tools/list for this key.",
+      "disabledCount": "{count, plural, =0 {No tools disabled} one {# tool disabled} other {# tools disabled}}",
+      "disabledToolsDescription": "Select the tools this key cannot list or call.",
       "disabledToolsLabel": "Disabled MCP tools",
+      "editAction": "Edit tools",
+      "editDescription": "Changes apply to {name} as soon as you save.",
       "emptyBody": "Mint a personal API key to reach Sumdoor over REST, MCP, or the CLI.",
       "emptyTitle": "No API keys yet",
       "expiry30d": "30 days",
@@ -39,6 +38,7 @@
       "namePlaceholder": "Local CLI or Claude Code",
       "neverUsed": "Never",
       "noExpiry": "Never",
+      "noToolsFound": "No matching tools.",
       "presetAll": "Full access",
       "presetCustom": "Custom",
       "presetLabel": "Permissions",
@@ -49,7 +49,10 @@
       "revokeDescription": "Revoking {name} stops all requests using this key immediately. This cannot be undone.",
       "revokeRevoking": "Revoking...",
       "revokeTitle": "Revoke API key",
+      "save": "Save changes",
+      "saving": "Saving…",
       "scopeCount": "{count, plural, one {# scope} other {# scopes}}",
+      "searchTools": "Search tools",
       "secretCopied": "Copied",
       "secretCopy": "Copy key",
       "secretCopyFailed": "Clipboard unavailable. Copy the selected key manually.",
@@ -59,14 +62,18 @@
       "secretWarning": "This secret is shown once and is never stored. Copy it now before closing this dialog.",
       "statusActive": "Active",
       "statusExpired": "Expired",
-      "statusRevoked": "Revoked"
+      "statusRevoked": "Revoked",
+      "tools": "MCP tools"
     },
     "body": "Manage personal API keys and authorised OAuth applications.",
     "errors": {
       "aal2Required": "Two-factor verification (AAL2) is required for this action.",
       "createFailed": "Could not create API key. Check your inputs and try again.",
+      "invalidTools": "A selected tool is unavailable. Check your selection and try again.",
+      "keyUnavailable": "This API key is no longer active. Your changes were not saved.",
       "loadFailed": "Could not load developer settings. Refresh the page and try again.",
-      "revokeFailed": "Could not revoke access. Try again."
+      "revokeFailed": "Could not revoke access. Try again.",
+      "saveFailed": "Could not save your changes. Try again."
     },
     "heading": "Developer",
     "mfa": {

@@ -40,6 +40,7 @@ export type PrincipalResolver = (bearer: string) => Promise<SpacePrincipal | nul
 
 export type PrincipalLookups = {
   readonly resolve: PrincipalResolver;
+  readonly resolveForMcp: PrincipalResolver;
   readonly evict: (credentialHash: string) => void;
 };
 
@@ -217,13 +218,16 @@ export function createPrincipalResolver(deps: {
   async function fromOpaque(
     token: string,
     lookUp: (hash: string) => Promise<Credential | null>,
+    policy: "cached" | "fresh" = "cached",
   ): Promise<OAuthPrincipal | ApiKeyPrincipal | null> {
     const hash = sha256(token);
     const evictionsBefore = evictions;
-    const cached = credentials.get(hash);
+    const cached = policy === "cached" ? credentials.get(hash) : undefined;
     const credential = cached ?? (await lookUp(hash));
-    if (credential === null) return null;
-    if (credential.expiresAtMs !== null && credential.expiresAtMs <= now()) {
+    if (
+      credential === null ||
+      (credential.expiresAtMs !== null && credential.expiresAtMs <= now())
+    ) {
       credentials.delete(hash);
       return null;
     }
@@ -232,13 +236,16 @@ export function createPrincipalResolver(deps: {
     return credential.principal;
   }
 
+  function resolve(bearer: string, keyPolicy: "cached" | "fresh" = "cached") {
+    if (bearer.startsWith(JWT_PREFIX)) return fromJwt(bearer);
+    if (bearer.startsWith(OAUTH_TOKEN_PREFIX)) return fromOpaque(bearer, lookUpOAuthToken);
+    if (bearer.startsWith(API_KEY_PREFIX)) return fromOpaque(bearer, lookUpApiKey, keyPolicy);
+    return Promise.resolve(null);
+  }
+
   return {
-    resolve: (bearer) => {
-      if (bearer.startsWith(JWT_PREFIX)) return fromJwt(bearer);
-      if (bearer.startsWith(OAUTH_TOKEN_PREFIX)) return fromOpaque(bearer, lookUpOAuthToken);
-      if (bearer.startsWith(API_KEY_PREFIX)) return fromOpaque(bearer, lookUpApiKey);
-      return Promise.resolve(null);
-    },
+    resolve,
+    resolveForMcp: (bearer) => resolve(bearer, "fresh"),
     evict: (credentialHash) => {
       evictions += 1;
       credentials.delete(credentialHash);

@@ -1,171 +1,207 @@
 {
   "version": 1,
-  "change": "B20/S1 History identifies recurring payments by Merchant or target Account",
-  "base": "9737da6071ef8ad6c5bb4a9e09a5a1d929c5b381",
+  "change": "B25/S2 The owner can change disabled tools on an existing API key",
+  "base": "eba102411d1b97d63a4316d7ef889f97a49f482b",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "I8-INPUT",
-      "modelRefs": ["TypeOK", "OneDebit", "Membership", "HistoryOnly", "Decisions", "Lifecycle"]
+      "obligation": "KEY-SAVE",
+      "modelRefs": ["TypeOK", "Owned", "Preserved", "Visible", "Notice"]
     },
     {
-      "path": "bun.lock",
-      "obligation": "I8-CHECKS",
-      "modelRefs": ["TypeOK", "HistoryOnly"]
+      "path": "apps/api/src/__tests__/api-key-tools.test.ts",
+      "obligation": "KEY-SCOPE",
+      "modelRefs": ["TypeOK", "Owned", "Preserved", "Visible", "Notice"]
+    },
+    {
+      "path": "apps/api/src/__tests__/api-keys.test.ts",
+      "obligation": "KEY-OWNER",
+      "modelRefs": ["Owned", "Preserved"]
+    },
+    {
+      "path": "apps/api/src/api/resolve-principal.ts",
+      "obligation": "KEY-MCP",
+      "modelRefs": ["Visible", "Preserved"]
+    },
+    {
+      "path": "apps/api/src/app.ts",
+      "obligation": "KEY-MCP",
+      "modelRefs": ["Visible", "Preserved"]
+    },
+    {
+      "path": "apps/api/src/services/access/api-keys.test.ts",
+      "obligation": "KEY-SAVE",
+      "modelRefs": ["Owned", "Preserved"]
+    },
+    {
+      "path": "apps/api/src/services/access/api-keys.ts",
+      "obligation": "KEY-SAVE",
+      "modelRefs": ["TypeOK", "Owned", "Preserved", "Visible", "Notice"]
+    },
+    {
+      "path": "apps/api/src/services/access/events.ts",
+      "obligation": "KEY-EMAIL",
+      "modelRefs": ["Notice", "Owned"]
+    },
+    {
+      "path": "apps/api/src/trpc/routers/developer.ts",
+      "obligation": "KEY-OWNER",
+      "modelRefs": ["Owned", "Preserved"]
+    },
+    {
+      "path": "apps/dashboard/e2e/developer.spec.ts",
+      "obligation": "KEY-UI",
+      "modelRefs": ["Owned", "Visible"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/settings-developer--edit__dark__1440.png",
+      "obligation": "KEY-UI",
+      "modelRefs": ["Owned", "Visible"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/settings-developer--edit__dark__390.png",
+      "obligation": "KEY-UI",
+      "modelRefs": ["Owned", "Visible"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/settings-developer--edit__light__1440.png",
+      "obligation": "KEY-UI",
+      "modelRefs": ["Owned", "Visible"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/settings-developer--edit__light__390.png",
+      "obligation": "KEY-UI",
+      "modelRefs": ["Owned", "Visible"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/settings-developer__dark__1440.png",
+      "obligation": "KEY-UI",
+      "modelRefs": ["Owned", "Visible"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/settings-developer__dark__390.png",
+      "obligation": "KEY-UI",
+      "modelRefs": ["Owned", "Visible"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/settings-developer__light__1440.png",
+      "obligation": "KEY-UI",
+      "modelRefs": ["Owned", "Visible"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/settings-developer__light__390.png",
+      "obligation": "KEY-UI",
+      "modelRefs": ["Owned", "Visible"]
+    },
+    {
+      "path": "apps/dashboard/src/components/developer/developer-settings.tsx",
+      "obligation": "KEY-UI",
+      "modelRefs": ["Owned", "Visible"]
+    },
+    {
+      "path": "apps/dashboard/src/components/developer/disabled-tools.tsx",
+      "obligation": "KEY-UI",
+      "modelRefs": ["Owned", "Visible"]
+    },
+    {
+      "path": "docs/adr/0006-one-annotated-procedure-four-doors-registry-is-the-only-openapi-generator.md",
+      "obligation": "KEY-OWNER",
+      "modelRefs": ["Owned", "Preserved"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "I8-INPUT",
-      "modelRefs": ["TypeOK", "OneDebit", "Membership", "HistoryOnly", "Decisions", "Lifecycle"]
+      "obligation": "KEY-SAVE",
+      "modelRefs": ["TypeOK", "Owned", "Preserved", "Visible", "Notice"]
     },
     {
-      "path": "docs/product/blocks/B20.md",
-      "obligation": "I8-INPUT",
-      "modelRefs": ["TypeOK", "OneDebit", "Membership", "HistoryOnly", "Decisions", "Lifecycle"]
+      "path": "docs/adr/0011-mcp-sdk-v2-in-hono-descriptors-oauth-contract-test.md",
+      "obligation": "KEY-MCP",
+      "modelRefs": ["Visible", "Preserved"]
     },
     {
-      "path": "docs/product/domain/context-map.md",
-      "obligation": "I8-CHECKS",
-      "modelRefs": ["TypeOK", "HistoryOnly"]
+      "path": "docs/product/blocks/B25.md",
+      "obligation": "KEY-SAVE",
+      "modelRefs": ["TypeOK", "Owned", "Preserved", "Visible", "Notice"]
     },
     {
-      "path": "docs/product/pending/alex-b20-s1-recurring-detector.md",
-      "obligation": "I8-INPUT",
-      "modelRefs": ["TypeOK", "OneDebit", "Membership", "HistoryOnly", "Decisions", "Lifecycle"]
+      "path": "docs/product/domain/events.md",
+      "obligation": "KEY-EMAIL",
+      "modelRefs": ["Notice", "Owned"]
     },
     {
-      "path": "formal/b20-s1-recurring-detector/Detector.cfg",
-      "obligation": "I8-INPUT",
-      "modelRefs": ["TypeOK", "OneDebit", "Membership", "HistoryOnly", "Decisions", "Lifecycle"]
+      "path": "docs/product/pending/alex-b25-s2-api-keys-polish.md",
+      "obligation": "KEY-MCP",
+      "modelRefs": ["Visible", "Preserved"]
     },
     {
-      "path": "formal/b20-s1-recurring-detector/Detector.tla",
-      "obligation": "I8-INPUT",
-      "modelRefs": ["TypeOK", "OneDebit", "Membership", "HistoryOnly", "Decisions", "Lifecycle"]
+      "path": "formal/b25-s2-api-keys-polish/KeyTools.cfg",
+      "obligation": "KEY-SAVE",
+      "modelRefs": ["TypeOK", "Owned", "Preserved", "Visible", "Notice"]
     },
     {
-      "path": "formal/b20-s1-recurring-detector/contract.md",
-      "obligation": "I8-INPUT",
-      "modelRefs": ["TypeOK", "OneDebit", "Membership", "HistoryOnly", "Decisions", "Lifecycle"]
+      "path": "formal/b25-s2-api-keys-polish/KeyTools.tla",
+      "obligation": "KEY-SAVE",
+      "modelRefs": ["TypeOK", "Owned", "Preserved", "Visible", "Notice"]
     },
     {
-      "path": "formal/b20-s1-recurring-detector/spec-drift.json",
-      "obligation": "I8-INPUT",
-      "modelRefs": ["TypeOK", "OneDebit", "Membership", "HistoryOnly", "Decisions", "Lifecycle"]
+      "path": "formal/b25-s2-api-keys-polish/contract.md",
+      "obligation": "KEY-SAVE",
+      "modelRefs": ["TypeOK", "Owned", "Preserved", "Visible", "Notice"]
     },
     {
-      "path": "package.json",
-      "obligation": "I8-CHECKS",
-      "modelRefs": ["TypeOK", "HistoryOnly"]
+      "path": "formal/b25-s2-api-keys-polish/spec-drift.json",
+      "obligation": "KEY-SAVE",
+      "modelRefs": ["TypeOK", "Owned", "Preserved", "Visible", "Notice"]
     },
     {
-      "path": "packages/recurring/goldens/merchants.json",
-      "obligation": "I8-INPUT",
-      "modelRefs": ["TypeOK", "OneDebit", "Membership", "HistoryOnly", "Decisions", "Lifecycle"]
+      "path": "packages/db/src/vocabularies.test.ts",
+      "obligation": "KEY-EMAIL",
+      "modelRefs": ["Notice", "Owned"]
     },
     {
-      "path": "packages/recurring/goldens/migration.json",
-      "obligation": "I8-INPUT",
-      "modelRefs": ["TypeOK", "OneDebit", "Membership", "HistoryOnly", "Decisions", "Lifecycle"]
+      "path": "packages/db/src/vocabularies.ts",
+      "obligation": "KEY-EMAIL",
+      "modelRefs": ["Notice", "Owned"]
     },
     {
-      "path": "packages/recurring/package.json",
-      "obligation": "I8-CHECKS",
-      "modelRefs": ["TypeOK", "HistoryOnly"]
+      "path": "packages/i18n/messages/en-GB/settings.json",
+      "obligation": "KEY-UI",
+      "modelRefs": ["Owned", "Visible"]
     },
     {
-      "path": "packages/recurring/src/cadence.ts",
-      "obligation": "I8-TIME",
-      "modelRefs": ["Lifecycle", "Decisions"]
-    },
-    {
-      "path": "packages/recurring/src/detect.test.ts",
-      "obligation": "I8-INPUT",
-      "modelRefs": ["TypeOK", "OneDebit", "Membership", "HistoryOnly", "Decisions", "Lifecycle"]
-    },
-    {
-      "path": "packages/recurring/src/detect.ts",
-      "obligation": "I8-IDENTITY",
-      "modelRefs": ["OneDebit", "Membership", "Decisions", "HistoryOnly"]
-    },
-    {
-      "path": "packages/recurring/src/index.ts",
-      "obligation": "I8-CHOICE",
-      "modelRefs": ["Decisions", "HistoryOnly"]
-    },
-    {
-      "path": "packages/recurring/src/purity.test.ts",
-      "obligation": "I8-CHECKS",
-      "modelRefs": ["TypeOK", "HistoryOnly"]
-    },
-    {
-      "path": "packages/recurring/src/types.ts",
-      "obligation": "I8-CHOICE",
-      "modelRefs": ["Decisions", "HistoryOnly"]
-    },
-    {
-      "path": "packages/recurring/tsconfig.json",
-      "obligation": "I8-CHECKS",
-      "modelRefs": ["TypeOK", "HistoryOnly"]
-    },
-    {
-      "path": "tooling/boundaries.test.ts",
-      "obligation": "I8-CHECKS",
-      "modelRefs": ["TypeOK", "HistoryOnly"]
-    },
-    {
-      "path": "tooling/ci/select-affected.test.ts",
-      "obligation": "I8-CHECKS",
-      "modelRefs": ["TypeOK", "HistoryOnly"]
-    },
-    {
-      "path": "tooling/ci/select-affected.ts",
-      "obligation": "I8-CHECKS",
-      "modelRefs": ["TypeOK", "HistoryOnly"]
-    },
-    {
-      "path": "tooling/eval/recurring.test.ts",
-      "obligation": "I8-INPUT",
-      "modelRefs": ["TypeOK", "OneDebit", "Membership", "HistoryOnly", "Decisions", "Lifecycle"]
-    },
-    {
-      "path": "tooling/eval/recurring.ts",
-      "obligation": "I8-INPUT",
-      "modelRefs": ["TypeOK", "OneDebit", "Membership", "HistoryOnly", "Decisions", "Lifecycle"]
+      "path": "tooling/parity/report.md",
+      "obligation": "KEY-OWNER",
+      "modelRefs": ["Owned", "Preserved"]
     }
   ],
   "domain": {
-    "context": "Recurring and calendar",
+    "context": "Agentic surface",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "packages/recurring/src/detect.ts",
-      "symbol": "detect"
+      "path": "apps/api/src/services/access/api-keys.ts",
+      "symbol": "updateDisabledTools"
     },
-    "terms": ["Space", "Transaction", "Transfer", "Merchant", "Account", "Recurring series"],
+    "terms": ["User", "Space", "API key", "Scope", "Activity"],
     "invariants": [
       {
         "name": "TypeOK",
         "modelRef": "TypeOK"
       },
       {
-        "name": "OneDebit",
-        "modelRef": "OneDebit"
+        "name": "Owned",
+        "modelRef": "Owned"
       },
       {
-        "name": "Membership",
-        "modelRef": "Membership"
+        "name": "Preserved",
+        "modelRef": "Preserved"
       },
       {
-        "name": "HistoryOnly",
-        "modelRef": "HistoryOnly"
+        "name": "Visible",
+        "modelRef": "Visible"
       },
       {
-        "name": "Decisions",
-        "modelRef": "Decisions"
-      },
-      {
-        "name": "Lifecycle",
-        "modelRef": "Lifecycle"
+        "name": "Notice",
+        "modelRef": "Notice"
       }
     ],
     "adrs": [
@@ -175,8 +211,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b20-s1-recurring-detector/spec-drift.json",
-      "criteria": ["I8-INPUT", "I8-IDENTITY", "I8-TIME", "I8-CHOICE", "I8-CHECKS"]
+      "matrix": "formal/b25-s2-api-keys-polish/spec-drift.json",
+      "criteria": ["KEY-OWNER", "KEY-SAVE", "KEY-SCOPE", "KEY-MCP", "KEY-EMAIL", "KEY-UI"]
     }
   },
   "category": {
@@ -185,158 +221,150 @@
     },
     "objects": [
       {
-        "name": "DetectionInput",
+        "name": "RequestedTools",
         "link": {
-          "path": "packages/recurring/src/types.ts",
-          "symbol": "DetectionInput"
+          "path": "apps/api/src/services/access/api-keys.ts",
+          "symbol": "validateDisabledTools"
         }
       },
       {
-        "name": "Series",
+        "name": "ValidatedSelection",
         "link": {
-          "path": "packages/recurring/src/types.ts",
-          "symbol": "Series"
+          "path": "apps/api/src/services/access/api-keys.ts",
+          "symbol": "validateDisabledTools"
         }
       }
     ],
     "arrows": [
       {
-        "name": "detect",
+        "name": "validateDisabledTools",
         "link": {
-          "path": "packages/recurring/src/detect.ts",
-          "symbol": "detect"
+          "path": "apps/api/src/services/access/api-keys.ts",
+          "symbol": "validateDisabledTools"
         },
         "effects": [],
-        "from": "DetectionInput",
-        "to": "Series"
+        "from": "RequestedTools",
+        "to": "ValidatedSelection"
       }
     ],
     "composites": [],
-    "equality": "Equal canonical history, date, decisions and hints give the same ordered series. Input order and repeats do not matter.",
+    "equality": "The same names and registry give the same refusal or the same ordered list of unique names.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "The detector defines no custom composition, functor or monad."
+        "reason": "Tool validation defines no custom composition, functor or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "The detector defines no custom composition, functor or monad."
+        "reason": "Tool validation defines no custom composition, functor or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "The detector defines no custom composition, functor or monad."
+        "reason": "Tool validation defines no custom composition, functor or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "The detector defines no custom composition, functor or monad."
+        "reason": "Tool validation defines no custom composition, functor or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "The detector defines no custom composition, functor or monad."
+        "reason": "Tool validation defines no custom composition, functor or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "The detector defines no custom composition, functor or monad."
+        "reason": "Tool validation defines no custom composition, functor or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "The detector defines no custom composition, functor or monad."
+        "reason": "Tool validation defines no custom composition, functor or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "The detector defines no custom composition, functor or monad."
+        "reason": "Tool validation defines no custom composition, functor or monad."
       }
     ],
-    "typedWitness": "packages/recurring/src/detect.test.ts"
+    "typedWitness": "apps/api/src/services/access/api-keys.test.ts"
   },
   "abstraction": {
-    "hides": "The detector selects canonical rows, groups amounts and counts calendar gaps.",
+    "hides": "Access locks the active key, validates the selection and clears cached permissions after commit.",
     "callersKnow": [
-      "Supply an explicit date and the Transfer leg of each payment.",
-      "Use the returned key to apply a mute or dismissal."
+      "Supply the key ID and the complete list of disabled tool names.",
+      "An empty list removes all tool restrictions within the existing Scopes."
     ],
-    "deletionTest": "Each caller would need the same rules for pairs, replay and maturity.",
+    "deletionTest": "Every caller would have to enforce ownership, check the registry and distinguish an edit from creation.",
     "alternatives": [
       {
-        "name": "Group by payer",
-        "rejectedBecause": "A change of payer would split one obligation."
+        "name": "Evict only on the local process",
+        "rejectedBecause": "Another API process could still allow a disabled tool until the cache expires."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "packages/recurring/src/detect.ts",
-          "symbol": "evidence"
+          "path": "apps/api/src/services/access/api-keys.ts",
+          "symbol": "createApiKey"
+        },
+        "modelAction": "Create"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/access/api-keys.ts",
+          "symbol": "updateDisabledTools"
+        },
+        "modelAction": "Edit"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/access/api-keys.ts",
+          "symbol": "revokeApiKey"
+        },
+        "modelAction": "Deactivate"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/api/resolve-principal.ts",
+          "symbol": "createPrincipalResolver"
         },
         "modelAction": "Read"
-      },
-      {
-        "concrete": {
-          "path": "packages/recurring/src/detect.ts",
-          "symbol": "evidence"
-        },
-        "modelAction": "Replay"
-      },
-      {
-        "concrete": {
-          "path": "packages/recurring/src/detect.ts",
-          "symbol": "clusterAmounts"
-        },
-        "modelAction": "Cluster"
-      },
-      {
-        "concrete": {
-          "path": "packages/recurring/src/cadence.ts",
-          "symbol": "lifecycle"
-        },
-        "modelAction": "Classify"
-      },
-      {
-        "concrete": {
-          "path": "packages/recurring/src/detect.ts",
-          "symbol": "detect"
-        },
-        "modelAction": "Corroborate"
       }
     ],
     "omitted": [
-      "Tests check actual dates, ID trimming, blank IDs, distinct Accounts, name keys, direction, currency, Space and test selection."
+      "The API tests cover hash and expiry preservation, the email text and the complete Door inventory."
     ]
   },
   "model": {
-    "module": "formal/b20-s1-recurring-detector/Detector.tla",
-    "config": "formal/b20-s1-recurring-detector/Detector.cfg",
+    "module": "formal/b25-s2-api-keys-polish/KeyTools.tla",
+    "config": "formal/b25-s2-api-keys-polish/KeyTools.cfg",
     "dependencies": [],
     "bounds": [
-      "Up to three loan debits, one card debit, a credit and a synthetic row. One replay.",
-      "The last amount can stay at 100 or rise to 125 or 126.",
-      "Two cadences, three delays, four User choices and three hint cases."
+      "One key, two Scope presets, two registered tools and six selections.",
+      "Six callers, three states after creation and a second process with a cached view."
     ],
     "fairness": [],
-    "invariants": ["TypeOK", "OneDebit", "Membership", "HistoryOnly", "Decisions", "Lifecycle"],
+    "invariants": ["TypeOK", "Owned", "Preserved", "Visible", "Notice"],
     "properties": []
   },
   "negative": {
-    "file": "formal/b20-s1-recurring-detector/Detector.tla",
-    "action": "Corroborate",
-    "original": "  /\\ count' = count",
-    "replacement": "  /\\ count' = IF hint = \"match\" THEN count + 1 ELSE count",
-    "defect": "A matching hint adds a payment without a Transaction.",
+    "file": "formal/b25-s2-api-keys-polish/KeyTools.tla",
+    "action": "Read",
+    "original": "     IN /\\ listed' = current",
+    "replacement": "     IN /\\ listed' = peer",
+    "defect": "Discovery returns a stale view from another API process.",
     "expect": {
       "kind": "invariant",
-      "name": "HistoryOnly"
+      "name": "Visible"
     }
   },
   "limits": [
-    "The model uses a 30-day month and a 366-day year. Tests cover calendar lengths, all cadence windows and the choice between a monthly pair and a 14-day grid.",
-    "The model follows one target. Tests cover more than one price and target, other groups and the purity of the package."
+    "The model treats a locked edit as a single transaction and represents expiry as a state change.",
+    "The model counts the security email at creation. The outbox test exercises delivery and retry with a simulated provider."
   ]
 }

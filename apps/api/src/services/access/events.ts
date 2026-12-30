@@ -1,4 +1,8 @@
-import { SPINE_ACTIVITY_TYPES, type SpineActivityType } from "@sumdoor/db/vocabularies";
+import {
+  LANE_C_ACTIVITY_TYPES,
+  SPINE_ACTIVITY_TYPES,
+  type SpineActivityType,
+} from "@sumdoor/db/vocabularies";
 
 import { type EventRegistration, registerActivityEvents } from "../notifications/events";
 
@@ -53,3 +57,11 @@ export const ACCESS_SPINE_EVENT_REGISTRATIONS = [
 ] as const satisfies readonly EventRegistration<SpineActivityType>[];
 
 registerActivityEvents(SPINE_ACTIVITY_TYPES, ACCESS_SPINE_EVENT_REGISTRATIONS);
+
+registerActivityEvents(LANE_C_ACTIVITY_TYPES, [
+  {
+    event: "api_key.tools_updated",
+    includeCorrelationIdInKey: true,
+    activities: [{ type: "api_key_tools_updated", band: "audit", priority: 4 }],
+  },
+]);
