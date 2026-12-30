@@ -68,6 +68,7 @@
         "B21-TRANSFER-AMOUNT",
         "B21-VALID-FEE",
         "B21-REMOVE-LEG",
+        "B21-LOCKED-LEG",
         "B21-REMOVE-FEE",
         "B21-HELD-FEE"
       ]

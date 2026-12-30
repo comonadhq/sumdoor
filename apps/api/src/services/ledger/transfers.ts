@@ -286,14 +286,20 @@ function canWriteKind(row: Pick<Leg, "lockedFields" | "kind">, kind: TransferKin
 async function writeLeg(
   db: Db,
   row: Leg,
-  kind: TransferKind | "standard",
-  transferId: string | null,
-  remove = false,
+  change: { kind: TransferKind; transferId: string } | "unlink" | "replay",
 ) {
-  if (!canWriteKind(row, kind)) throw new TransferRefusal("Locked Transaction kind", "CONFLICT");
+  const kind = typeof change === "string" ? "standard" : change.kind;
+  const transferId = typeof change === "string" ? null : change.transferId;
+  const keepKind = change === "replay" && row.lockedFields.includes("kind");
+  if (!keepKind && !canWriteKind(row, kind))
+    throw new TransferRefusal("Locked Transaction kind", "CONFLICT");
   await db
     .update(t)
-    .set({ transferId, kind, ...(remove ? { removedAt: sql`now()` } : {}) })
+    .set({
+      transferId,
+      ...(keepKind ? {} : { kind }),
+      ...(row.synthetic && transferId === null ? { removedAt: sql`now()` } : {}),
+    })
     .where(legWhere(row.spaceId, row.id));
 }
 
@@ -349,7 +355,7 @@ async function storePair(db: Db, spaceId: string, rows: Legs, locked: RefundLock
     })
     .returning();
   if (!pair) throw new Error("Transfer insert failed");
-  for (const leg of [out, incoming]) await writeLeg(db, leg, kind, pair.id);
+  for (const leg of [out, incoming]) await writeLeg(db, leg, { kind, transferId: pair.id });
   await classifyTransactions(db, spaceId, [out.id, incoming.id], { locked });
   if (incoming.kind === "refund") await resnapshotTransactions(db, spaceId, [incoming.id]);
   await db
@@ -552,7 +558,7 @@ export async function moveCanonical(
       .set({ outflowTxnId, inflowTxnId, feeTxnIds, fxRateDate: out.effectiveDate, ...values })
       .where(pairWhere(spaceId, pair.id));
     if (prior.transferId) {
-      await writeLeg(db, next, pair.kind, pair.id);
+      await writeLeg(db, next, { kind: pair.kind, transferId: pair.id });
       if (next.kind === "refund") await resnapshotTransactions(db, spaceId, [next.id]);
     }
   }
@@ -946,7 +952,7 @@ async function detachPair(
   let mirrorId = null;
   for (const legId of [aId, bId]) {
     const leg = requireLeg(rows, legId);
-    await writeLeg(db, leg, "standard", null, leg.synthetic);
+    await writeLeg(db, leg, action.kind === "replay" ? "replay" : "unlink");
     if (leg.synthetic) mirrorId = leg.id;
   }
   await db.delete(p).where(pairWhere(spaceId, id));

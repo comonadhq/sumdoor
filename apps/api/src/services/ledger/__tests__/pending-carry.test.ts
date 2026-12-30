@@ -32,7 +32,7 @@ import { applyCanonicalEdits, lockState, mergeRow } from "../duplicate-merge";
 import { dismissDuplicate } from "../duplicates";
 import { applyPending } from "../pending";
 import { findReview, REVIEW, reviewCards } from "../review";
-import { canonicalMove, linkPair, moveCanonical, setTransferFees } from "../transfers";
+import { canonicalMove, linkMirror, linkPair, moveCanonical, setTransferFees } from "../transfers";
 import { moveLedgerAttachments } from "../write-contracts";
 import { openRecomputeStores, type Transact } from "./recompute-commits";
 import { insertInBase, type MintedAccount } from "./recompute-fixture";
@@ -1430,6 +1430,8 @@ test.each([
   ["remove", "held leg"],
   ["reset", "held leg"],
   ["remove", "held opposite"],
+  ["reset", "locked opposite"],
+  ["remove", "locked opposite"],
 ] as const)(
   "[control:B21-REMOVE-LEG] %s detaches a Transfer leg and preserves the other Account (%s)",
   async (kind, state) => {
@@ -1448,6 +1450,12 @@ test.each([
       });
       const opposite = await linkOutflow(space, leg, [fee]);
       const context = userContext(space);
+      const kindLocked = state === "locked opposite";
+      if (kindLocked)
+        await db
+          .update(tx)
+          .set({ lockedFields: ["kind"] })
+          .where(eq(tx.id, opposite));
       if (state === "held leg") await holdLinkedRow(context, spaceId, leg);
       if (state === "held opposite") {
         await db.update(tx).set({ providerTxnId: "opposite" }).where(eq(tx.id, opposite));
@@ -1465,6 +1473,9 @@ test.each([
         });
         expect(result.review).toEqual([{ transactionId: leg, reason: "pending_expired" }]);
         expect(await getTransactionById(db, spaceId, plain)).toBeNull();
+        expect(await db.select().from(tx).where(eq(tx.id, plain))).toMatchObject([
+          { status: "excluded", removedAt: expect.any(String) },
+        ]);
       } else {
         const old = await insertInBase(db, space, { providerTxnId: "old", mergedIntoId: leg });
         await applyPending(context, {
@@ -1480,13 +1491,20 @@ test.each([
       }
       expect(await getTransactionById(db, spaceId, leg)).toBeNull();
       expect(await db.select().from(tx).where(eq(tx.id, leg))).toMatchObject([
-        { transferId: null, removedAt: expect.any(String), splitsStale: state === "held leg" },
+        {
+          transferId: null,
+          kind: "standard",
+          status: kind === "reset" ? "excluded" : "posted",
+          removedAt: expect.any(String),
+          splitsStale: state === "held leg",
+        },
       ]);
       expect(await db.select().from(transfers).where(eq(transfers.spaceId, spaceId))).toEqual([]);
       expect(await getTransactionById(db, spaceId, opposite)).toMatchObject({
         transferId: null,
-        kind: "standard",
-        flowType: "income",
+        kind: kindLocked ? "transfer" : "standard",
+        lockedFields: kindLocked ? ["kind"] : [],
+        flowType: kindLocked ? "transfer" : "income",
         splitsStale: state === "held opposite",
       });
       expect(await getTransactionById(db, spaceId, fee)).toMatchObject({
@@ -1496,6 +1514,50 @@ test.each([
     });
   },
 );
+
+test("[control:B21-LOCKED-LEG] removal retires a synthetic mirror and preserves both locked kinds", async () => {
+  await stores.withCommittedSpace("EUR", "EUR", async (space) => {
+    const { spaceId, accountId } = space;
+    const leg = await insertInBase(db, space, { providerTxnId: "leg" });
+    const other = await mintAccount(db, spaceId, "EUR");
+    await db.transaction((write) =>
+      linkMirror(
+        write,
+        spaceId,
+        { transactionId: leg, accountId: other, amountMinor: 1000 },
+        { requestId: crypto.randomUUID(), triggerAfterCommit: () => {} },
+      ),
+    );
+    const [pair] = await db.select().from(transfers).where(eq(transfers.spaceId, spaceId));
+    if (!pair) throw new Error("Missing Transfer");
+    await db
+      .update(tx)
+      .set({ lockedFields: ["kind"] })
+      .where(eq(tx.transferId, pair.id));
+    await applyPending(userContext(space), {
+      spaceId,
+      accountId,
+      source: { origin: "live" },
+      provider: "plaid",
+      kind: "remove",
+      providerTxnId: "leg",
+      removedAt: "2026-10-31T00:00:00Z",
+    });
+    for (const id of [leg, pair.inflowTxnId]) {
+      expect(await db.select().from(tx).where(eq(tx.id, id))).toMatchObject([
+        {
+          synthetic: id === pair.inflowTxnId,
+          transferId: null,
+          kind: "transfer",
+          lockedFields: ["kind"],
+          removedAt: expect.any(String),
+        },
+      ]);
+    }
+    expect(await db.select().from(transfers).where(eq(transfers.id, pair.id))).toEqual([]);
+    expect(await recorded(spaceId, "transfer_unlinked")).toHaveLength(1);
+  });
+});
 
 test.each([
   ["reset", "none"],
