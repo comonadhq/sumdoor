@@ -357,6 +357,33 @@ test("a merged fallback dismissal does not freeze the confirmed winner", () =>
     expect(await recordSeries(db, spaceId, { ...kept, memberIds: old.memberIds })).toBeNull();
   }));
 
+test("[control:B20-LOCKED] a named dismissal follows locked Transactions after a Merchant merge", () =>
+  store.withRolledBackTransaction(async (db) => {
+    const { loserId, winnerId, named, first, next } = await merchantStreams(db);
+    const ids = [first, next];
+    const old = named(loserId, "paper", ids);
+    await db
+      .update(transactions)
+      .set({ merchantId: loserId, merchantSource: "user", lockedFields: ["merchant_id"] })
+      .where(inArray(transactions.id, ids));
+    await dismissSeries(db, spaceId, old);
+    await deliver(db, "merchant.merged", { loserId, winnerId, skippedTransactionIds: ids });
+    expect(await recurringMerchantSpaces(db, loserId)).toEqual([]);
+    expect(await recurringMerchantSpaces(db, winnerId)).toEqual([spaceId]);
+    expect(
+      await db
+        .select({ merchantId: transactions.merchantId })
+        .from(transactions)
+        .where(inArray(transactions.id, ids)),
+    ).toEqual([{ merchantId: loserId }, { merchantId: loserId }]);
+    const replay = await recordSeries(db, spaceId, old);
+    const inserted = await db
+      .select({ id: recurringSeries.id })
+      .from(recurringSeries)
+      .where(inArray(recurringSeries.merchantId, [loserId, winnerId]));
+    expect({ replay, inserted }).toEqual({ replay: null, inserted: [] });
+  }));
+
 test("a dismissed fallback stays dismissed after a Merchant merge and replay", () =>
   store.withRolledBackTransaction(async (db) => {
     const { loserId, winnerId, named, base, survivor, replacement } = await merchantStreams(db);

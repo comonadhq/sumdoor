@@ -73,18 +73,11 @@ async function isDismissed(
   const { spaceId, currency, direction, merchantId, matchRule } = row;
   const rule = sql`${JSON.stringify(matchRule)}::jsonb`;
   const target = matchRule.target_account_id;
-  const sameGroup = target
+  const sameTarget = target
     ? eq(refusals.targetAccountId, target)
-    : and(
-        isNull(refusals.targetAccountId),
-        merchantId ? eq(refusals.merchantId, merchantId) : isNull(refusals.merchantId),
-      );
-  const sameRule = target
-    ? sql`${refusals.rejectionKey} = (${rule} - 'account_id')`
-    : eq(refusals.rejectionKey, matchRule);
+    : isNull(refusals.targetAccountId);
   const overlap = arrayOverlaps(refusals.memberTransactionIds, memberIds);
   const fallback = merchantId && matchRule.name_key === "merchant:" + merchantId;
-  const originalFallback = fallback ? and(sameRule, overlap) : undefined;
   const renamedProposal =
     fallback && !existing
       ? and(
@@ -92,6 +85,12 @@ async function isDismissed(
           sql`(${refusals.matchRule} - 'name_key') = (${rule} - 'name_key')`,
         )
       : undefined;
+  const sameRule = target
+    ? sql`${refusals.rejectionKey} = (${rule} - 'account_id')`
+    : and(
+        merchantId ? eq(refusals.merchantId, merchantId) : isNull(refusals.merchantId),
+        or(eq(refusals.rejectionKey, matchRule), renamedProposal),
+      );
   const [found] = await db
     .select({ id: refusals.id })
     .from(refusals)
@@ -100,7 +99,8 @@ async function isDismissed(
         eq(refusals.spaceId, spaceId),
         eq(refusals.currency, currency),
         eq(refusals.direction, direction),
-        or(originalFallback, and(sameGroup, or(sameRule, renamedProposal, overlap))),
+        sameTarget,
+        or(overlap, sameRule),
       ),
     )
     .limit(1);
