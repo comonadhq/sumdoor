@@ -248,7 +248,7 @@
   {
     "name": "accounts_update",
     "title": "Update an Account",
-    "description": "Changes the name, Wallet, kind or classification of an Account, or enables or disables it. Only the fields given change, and a null walletId takes the Account out of its Wallet. The classification is fixed once the Account holds Transactions or balances.",
+    "description": "Changes the name, Wallet, kind or classification of an Account, or enables or disables it. Only the fields given change, and a null walletId takes the Account out of its Wallet. The classification is fixed once the Account holds Transactions or balances. The answer holds the balance, the available balance and the credit limit only with accounts.read.",
     "inputSchema": {
       "type": "object",
       "properties": {
