@@ -1,409 +1,252 @@
 {
   "version": 1,
-  "change": "B20/S3 Series, invoices and dismissals survive replay and Merchant merges",
-  "base": "13bdbe5f54144e332ae528ccf349336055b09354",
+  "change": "B20/S4 Only eligible bills produce a reminder three days before the due date",
+  "base": "1c5bc0f3b3096cc60c1f4f006ced7946435ce23c",
   "scope": [
     {
       "path": ".astack/proof.json",
       "obligation": "B20-CURRENT",
-      "modelRefs": [
-        "TypeOK",
-        "Isolation",
-        "Target",
-        "TwoRules",
-        "Current",
-        "PaidStaysPaid",
-        "ConfirmedOnly"
-      ]
-    },
-    {
-      "path": ".github/workflows/production.yml",
-      "obligation": "B20-CURRENT",
-      "modelRefs": ["TypeOK", "Current"]
+      "modelRefs": ["TypeOK", "Isolation", "Admission", "Timing", "Quiet", "Current", "OneEmail"]
     },
     {
       "path": "apps/api/package.json",
+      "obligation": "B20-ORDER",
+      "modelRefs": ["TypeOK", "Isolation", "Timing"]
+    },
+    {
+      "path": "apps/api/src/__tests__/recurring-reminders.test.ts",
       "obligation": "B20-CURRENT",
-      "modelRefs": ["TypeOK", "Current"]
+      "modelRefs": ["TypeOK", "Isolation", "Admission", "Timing", "Quiet", "Current", "OneEmail"]
     },
     {
-      "path": "apps/api/src/__tests__/recurring-storage.test.ts",
-      "obligation": "B20-CURRENT",
-      "modelRefs": [
-        "TypeOK",
-        "Isolation",
-        "Target",
-        "TwoRules",
-        "Current",
-        "PaidStaysPaid",
-        "ConfirmedOnly"
-      ]
+      "path": "apps/api/src/services/access/read-contracts.ts",
+      "obligation": "B20-ISOLATION",
+      "modelRefs": ["Isolation", "Admission", "Current"]
     },
     {
-      "path": "apps/api/src/services/emission.ts",
-      "obligation": "B20-CURRENT",
-      "modelRefs": ["TypeOK", "Current"]
-    },
-    {
-      "path": "apps/api/src/services/enrichment/__tests__/rules.test.ts",
-      "obligation": "B20-FLOW",
-      "modelRefs": ["TypeOK", "ConfirmedOnly"]
-    },
-    {
-      "path": "apps/api/src/services/enrichment/enrich.ts",
-      "obligation": "B20-FLOW",
-      "modelRefs": ["TypeOK", "ConfirmedOnly"]
-    },
-    {
-      "path": "apps/api/src/services/enrichment/rules.ts",
-      "obligation": "B20-FLOW",
-      "modelRefs": ["TypeOK", "ConfirmedOnly"]
-    },
-    {
-      "path": "apps/api/src/services/inbox/read-contracts.ts",
-      "obligation": "B20-PAID",
-      "modelRefs": ["TypeOK", "Isolation", "PaidStaysPaid"]
+      "path": "apps/api/src/services/access/write-contracts.ts",
+      "obligation": "B20-ISOLATION",
+      "modelRefs": ["Isolation", "Admission", "Current"]
     },
     {
       "path": "apps/api/src/services/insights/__tests__/rollup.test.ts",
-      "obligation": "B20-CURRENT",
-      "modelRefs": ["Current", "Isolation"]
+      "obligation": "B20-ORDER",
+      "modelRefs": ["TypeOK", "Isolation", "Timing"]
     },
     {
-      "path": "apps/api/src/services/ledger/__tests__/pending-carry.test.ts",
-      "obligation": "B20-CURRENT",
-      "modelRefs": ["TypeOK", "Isolation", "Current"]
+      "path": "apps/api/src/services/jobs/inline-bodies.ts",
+      "obligation": "B20-ORDER",
+      "modelRefs": ["TypeOK", "Isolation", "Timing"]
     },
     {
-      "path": "apps/api/src/services/ledger/classification.ts",
-      "obligation": "B20-FLOW",
-      "modelRefs": ["TypeOK", "ConfirmedOnly"]
+      "path": "apps/api/src/services/jobs/run-events.test.ts",
+      "obligation": "B20-ORDER",
+      "modelRefs": ["TypeOK", "Isolation", "Timing"]
     },
     {
-      "path": "apps/api/src/services/ledger/duplicate-merge.ts",
-      "obligation": "B20-FLOW",
-      "modelRefs": ["TypeOK", "ConfirmedOnly"]
+      "path": "apps/api/src/services/ledger/events.ts",
+      "obligation": "B20-ORDER",
+      "modelRefs": ["TypeOK", "Isolation", "Timing"]
     },
     {
       "path": "apps/api/src/services/ledger/read-contracts.ts",
+      "obligation": "B20-ADMISSION",
+      "modelRefs": ["Isolation", "Admission", "Timing"]
+    },
+    {
+      "path": "apps/api/src/services/notifications/consumers.test.ts",
+      "obligation": "B20-ORDER",
+      "modelRefs": ["TypeOK", "Isolation", "Timing"]
+    },
+    {
+      "path": "apps/api/src/services/notifications/events.ts",
       "obligation": "B20-CURRENT",
-      "modelRefs": ["TypeOK", "Current"]
+      "modelRefs": ["Quiet", "Current", "OneEmail"]
     },
     {
-      "path": "apps/api/src/services/ledger/refunds.ts",
-      "obligation": "B20-FLOW",
-      "modelRefs": ["TypeOK", "ConfirmedOnly"]
+      "path": "apps/api/src/services/notifications/registry.ts",
+      "obligation": "B20-CURRENT",
+      "modelRefs": ["Quiet", "Current", "OneEmail"]
     },
     {
-      "path": "apps/api/src/services/ledger/rule-changes.ts",
-      "obligation": "B20-FLOW",
-      "modelRefs": ["TypeOK", "ConfirmedOnly"]
+      "path": "apps/api/src/services/notifications/send.ts",
+      "obligation": "B20-CURRENT",
+      "modelRefs": ["Quiet", "Current", "OneEmail"]
     },
     {
-      "path": "apps/api/src/services/ledger/rule-projection.ts",
-      "obligation": "B20-FLOW",
-      "modelRefs": ["TypeOK", "ConfirmedOnly"]
-    },
-    {
-      "path": "apps/api/src/services/ledger/transactions.ts",
-      "obligation": "B20-FLOW",
-      "modelRefs": ["TypeOK", "ConfirmedOnly"]
-    },
-    {
-      "path": "apps/api/src/services/ledger/transfers.ts",
-      "obligation": "B20-FLOW",
-      "modelRefs": ["TypeOK", "ConfirmedOnly"]
-    },
-    {
-      "path": "apps/api/src/services/platform/merchants.ts",
-      "obligation": "B20-RULES",
-      "modelRefs": ["Isolation", "TwoRules"]
+      "path": "apps/api/src/services/recurring/detection.ts",
+      "obligation": "B20-ADMISSION",
+      "modelRefs": ["Isolation", "Admission", "Timing"]
     },
     {
       "path": "apps/api/src/services/recurring/events.ts",
       "obligation": "B20-CURRENT",
-      "modelRefs": [
-        "TypeOK",
-        "Isolation",
-        "Target",
-        "TwoRules",
-        "Current",
-        "PaidStaysPaid",
-        "ConfirmedOnly"
-      ]
+      "modelRefs": ["Quiet", "Current", "OneEmail"]
     },
     {
-      "path": "apps/api/src/services/recurring/invoices.ts",
-      "obligation": "B20-PAID",
-      "modelRefs": ["TypeOK", "Isolation", "PaidStaysPaid"]
+      "path": "apps/api/src/services/recurring/jobs/index.ts",
+      "obligation": "B20-ORDER",
+      "modelRefs": ["TypeOK", "Isolation", "Timing"]
     },
     {
       "path": "apps/api/src/services/recurring/read-contracts.ts",
-      "obligation": "B20-CURRENT",
-      "modelRefs": ["TypeOK", "Current"]
+      "obligation": "B20-ISOLATION",
+      "modelRefs": ["Isolation", "Admission", "Current"]
+    },
+    {
+      "path": "apps/api/src/services/recurring/reminders.ts",
+      "obligation": "B20-TIMING",
+      "modelRefs": ["Admission", "Timing", "Isolation"]
     },
     {
       "path": "apps/api/src/services/recurring/series.ts",
-      "obligation": "B20-TARGET",
-      "modelRefs": ["TypeOK", "Current", "Target", "TwoRules"]
+      "obligation": "B20-ADMISSION",
+      "modelRefs": ["Isolation", "Admission", "Timing"]
     },
     {
-      "path": "apps/api/src/services/recurring/write.ts",
-      "obligation": "B20-SPACE",
-      "modelRefs": ["TypeOK", "Isolation"]
+      "path": "apps/api/src/services/recurring/undo.ts",
+      "obligation": "B20-ADMISSION",
+      "modelRefs": ["Isolation", "Admission", "Timing"]
     },
     {
-      "path": "bun.lock",
+      "path": "apps/jobs/src/tasks/recurring/detect.ts",
+      "obligation": "B20-ORDER",
+      "modelRefs": ["TypeOK", "Isolation", "Timing"]
+    },
+    {
+      "path": "apps/jobs/src/tasks/recurring/remind-space.ts",
+      "obligation": "B20-ORDER",
+      "modelRefs": ["TypeOK", "Isolation", "Timing"]
+    },
+    {
+      "path": "apps/jobs/src/tasks/recurring/remind.ts",
+      "obligation": "B20-ORDER",
+      "modelRefs": ["TypeOK", "Isolation", "Timing"]
+    },
+    {
+      "path": "apps/jobs/src/tasks/tasks.test.ts",
+      "obligation": "B20-ORDER",
+      "modelRefs": ["TypeOK", "Isolation", "Timing"]
+    },
+    {
+      "path": "apps/jobs/src/trigger-context.test.ts",
+      "obligation": "B20-ORDER",
+      "modelRefs": ["TypeOK", "Isolation", "Timing"]
+    },
+    {
+      "path": "docs/adr/0005-trigger-jobs-over-api-services-one-migration-runner-per-runtime-secrets.md",
+      "obligation": "B20-ORDER",
+      "modelRefs": ["TypeOK", "Isolation", "Timing"]
+    },
+    {
+      "path": "docs/adr/0019-notifications-are-a-matrix-as-data-over-an-outbox-service-mail-sent-only-by-the-api.md",
       "obligation": "B20-CURRENT",
-      "modelRefs": ["TypeOK", "Current"]
+      "modelRefs": ["Quiet", "Current", "OneEmail"]
     },
     {
-      "path": "docs/PRIVACY.md",
-      "obligation": "B20-SPACE",
-      "modelRefs": ["TypeOK", "Isolation"]
-    },
-    {
-      "path": "docs/adr/0010-adr-process.md",
+      "path": "docs/adr/0023-copy-is-keyed-icu-in-namespaced-catalogues-and-locales-open-per-residence.md",
       "obligation": "B20-CURRENT",
-      "modelRefs": ["TypeOK", "Current"]
+      "modelRefs": ["Quiet", "Current", "OneEmail"]
     },
     {
       "path": "docs/product/blocks/B20.md",
       "obligation": "B20-CURRENT",
-      "modelRefs": [
-        "TypeOK",
-        "Isolation",
-        "Target",
-        "TwoRules",
-        "Current",
-        "PaidStaysPaid",
-        "ConfirmedOnly"
-      ]
+      "modelRefs": ["TypeOK", "Isolation", "Admission", "Timing", "Quiet", "Current", "OneEmail"]
     },
     {
       "path": "docs/product/domain/events.md",
       "obligation": "B20-CURRENT",
-      "modelRefs": ["TypeOK", "Current"]
+      "modelRefs": ["TypeOK", "Isolation", "Admission", "Timing", "Quiet", "Current", "OneEmail"]
     },
     {
-      "path": "docs/product/pending/alex-b20-s3-recurring-storage.md",
+      "path": "docs/product/pending/alex-b20-s4-detection-reminders.md",
       "obligation": "B20-CURRENT",
-      "modelRefs": ["TypeOK", "Current"]
+      "modelRefs": ["TypeOK", "Isolation", "Admission", "Timing", "Quiet", "Current", "OneEmail"]
     },
     {
-      "path": "formal/b20-s3-recurring-storage/Storage.cfg",
+      "path": "formal/b20-s4-detection-reminders/Reminders.cfg",
       "obligation": "B20-CURRENT",
-      "modelRefs": [
-        "TypeOK",
-        "Isolation",
-        "Target",
-        "TwoRules",
-        "Current",
-        "PaidStaysPaid",
-        "ConfirmedOnly"
-      ]
+      "modelRefs": ["TypeOK", "Isolation", "Admission", "Timing", "Quiet", "Current", "OneEmail"]
     },
     {
-      "path": "formal/b20-s3-recurring-storage/Storage.tla",
+      "path": "formal/b20-s4-detection-reminders/Reminders.tla",
       "obligation": "B20-CURRENT",
-      "modelRefs": [
-        "TypeOK",
-        "Isolation",
-        "Target",
-        "TwoRules",
-        "Current",
-        "PaidStaysPaid",
-        "ConfirmedOnly"
-      ]
+      "modelRefs": ["TypeOK", "Isolation", "Admission", "Timing", "Quiet", "Current", "OneEmail"]
     },
     {
-      "path": "formal/b20-s3-recurring-storage/contract.md",
+      "path": "formal/b20-s4-detection-reminders/contract.md",
       "obligation": "B20-CURRENT",
-      "modelRefs": [
-        "TypeOK",
-        "Isolation",
-        "Target",
-        "TwoRules",
-        "Current",
-        "PaidStaysPaid",
-        "ConfirmedOnly"
-      ]
+      "modelRefs": ["TypeOK", "Isolation", "Admission", "Timing", "Quiet", "Current", "OneEmail"]
     },
     {
-      "path": "formal/b20-s3-recurring-storage/spec-drift.json",
+      "path": "formal/b20-s4-detection-reminders/spec-drift.json",
       "obligation": "B20-CURRENT",
-      "modelRefs": [
-        "TypeOK",
-        "Isolation",
-        "Target",
-        "TwoRules",
-        "Current",
-        "PaidStaysPaid",
-        "ConfirmedOnly"
-      ]
-    },
-    {
-      "path": "packages/categories/src/flow-type.test.ts",
-      "obligation": "B20-FLOW",
-      "modelRefs": ["TypeOK", "ConfirmedOnly"]
-    },
-    {
-      "path": "packages/categories/src/flow-type.ts",
-      "obligation": "B20-FLOW",
-      "modelRefs": ["TypeOK", "ConfirmedOnly"]
-    },
-    {
-      "path": "packages/categories/src/index.ts",
-      "obligation": "B20-FLOW",
-      "modelRefs": ["TypeOK", "ConfirmedOnly"]
-    },
-    {
-      "path": "packages/categories/src/rules.ts",
-      "obligation": "B20-FLOW",
-      "modelRefs": ["TypeOK", "ConfirmedOnly"]
-    },
-    {
-      "path": "packages/db/__tests__/invariants/I14_no_resurrection.test.ts",
-      "obligation": "B20-RULES",
-      "modelRefs": ["Isolation", "TwoRules", "Current"]
-    },
-    {
-      "path": "packages/db/src/queries/recurring.ts",
-      "obligation": "B20-PAID",
-      "modelRefs": ["TypeOK", "Isolation", "TwoRules", "Current", "PaidStaysPaid"]
-    },
-    {
-      "path": "packages/db/src/queries/transactions.timing.test.ts",
-      "obligation": "B20-SPACE",
-      "modelRefs": ["TypeOK", "Isolation"]
-    },
-    {
-      "path": "packages/db/src/schema/bill_occurrences.ts",
-      "obligation": "B20-PAID",
-      "modelRefs": ["TypeOK", "Isolation", "PaidStaysPaid"]
-    },
-    {
-      "path": "packages/db/src/schema/index.ts",
-      "obligation": "B20-SPACE",
-      "modelRefs": ["TypeOK", "Isolation"]
-    },
-    {
-      "path": "packages/db/src/schema/recurring_events.ts",
-      "obligation": "B20-CURRENT",
-      "modelRefs": ["TypeOK", "Current", "Isolation"]
-    },
-    {
-      "path": "packages/db/src/schema/recurring_rejections.ts",
-      "obligation": "B20-TARGET",
-      "modelRefs": ["TypeOK", "Current", "Target", "TwoRules"]
-    },
-    {
-      "path": "packages/db/src/schema/recurring_series.ts",
-      "obligation": "B20-CURRENT",
-      "modelRefs": ["Current", "Isolation", "ConfirmedOnly", "TwoRules"]
-    },
-    {
-      "path": "packages/db/src/vocabularies.test.ts",
-      "obligation": "B20-FLOW",
-      "modelRefs": ["TypeOK", "ConfirmedOnly"]
+      "modelRefs": ["TypeOK", "Isolation", "Admission", "Timing", "Quiet", "Current", "OneEmail"]
     },
     {
       "path": "packages/db/src/vocabularies.ts",
-      "obligation": "B20-FLOW",
-      "modelRefs": ["TypeOK", "ConfirmedOnly"]
-    },
-    {
-      "path": "packages/supabase/src/types/db.generated.ts",
-      "obligation": "B20-SPACE",
-      "modelRefs": ["TypeOK", "Isolation"]
-    },
-    {
-      "path": "packages/supabase/supabase/migrations/20261230001000_recurring_series.sql",
       "obligation": "B20-CURRENT",
-      "modelRefs": ["Current", "Isolation", "ConfirmedOnly", "TwoRules"]
+      "modelRefs": ["Quiet", "Current", "OneEmail"]
     },
     {
-      "path": "packages/supabase/supabase/migrations/20261230001100_recurring_events.sql",
+      "path": "packages/email/src/NoticeEmail.tsx",
       "obligation": "B20-CURRENT",
-      "modelRefs": ["TypeOK", "Current", "Isolation"]
+      "modelRefs": ["Quiet", "Current", "OneEmail"]
     },
     {
-      "path": "packages/supabase/supabase/migrations/20261230001200_bill_occurrences.sql",
-      "obligation": "B20-PAID",
-      "modelRefs": ["TypeOK", "Isolation", "PaidStaysPaid"]
-    },
-    {
-      "path": "packages/supabase/supabase/migrations/20261230001300_recurring_rejections.sql",
-      "obligation": "B20-TARGET",
-      "modelRefs": ["TypeOK", "Current", "Target", "TwoRules"]
-    },
-    {
-      "path": "packages/supabase/supabase/schemas/40_recurring_series.sql",
+      "path": "packages/i18n/messages/en-GB/recurring.json",
       "obligation": "B20-CURRENT",
-      "modelRefs": ["Current", "Isolation", "ConfirmedOnly", "TwoRules"]
+      "modelRefs": ["Quiet", "Current", "OneEmail"]
     },
     {
-      "path": "packages/supabase/supabase/schemas/41_recurring_events.sql",
+      "path": "packages/i18n/src/namespaces.ts",
       "obligation": "B20-CURRENT",
-      "modelRefs": ["TypeOK", "Current", "Isolation"]
+      "modelRefs": ["Quiet", "Current", "OneEmail"]
     },
     {
-      "path": "packages/supabase/supabase/schemas/42_bill_occurrences.sql",
-      "obligation": "B20-PAID",
-      "modelRefs": ["TypeOK", "Isolation", "PaidStaysPaid"]
+      "path": "packages/jobs/src/ids.ts",
+      "obligation": "B20-ORDER",
+      "modelRefs": ["TypeOK", "Isolation", "Timing"]
     },
     {
-      "path": "packages/supabase/supabase/schemas/43_recurring_rejections.sql",
-      "obligation": "B20-TARGET",
-      "modelRefs": ["TypeOK", "Current", "Target", "TwoRules"]
+      "path": "packages/jobs/src/payloads.test.ts",
+      "obligation": "B20-ORDER",
+      "modelRefs": ["TypeOK", "Isolation", "Timing"]
     },
     {
-      "path": "packages/supabase/supabase/seed/lanes/a.sql",
-      "obligation": "B20-SPACE",
-      "modelRefs": ["TypeOK", "Isolation"]
+      "path": "packages/jobs/src/payloads.ts",
+      "obligation": "B20-ORDER",
+      "modelRefs": ["TypeOK", "Isolation", "Timing"]
     },
     {
-      "path": "packages/supabase/supabase/tests/personas_private.test.sql",
-      "obligation": "B20-SPACE",
-      "modelRefs": ["TypeOK", "Isolation"]
+      "path": "packages/jobs/src/tasks.ts",
+      "obligation": "B20-ORDER",
+      "modelRefs": ["TypeOK", "Isolation", "Timing"]
     },
     {
-      "path": "packages/supabase/supabase/tests/recurring.test.sql",
-      "obligation": "B20-SPACE",
-      "modelRefs": ["TypeOK", "Isolation"]
+      "path": "packages/notifications/src/policy.test.ts",
+      "obligation": "B20-CURRENT",
+      "modelRefs": ["Quiet", "Current", "OneEmail"]
     },
     {
-      "path": "packages/supabase/supabase/tests/roles.test.sql",
-      "obligation": "B20-SPACE",
-      "modelRefs": ["TypeOK", "Isolation"]
+      "path": "packages/notifications/src/policy.ts",
+      "obligation": "B20-TIMING",
+      "modelRefs": ["Admission", "Timing", "Isolation"]
     },
     {
-      "path": "packages/supabase/supabase/tests/space_fk_cascade.test.sql",
-      "obligation": "B20-SPACE",
-      "modelRefs": ["TypeOK", "Isolation"]
-    },
-    {
-      "path": "tooling/boundaries.test.ts",
-      "obligation": "B20-SPACE",
-      "modelRefs": ["TypeOK", "Isolation"]
+      "path": "packages/notifications/src/registry.ts",
+      "obligation": "B20-CURRENT",
+      "modelRefs": ["Quiet", "Current", "OneEmail"]
     }
   ],
   "domain": {
     "context": "Recurring and calendar",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "apps/api/src/services/recurring/series.ts",
-      "symbol": "recordSeries"
+      "path": "apps/api/src/services/recurring/reminders.ts",
+      "symbol": "reminderEvents"
     },
-    "terms": [
-      "Space",
-      "Transaction",
-      "Account",
-      "Merchant",
-      "Recurring series",
-      "Bill occurrence",
-      "Inbox item"
-    ],
+    "terms": ["Space", "Transaction", "Recurring series", "Bill occurrence", "Inbox item"],
     "invariants": [
       {
         "name": "TypeOK",
@@ -414,24 +257,24 @@
         "modelRef": "Isolation"
       },
       {
-        "name": "Target",
-        "modelRef": "Target"
+        "name": "Admission",
+        "modelRef": "Admission"
       },
       {
-        "name": "TwoRules",
-        "modelRef": "TwoRules"
+        "name": "Timing",
+        "modelRef": "Timing"
+      },
+      {
+        "name": "Quiet",
+        "modelRef": "Quiet"
       },
       {
         "name": "Current",
         "modelRef": "Current"
       },
       {
-        "name": "PaidStaysPaid",
-        "modelRef": "PaidStaysPaid"
-      },
-      {
-        "name": "ConfirmedOnly",
-        "modelRef": "ConfirmedOnly"
+        "name": "OneEmail",
+        "modelRef": "OneEmail"
       }
     ],
     "adrs": [
@@ -441,8 +284,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b20-s3-recurring-storage/spec-drift.json",
-      "criteria": ["B20-SPACE", "B20-TARGET", "B20-CURRENT", "B20-RULES", "B20-PAID", "B20-FLOW"]
+      "matrix": "formal/b20-s4-detection-reminders/spec-drift.json",
+      "criteria": ["B20-ADMISSION", "B20-ORDER", "B20-TIMING", "B20-CURRENT", "B20-ISOLATION"]
     }
   },
   "category": {
@@ -451,211 +294,174 @@
     },
     "objects": [
       {
-        "name": "OriginalEvidence",
+        "name": "SpaceDate",
         "link": {
-          "path": "apps/api/src/services/recurring/series.ts",
-          "symbol": "members"
+          "path": "apps/api/src/services/recurring/reminders.ts",
+          "symbol": "reminderDate"
         }
       },
       {
-        "name": "CurrentMembers",
+        "name": "DueDate",
         "link": {
-          "path": "apps/api/src/services/recurring/series.ts",
-          "symbol": "members"
+          "path": "apps/api/src/services/recurring/reminders.ts",
+          "symbol": "reminderDate"
         }
       }
     ],
     "arrows": [
       {
-        "name": "members",
+        "name": "reminderDate",
         "link": {
-          "path": "apps/api/src/services/recurring/series.ts",
-          "symbol": "members"
+          "path": "apps/api/src/services/recurring/reminders.ts",
+          "symbol": "reminderDate"
         },
         "effects": [],
-        "from": "OriginalEvidence",
-        "to": "CurrentMembers"
+        "from": "SpaceDate",
+        "to": "DueDate"
       }
     ],
     "composites": [],
-    "equality": "The same original IDs and canonical map give the same ordered set of visible members and the same last payment date.",
+    "equality": "The same local ISO calendar date yields the same due date three calendar days later.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "The membership projection defines no custom composition, functor or monad."
+        "reason": "This single calendar function introduces no custom composition, functor or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "The membership projection defines no custom composition, functor or monad."
+        "reason": "This single calendar function introduces no custom composition, functor or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "The membership projection defines no custom composition, functor or monad."
+        "reason": "This single calendar function introduces no custom composition, functor or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "The membership projection defines no custom composition, functor or monad."
+        "reason": "This single calendar function introduces no custom composition, functor or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "The membership projection defines no custom composition, functor or monad."
+        "reason": "This single calendar function introduces no custom composition, functor or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "The membership projection defines no custom composition, functor or monad."
+        "reason": "This single calendar function introduces no custom composition, functor or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "The membership projection defines no custom composition, functor or monad."
+        "reason": "This single calendar function introduces no custom composition, functor or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "The membership projection defines no custom composition, functor or monad."
+        "reason": "This single calendar function introduces no custom composition, functor or monad."
       }
     ],
-    "typedWitness": "apps/api/src/__tests__/recurring-storage.test.ts"
+    "typedWitness": "apps/api/src/__tests__/recurring-reminders.test.ts"
   },
   "abstraction": {
-    "hides": "The storage code follows the original evidence to current members and keeps payment decisions during replay.",
+    "hides": "Notifications receives current expected occurrences without reading the series or rejection tables.",
     "callersKnow": [
-      "Use the current Space and transaction.",
-      "A dismissed proposal returns no series ID. Delivery and backfill use the same invoice key.",
-      "A proposal that names a replaced Transaction returns no series ID. Run detection again with the current members."
+      "Use the assigned Space and its local date.",
+      "Dispatch after commit. Retain the delivery ID and test relevance for each payment before sending."
     ],
-    "deletionTest": "Each caller would have to recover original IDs after Undo and check the current invoice link.",
+    "deletionTest": "A second eligibility rule in the sender could keep a bill after the User mutes its series.",
     "alternatives": [
       {
-        "name": "Replace the original evidence",
-        "rejectedBecause": "Undo could not distinguish a former member from an independent payment on the winner."
+        "name": "Check the leader only",
+        "rejectedBecause": "A paid leader would suppress the remaining live invoice."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "apps/api/src/services/recurring/series.ts",
-          "symbol": "recordSeries"
+          "path": "apps/api/src/services/recurring/detection.ts",
+          "symbol": "detectSeries"
         },
-        "modelAction": "Record"
+        "modelAction": "Detect"
       },
       {
         "concrete": {
-          "path": "apps/api/src/services/recurring/series.ts",
-          "symbol": "members"
+          "path": "apps/api/src/services/recurring/reminders.ts",
+          "symbol": "reminderEvents"
         },
-        "modelAction": "Recheck"
+        "modelAction": "Enqueue"
       },
       {
         "concrete": {
-          "path": "apps/api/src/services/recurring/series.ts",
-          "symbol": "recheckHistory"
+          "path": "apps/api/src/services/notifications/events.ts",
+          "symbol": "emitNotice"
         },
-        "modelAction": "Recheck"
-      },
-      {
-        "concrete": {
-          "path": "apps/api/src/services/recurring/series.ts",
-          "symbol": "recordSeries"
-        },
-        "modelAction": "Propose"
-      },
-      {
-        "concrete": {
-          "path": "apps/api/src/services/recurring/series.ts",
-          "symbol": "dismissSeries"
-        },
-        "modelAction": "Dismiss"
-      },
-      {
-        "concrete": {
-          "path": "packages/db/src/queries/recurring.ts",
-          "symbol": "upsertInvoice"
-        },
-        "modelAction": "Receive"
-      },
-      {
-        "concrete": {
-          "path": "packages/db/src/queries/recurring.ts",
-          "symbol": "upsertInvoice"
-        },
-        "modelAction": "Match"
-      },
-      {
-        "concrete": {
-          "path": "packages/db/src/queries/recurring.ts",
-          "symbol": "upsertInvoice"
-        },
-        "modelAction": "Unmatch"
-      },
-      {
-        "concrete": {
-          "path": "packages/db/src/queries/recurring.ts",
-          "symbol": "rekeyMerchant"
-        },
-        "modelAction": "Rekey"
+        "modelAction": "Enqueue"
       },
       {
         "concrete": {
           "path": "apps/api/src/services/recurring/read-contracts.ts",
-          "symbol": "confirmedMemberships"
+          "symbol": "expectedBills"
         },
-        "modelAction": "ClassifyMember"
+        "modelAction": "Cancel"
       },
       {
         "concrete": {
-          "path": "packages/categories/src/flow-type.ts",
-          "symbol": "deriveFlowType"
+          "path": "packages/notifications/src/policy.ts",
+          "symbol": "quietUntil"
         },
-        "modelAction": "ClassifyMember"
+        "modelAction": "Release"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/notifications/send.ts",
+          "symbol": "evaluate"
+        },
+        "modelAction": "Deliver"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/notifications/send.ts",
+          "symbol": "claim"
+        },
+        "modelAction": "Retry"
       }
     ],
     "omitted": [
-      "Database tests check grants, references, erasure and retention. API tests exercise the complete Ledger chain and invoice pages."
+      "The implementation checks roles and reads payment facts from SQL. The model represents cancellation as removal from the remaining set.",
+      "The clock and ordered job chain have concrete tests. The model starts from the resulting local date and source."
     ]
   },
   "model": {
-    "module": "formal/b20-s3-recurring-storage/Storage.tla",
-    "config": "formal/b20-s3-recurring-storage/Storage.cfg",
+    "module": "formal/b20-s4-detection-reminders/Reminders.tla",
+    "config": "formal/b20-s4-detection-reminders/Reminders.cfg",
     "dependencies": [],
     "bounds": [
-      "One active Space and one protected Space, two Merchant streams with the same name, two targets and two payers. Payment 4 is separate from the dismissed stream.",
-      "Three payment dates can arrive in any order. On the same evidence, detection can advance from early detection to maturity and then to a tombstone. Undo and restore can leave any subset visible. One original Transaction can disappear, return or move twice. One invoice can have a link or a manual payment.",
-      "One confirmed classification competes with one structural Kind."
+      "One assigned Space and one foreign Space. One series and one invoice share a date.",
+      "Three settings, two confirmation states, five series states, live and historical sources, and two to four calendar days before payment.",
+      "Any subset can be cancelled during the hold. Each group can issue at most one logical email."
     ],
     "fairness": [],
-    "invariants": [
-      "TypeOK",
-      "Isolation",
-      "Target",
-      "TwoRules",
-      "Current",
-      "PaidStaysPaid",
-      "ConfirmedOnly"
-    ],
+    "invariants": ["TypeOK", "Isolation", "Admission", "Timing", "Quiet", "Current", "OneEmail"],
     "properties": []
   },
   "negative": {
-    "file": "formal/b20-s3-recurring-storage/Storage.tla",
-    "action": "Receive",
-    "original": "  /\\ invoice' = IF paid \\/ link THEN \"paid\" ELSE \"expected\"",
-    "replacement": "  /\\ invoice' = IF link THEN \"paid\" ELSE \"expected\"",
-    "defect": "An invoice replay forgets a payment without a link.",
+    "file": "formal/b20-s4-detection-reminders/Reminders.tla",
+    "action": "Deliver",
+    "original": "  /\\ sent' = queued \\cap remaining",
+    "replacement": "  /\\ sent' = queued",
+    "defect": "Ignoring cancellations would send a stale occurrence after quiet hours.",
     "expect": {
       "kind": "invariant",
-      "name": "PaidStaysPaid"
+      "name": "Current"
     }
   },
   "limits": [
-    "The model uses a single invoice key. SQL and API tests check multiple pages, null amounts and file groups.",
-    "The model treats a canonical read as one step. Integration tests cover the recursive read and actual role grants.",
-    "The model tracks payment dates separately from one canonical ID. Integration tests check effective dates, duplicate IDs and replay order.",
-    "The model checks dismissal within a matching Space, direction and currency. API tests exercise target and Merchant keys, fallback names, locked assignments and merged ID arrays."
+    "The model checks one due date and one channel. Tests verify both channel defaults and cross-Space isolation.",
+    "Provider retries share a delivery ID. The model checks the logical send decision and assumes no external delivery guarantee.",
+    "The model treats the time zone calculation and history detector as inputs. Integration tests exercise those rules."
   ]
 }

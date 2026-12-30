@@ -57,7 +57,7 @@ test.each([
     expected: steps,
   },
 ])(
-  "$source waits for each registered transaction.posted task in D4 order",
+  "[control:B20-POSTED] $source waits for each registered transaction.posted task in D4 order",
   async ({ field, key, digest, expected }) => {
     const payload = { [field]: key };
     for (const id of [...expected].reverse()) {

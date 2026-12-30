@@ -1,0 +1,77 @@
+-------------------------- MODULE Reminders --------------------------
+EXTENDS Naturals, FiniteSets
+
+VARIABLES mode, status, confirmed, live, days, owner, recorded,
+          stage, queued, remaining, sent, attempts, foreign
+
+facts == <<mode, status, confirmed, live, days, owner>>
+delivery == <<stage, queued, remaining, sent, attempts, foreign>>
+vars == <<facts, recorded, delivery>>
+
+Modes == {"off","suggest","auto"}
+Statuses == {"early","mature","muted","tombstoned","dismissed"}
+Bills == {"series","invoice"}
+Active == status \in {"early","mature"}
+Allowed == confirmed \/ (mode = "auto" /\ status = "mature")
+Eligible == IF ~owner \/ ~live \/ days # 3 \/ mode = "off" THEN {}
+            ELSE IF Active /\ Allowed THEN Bills ELSE {"invoice"}
+
+Init ==
+  /\ mode \in Modes /\ status \in Statuses /\ confirmed \in BOOLEAN
+  /\ live \in BOOLEAN /\ days \in 2..4 /\ owner \in BOOLEAN
+  /\ recorded = FALSE /\ stage = "posted"
+  /\ queued = {} /\ remaining = Bills /\ sent = {} /\ attempts = 0 /\ foreign = {}
+
+Detect ==
+  /\ stage = "posted"
+  /\ recorded' = (owner /\ mode # "off" /\ status # "dismissed")
+  /\ stage' = "ready"
+  /\ UNCHANGED <<facts, queued, remaining, sent, attempts, foreign>>
+
+Enqueue ==
+  /\ stage \in {"ready","held"}
+  /\ queued' = queued \cup Eligible
+  /\ stage' = "held"
+  /\ UNCHANGED <<facts, recorded, remaining, sent, attempts, foreign>>
+
+Cancel ==
+  /\ stage = "held"
+  /\ \E item \in remaining : remaining' = remaining \ {item}
+  /\ UNCHANGED <<facts, recorded, stage, queued, sent, attempts, foreign>>
+
+Release ==
+  /\ stage = "held"
+  /\ stage' = "released"
+  /\ UNCHANGED <<facts, recorded, queued, remaining, sent, attempts, foreign>>
+
+Deliver ==
+  /\ stage = "released"
+  /\ sent' = queued \cap remaining
+  /\ attempts' = IF queued \cap remaining = {} THEN 0 ELSE 1
+  /\ stage' = "finished"
+  /\ UNCHANGED <<facts, recorded, queued, remaining, foreign>>
+
+Retry ==
+  /\ stage = "finished"
+  /\ UNCHANGED vars
+
+Next == Detect \/ Enqueue \/ Cancel \/ Release \/ Deliver \/ Retry
+Spec == Init /\ [][Next]_vars
+
+TypeOK ==
+  /\ mode \in Modes /\ status \in Statuses /\ confirmed \in BOOLEAN
+  /\ live \in BOOLEAN /\ days \in 2..4 /\ owner \in BOOLEAN /\ recorded \in BOOLEAN
+  /\ stage \in {"posted","ready","held","released","finished"}
+  /\ queued \subseteq Bills /\ remaining \subseteq Bills /\ sent \subseteq Bills
+  /\ attempts \in 0..1
+Isolation == foreign = {} /\ (~owner => (~recorded /\ queued = {} /\ sent = {}))
+Admission ==
+  /\ (mode = "off" => (~recorded /\ queued = {}))
+  /\ (status = "dismissed" => ~recorded)
+  /\ ("series" \in queued => (recorded /\ Active /\ Allowed))
+  /\ (stage \in {"held","released","finished"} => queued = Eligible)
+Timing == (days # 3 \/ ~live) => queued = {}
+Quiet == stage # "finished" => (sent = {} /\ attempts = 0)
+Current == stage = "finished" => sent = queued \cap remaining
+OneEmail == (attempts = 1 <=> Cardinality(sent) > 0)
+=====================================================================

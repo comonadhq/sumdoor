@@ -1,0 +1,71 @@
+{
+  "version": 1,
+  "specs": [
+    "formal/b20-s4-detection-reminders/contract.md"
+  ],
+  "tests": [
+    "apps/api/src/__tests__/recurring-reminders.test.ts",
+    "packages/jobs/src/payloads.test.ts",
+    "apps/jobs/src/tasks/tasks.test.ts",
+    "packages/notifications/src/policy.test.ts",
+    "apps/api/src/services/notifications/consumers.test.ts"
+  ],
+  "links": [
+    {
+      "criterion": "B20-ADMISSION",
+      "controls": [
+        "B20-MODE",
+        "B20-HINTS"
+      ]
+    },
+    {
+      "criterion": "B20-ORDER",
+      "controls": [
+        "B20-IDS",
+        "B20-FALLBACK",
+        "B20-FANOUT",
+        "B20-QUEUE",
+        "B20-POSTED",
+        "B04-JOBS-PAYLOADS",
+        "B18-SCALARS",
+        "MATCH-SOURCE",
+        "B21-IDS"
+      ]
+    },
+    {
+      "criterion": "B20-TIMING",
+      "controls": [
+        "B20-DATE",
+        "B20-HISTORY-EVENTS",
+        "B20-MISS"
+      ]
+    },
+    {
+      "criterion": "B20-CURRENT",
+      "controls": [
+        "B20-COMBINE",
+        "B20-DELIVERY",
+        "B16B-TIME",
+        "B16B-CAP"
+      ]
+    },
+    {
+      "criterion": "B20-ISOLATION",
+      "controls": [
+        "B20-PERSONAS"
+      ]
+    }
+  ],
+  "exemptions": [
+    {
+      "control": "INGEST-IDS",
+      "kind": "regression",
+      "reason": "Inbox ingestion has a separate trigger and payload."
+    },
+    {
+      "control": "FX-570-TRIGGER",
+      "kind": "regression",
+      "reason": "The FX schedule has a separate concurrency rule."
+    }
+  ]
+}
