@@ -111,3 +111,5 @@ export async function detectDuplicates(
     ];
   });
 }
+
+export { previewMerge, confirmMerge, dismissDuplicate } from "./duplicate-merge";

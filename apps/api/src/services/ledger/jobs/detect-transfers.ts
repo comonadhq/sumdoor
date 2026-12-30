@@ -28,7 +28,7 @@ export async function run(
       snapshot: refresh ? await balanceSnapshot(db, spaceId) : null,
       counts: {
         linked,
-        suggested: events.length - linked,
+        suggested: events.filter((event) => event.event === "transfer.suggested").length,
         inserted,
         replaced,
         choices: choices.length,

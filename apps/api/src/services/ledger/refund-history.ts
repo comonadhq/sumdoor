@@ -146,10 +146,16 @@ export function refundRefusal(error: unknown) {
   return { ok: false, refusal: { code: error.code, reason: error.reason } } as const;
 }
 
-export function withRefundRefusal<Args extends unknown[], Result extends { ok: boolean }>(
-  write: (...args: Args) => Promise<Result>,
-) {
-  return (...args: Args) => write(...args).catch(refundRefusal);
+export function withRefundRefusal<
+  Args extends unknown[],
+  Result extends { ok: boolean },
+  Refusal extends { ok: false } = never,
+>(write: (...args: Args) => Promise<Result>, stale?: Refusal) {
+  return (...args: Args) =>
+    write(...args).catch((error: unknown) => {
+      const refusal = refundRefusal(error);
+      return stale ?? refusal;
+    });
 }
 
 export async function lockRefundInputs(
@@ -186,6 +192,7 @@ export function purchaseInputs(db: Db, spaceId: string, ids: readonly string[]) 
       merchantId: t.merchantId,
       currency: t.currency,
       kind: t.kind,
+      bookedDate: t.bookedDate,
       effectiveDate: t.effectiveDate,
       fxRateDate: t.fxRateDate,
     })

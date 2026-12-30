@@ -255,7 +255,8 @@ export async function moveRejections(db: Db, spaceId: string, fromId: string, to
   }
 }
 
-export async function closeSuggestions(db: Db, spaceId: string, aId: string, bId: string) {
+export async function closeSuggestions(db: Db, spaceId: string, aId: string, bId?: string) {
+  const ids = bId ? [aId, bId] : [aId];
   await db
     .update(transferSuggestions)
     .set({ status: "rejected" })
@@ -263,10 +264,7 @@ export async function closeSuggestions(db: Db, spaceId: string, aId: string, bId
       and(
         eq(transferSuggestions.spaceId, spaceId),
         eq(transferSuggestions.status, "open"),
-        or(
-          inArray(transferSuggestions.aId, [aId, bId]),
-          inArray(transferSuggestions.bId, [aId, bId]),
-        ),
+        or(inArray(transferSuggestions.aId, ids), inArray(transferSuggestions.bId, ids)),
       ),
     );
 }

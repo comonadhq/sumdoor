@@ -1,261 +1,360 @@
 {
   "version": 1,
-  "change": "B15/S7 The lane smoke proves CSV-to-report consistency",
-  "base": "d11e6e4bc0c1326a3fb27e049c93c47c913fbbee",
+  "change": "B21/S4 A confirmed merge preserves edits and the original receipt",
+  "base": "8159e93e0c191d2cfb2d0a88b671b60b5123f5d0",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "S7-ROWS",
-      "modelRefs": ["TypeOK", "Discovery", "Ownership", "SingleBatch", "Balance", "Cleanup"]
+      "obligation": "B21-MOVE",
+      "modelRefs": [
+        "ReadOnly",
+        "Isolation",
+        "OriginalReceipt",
+        "FreshEffects",
+        "SingleInverse",
+        "Completion"
+      ]
     },
     {
-      "path": ".github/workflows/production.yml",
-      "obligation": "S7-WIRING",
-      "modelRefs": ["TypeOK", "Discovery"]
+      "path": "apps/api/src/services/enrichment/__tests__/events.test.ts",
+      "obligation": "B21-UNDO",
+      "modelRefs": ["SingleInverse", "FreshEffects"]
     },
     {
-      "path": "apps/api/src/__tests__/dashboard-readback.ts",
-      "obligation": "S7-GRAPH",
-      "modelRefs": ["Ownership", "Balance"]
+      "path": "apps/api/src/services/enrichment/__tests__/merge-repoint.test.ts",
+      "obligation": "B21-UNDO",
+      "modelRefs": ["SingleInverse", "FreshEffects"]
     },
     {
-      "path": "apps/dashboard/e2e/fixtures/csv-reports.ts",
-      "obligation": "S7-GRAPH",
-      "modelRefs": ["Ownership", "Balance"]
+      "path": "apps/api/src/services/enrichment/events.ts",
+      "obligation": "B21-UNDO",
+      "modelRefs": ["SingleInverse", "FreshEffects"]
     },
     {
-      "path": "apps/dashboard/e2e/fixtures/csv-space.ts",
-      "obligation": "S7-SPACE",
-      "modelRefs": ["Ownership", "Cleanup"]
+      "path": "apps/api/src/services/inbox/__tests__/match.test.ts",
+      "obligation": "B21-MOVE",
+      "modelRefs": ["OriginalReceipt", "SingleInverse"]
     },
     {
-      "path": "apps/dashboard/e2e/fixtures/statement.ts",
-      "obligation": "S7-ROWS",
-      "modelRefs": ["SingleBatch", "Balance", "Cleanup"]
+      "path": "apps/api/src/services/inbox/__tests__/pipeline.test.ts",
+      "obligation": "B21-MOVE",
+      "modelRefs": ["OriginalReceipt", "SingleInverse"]
     },
     {
-      "path": "apps/dashboard/e2e/flow.spec.ts",
-      "obligation": "S7-ROWS",
-      "modelRefs": ["TypeOK", "Discovery", "Ownership", "SingleBatch", "Balance", "Cleanup"]
+      "path": "apps/api/src/services/inbox/decisions.ts",
+      "obligation": "B21-MOVE",
+      "modelRefs": ["OriginalReceipt", "SingleInverse"]
     },
     {
-      "path": "apps/dashboard/e2e/import.spec.ts",
-      "obligation": "S7-ROWS",
-      "modelRefs": ["SingleBatch", "Balance", "Cleanup"]
+      "path": "apps/api/src/services/inbox/events.ts",
+      "obligation": "B21-MOVE",
+      "modelRefs": ["OriginalReceipt", "SingleInverse"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/flow--as-other--state-csv__dark__1440.png",
-      "obligation": "S7-SPACE",
-      "modelRefs": ["Ownership", "Cleanup"]
+      "path": "apps/api/src/services/inbox/match.ts",
+      "obligation": "B21-MOVE",
+      "modelRefs": ["OriginalReceipt", "SingleInverse"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/flow--as-other--state-csv__dark__390.png",
-      "obligation": "S7-SPACE",
-      "modelRefs": ["Ownership", "Cleanup"]
+      "path": "apps/api/src/services/insights/__tests__/rollup.test.ts",
+      "obligation": "B21-MOVE",
+      "modelRefs": ["OriginalReceipt", "SingleInverse"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/flow--as-other--state-csv__light__1440.png",
-      "obligation": "S7-SPACE",
-      "modelRefs": ["Ownership", "Cleanup"]
+      "path": "apps/api/src/services/insights/events.ts",
+      "obligation": "B21-MOVE",
+      "modelRefs": ["OriginalReceipt", "SingleInverse"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/flow--as-other--state-csv__light__390.png",
-      "obligation": "S7-SPACE",
-      "modelRefs": ["Ownership", "Cleanup"]
+      "path": "apps/api/src/services/ledger/__tests__/confirmed-merge.ts",
+      "obligation": "B21-MOVE",
+      "modelRefs": [
+        "ReadOnly",
+        "Isolation",
+        "OriginalReceipt",
+        "FreshEffects",
+        "SingleInverse",
+        "Completion"
+      ]
     },
     {
-      "path": "apps/dashboard/e2e/screens/flow--state-csv__dark__1440.png",
-      "obligation": "S7-GRAPH",
-      "modelRefs": ["Ownership", "Balance"]
+      "path": "apps/api/src/services/ledger/__tests__/import-undo.test.ts",
+      "obligation": "B21-UNDO",
+      "modelRefs": ["SingleInverse", "FreshEffects"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/flow--state-csv__dark__390.png",
-      "obligation": "S7-GRAPH",
-      "modelRefs": ["Ownership", "Balance"]
+      "path": "apps/api/src/services/ledger/__tests__/merge.test.ts",
+      "obligation": "B21-MOVE",
+      "modelRefs": [
+        "ReadOnly",
+        "Isolation",
+        "OriginalReceipt",
+        "FreshEffects",
+        "SingleInverse",
+        "Completion"
+      ]
     },
     {
-      "path": "apps/dashboard/e2e/screens/flow--state-csv__light__1440.png",
-      "obligation": "S7-GRAPH",
-      "modelRefs": ["Ownership", "Balance"]
+      "path": "apps/api/src/services/ledger/duplicate-merge.ts",
+      "obligation": "B21-MOVE",
+      "modelRefs": [
+        "ReadOnly",
+        "Isolation",
+        "OriginalReceipt",
+        "FreshEffects",
+        "SingleInverse",
+        "Completion"
+      ]
     },
     {
-      "path": "apps/dashboard/e2e/screens/flow--state-csv__light__390.png",
-      "obligation": "S7-GRAPH",
-      "modelRefs": ["Ownership", "Balance"]
+      "path": "apps/api/src/services/ledger/duplicates.ts",
+      "obligation": "B21-MOVE",
+      "modelRefs": [
+        "ReadOnly",
+        "Isolation",
+        "OriginalReceipt",
+        "FreshEffects",
+        "SingleInverse",
+        "Completion"
+      ]
     },
     {
-      "path": "apps/dashboard/e2e/screens/home--as-other--state-csv__dark__1440.png",
-      "obligation": "S7-SPACE",
-      "modelRefs": ["Ownership", "Cleanup"]
+      "path": "apps/api/src/services/ledger/events.ts",
+      "obligation": "B21-UNDO",
+      "modelRefs": ["SingleInverse", "FreshEffects"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/home--as-other--state-csv__dark__390.png",
-      "obligation": "S7-SPACE",
-      "modelRefs": ["Ownership", "Cleanup"]
+      "path": "apps/api/src/services/ledger/fx.ts",
+      "obligation": "B21-MOVE",
+      "modelRefs": [
+        "ReadOnly",
+        "Isolation",
+        "OriginalReceipt",
+        "FreshEffects",
+        "SingleInverse",
+        "Completion"
+      ]
     },
     {
-      "path": "apps/dashboard/e2e/screens/home--as-other--state-csv__light__1440.png",
-      "obligation": "S7-SPACE",
-      "modelRefs": ["Ownership", "Cleanup"]
+      "path": "apps/api/src/services/ledger/import-undo.ts",
+      "obligation": "B21-UNDO",
+      "modelRefs": ["SingleInverse", "FreshEffects"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/home--as-other--state-csv__light__390.png",
-      "obligation": "S7-SPACE",
-      "modelRefs": ["Ownership", "Cleanup"]
+      "path": "apps/api/src/services/ledger/import.ts",
+      "obligation": "B21-UNDO",
+      "modelRefs": ["SingleInverse", "FreshEffects"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/home--state-csv__dark__1440.png",
-      "obligation": "S7-GRAPH",
-      "modelRefs": ["Ownership", "Balance"]
+      "path": "apps/api/src/services/ledger/jobs/detect-transfers.ts",
+      "obligation": "B21-MOVE",
+      "modelRefs": ["OriginalReceipt", "SingleInverse"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/home--state-csv__dark__390.png",
-      "obligation": "S7-GRAPH",
-      "modelRefs": ["Ownership", "Balance"]
+      "path": "apps/api/src/services/ledger/read-contracts.ts",
+      "obligation": "B21-UNDO",
+      "modelRefs": ["SingleInverse", "FreshEffects"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/home--state-csv__light__1440.png",
-      "obligation": "S7-GRAPH",
-      "modelRefs": ["Ownership", "Balance"]
+      "path": "apps/api/src/services/ledger/refund-history.ts",
+      "obligation": "B21-UNDO",
+      "modelRefs": ["SingleInverse", "FreshEffects"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/home--state-csv__light__390.png",
-      "obligation": "S7-GRAPH",
-      "modelRefs": ["Ownership", "Balance"]
+      "path": "apps/api/src/services/ledger/refunds.ts",
+      "obligation": "B21-UNDO",
+      "modelRefs": ["SingleInverse", "FreshEffects"]
     },
     {
-      "path": "apps/dashboard/e2e/search.spec.ts",
-      "obligation": "S7-WIRING",
-      "modelRefs": ["TypeOK", "Discovery"]
+      "path": "apps/api/src/services/ledger/transfers.ts",
+      "obligation": "B21-MOVE",
+      "modelRefs": ["OriginalReceipt", "SingleInverse"]
     },
     {
-      "path": "apps/dashboard/e2e/transactions.spec.ts",
-      "obligation": "S7-WIRING",
-      "modelRefs": ["TypeOK", "Discovery"]
-    },
-    {
-      "path": "apps/dashboard/package.json",
-      "obligation": "S7-WIRING",
-      "modelRefs": ["TypeOK", "Discovery"]
-    },
-    {
-      "path": "bun.lock",
-      "obligation": "S7-WIRING",
-      "modelRefs": ["TypeOK", "Discovery"]
+      "path": "apps/api/src/services/ledger/write-contracts.ts",
+      "obligation": "B21-MOVE",
+      "modelRefs": ["OriginalReceipt", "SingleInverse"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "S7-ROWS",
-      "modelRefs": ["TypeOK", "Discovery", "Ownership", "SingleBatch", "Balance", "Cleanup"]
+      "obligation": "B21-MOVE",
+      "modelRefs": [
+        "ReadOnly",
+        "Isolation",
+        "OriginalReceipt",
+        "FreshEffects",
+        "SingleInverse",
+        "Completion"
+      ]
     },
     {
-      "path": "docs/adr/0013-sankey-allocation-balancing-flow-type-precedence.md",
-      "obligation": "S7-ROWS",
-      "modelRefs": ["TypeOK", "Discovery", "Ownership", "SingleBatch", "Balance", "Cleanup"]
+      "path": "docs/adr/0014-transaction-identity-relink-dedup-pending-merge.md",
+      "obligation": "B21-MOVE",
+      "modelRefs": [
+        "ReadOnly",
+        "Isolation",
+        "OriginalReceipt",
+        "FreshEffects",
+        "SingleInverse",
+        "Completion"
+      ]
     },
     {
-      "path": "docs/product/blocks/B15.md",
-      "obligation": "S7-ROWS",
-      "modelRefs": ["TypeOK", "Discovery", "Ownership", "SingleBatch", "Balance", "Cleanup"]
+      "path": "docs/product/blocks/B21.md",
+      "obligation": "B21-MOVE",
+      "modelRefs": [
+        "ReadOnly",
+        "Isolation",
+        "OriginalReceipt",
+        "FreshEffects",
+        "SingleInverse",
+        "Completion"
+      ]
     },
     {
-      "path": "docs/product/pending/alex-b15-s7-lane-smoke.md",
-      "obligation": "S7-ROWS",
-      "modelRefs": ["TypeOK", "Discovery", "Ownership", "SingleBatch", "Balance", "Cleanup"]
+      "path": "docs/product/domain/events.md",
+      "obligation": "B21-MOVE",
+      "modelRefs": ["OriginalReceipt", "SingleInverse"]
     },
     {
-      "path": "formal/b15-s7-lane-smoke/Smoke.cfg",
-      "obligation": "S7-ROWS",
-      "modelRefs": ["TypeOK", "Discovery", "Ownership", "SingleBatch", "Balance", "Cleanup"]
+      "path": "docs/product/pending/alex-b21-s4-confirmed-merge.md",
+      "obligation": "B21-MOVE",
+      "modelRefs": [
+        "ReadOnly",
+        "Isolation",
+        "OriginalReceipt",
+        "FreshEffects",
+        "SingleInverse",
+        "Completion"
+      ]
     },
     {
-      "path": "formal/b15-s7-lane-smoke/Smoke.tla",
-      "obligation": "S7-ROWS",
-      "modelRefs": ["TypeOK", "Discovery", "Ownership", "SingleBatch", "Balance", "Cleanup"]
+      "path": "formal/b21-s4-confirmed-merge/ConfirmedMerge.cfg",
+      "obligation": "B21-MOVE",
+      "modelRefs": [
+        "ReadOnly",
+        "Isolation",
+        "OriginalReceipt",
+        "FreshEffects",
+        "SingleInverse",
+        "Completion"
+      ]
     },
     {
-      "path": "formal/b15-s7-lane-smoke/contract.md",
-      "obligation": "S7-ROWS",
-      "modelRefs": ["TypeOK", "Discovery", "Ownership", "SingleBatch", "Balance", "Cleanup"]
+      "path": "formal/b21-s4-confirmed-merge/ConfirmedMerge.tla",
+      "obligation": "B21-MOVE",
+      "modelRefs": [
+        "ReadOnly",
+        "Isolation",
+        "OriginalReceipt",
+        "FreshEffects",
+        "SingleInverse",
+        "Completion"
+      ]
     },
     {
-      "path": "formal/b15-s7-lane-smoke/spec-drift.json",
-      "obligation": "S7-ROWS",
-      "modelRefs": ["TypeOK", "Discovery", "Ownership", "SingleBatch", "Balance", "Cleanup"]
+      "path": "formal/b21-s4-confirmed-merge/contract.md",
+      "obligation": "B21-MOVE",
+      "modelRefs": [
+        "ReadOnly",
+        "Isolation",
+        "OriginalReceipt",
+        "FreshEffects",
+        "SingleInverse",
+        "Completion"
+      ]
     },
     {
-      "path": "packages/e2e/package.json",
-      "obligation": "S7-WIRING",
-      "modelRefs": ["TypeOK", "Discovery"]
+      "path": "formal/b21-s4-confirmed-merge/spec-drift.json",
+      "obligation": "B21-MOVE",
+      "modelRefs": [
+        "ReadOnly",
+        "Isolation",
+        "OriginalReceipt",
+        "FreshEffects",
+        "SingleInverse",
+        "Completion"
+      ]
     },
     {
-      "path": "packages/e2e/sankey.spec.ts",
-      "obligation": "S7-ROWS",
-      "modelRefs": ["SingleBatch", "Balance", "Cleanup"]
+      "path": "packages/db/src/queries/duplicates.ts",
+      "obligation": "B21-ACCESS",
+      "modelRefs": ["Isolation", "FreshEffects"]
     },
     {
-      "path": "packages/e2e/sankey.test.ts",
-      "obligation": "S7-ROWS",
-      "modelRefs": ["TypeOK", "Discovery", "Ownership", "SingleBatch", "Balance", "Cleanup"]
+      "path": "packages/db/src/queries/imports.ts",
+      "obligation": "B21-UNDO",
+      "modelRefs": ["SingleInverse", "FreshEffects"]
     },
     {
-      "path": "packages/e2e/src/db.ts",
-      "obligation": "S7-ROWS",
-      "modelRefs": ["SingleBatch", "Balance", "Cleanup"]
+      "path": "packages/db/src/queries/transfers.ts",
+      "obligation": "B21-MOVE",
+      "modelRefs": ["SingleInverse", "FreshEffects"]
     },
     {
-      "path": "packages/e2e/src/login.ts",
-      "obligation": "S7-SPACE",
-      "modelRefs": ["Ownership", "Cleanup"]
+      "path": "packages/db/src/vocabularies.test.ts",
+      "obligation": "B21-UNDO",
+      "modelRefs": ["SingleInverse", "FreshEffects"]
     },
     {
-      "path": "packages/e2e/src/space.ts",
-      "obligation": "S7-SPACE",
-      "modelRefs": ["Ownership", "Cleanup"]
+      "path": "packages/db/src/vocabularies.ts",
+      "obligation": "B21-UNDO",
+      "modelRefs": ["SingleInverse", "FreshEffects"]
     },
     {
-      "path": "packages/e2e/tsconfig.json",
-      "obligation": "S7-WIRING",
-      "modelRefs": ["TypeOK", "Discovery"]
+      "path": "packages/i18n/messages/en-GB/ledger.json",
+      "obligation": "B21-UNDO",
+      "modelRefs": ["SingleInverse", "FreshEffects"]
     },
     {
-      "path": "tooling/ci/select-affected.test.ts",
-      "obligation": "S7-WIRING",
-      "modelRefs": ["TypeOK", "Discovery"]
+      "path": "packages/matching/src/index.ts",
+      "obligation": "B21-FIELDS",
+      "modelRefs": ["ReadOnly", "FreshEffects"]
+    },
+    {
+      "path": "packages/matching/src/merge-precedence.test.ts",
+      "obligation": "B21-FIELDS",
+      "modelRefs": ["ReadOnly", "FreshEffects"]
+    },
+    {
+      "path": "packages/matching/src/merge.ts",
+      "obligation": "B21-FIELDS",
+      "modelRefs": ["ReadOnly", "FreshEffects"]
+    },
+    {
+      "path": "packages/supabase/supabase/tests/duplicate_candidates.test.sql",
+      "obligation": "B21-ACCESS",
+      "modelRefs": ["Isolation", "FreshEffects"]
     }
   ],
   "domain": {
-    "context": "Insights and reports",
+    "context": "Ledger — accounts, transactions, transfers, FX",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "packages/e2e/sankey.spec.ts",
-      "symbol": "csvToReports"
+      "path": "packages/matching/src/merge.ts",
+      "symbol": "planMerge"
     },
-    "terms": ["User", "Space", "Import batch", "Report", "Sankey", "Door", "Scope"],
+    "terms": ["Duplicate candidate", "Transaction", "Attachment", "Space"],
     "invariants": [
       {
-        "name": "TypeOK",
-        "modelRef": "TypeOK"
+        "name": "ReadOnly",
+        "modelRef": "ReadOnly"
       },
       {
-        "name": "Discovery",
-        "modelRef": "Discovery"
+        "name": "Isolation",
+        "modelRef": "Isolation"
       },
       {
-        "name": "Ownership",
-        "modelRef": "Ownership"
+        "name": "OriginalReceipt",
+        "modelRef": "OriginalReceipt"
       },
       {
-        "name": "SingleBatch",
-        "modelRef": "SingleBatch"
+        "name": "FreshEffects",
+        "modelRef": "FreshEffects"
       },
       {
-        "name": "Balance",
-        "modelRef": "Balance"
-      },
-      {
-        "name": "Cleanup",
-        "modelRef": "Cleanup"
+        "name": "SingleInverse",
+        "modelRef": "SingleInverse"
       }
     ],
     "adrs": [
@@ -265,8 +364,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b15-s7-lane-smoke/spec-drift.json",
-      "criteria": ["S7-WIRING", "S7-SPACE", "S7-ROWS", "S7-GRAPH"]
+      "matrix": "formal/b21-s4-confirmed-merge/spec-drift.json",
+      "criteria": ["B21-FIELDS", "B21-ACCESS", "B21-MOVE", "B21-UNDO"]
     }
   },
   "category": {
@@ -275,179 +374,148 @@
     },
     "objects": [
       {
-        "name": "AllocationGraph",
+        "name": "PairAndChoice",
         "link": {
-          "path": "packages/e2e/sankey.spec.ts",
-          "symbol": "assertAllocation"
+          "path": "packages/matching/src/merge.ts",
+          "symbol": "planMerge"
         }
       },
       {
-        "name": "BalanceCheck",
+        "name": "MergePlan",
         "link": {
-          "path": "packages/e2e/sankey.spec.ts",
-          "symbol": "assertAllocation"
+          "path": "packages/matching/src/merge.ts",
+          "symbol": "planMerge"
         }
       }
     ],
     "arrows": [
       {
-        "name": "assertAllocation",
+        "name": "planMerge",
+        "from": "PairAndChoice",
+        "to": "MergePlan",
         "link": {
-          "path": "packages/e2e/sankey.spec.ts",
-          "symbol": "assertAllocation"
+          "path": "packages/matching/src/merge.ts",
+          "symbol": "planMerge"
         },
-        "effects": [],
-        "from": "AllocationGraph",
-        "to": "BalanceCheck"
+        "effects": []
       }
     ],
     "composites": [],
-    "equality": "The same nodes and links give the same result for each intermediate amount and both totals.",
+    "equality": "Equal rows and the same choice yield the same survivor, conflicts and links.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "The balance check defines no custom composition, functor or monad."
+        "reason": "This projection defines no custom composition, functor or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "The balance check defines no custom composition, functor or monad."
+        "reason": "This projection defines no custom composition, functor or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "The balance check defines no custom composition, functor or monad."
+        "reason": "This projection defines no custom composition, functor or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "The balance check defines no custom composition, functor or monad."
+        "reason": "This projection defines no custom composition, functor or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "The balance check defines no custom composition, functor or monad."
+        "reason": "This projection defines no custom composition, functor or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "The balance check defines no custom composition, functor or monad."
+        "reason": "This projection defines no custom composition, functor or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "The balance check defines no custom composition, functor or monad."
+        "reason": "This projection defines no custom composition, functor or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "The balance check defines no custom composition, functor or monad."
+        "reason": "This projection defines no custom composition, functor or monad."
       }
     ],
-    "typedWitness": "packages/e2e/sankey.test.ts"
+    "typedWitness": "packages/matching/src/merge-precedence.test.ts"
   },
   "abstraction": {
-    "hides": "The fixture owns the User, Space and file from sign-in through cleanup.",
+    "hides": "One plan orders the rows and selects the value of each field. One transaction moves the links.",
     "callersKnow": [
-      "Register once with a lane adapter.",
-      "Compare the committed rows on both bases."
+      "Confirmation needs the preview effect for the open pair.",
+      "Undo requires the current versions and both write Scopes."
     ],
-    "deletionTest": "Each caller would need to check the mail, batch and teardown order.",
+    "deletionTest": "Separate rules could confirm a different survivor or lose a receipt.",
     "alternatives": [
       {
-        "name": "Share a seed Account",
-        "rejectedBecause": "A concurrent import can change the figures or block a second run."
+        "name": "Copy the receipt",
+        "rejectedBecause": "The original Attachment ID must survive."
+      },
+      {
+        "name": "Trust an earlier preview",
+        "rejectedBecause": "A later edit can change the winner."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "packages/e2e/sankey.spec.ts",
-          "symbol": "registerSankey"
+          "path": "apps/api/src/services/ledger/duplicate-merge.ts",
+          "symbol": "previewMerge"
         },
-        "modelAction": "Register"
+        "modelAction": "Preview"
       },
       {
         "concrete": {
-          "path": "packages/e2e/src/login.ts",
-          "symbol": "login"
+          "path": "apps/api/src/services/ledger/duplicate-merge.ts",
+          "symbol": "confirmMerge"
         },
-        "modelAction": "Login"
+        "modelAction": "Confirm"
       },
       {
         "concrete": {
-          "path": "apps/dashboard/e2e/fixtures/statement.ts",
-          "symbol": "importStatement"
+          "path": "apps/api/src/services/ledger/duplicate-merge.ts",
+          "symbol": "unmerge"
         },
-        "modelAction": "Upload"
-      },
-      {
-        "concrete": {
-          "path": "packages/e2e/src/db.ts",
-          "symbol": "committedRows"
-        },
-        "modelAction": "Commit"
-      },
-      {
-        "concrete": {
-          "path": "packages/e2e/sankey.spec.ts",
-          "symbol": "csvToReports"
-        },
-        "modelAction": "Replay"
-      },
-      {
-        "concrete": {
-          "path": "packages/e2e/sankey.spec.ts",
-          "symbol": "assertAllocation"
-        },
-        "modelAction": "Read"
-      },
-      {
-        "concrete": {
-          "path": "apps/dashboard/e2e/fixtures/csv-space.ts",
-          "symbol": "clearVault"
-        },
-        "modelAction": "ClearVault"
-      },
-      {
-        "concrete": {
-          "path": "packages/e2e/src/space.ts",
-          "symbol": "withSpace"
-        },
-        "modelAction": "DropUser"
+        "modelAction": "Undo"
       }
     ],
     "omitted": [
-      "The selector and deploy tests cover the package graph. Playwright checks the rendered figures and refusals."
+      "Tests compare the stored values and links on the owner and foreign paths.",
+      "The database orders concurrent attempts by row ID."
     ]
   },
   "model": {
-    "module": "formal/b15-s7-lane-smoke/Smoke.tla",
-    "config": "formal/b15-s7-lane-smoke/Smoke.cfg",
+    "module": "formal/b21-s4-confirmed-merge/ConfirmedMerge.tla",
+    "config": "formal/b21-s4-confirmed-merge/ConfirmedMerge.cfg",
     "dependencies": [],
     "bounds": [
-      "One dashboard registration and five choices of a single changed file.",
-      "Three mail cases, two Users, two Scope choices and two bases.",
-      "One file with three valid rows, one replay and one failure at any active step."
+      "One pair, two edit sources, two callers and one original receipt.",
+      "One confirmation and two Undo attempts. An edit can precede or follow confirmation."
     ],
-    "fairness": [],
-    "invariants": ["TypeOK", "Discovery", "Ownership", "SingleBatch", "Balance", "Cleanup"],
-    "properties": []
+    "fairness": ["Weak fairness of Next requires the two attempts to finish."],
+    "invariants": ["ReadOnly", "Isolation", "OriginalReceipt", "FreshEffects", "SingleInverse"],
+    "properties": ["Completion"]
   },
   "negative": {
-    "file": "formal/b15-s7-lane-smoke/Smoke.tla",
-    "action": "Replay",
-    "original": "  /\\ rows' = rows /\\ stage' = \"replayed\"",
-    "replacement": "  /\\ rows' = rows + 3 /\\ stage' = \"replayed\"",
-    "defect": "A second import doubles the Transaction count.",
+    "file": "formal/b21-s4-confirmed-merge/ConfirmedMerge.tla",
+    "action": "Confirm",
+    "original": "owner /\\ edit # \"before\" /\\ complete",
+    "replacement": "owner /\\ edit # \"before\"",
+    "defect": "A short Attachment update commits the merge.",
     "expect": {
       "kind": "invariant",
-      "name": "SingleBatch"
+      "name": "OriginalReceipt"
     }
   },
   "limits": [
-    "The model assumes that Storage and Auth accept the teardown requests. The fixture checks each response.",
-    "One allocation represents the October CSV. The tests check each link and compare six reports on four Doors."
+    "The model sees a serial order of transactions. Tests check concurrent confirmation and role restoration.",
+    "One field represents the full merge plan. Tests cover Split sums, locks and rejection memory."
   ]
 }

@@ -5,7 +5,7 @@ import { holdSpaceBaseCurrency } from "@sumdoor/db/queries/space_base_currency";
 import type { z } from "zod";
 
 import { UNDO_STALE } from "./accounts";
-import type { IMPORT_UNDO } from "./import-contract";
+import { type IMPORT_UNDO, type IMPORT_UNDONE, REVIEWED_ROW } from "./import-contract";
 import { lockPurchaseCredits, withRefundRefusal } from "./refund-history";
 import { refreshPurchaseCredits } from "./refunds";
 import { triggerSnapshot, type WriteHooks } from "./snapshot-trigger";
@@ -34,4 +34,15 @@ async function restoreBatch(db: Db, spaceId: string, { undo }: ImportChange, hoo
     undo: null,
   };
   return { ok: true as const, events: [event, ...derived] };
+}
+
+export function reviewImportRows(rows: readonly unknown[]) {
+  const softDeletedIds: string[] = [];
+  const keptForReview: z.output<typeof IMPORT_UNDONE>["keptForReview"] = [];
+  for (const row of rows) {
+    const { id, reason } = REVIEWED_ROW.parse(row);
+    if (reason === null) softDeletedIds.push(id);
+    else keptForReview.push({ id, reason });
+  }
+  return { softDeletedIds, keptForReview };
 }

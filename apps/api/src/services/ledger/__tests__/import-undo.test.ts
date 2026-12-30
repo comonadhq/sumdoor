@@ -24,9 +24,8 @@ import {
 import { keepPatReadLastUsed, openDatabase, SEED_PAT_READ } from "../../../__tests__/harness";
 import { emit } from "../../notifications/events";
 import { BALANCES_READ } from "../balances";
-import { reviewImportRows } from "../import";
 import { IMPORT_UNDO, IMPORT_UNDONE, IMPORTS_READ } from "../import-contract";
-import { restoreImport } from "../import-undo";
+import { restoreImport, reviewImportRows } from "../import-undo";
 import { TRANSACTIONS_READ } from "../transactions";
 import { linkPair } from "../transfers";
 import { openRecomputeStores } from "./recompute-commits";
@@ -603,3 +602,27 @@ test("I19_import_undo_scope [control:B14-UNDO] all four Doors retain linked legs
     expect(await visible(id)).toEqual([kept, split, untouched].sort());
   }
 }, 30000);
+
+test("I19_import_undo_scope [control:B21-IMPORT] protects Transfer fees and canonical targets across batches", async () => {
+  const { spaceId } = owner;
+  const { id, insert } = await batch("completed");
+  const other = await batch("completed");
+  const canonical = await insert();
+  await other.insert({ supersededById: canonical });
+  const fee = await insert({
+    providerTxnId: crypto.randomUUID(),
+    method: "fee",
+    flowType: "fees_interest",
+    amountMinor: -30,
+  });
+  const outflowId = await insert();
+  const inflowId = await other.insert({ amountMinor: 1000 });
+  await db.transaction((tx) => linkPair(tx, spaceId, { outflowId, inflowId, feeTxnIds: [fee] }));
+  const result = IMPORT_UNDONE.parse(dataOf(await doors.confirmed("rest", undo(id))));
+  expect(result.softDeletedIds).toEqual([]);
+  expect(Object.fromEntries(result.keptForReview.map((row) => [row.id, row.reason]))).toEqual({
+    [canonical]: "canonical",
+    [fee]: "transfer_id",
+    [outflowId]: "transfer_id",
+  });
+});

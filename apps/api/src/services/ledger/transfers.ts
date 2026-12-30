@@ -138,6 +138,18 @@ async function lockedPairs(
   return { pairs, rows, locked };
 }
 
+export async function refreshOutflowRate(db: Db, spaceId: string, pair: Pair, locked: RefundLocks) {
+  const rows = byId(await transferRows(db, spaceId, inArray(t.id, pairIds(pair))));
+  requireLocked(locked, [...rows.values()]);
+  const rate = datedPairs(db, await holdBaseCurrency(db, spaceId));
+  const { outflowTxnId, inflowTxnId, feeTxnIds } = pair;
+  const values = await spread(rate, rows, outflowTxnId, inflowTxnId, feeTxnIds);
+  await db
+    .update(p)
+    .set({ ...values, fxRateDate: requireLeg(rows, outflowTxnId).effectiveDate })
+    .where(pairWhere(spaceId, pair.id));
+}
+
 export async function rebuildSpreads(db: Db, spaceId: string, to: string) {
   const base = await holdBaseCurrency(db, spaceId);
   if (base?.code !== to) return 0;
@@ -168,7 +180,7 @@ export async function rebuildSpreads(db: Db, spaceId: string, to: string) {
   return changed;
 }
 
-function isProviderFee(fee: Leg | typeof t.$inferSelect) {
+export function isProviderFee(fee: Leg | typeof t.$inferSelect) {
   return (
     isCandidate(fee) &&
     !fee.splitsStale &&
@@ -474,6 +486,7 @@ export async function moveCanonical(
   toId: string,
   change: Move,
   scope?: RefundLocks,
+  moveFiles?: typeof import("./write-contracts").moveLedgerAttachments,
 ) {
   const from = fromId.toLowerCase();
   const to = toId.toLowerCase();
@@ -555,22 +568,36 @@ export async function moveCanonical(
   await moveRejections(db, spaceId, from, to);
   const onSource = and(eq(attachments.spaceId, spaceId), eq(attachments.transactionId, from));
   const existing = await db.select({ id: attachments.id }).from(attachments).where(onSource);
-  const moved = await db
-    .update(attachments)
-    .set({ transactionId: to })
-    .where(onSource)
-    .returning({ id: attachments.id });
+  const moved = moveFiles
+    ? await moveFiles(
+        db,
+        spaceId,
+        from,
+        to,
+        existing.map((row) => row.id),
+        "forward",
+      )
+    : await db
+        .update(attachments)
+        .set({ transactionId: to })
+        .where(onSource)
+        .returning({ id: attachments.id });
   if (moved.length !== existing.length) throw new Error("Incomplete canonical Attachment move");
-  await db
-    .update(suggestions)
-    .set({ status: "rejected" })
-    .where(
-      and(
-        eq(suggestions.spaceId, spaceId),
-        eq(suggestions.status, "open"),
-        or(eq(suggestions.aId, from), eq(suggestions.bId, from)),
-      ),
-    );
+  await closeSuggestions(db, spaceId, from, prior.transferId ? to : undefined);
+  return canonicalMove(to, from);
+}
+
+export function canonicalMove(
+  canonicalId: string,
+  loserId: string,
+  direction: "forward" | "undo" = "forward",
+) {
+  return {
+    event: "transaction.canonical_moved",
+    keyParts: [canonicalId, loserId],
+    payload: { canonicalId, loserId, direction },
+    undo: null,
+  } as const;
 }
 
 async function replaceMirrors(
@@ -587,13 +614,12 @@ async function replaceMirrors(
       seen.add(id);
     }
   }
-  let replaced = 0;
+  const events: DomainEvent[] = [];
   for (const { mirrorId, realId } of matches) {
     if (ambiguous.has(mirrorId) || ambiguous.has(realId)) continue;
-    await moveCanonical(db, spaceId, mirrorId, realId, "mirror", locked);
-    replaced++;
+    events.push(await moveCanonical(db, spaceId, mirrorId, realId, "mirror", locked));
   }
-  return replaced;
+  return events;
 }
 
 type Suggestion = Extract<TransferVerdict, { status: "suggested" }>;
@@ -680,7 +706,7 @@ export async function detectTransfers(db: Db, spaceId: string, source: PostedSou
     ...pairs.flatMap(pairIds),
     ...matches.flatMap(({ realId, mirrorId }) => [realId, mirrorId]),
   ]);
-  const replaced = await replaceMirrors(
+  const moves = await replaceMirrors(
     db,
     spaceId,
     await matchingMirrors(db, spaceId, source),
@@ -716,7 +742,7 @@ export async function detectTransfers(db: Db, spaceId: string, source: PostedSou
     })),
     rejected: new Set(rejected.map((row) => pairKey(row.aId, row.bId))),
   });
-  const events: DomainEvent[] = [];
+  const events: DomainEvent[] = [...moves];
   const claimed = new Set<string>();
   for (const verdict of verdicts) {
     if (
@@ -812,8 +838,8 @@ export async function detectTransfers(db: Db, spaceId: string, source: PostedSou
     events,
     choices,
     inserted,
-    replaced,
-    refresh: inserted > 0 || replaced > 0 || (await hasMirrorChange(db, spaceId, source)),
+    replaced: moves.length,
+    refresh: inserted > 0 || moves.length > 0 || (await hasMirrorChange(db, spaceId, source)),
   };
 }
 
