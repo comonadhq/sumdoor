@@ -93,7 +93,7 @@ async function fixture(space: MintedAccount) {
       expect(await write.execute(sql`select current_user as role`)).toMatchObject([
         { role: "authenticated" },
       ]);
-      if (!outcome.ok) throw new Error(outcome.refusal.code);
+      if (!outcome.ok) throw new Error(JSON.stringify(outcome.refusal));
       const [event] = await emit(
         write,
         {
@@ -431,6 +431,53 @@ test("an edited authorisation date changes the snapshot date and Undo restores b
       authorizedDate: null,
       fxRateDate: "2026-10-30",
     });
+  });
+});
+
+test("clearing the authorisation date locks credits through the booking window and Undo restores them", async () => {
+  await stores.withCommittedSpace("EUR", "EUR", async (space) => {
+    const { spaceId } = space;
+    const { canonicalId, loserId, preview, merge, undo } = await fixture(space);
+    await db
+      .update(tx)
+      .set({
+        ...merchant,
+        authorizedDate: "2026-10-10",
+        bookedDate: "2026-10-20",
+        fxRateDate: "2026-10-10",
+      })
+      .where(eq(tx.id, canonicalId));
+    await db
+      .update(tx)
+      .set({
+        authorizedDate: null,
+        bookedDate: "2026-10-17",
+        fxRateDate: "2026-10-17",
+        lockedFields: ["authorized_date"],
+      })
+      .where(eq(tx.id, loserId));
+    const creditId = await insertInBase(db, space, {
+      ...merchant,
+      bookedDate: "2027-04-17",
+      amountMinor: 500,
+    });
+    const credit = () => getTransactionById(db, spaceId, creditId);
+    const original = { kind: "standard", fxRateDate: "2027-04-17" };
+    expect(await credit()).toMatchObject(original);
+    const seen = await preview();
+    if (!seen.ok) throw new Error("Missing purchase preview");
+    const confirmed = await merge(seen.result.effect);
+    expect(await getTransactionById(db, spaceId, canonicalId)).toMatchObject({
+      authorizedDate: null,
+      effectiveDate: "2026-10-20",
+    });
+    expect(await credit()).toMatchObject({ kind: "refund", fxRateDate: "2027-04-17" });
+    expect((await undo(confirmed.id)).result.type).toBe("duplicate_merged");
+    expect(await getTransactionById(db, spaceId, canonicalId)).toMatchObject({
+      authorizedDate: "2026-10-10",
+      effectiveDate: "2026-10-10",
+    });
+    expect(await credit()).toMatchObject(original);
   });
 });
 

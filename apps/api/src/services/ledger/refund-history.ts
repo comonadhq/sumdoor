@@ -192,6 +192,7 @@ export function purchaseInputs(db: Db, spaceId: string, ids: readonly string[]) 
       merchantId: t.merchantId,
       currency: t.currency,
       kind: t.kind,
+      bookedDate: t.bookedDate,
       effectiveDate: t.effectiveDate,
       fxRateDate: t.fxRateDate,
     })

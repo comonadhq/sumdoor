@@ -161,6 +161,11 @@
       "modelRefs": ["SingleInverse", "FreshEffects"]
     },
     {
+      "path": "apps/api/src/services/ledger/refunds.ts",
+      "obligation": "B21-UNDO",
+      "modelRefs": ["SingleInverse", "FreshEffects"]
+    },
+    {
       "path": "apps/api/src/services/ledger/transfers.ts",
       "obligation": "B21-MOVE",
       "modelRefs": ["OriginalReceipt", "SingleInverse"]

@@ -40,6 +40,7 @@ import {
   creditsAfter,
   historyFor,
   lockPurchaseCredits,
+  purchaseInputs,
   type RefundLocks,
   requireLocked,
   withRefundRefusal,
@@ -138,7 +139,14 @@ async function lockPair(
   const ids = [candidate.aId, candidate.bId];
   await holdSpaceBaseCurrency(db, spaceId);
   const pairs = await linkedTransfers(db, spaceId, ids);
-  const credits = await creditsAfter(db, spaceId, previous, "classify");
+  const rows = await purchaseInputs(db, spaceId, ids);
+  const booked = rows.flatMap((row) =>
+    row.bookedDate && row.bookedDate !== row.effectiveDate
+      ? [{ ...row, effectiveDate: row.bookedDate }]
+      : [],
+  );
+  const sources = booked.length || previous.length ? [...rows, ...booked, ...previous] : [];
+  const credits = await creditsAfter(db, spaceId, sources, "classify");
   const locked = await lockPurchaseCredits(db, spaceId, [
     ...ids,
     ...pairs.flatMap(legIds),
@@ -561,7 +569,7 @@ async function restoreMergeState(
         .where(and(eq(d.spaceId, spaceId), eq(d.id, id), eq(d.status, current.status)));
     }
   });
-  await refreshPurchaseCredits(db, spaceId, ids, locked);
+  await refreshPurchaseCredits(db, spaceId, ids, locked, state.rows);
   await triggerSnapshot(db, spaceId, hooks);
   return { ok: true, events: [canonicalMove(loserId, canonicalId, "undo")] } as const;
 }
