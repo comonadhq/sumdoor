@@ -259,6 +259,65 @@ test("a reconciliation roll overflow returns 400 without a comparison, mark or a
   }
 });
 
+test.each([
+  ["valuation", "history_shallow"],
+  ["derived", "history_shallow"],
+  ["none", "no_balance"],
+])(
+  "reconciliation and accounts.balances give the same coverage reason for %s: %s",
+  async (source, reason) => {
+    const owner = await doors.mintPerson("coverage", home);
+    try {
+      const { spaceId, jwt: bearer } = owner;
+      const accountId = await mintAccount(db, spaceId, "EUR");
+      const date = "2026-10-15";
+      if (source === "valuation") {
+        await sql`insert into valuations(space_id,account_id,currency,date,value_minor,kind)
+          values (${spaceId},${accountId},'EUR','2026-10-20',700,'current_anchor')`;
+      } else if (source === "none") {
+        await sql`update accounts set history_complete_from='2026-10-20' where id=${accountId}`;
+      }
+      const id = await insertInBase(
+        db,
+        { spaceId, accountId, currency: "EUR" },
+        { bookedDate: date, amountMinor: 700 },
+      );
+      if (source === "derived") {
+        await sql`insert into account_balances_daily(space_id,account_id,currency,date,balance_minor,source)
+          values (${spaceId},${accountId},'EUR','2026-10-20',700,'derived')`;
+      } else {
+        await db.transaction((tx) => snapshotSpace(tx, spaceId, statementDate));
+      }
+      const balances = dataOf(
+        await doors.call("rest", {
+          bearer,
+          procedure: "accounts.balances",
+          input: { date },
+        }),
+      );
+      expect(balances).toMatchObject({ state: "not_available", reason });
+      const result = dataOf(
+        await doors.call("rest", {
+          bearer,
+          procedure: "reconcile.start",
+          input: { accountId, currency: "EUR", statementDate: date, statementBalanceMinor: 700 },
+        }),
+      );
+      expect(await sql`select reconciled_at from transactions where id=${id}`).toMatchObject([
+        { reconciled_at: null },
+      ]);
+      expect(result).toMatchObject({
+        status: "not_available",
+        reason,
+        ledgerBalanceMinor: null,
+        differenceMinor: null,
+      });
+    } finally {
+      await owner.user.drop();
+    }
+  },
+);
+
 const empty = {
   duplicate: 0,
   transfer_pair: 0,

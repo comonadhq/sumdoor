@@ -1,4 +1,5 @@
 import { type AccountRow, lockAccount } from "@sumdoor/db/queries/accounts";
+import { hasDailyBalance } from "@sumdoor/db/queries/balances";
 import type { Db } from "@sumdoor/db/queries/db";
 import {
   reconciliationBy,
@@ -73,17 +74,27 @@ async function statementSnapshot(db: Db, account: AccountRow, localToday: string
     [...anchors, ...reported].map(({ date }) => date),
   );
   const rows = await statementTransactions(db, account, rollTo);
-  return { anchors, reported, rows, rollTo };
+  const hasAnyBalance =
+    account.currentMinor !== null ||
+    anchors.length > 0 ||
+    reported.length > 0 ||
+    (await hasDailyBalance(db, account.spaceId, account.id));
+  return { anchors, reported, rows, rollTo, hasAnyBalance };
 }
 
 export function compareStatement(
   account: AccountRow,
   { statementDate, statementBalanceMinor }: Input,
-  { anchors, reported, rows, rollTo }: Awaited<ReturnType<typeof statementSnapshot>>,
+  { anchors, reported, rows, rollTo, hasAnyBalance }: Awaited<ReturnType<typeof statementSnapshot>>,
 ): { comparison: Comparison; covered: string[] } {
   const { historyCompleteFrom, classification, currentMinor } = account;
-  if (historyCompleteFrom && statementDate < historyCompleteFrom)
-    return { comparison: unavailable("history_shallow"), covered: [] };
+  const beforeStart = historyCompleteFrom !== null && statementDate < historyCompleteFrom;
+  const shallow = hasAnyBalance && (historyCompleteFrom === null || beforeStart);
+  const missing = () => ({
+    comparison: unavailable(shallow ? "history_shallow" : "no_balance"),
+    covered: [],
+  });
+  if (beforeStart) return missing();
   const flows = rows.flatMap(({ date, amountMinor, status }) =>
     amountMinor !== null && status === "posted" ? [{ date, amountMinor }] : [],
   );
@@ -102,8 +113,7 @@ export function compareStatement(
   const day = days.find(({ date }) => date === statementDate);
   const ledgerBalanceMinor =
     reported.find(({ date }) => date === statementDate)?.amountMinor ?? day?.balanceMinor;
-  if (ledgerBalanceMinor === undefined)
-    return { comparison: unavailable("no_balance"), covered: [] };
+  if (ledgerBalanceMinor === undefined) return missing();
   const first =
     historyCompleteFrom ??
     [days[0]?.date, reported[0]?.date, statementDate].sort()[0] ??
