@@ -2062,3 +2062,77 @@ test.each([
       expect((await run()).filter((event) => event.event === "bill.paid")).toEqual([]);
     }),
 );
+
+test.each([
+  { source: "loan_payment", importance: "essential" },
+  { source: "card_due", importance: "transfer" },
+] as const)(
+  "[control:B20-FEED-BALANCE] the September $source reduces the $importance payer's October balance",
+  ({ source, importance }) =>
+    withProjection(async (db, spaceId) => {
+      const { schedule, pay } = await loan(db, spaceId);
+      for (const date of monthlyHistory) await pay(date);
+      await detectSeries(db, spaceId, rentDates.reminder);
+      const [series] = await db
+        .update(recurringSeries)
+        .set({ importance, nextExpected: "2026-10-10" })
+        .where(eq(recurringSeries.spaceId, spaceId))
+        .returning();
+      if (!series) throw new Error("Missing loan series");
+      const { payingAccountId, targetAccountId, cadence, currency } = schedule;
+      const { accountId } = await (await checking(db, spaceId))("Other", range.asOf, 1);
+      await db.insert(accountBalancesDaily).values({
+        spaceId,
+        accountId: payingAccountId,
+        currency,
+        date: range.asOf,
+        balanceMinor: 80_000,
+        source: "derived",
+      });
+      const dueDate = "2026-09-10";
+      const read = () =>
+        recurringProjection(db, spaceId, { ...range, to: "2026-10-31" }, [
+          {
+            ...schedule,
+            source,
+            dueDate,
+            payingAccountId: accountId,
+            importance: importance === "essential" ? "transfer" : "essential",
+          },
+        ]);
+      const expected = {
+        source,
+        seriesId: series.id,
+        dueDate,
+        payingAccountId,
+        importance,
+        status: "overdue",
+      };
+      expect(await read()).toMatchObject({
+        overdue: [
+          {
+            ...expected,
+            projectedBalanceMinor: 30_000,
+            committedMinor: importance === "essential" ? 50_000 : null,
+          },
+        ],
+        rows: [{ dueDate: "2026-10-10", projectedBalanceMinor: -20_000, mayNotBeCovered: true }],
+        committed: importance === "transfer" ? [] : [{ currency, amountMinor: 100_000 }],
+      });
+      await db.insert(billOccurrences).values({
+        spaceId,
+        source,
+        targetAccountId,
+        cadence,
+        expectedDate: dueDate,
+        currency,
+        expectedMinor: 50_000,
+        overrideAmountMinor: 55_000,
+      });
+      expect(await read()).toMatchObject({
+        overdue: [{ ...expected, cashMinor: -55_000 }],
+        rows: [{ projectedBalanceMinor: -25_000 }],
+        committed: importance === "transfer" ? [] : [{ currency, amountMinor: 105_000 }],
+      });
+    }),
+);

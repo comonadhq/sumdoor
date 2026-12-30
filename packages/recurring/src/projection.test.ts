@@ -455,6 +455,7 @@ test("[control:B20-PAYER] only income on this payer funds subsequent bills, Tran
   };
   const transfer: ScheduleRow = {
     ...schedule,
+    targetAccountId: "savings",
     dueDate: "2026-04-13",
     amountMinor: 199n,
     importance: "transfer",
@@ -695,4 +696,120 @@ test("[control:B20-CARD-GAP] a known non-current payer needs no cash balance but
   expect(result.coverage).toEqual({ state: "ready", reasons: [] });
   expect(result.rows).toMatchObject([{ projectedBalanceMinor: null, mayNotBeCovered: null }]);
   expect(project([payer]).coverage).toEqual({ state: "partial", reasons: ["no_balance"] });
+});
+
+const october = {
+  spaceId,
+  asOf: "2026-10-01",
+  from: "2026-10-01",
+  to: "2026-10-31",
+  accounts: [{ ...payer, balanceMinor: 80_000n }],
+  series: [{ ...nextPayment, nextExpected: "2026-10-10" }],
+  occurrences: [],
+  schedules: [
+    {
+      ...septemberSchedule,
+      payingAccountId: "other",
+      name: "Schedule",
+      importance: "transfer" as const,
+    },
+  ],
+};
+
+test.each([
+  { source: "loan_payment", importance: "essential" },
+  { source: "card_due", importance: "essential" },
+  { source: "loan_payment", importance: "transfer" },
+  { source: "card_due", importance: "transfer" },
+] as const)(
+  "[control:B20-FEED-PAYER] an earlier $source uses the $importance series",
+  ({ source, importance }) => {
+    const feed = {
+      ...septemberSchedule,
+      source,
+      payingAccountId: "other",
+      name: "Schedule",
+      importance: importance === "transfer" ? "essential" : "transfer",
+    } satisfies ScheduleRow;
+    const read = (schedules: ScheduleRow[]) =>
+      projectBills({
+        ...october,
+        series: october.series.map((s) => ({ ...s, importance })),
+        schedules,
+      });
+    const result = read([feed]);
+    expect(result).toMatchObject({
+      overdue: [
+        {
+          source,
+          seriesId: "series",
+          name: nextPayment.name,
+          payingAccountId: "payer",
+          importance,
+          dueDate: "2026-09-10",
+          status: "overdue",
+          projectedBalanceMinor: 30_000n,
+          committedMinor: importance === "transfer" ? null : 50_000n,
+        },
+      ],
+      rows: [{ dueDate: "2026-10-10", projectedBalanceMinor: -20_000n, mayNotBeCovered: true }],
+      committed: importance === "transfer" ? [] : [{ currency: "EUR", amountMinor: 100_000n }],
+    });
+    const alternative = { ...feed, amountMinor: 60_000n };
+    expect(read([alternative, feed, feed])).toEqual(read([feed, alternative]));
+  },
+);
+
+test("[control:B20-FEED-DECISION] stored decisions and history apply once on the supplied date", () => {
+  const stored = {
+    ...septemberBill,
+    seriesId: null,
+    source: "loan_payment" as const,
+    overrideAmountMinor: 55_000n,
+  };
+  for (const row of [
+    stored,
+    { ...septemberBill, targetAccountId: null, cadence: null, overrideAmountMinor: 55_000n },
+  ]) {
+    expect(projectBills({ ...october, occurrences: [row] })).toMatchObject({
+      overdue: [
+        {
+          occurrenceId: "bill",
+          seriesId: "series",
+          payingAccountId: "payer",
+          importance: "essential",
+          cashMinor: -55_000n,
+        },
+      ],
+      rows: [{ projectedBalanceMinor: -25_000n }],
+      committed: [{ currency: "EUR", amountMinor: 105_000n }],
+    });
+  }
+  const withHistory = { ...backfilled("loan"), schedules: october.schedules };
+  expect(projectBills({ ...withHistory, occurrences: [] }).rows).toMatchObject([
+    { status: "paid", payingAccountId: "payer", transactionId: "sep", cashMinor: null },
+  ]);
+  expect(
+    projectBills({ ...withHistory, occurrences: [{ ...stored, status: "skipped" }] }).rows,
+  ).toMatchObject([
+    { status: "skipped", payingAccountId: "payer", transactionId: null, cashMinor: null },
+  ]);
+});
+
+test("[control:B20-FEED-KEY] a schedule keeps its details without a unique match", () => {
+  const read = (series: CalendarSeries[]) => projectBills({ ...october, series }).overdue;
+  for (const series of [[], [nextPayment, { ...nextPayment, id: "second" }]]) {
+    expect(read(series)).toMatchObject([
+      {
+        seriesId: null,
+        payingAccountId: "other",
+        name: "Schedule",
+        importance: "transfer",
+        direction: "outflow",
+      },
+    ]);
+  }
+  expect(read([{ ...monthly(), nextExpected: null }])).toMatchObject([
+    { seriesId: "series", name: "Schedule", payingAccountId: "payer" },
+  ]);
 });

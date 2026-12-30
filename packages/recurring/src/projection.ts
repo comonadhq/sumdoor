@@ -29,6 +29,7 @@ export interface CalendarSeries extends Pick<
 }
 
 export interface ScheduleRow {
+  name?: string;
   spaceId: string;
   source: "card_due" | "loan_payment";
   targetAccountId: string;
@@ -206,11 +207,24 @@ function orderedBills(input: ProjectionInput) {
   const candidates = new Map<string, Bill>();
   for (const { spaceId: owner, ...schedule } of input.schedules ?? []) {
     if (owner !== spaceId || schedule.dueDate > to) continue;
-    const bill = { ...blank, ...schedule };
-    const id = key(bill);
+    const id = key({ ...schedule, seriesId: null });
     const previous = bills.get(id);
+    const series = byTarget.get(
+      targetKey(schedule.targetAccountId, schedule.cadence, schedule.currency),
+    );
+    const bill: Bill = {
+      ...blank,
+      ...schedule,
+      ...(series && {
+        seriesId: series.id,
+        payingAccountId: series.primaryAccountId,
+        importance: series.importance,
+        direction: series.direction,
+        ...(series.name !== undefined && { name: series.name }),
+      }),
+    };
     const selected =
-      previous && (previous.seriesId || scheduleOrder(previous) <= scheduleOrder(bill))
+      previous && (previous.source === "series" || scheduleOrder(previous) <= scheduleOrder(bill))
         ? previous
         : bill;
     bills.set(id, selected);
@@ -291,6 +305,7 @@ function scheduleOrder(bill: Bill) {
     bill.currency,
     String(bill.amountMinor),
     bill.importance,
+    bill.name,
   ]);
 }
 
