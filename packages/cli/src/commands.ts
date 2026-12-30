@@ -408,6 +408,27 @@ export const CLI_COMMANDS = [
     scope: "transactions.write",
   },
   {
+    operationId: "duplicates.summary",
+    command: "duplicates summary",
+    method: "GET",
+    path: "/duplicates/summary",
+    scope: "transactions.read",
+  },
+  {
+    operationId: "reconcile.start",
+    command: "reconcile start",
+    method: "POST",
+    path: "/reconciliations",
+    scope: "transactions.write",
+  },
+  {
+    operationId: "reconcile.status",
+    command: "reconcile status",
+    method: "GET",
+    path: "/reconciliations/{id}",
+    scope: "transactions.read",
+  },
+  {
     operationId: "imports.list",
     command: "import list",
     method: "GET",

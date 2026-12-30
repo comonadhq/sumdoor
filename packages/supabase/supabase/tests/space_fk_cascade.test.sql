@@ -77,6 +77,7 @@ select set_eq(
     'recurring_rejections.recurring_rejections_space_id_fkey → spaces:cascade',
     'bill_occurrences.bill_occurrences_space_id_fkey → spaces:cascade',
     'duplicate_candidates.duplicate_candidates_space_id_fkey → spaces:cascade',
+    'reconciliations.reconciliations_space_id_fkey → spaces:cascade',
     'transfers.transfers_space_id_fkey → spaces:cascade',
     'transfer_suggestions.transfer_suggestions_space_id_fkey → spaces:cascade',
     'rejected_transfers.rejected_transfers_space_id_fkey → spaces:cascade',

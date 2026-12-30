@@ -6,6 +6,7 @@ import {
 } from "@sumdoor/db/queries/transactions";
 import { duplicateCandidates as candidates, transactions as t } from "@sumdoor/db/schema";
 import { DUPLICATE_PROPOSAL_TIERS } from "@sumdoor/db/vocabularies";
+import type { Read } from "@sumdoor/permissions/read";
 import { and, asc, eq, inArray, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 
@@ -104,6 +105,19 @@ export const REVIEW = z.object({
   reconnect: RECONNECT.nullable(),
   unallocated: SUGGESTIONS.shape.unallocated,
 });
+
+export const SUMMARY = z.object({
+  state: z.literal("ready"),
+  data: REVIEW.shape.summary,
+}) satisfies z.ZodType<Read<z.output<typeof REVIEW.shape.summary>>>;
+
+export async function readReviewSummary(
+  db: Db,
+  spaceId: string,
+): Promise<z.output<typeof SUMMARY>> {
+  const { summary } = await reviewCards(db, spaceId);
+  return { state: "ready", data: summary };
+}
 
 function recurringSuggestions(): Card[] {
   return [];

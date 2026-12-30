@@ -321,15 +321,19 @@ describe("MCP route filtering, disabled_tools, 403 hidden-tool, and execution (B
       expect(await listFor(key.token)).toEqual(expected);
     }
     for (const { scopes, disabledTools, expected } of [
-      { scopes: ["transactions.read"], disabledTools: [], expected: ["duplicates_find"] },
       {
-        scopes: ["transactions.write"],
+        scopes: ["transactions.read"],
         disabledTools: [],
-        expected: ["duplicates_dismiss", "duplicates_merge"],
+        expected: ["duplicates_find", "duplicates_summary", "reconcile_status"],
       },
       {
         scopes: ["transactions.write"],
-        disabledTools: ["duplicates_merge"],
+        disabledTools: [],
+        expected: ["duplicates_dismiss", "duplicates_merge", "reconcile_start"],
+      },
+      {
+        scopes: ["transactions.write"],
+        disabledTools: ["duplicates_merge", "reconcile_start"],
         expected: ["duplicates_dismiss"],
       },
     ]) {
@@ -340,9 +344,11 @@ describe("MCP route filtering, disabled_tools, 403 hidden-tool, and execution (B
         disabledTools,
       });
       createdKeyIds.push(key.id);
-      expect((await listFor(key.token)).filter((name) => name.startsWith("duplicates_"))).toEqual(
-        expected,
-      );
+      expect(
+        (await listFor(key.token)).filter(
+          (name) => name.startsWith("duplicates_") || name.startsWith("reconcile_"),
+        ),
+      ).toEqual(expected);
     }
     expect(await listFor(ownerJwt)).toEqual([
       "accounts_balances",
@@ -365,6 +371,7 @@ describe("MCP route filtering, disabled_tools, 403 hidden-tool, and execution (B
       "duplicates_dismiss",
       "duplicates_find",
       "duplicates_merge",
+      "duplicates_summary",
       "export_transactions",
       "fx_rates_convert",
       "fx_rates_get",
@@ -403,6 +410,8 @@ describe("MCP route filtering, disabled_tools, 403 hidden-tool, and execution (B
       "profile_get",
       "profile_options",
       "profile_update",
+      "reconcile_start",
+      "reconcile_status",
       "reports_cash_flow",
       "reports_fees_and_interest",
       "reports_fixed_vs_variable",

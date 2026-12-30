@@ -3348,6 +3348,24 @@
     "operationId": "duplicates.find"
   },
   {
+    "name": "duplicates_summary",
+    "title": "Count open review cards",
+    "description": "Read counts by kind and the oldest open card time before pagination. Receipt and Recurring suggestions do not affect figures.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    },
+    "confirm": false,
+    "scope": "transactions.read",
+    "operationId": "duplicates.summary"
+  },
+  {
     "name": "duplicates_merge",
     "title": "Merge a Duplicate candidate",
     "description": "Supply candidateId and choice, or selection with candidateId, version from duplicates_find and preferred Transaction id as choice per pair. Check each survivor and conflict. Repeat the same input with confirmToken. Use each activityId for activities_undo.",
@@ -3452,6 +3470,80 @@
     "confirm": false,
     "scope": "transactions.write",
     "operationId": "duplicates.dismiss"
+  },
+  {
+    "name": "reconcile_start",
+    "title": "Compare a statement with the Ledger",
+    "description": "Supply the closing balance in Account minor units. Enter debt as positive. Agreement marks covered Transactions. Reuse the input to retry or supply a fresh requestId for a new check. An optional statement ID requires inbox.read.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "accountId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+        },
+        "statementDate": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+        },
+        "currency": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$"
+        },
+        "statementBalanceMinor": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "inboxItemId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+        },
+        "requestId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+        }
+      },
+      "required": ["accountId", "statementDate", "currency", "statementBalanceMinor"],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true
+    },
+    "confirm": false,
+    "scope": "transactions.write",
+    "operationId": "reconcile.start"
+  },
+  {
+    "name": "reconcile_status",
+    "title": "Read a statement comparison",
+    "description": "Read the stored balances, signed difference or reason the comparison was unavailable. The statement ID requires inbox.read.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+        }
+      },
+      "required": ["id"],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    },
+    "confirm": false,
+    "scope": "transactions.read",
+    "operationId": "reconcile.status"
   },
   {
     "name": "imports_list",
