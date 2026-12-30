@@ -196,12 +196,16 @@ async function proposePair(
 ) {
   const account = { spaceId, accountId, currency: "EUR" };
   const row = () => insertInBase(db, account, { rawDescription: description, ...fields });
-  const [aId, bId] = orderedIds(first ?? (await row()), await row());
+  return proposal(spaceId, first ?? (await row()), await row(), "open");
+}
+
+async function proposal(spaceId: string, one: string, two: string, status: "open" | "dismissed") {
+  const [aId, bId] = orderedIds(one, two);
   const id = crypto.randomUUID();
   const evidence = { sameAmount: true, daysApart: 0, descriptorSimilarity: 1 };
   await db
     .insert(duplicateCandidates)
-    .values({ spaceId, id, aId, bId, tier: 4, score: 1, evidence });
+    .values({ spaceId, id, aId, bId, tier: 4, score: 1, evidence, status });
   return { candidateId: id, choice: aId, loserId: bId };
 }
 
@@ -350,6 +354,86 @@ test("[control:B21-SHARED-CREDIT] bulk merge refuses two purchases that reclassi
     await owner.user.drop();
   }
 });
+
+test("[control:B21-MOVE-DISMISSAL] bulk merge moves an unrelated dismissal and Undo restores its original pair", async () => {
+  const owner = await doors.mintPerson("dismissal", home);
+  try {
+    const { spaceId, jwt } = owner;
+    const accountId = await mintAccount(db, spaceId, "EUR");
+    const first = await proposePair(spaceId, accountId, "Market");
+    const second = await proposePair(spaceId, accountId, "Station");
+    const peer = await insertInBase(db, { spaceId, accountId, currency: "EUR" });
+    const dismissed = await proposal(spaceId, first.loserId, peer, "dismissed");
+    const read = async (id: string) => {
+      const [row] = await db
+        .select()
+        .from(duplicateCandidates)
+        .where(eq(duplicateCandidates.id, id));
+      if (!row) throw new Error("Missing decision");
+      return { aId: row.aId, bId: row.bId, status: row.status, evidence: row.evidence };
+    };
+    const before = await read(dismissed.candidateId);
+    const call = await bulkMerge(jwt, [first, second]);
+    const challenge = await doors.call("rest", call);
+    if (challenge.ok) throw new Error("Missing preview");
+    expect(challenge.status).toBe(412);
+    const response = await doors.call("rest", { ...call, confirmToken: challenge.confirmToken });
+    const [merged] = z
+      .object({ decisions: z.array(audit).length(2) })
+      .parse(dataOf(response)).decisions;
+    if (!merged) throw new Error("Missing merge audit");
+    const [aId, bId] = orderedIds(first.choice, peer);
+    expect(await read(dismissed.candidateId)).toEqual({ ...before, aId, bId });
+    expect(await read(first.candidateId)).toMatchObject({
+      status: "merged",
+      evidence: {
+        merge: {
+          before: {
+            decisions: expect.arrayContaining([
+              { id: dismissed.candidateId, aId: before.aId, bId: before.bId, status: "dismissed" },
+            ]),
+          },
+        },
+      },
+    });
+    const other = await read(second.candidateId);
+    const undo = {
+      bearer: jwt,
+      procedure: "activities.undo",
+      input: { id: merged.activityId },
+    };
+    expect(dataOf(await doors.confirmed("rest", undo))).toMatchObject({ type: "duplicate_merged" });
+    expect(await read(dismissed.candidateId)).toEqual(before);
+    expect(await read(first.candidateId)).toMatchObject({ status: "open" });
+    expect(await read(second.candidateId)).toEqual(other);
+  } finally {
+    await owner.user.drop();
+  }
+});
+
+test.each(["open destination", "selected survivor", "selected loser"])(
+  "[control:B21-DISMISSAL-COLLISION] bulk merge refuses a dismissal collision (%s)",
+  async (collision) => {
+    const owner = await doors.mintPerson("collision", home);
+    try {
+      const { spaceId, jwt } = owner;
+      const accountId = await mintAccount(db, spaceId, "EUR");
+      const first = await proposePair(spaceId, accountId, "Market");
+      const second = await proposePair(spaceId, accountId, "Station");
+      const peer =
+        collision === "open destination"
+          ? await insertInBase(db, { spaceId, accountId, currency: "EUR" })
+          : collision === "selected survivor"
+            ? second.choice
+            : second.loserId;
+      await proposal(spaceId, first.loserId, peer, "dismissed");
+      if (collision === "open destination") await proposal(spaceId, first.choice, peer, "open");
+      await expectCoupledRefusal(spaceId, jwt, [first, second]);
+    } finally {
+      await owner.user.drop();
+    }
+  },
+);
 
 for (const door of DOORS)
   test(`[control:B21-BULK] ${door} confirms exactly two pairs and audits and restores each once`, async () => {

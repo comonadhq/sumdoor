@@ -392,7 +392,7 @@ async function lockSelection<T extends Selection>(db: Db, spaceId: string, selec
     seen.add(b.id);
     pairs.push({ input, candidate, state });
   }
-  return { ok: true, pairs, locked: all.locked } as const;
+  return { ok: true, pairs, transactionIds: seen, locked: all.locked } as const;
 }
 
 export const dismissSelection = withRefundRefusal(
@@ -479,8 +479,11 @@ export const mergeSelection = withRefundRefusal(
         state.decisions.some(
           (row) =>
             row.id !== candidate.id &&
-            row.status !== "merged" &&
+            row.status === "open" &&
             (row.aId === loserId || row.bId === loserId),
+        ) ||
+        dismissalMoves(state.decisions, plan.result).some(
+          ({ peer, existing }) => checked.transactionIds.has(peer) || existing?.status === "open",
         )
       )
         return conflict;
@@ -509,23 +512,27 @@ export const mergeSelection = withRefundRefusal(
   },
 );
 
-async function followDismissals(
-  db: Db,
-  spaceId: string,
-  decisions: Candidate[],
-  { canonicalId, loserId }: Preview,
-) {
+function dismissalMoves(decisions: Candidate[], { canonicalId, loserId }: Preview) {
+  const moves = [];
   for (const row of decisions) {
     if (row.status !== "dismissed" || (row.aId !== loserId && row.bId !== loserId)) continue;
-    const [aId, bId] = orderedIds(canonicalId, row.aId === loserId ? row.bId : row.aId);
+    const peer = row.aId === loserId ? row.bId : row.aId;
+    const [aId, bId] = orderedIds(canonicalId, peer);
     const existing = decisions.find((other) => other.aId === aId && other.bId === bId);
+    moves.push({ id: row.id, peer, aId, bId, existing });
+  }
+  return moves;
+}
+
+async function followDismissals(db: Db, spaceId: string, decisions: Candidate[], plan: Preview) {
+  for (const { id, aId, bId, existing } of dismissalMoves(decisions, plan)) {
     if (existing) {
       if (existing.status === "open") await decide(db, spaceId, existing, "dismissed");
     } else {
       await db
         .update(d)
         .set({ aId, bId })
-        .where(and(eq(d.spaceId, spaceId), eq(d.id, row.id), eq(d.status, "dismissed")));
+        .where(and(eq(d.spaceId, spaceId), eq(d.id, id), eq(d.status, "dismissed")));
     }
   }
 }

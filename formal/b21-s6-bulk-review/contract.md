@@ -12,4 +12,6 @@ The model marks pairs as linked when they share a Transfer, rejection or suggest
 Pairs also count as linked if either merge can reclassify a credit in the other pair
 or both merges can reclassify the same credit. Check the original and proposed dates and Merchants.
 Refuse a linked merge before confirmation so each Undo can restore its own rows.
+Keep other open cards intact. A dismissed pair can follow the survivor if its other Transaction
+is outside the selection and the new pair has no open card. Undo restores the original pair.
 The tests check the actual locks, Scopes, effect values and keyboard focus.
