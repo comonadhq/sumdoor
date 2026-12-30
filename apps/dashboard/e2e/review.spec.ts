@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import AxeBuilder from "@axe-core/playwright";
@@ -9,6 +10,15 @@ import { lane } from "./lane";
 import { runPsql, signInWithLink, test } from "./sign-in";
 
 const stack = lane();
+const statementHeader = z
+  .string()
+  .min(1)
+  .parse(
+    readFileSync(join(import.meta.dirname, "fixtures", "import", "statement.csv"), "utf8").split(
+      /\r?\n/,
+      1,
+    )[0],
+  );
 const sql = (statement: string) => runPsql(stack.dbUrl, statement);
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const evidence = (page: Page) => page.locator('[data-slot="overlap-evidence"]');
@@ -86,7 +96,7 @@ test(
         mimeType: "text/csv",
         buffer: Buffer.from(
           [
-            "Date;Payee;Account number;Transaction type;Payment reference;Amount (EUR);Amount (Foreign Currency);Type Foreign Currency;Exchange Rate",
+            statementHeader,
             "2026-10-06;;;Card;Harbour tram;-3,60;;;",
             "2026-10-08;;;Card;Orchard Press;-18,25;;;",
           ].join("\n"),
