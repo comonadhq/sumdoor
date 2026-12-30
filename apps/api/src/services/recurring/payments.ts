@@ -195,6 +195,29 @@ function paymentIdentity({
   );
 }
 
+function matchOpenPayments(
+  series: ReturnType<typeof calendarSeries>,
+  openDates: readonly string[],
+  payments: readonly Payment[],
+  evidence: "member" | "candidate",
+) {
+  const first = openDates[0];
+  if (!first || !payments.length) return [];
+  const latest = payments.reduce(
+    (last, { effectiveDate }) => (effectiveDate > last ? effectiveDate : last),
+    first,
+  );
+  const open = new Set(openDates);
+  const schedule = new Set(open);
+  for (let date: string | null = first; date; date = nextDueDate(series, date)) {
+    schedule.add(date);
+    if (date > latest) break;
+  }
+  return matchDates([...schedule].sort(), payments, series.dayWindow, evidence).filter(
+    ({ dueDate }) => open.has(dueDate),
+  );
+}
+
 export async function settleSeries(
   db: Db,
   previous: ReturnType<typeof calendarSeries>,
@@ -249,10 +272,10 @@ export async function settleSeries(
         .where(and(open, lt(bills.expectedDate, previous.nextExpected)))
         .orderBy(bills.expectedDate);
       matches.unshift(
-        ...matchDates(
+        ...matchOpenPayments(
+          previous,
           dates.map(({ date }) => date),
           earlier,
-          previous.dayWindow,
           evidence,
         ),
       );
@@ -500,8 +523,7 @@ export async function reconcileSeriesPayments(
   const byId = new Map(Array.from(canonical.values(), (payment) => [payment.id, payment]));
   for (const { previous, memberTransactionIds, lastSeen, eligible } of changes) {
     const open = outstanding.get(previous.id);
-    const first = open?.[0];
-    if (!open || !first) continue;
+    if (!open) continue;
     const known = new Set(previous.memberTransactionIds);
     const restored = memberTransactionIds.flatMap((id) => {
       if (linked.has(id) || (!eligible && known.has(id))) return [];
@@ -510,8 +532,13 @@ export async function reconcileSeriesPayments(
         ? [{ ...payment, amountMinor: payment.amountMinor }]
         : [];
     });
-    const rule = { ...calendarSeries(previous), nextExpected: first.expectedDate };
-    for (const { dueDate, payment } of paymentDates(rule, restored, rule.dayWindow, "member")) {
+    const matches = matchOpenPayments(
+      calendarSeries(previous),
+      open.map((bill) => bill.expectedDate),
+      restored,
+      "member",
+    );
+    for (const { dueDate, payment } of matches) {
       const bill = open.find((b) => b.expectedDate === dueDate);
       if (
         !bill ||

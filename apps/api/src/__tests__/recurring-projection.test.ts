@@ -3246,3 +3246,98 @@ test.each([
       ]);
     }),
 );
+
+const rentHistory = ["2026-05-10", ...monthlyHistory];
+const septemberDebt = {
+  dueDate: rentDates.posted,
+  status: "overdue",
+  transactionId: null,
+  committedMinor: 50_000,
+};
+const overdueSeptember = { expectedDate: rentDates.posted, status: "overdue", transactionId: null };
+
+for (const mode of ["suggest", "auto"] as const) {
+  test.each(["skipped", "paid"] as const)(
+    `[control:B20-CYCLE-DECISION] a %s October bill keeps September overdue under ${mode}`,
+    (status) =>
+      withProjection(async (db, spaceId) => {
+        const { series, post, stored } = await unpaidRent(db, spaceId, mode, rentHistory);
+        await db.insert(billOccurrences).values({
+          spaceId,
+          seriesId: series.id,
+          source: "series",
+          expectedDate: octoberPayment,
+          status,
+          currency: "EUR",
+          expectedMinor: 50_000,
+        });
+        const asOf = "2026-11-11";
+        const november = await post("Rent", "2026-11-10", -50_000);
+        await detectSeries(db, spaceId, asOf, { transactionId: november.transactionId });
+        const before = await stored();
+        expect(before).toMatchObject([
+          overdueSeptember,
+          { expectedDate: octoberPayment, status, transactionId: null },
+          { expectedDate: "2026-11-10", status: "paid", transactionId: november.transactionId },
+        ]);
+        const { transactionId } = await post("Rent", octoberPayment, -50_000);
+        const events = await detectSeries(db, spaceId, asOf, { transactionId });
+        expect(events.filter((e) => e.event === "bill.paid")).toEqual([]);
+        expect(await stored()).toEqual(before);
+        expect(await recurringProjection(db, spaceId, { ...afterOctober, asOf })).toMatchObject({
+          overdue: [septemberDebt],
+          committed: committedPayment,
+        });
+      }),
+  );
+
+  test.each(["2026-10-08", "2026-10-11"])(
+    `[control:B20-CYCLE-DUPLICATE] a duplicate on %s leaves September due through merge and undo under ${mode}`,
+    (date) =>
+      withProjection(async (db, spaceId, userId) =>
+        withPinnedDay(afterOctober.asOf, async () => {
+          const { pay, post, stored } = await unpaidRent(db, spaceId, mode, rentHistory);
+          const octoberId = await pay();
+          const before = await stored();
+          expect(before).toMatchObject([
+            overdueSeptember,
+            { expectedDate: octoberPayment, status: "paid", transactionId: octoberId },
+          ]);
+          const { transactionId } = await post("Rent", date, -50_000);
+          const events = await detectSeries(db, spaceId, afterOctober.asOf, { transactionId });
+          expect(events.filter((e) => e.event === "bill.paid")).toEqual([]);
+          expect(await stored()).toEqual(before);
+          const undo = await mergePayments(db, spaceId, userId, transactionId, octoberId);
+          expect(await stored()).toEqual(before);
+          await undo();
+          expect(await stored()).toEqual(before);
+          expect((await recurringProjection(db, spaceId, afterOctober)).overdue).toMatchObject([
+            septemberDebt,
+          ]);
+        }),
+      ),
+  );
+}
+
+test("[control:B20-CYCLE-STORED] a stored date between monthly bills can take its own payment", () =>
+  withProjection(async (db, spaceId) => {
+    const { pay, post, stored, series } = await unpaidRent(db, spaceId, "suggest", rentHistory);
+    const octoberId = await pay();
+    const expectedDate = "2026-09-22";
+    await db.insert(billOccurrences).values({
+      spaceId,
+      seriesId: series.id,
+      source: "series",
+      expectedDate,
+      status: "overdue",
+      currency: "EUR",
+      expectedMinor: 50_000,
+    });
+    const { transactionId } = await post("Rent", expectedDate, -50_000);
+    await detectSeries(db, spaceId, afterOctober.asOf, { transactionId });
+    expect(await stored()).toMatchObject([
+      overdueSeptember,
+      { expectedDate, status: "paid", transactionId },
+      { expectedDate: octoberPayment, status: "paid", transactionId: octoberId },
+    ]);
+  }));

@@ -4,6 +4,7 @@ import {
   type CalendarSeries,
   detect,
   type HistoryRow,
+  matchDates,
   type MigrationHint,
   nextAfterMembers,
   nextDueDate,
@@ -544,6 +545,18 @@ test("[control:B20-DATES] month-end anchors and Category months survive the requ
     }).rows.map((r) => r.dueDate);
   expect(dates()).toEqual(["2028-01-31", "2028-02-29", "2028-03-31", "2028-04-30"]);
   expect(dates({ months: ["01", "04", "12"] })).toEqual(["2028-01-31", "2028-04-30"]);
+});
+
+test.each([
+  ["2026-09-16", "2026-09-10"],
+  ["2026-10-08", "2026-10-10"],
+  ["2026-10-10", "2026-10-10"],
+  ["2026-10-11", "2026-10-10"],
+])("[control:B20-CYCLE] a series payment on %s belongs to %s", (effectiveDate, dueDate) => {
+  const payment = { id: "rent", effectiveDate, amountMinor: -50_000n, currency: "EUR" };
+  expect(matchDates(["2026-09-10", "2026-10-10"], [payment], 4, "member")).toEqual([
+    { payment, dueDate },
+  ]);
 });
 
 test("[control:B20-TOLERANCE] compare the absolute payment with the edited amount, late takes precedence", () => {
