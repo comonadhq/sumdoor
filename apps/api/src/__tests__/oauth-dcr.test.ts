@@ -280,6 +280,7 @@ async function registration(callback = CALLBACK) {
         refresh_token,
       }),
     revoke: (token: string) => post("/oauth/revoke", { client_id, token }),
+    revokeByToken: (token: string) => post("/oauth/revoke", { token }),
   };
 }
 
@@ -377,13 +378,33 @@ describe("DCR registration lifetime", () => {
     const before = await grantState(client.clientId);
     expect(before).toEqual({ grants: 1, codes: 2, unused: 1, tokens: 2, active: 1 });
     client.setTime(EXPIRES_AT);
-    for (const response of [await client.exchange(unused), await client.refresh(rotated)]) {
-      expect(response.status).toBe(400);
-      expect(await response.json()).toMatchObject({ error: "invalid_grant" });
-    }
-    client.setTime(EXPIRES_AT + 1);
-    expect((await client.revoke(rotated)).status).toBe(200);
+    const exchange = await client.exchange(unused);
+    expect(exchange.status).toBe(400);
+    expect(await exchange.json()).toEqual({
+      error: "invalid_grant",
+      error_description: "authorization code is invalid, expired, or already used",
+    });
+    const rotation = await client.refresh(rotated);
+    expect(rotation.status).toBe(400);
+    expect(await rotation.json()).toEqual({
+      error: "invalid_grant",
+      error_description: "refresh token is invalid, expired, or revoked",
+    });
     expect(await grantState(client.clientId)).toEqual(before);
+  });
+
+  test("an expired client ID cannot act but the token holder can revoke [control:DCR-revoke]", async () => {
+    const client = await registration();
+    client.setTime(EXPIRES_AT - 1);
+    const code = await codeFrom(await client.consent());
+    const refresh = await refreshFrom(await client.exchange(code));
+    client.setTime(EXPIRES_AT + 1);
+    const refused = await client.revoke(refresh);
+    expect(refused.status).toBe(200);
+    expect(await refused.text()).toBe("");
+    expect(await grantState(client.clientId)).toMatchObject({ tokens: 1, active: 1 });
+    expect((await client.revokeByToken(refresh)).status).toBe(200);
+    expect(await grantState(client.clientId)).toMatchObject({ tokens: 1, active: 0 });
   });
 
   test("a static client can still consent and rotate after 90 days [control:DCR-static]", async () => {
