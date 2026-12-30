@@ -18,7 +18,7 @@ import {
 } from "@sumdoor/db/schema";
 import { openOwnerTestDb } from "@sumdoor/db/test/owner";
 import type { ChildSpec } from "@sumdoor/jobs";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { asService, rlsContextStatement } from "../api/roles";
@@ -65,7 +65,7 @@ const emailConfig = {
   RESEND_API_KEY: "synthetic-only",
 };
 
-async function history(db: Db, spaceId: string, next = "2026-10-28") {
+async function history(db: Db, spaceId: string, next = "2026-10-28", count = 3) {
   const accountId = uuid();
   const name = uuid();
   await db.insert(accounts).values({
@@ -76,7 +76,7 @@ async function history(db: Db, spaceId: string, next = "2026-10-28") {
     classification: "asset",
     currency: "EUR",
   });
-  const ids = [uuid(), uuid(), uuid()];
+  const ids = Array.from({ length: count }, uuid);
   await db.insert(transactions).values(
     ids.map((id, i) => ({
       id,
@@ -88,11 +88,11 @@ async function history(db: Db, spaceId: string, next = "2026-10-28") {
       currency: "EUR",
       amountMinor: -500,
       bookedDate: Temporal.PlainDate.from(next)
-        .subtract({ months: 3 - i })
+        .subtract({ months: count - i })
         .add({ days: 1 })
         .toString(),
       authorizedDate: Temporal.PlainDate.from(next)
-        .subtract({ months: 3 - i })
+        .subtract({ months: count - i })
         .toString(),
     })),
   );
@@ -846,6 +846,92 @@ test.each([
       await database.$client.end();
     }
   },
+);
+
+test("[control:B20-CADENCE] a new Category hint moves the next instalment past the off months", () =>
+  store.withRolledBackTransaction(async (db) => {
+    const { accountId } = await history(db, spaceId, "2026-02-01", 10);
+    await setRecurringDetection(db, spaceId, "auto");
+    const date = "2026-01-29";
+    await detectSeries(db, spaceId, date);
+    const read = async () =>
+      (
+        await db
+          .select()
+          .from(recurringSeries)
+          .where(eq(recurringSeries.primaryAccountId, accountId))
+      )[0];
+    const row = await read();
+    if (!row) throw new Error("Missing monthly payments");
+    expect(row.nextExpected).toBe("2026-02-01");
+    expect(row.memberTransactionIds).toHaveLength(10);
+    const [tax] = await db
+      .select({ id: categories.id })
+      .from(categories)
+      .where(and(eq(categories.slug, "council-tax"), isNull(categories.spaceId)));
+    if (!tax) throw new Error("Missing Council tax Category");
+    await db
+      .update(transactions)
+      .set({ categoryId: tax.id })
+      .where(eq(transactions.accountId, accountId));
+    await detectSeries(db, spaceId, date, "daily");
+    const notices = await reminderEvents(db, spaceId, date);
+    const occurrences = await db
+      .select()
+      .from(billOccurrences)
+      .where(eq(billOccurrences.seriesId, row.id));
+    expect({
+      next: (await read())?.nextExpected,
+      notices: notices.filter((e) => occurrences.some((b) => b.id === e.payload.occurrenceId))
+        .length,
+    }).toEqual({ next: "2026-04-01", notices: 0 });
+    await db
+      .update(recurringSeries)
+      .set({ nextExpected: "2026-04-03" })
+      .where(eq(recurringSeries.id, row.id));
+    await detectSeries(db, spaceId, date, "daily");
+    expect((await read())?.nextExpected).toBe("2026-04-03");
+    await db
+      .update(transactions)
+      .set({ categoryId: null })
+      .where(eq(transactions.accountId, accountId));
+    await detectSeries(db, spaceId, date, "daily");
+    expect((await read())?.nextExpected).toBe("2026-02-01");
+  }));
+
+test.each([2, 3])(
+  "[control:B20-ADJUSTED] an adjusted date still permits a tombstone after %i payments",
+  (count) =>
+    store.withRolledBackTransaction(async (db) => {
+      const { accountId } = await history(db, spaceId, "2026-10-28", count);
+      await setRecurringDetection(db, spaceId, "auto");
+      await detectSeries(db, spaceId, asOf);
+      const read = async () =>
+        (
+          await db
+            .select()
+            .from(recurringSeries)
+            .where(eq(recurringSeries.primaryAccountId, accountId))
+        )[0];
+      const row = await read();
+      if (!row) throw new Error("Missing monthly payments");
+      expect(row.status).toBe(count === 3 ? "mature" : "early_detection");
+      expect(row.nextExpected).toBe("2026-10-28");
+      await db
+        .update(recurringSeries)
+        .set({ nextExpected: "2026-10-30" })
+        .where(eq(recurringSeries.id, row.id));
+      const run = async (day: string) =>
+        (await detectSeries(db, spaceId, day, "daily"))
+          .filter((event) => event.payload.seriesId === row.id)
+          .map((event) => event.event);
+      expect(await run("2026-11-13")).toEqual([]);
+      expect((await read())?.status).toBe(row.status);
+      expect(await run("2027-02-01")).toEqual(["series.tombstoned"]);
+      expect(await run("2027-02-01")).toEqual([]);
+      expect(await run(asOf)).toEqual([]);
+      expect(await read()).toMatchObject({ status: "tombstoned", nextExpected: "2026-10-30" });
+    }),
 );
 
 test("[control:B20-HINTS] Category variation and a rescheduled payment survive the daily retry", () =>

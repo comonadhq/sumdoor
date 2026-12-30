@@ -247,6 +247,16 @@
       "path": "packages/notifications/src/registry.ts",
       "obligation": "B20-CURRENT",
       "modelRefs": ["Quiet", "Current", "OneEmail"]
+    },
+    {
+      "path": "packages/recurring/src/detect.ts",
+      "obligation": "B20-TIMING",
+      "modelRefs": ["Admission", "Timing", "Isolation"]
+    },
+    {
+      "path": "packages/recurring/src/types.ts",
+      "obligation": "B20-TIMING",
+      "modelRefs": ["Admission", "Timing", "Isolation"]
     }
   ],
   "domain": {

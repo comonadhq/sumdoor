@@ -1,3 +1,4 @@
+import type { CadenceHint } from "@sumdoor/categories";
 import type { Db } from "@sumdoor/db/queries/db";
 import {
   recurringEvents,
@@ -135,15 +136,10 @@ function eventPayload(event: SeriesEvent) {
 }
 
 export async function recordSeries(db: Db, spaceId: string, proposal: Series) {
-  return (await saveSeries(db, spaceId, proposal, "record"))?.id ?? null;
+  return (await saveSeries(db, spaceId, proposal))?.id ?? null;
 }
 
-export async function saveSeries(
-  db: Db,
-  spaceId: string,
-  proposal: Series,
-  operation: "record" | "detect",
-) {
+export async function saveSeries(db: Db, spaceId: string, proposal: Series, hint?: CadenceHint) {
   const row = evidence(spaceId, proposal);
   return withRecurringWrite(db, spaceId, async (write) => {
     const canonical = await canonicalRecurringMembers(write, spaceId, row.evidenceIds);
@@ -171,15 +167,7 @@ export async function saveSeries(
     if (await isDismissed(write, row, memberTransactionIds, previous)) return null;
     if (canonical.size !== row.evidenceIds.length)
       return previous ? { id: previous.id, change: null } : null;
-    if (
-      operation === "detect" &&
-      previous &&
-      previous.nextExpected !== proposal.nextExpected &&
-      previous.lastSeen === lastSeen &&
-      previous.memberTransactionIds.length === memberTransactionIds.length &&
-      previous.memberTransactionIds.every((id, i) => id === memberTransactionIds[i])
-    )
-      return { id: previous.id, change: null };
+    const dayRule = { day: Number(lastSeen.slice(-2)), ...(hint && { cadence_hint: hint }) };
     const evidenceIds = previous
       ? [
           ...new Set([
@@ -208,7 +196,7 @@ export async function saveSeries(
         ...timeline,
         amountClusterId,
         nameKey: proposal.identity.kind === "name" ? proposal.identity.nameKey : null,
-        dayRule: { day: Number(lastSeen.slice(-2)) },
+        dayRule,
         membershipTolerancePct: proposal.membershipTolerancePct,
       })
       .onConflictDoUpdate({
@@ -224,6 +212,7 @@ export async function saveSeries(
               end))`,
         set: {
           ...timeline,
+          dayRule: sql`(${series.dayRule} - 'cadence_hint') || excluded.day_rule`,
           status: sql`case when ${series.status} = 'muted' then 'muted' else excluded.status end`,
         },
       })

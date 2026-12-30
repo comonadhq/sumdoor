@@ -1,7 +1,9 @@
+import { isDeepStrictEqual } from "node:util";
+
 import type { Db } from "@sumdoor/db/queries/db";
-import { recurringEvents } from "@sumdoor/db/schema";
+import { recurringEvents, recurringSeries } from "@sumdoor/db/schema";
 import { minorUnitsFromDriver } from "@sumdoor/db/types";
-import { detect, type HistoryRow } from "@sumdoor/recurring";
+import { detect, type HistoryRow, type Series } from "@sumdoor/recurring";
 import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 
@@ -11,6 +13,7 @@ import { categoriesByIds } from "../enrichment/read-contracts";
 import { recurringHistory } from "../ledger/read-contracts";
 import { outstandingEssential } from "./read-contracts";
 import { saveSeries } from "./series";
+import { withRecurringWrite } from "./write";
 
 type Source = { transactionId: string } | { importBatchId: string } | "daily" | "history";
 
@@ -27,6 +30,7 @@ export async function detectSeries(
   );
   const history: (HistoryRow & { transferId: string | null; fromSource: boolean })[] = [];
   const sourceTransfers = new Set<string>();
+  const cadenceHints = new Map<string, NonNullable<HistoryRow["cadenceHint"]>>();
   let after: string | undefined;
   for (;;) {
     const page = await recurringHistory(db, spaceId, asOf, after);
@@ -51,6 +55,7 @@ export async function detectSeries(
         continue;
       }
       const category = categoryId ? hints.get(categoryId) : undefined;
+      if (category?.cadenceHint) cadenceHints.set(row.id, category.cadenceHint);
       history.push({
         ...row,
         transferId,
@@ -71,9 +76,37 @@ export async function detectSeries(
         )
       : undefined;
   if (typeof source === "object" && !trigger) return [];
+  const schedules = await withRecurringWrite(db, spaceId, (write) =>
+    write
+      .select({
+        memberIds: recurringSeries.memberTransactionIds,
+        lastSeen: recurringSeries.lastSeen,
+        nextExpected: recurringSeries.nextExpected,
+        hint: sql<unknown>`${recurringSeries.dayRule}->'cadence_hint'`,
+      })
+      .from(recurringSeries)
+      .where(eq(recurringSeries.spaceId, spaceId))
+      .orderBy(recurringSeries.id)
+      .for("update"),
+  );
+  const expectedByLastPayment = new Map<
+    string,
+    Pick<Series, "spaceId" | "lastSeen" | "memberIds" | "nextExpected">
+  >();
+  for (const { memberIds, lastSeen, nextExpected, hint } of schedules) {
+    const last = memberIds.at(-1);
+    if (last && lastSeen && isDeepStrictEqual(hint, cadenceHints.get(last) ?? null))
+      expectedByLastPayment.set(last, { spaceId, memberIds, lastSeen, nextExpected });
+  }
   const events: DomainEvent[] = [];
-  for (const proposal of detect({ history, asOf })) {
-    const result = await saveSeries(db, spaceId, proposal, "detect");
+  for (const proposal of detect({ history, asOf, expectedByLastPayment })) {
+    const last = proposal.memberIds.at(-1);
+    const result = await saveSeries(
+      db,
+      spaceId,
+      proposal,
+      last ? cadenceHints.get(last) : undefined,
+    );
     if (!result?.change) continue;
     const { created, saved, transitions } = result.change;
     const seriesId = result.id;

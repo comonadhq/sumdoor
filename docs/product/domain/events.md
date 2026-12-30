@@ -163,6 +163,8 @@ Either leg can trigger detection. Only the debit supplies evidence and the Trans
 After commit, `transaction.posted` waits for `ledger.detect_duplicates`, `recurring.detect`, then `inbox.match` in that order.
 Each child receives the Space ID and one Transaction, Import or sync run ID. Its replay key includes the task, Space and digest of the event and source key.
 History can establish a series and its audit trail. It sends no notices. A live change uses its stored event ID.
+The calendar rule in `day_rule` retains the last payment's Category cadence hint.
+If the hint and members stay the same, detection uses the edited date for the miss and tombstone checks.
 Only an unpaid essential bill that the User has not skipped can produce a missed payment notice.
 The sender checks that rule again after quiet hours. A resumed payment stays in `recurring_events`.
 Confirmation and mute carry Undo with the series ID in the payload. The inverse uses `op = confirm` or `op = mute` with the previous status for mute.
