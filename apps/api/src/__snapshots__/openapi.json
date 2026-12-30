@@ -2045,10 +2045,7 @@
                     "enabled",
                     "manual",
                     "openedAt",
-                    "historyCompleteFrom",
-                    "current",
-                    "available",
-                    "creditLimit"
+                    "historyCompleteFrom"
                   ],
                   "additionalProperties": false
                 }
