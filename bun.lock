@@ -400,6 +400,19 @@
         "@types/bun": "catalog:",
       },
     },
+    "packages/recurring": {
+      "name": "@sumdoor/recurring",
+      "version": "0.0.0",
+      "dependencies": {
+        "@sumdoor/ledger": "workspace:*",
+        "@sumdoor/merchants": "workspace:*",
+      },
+      "devDependencies": {
+        "@sumdoor/tsconfig": "workspace:*",
+        "@types/bun": "catalog:",
+        "oxc-parser": "catalog:",
+      },
+    },
     "packages/supabase": {
       "name": "@sumdoor/supabase",
       "version": "0.0.0",
@@ -1229,6 +1242,8 @@
     "@sumdoor/notifications": ["@sumdoor/notifications@workspace:packages/notifications"],
 
     "@sumdoor/permissions": ["@sumdoor/permissions@workspace:packages/permissions"],
+
+    "@sumdoor/recurring": ["@sumdoor/recurring@workspace:packages/recurring"],
 
     "@sumdoor/supabase": ["@sumdoor/supabase@workspace:packages/supabase"],
 

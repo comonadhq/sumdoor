@@ -1,0 +1,263 @@
+import { expect, test } from "bun:test";
+
+import { detect, type HistoryRow, type MigrationHint } from "./index";
+
+function payment(id: string, bookedDate: string, amountMinor = -100n): HistoryRow {
+  return {
+    id,
+    bookedDate,
+    authorizedDate: null,
+    amountMinor,
+    spaceId: "s1",
+    accountId: "a1",
+    currency: "EUR",
+    merchantId: "m1",
+    nameKey: null,
+    status: "posted",
+    synthetic: false,
+    leg: "unpaired",
+    targetAccountId: null,
+  };
+}
+
+test("[control:I8-REPLAY] effective dates and IDs determine the order even on replay", () => {
+  const a = { ...payment("a", "2026-04-19"), authorizedDate: "2026-04-01" };
+  const b = payment("b", "2026-04-08");
+  const history = [b, a];
+  const input = { asOf: "2026-04-08", history };
+  const result = detect(input);
+  expect(result).toMatchObject([
+    {
+      spaceId: "s1",
+      currency: "EUR",
+      direction: "outflow",
+      identity: { kind: "merchant", merchantId: "m1" },
+      memberIds: ["a", "b"],
+      gaps: [7],
+      cadence: "weekly",
+      status: "early_detection",
+      primaryAccountId: "a1",
+      lastSeen: "2026-04-08",
+      corroborated: false,
+    },
+  ]);
+  expect(detect({ ...input, history: [a, b, b, a] })).toEqual(result);
+  expect(history).toEqual([b, a]);
+});
+
+const asOf = "2026-04-30";
+const weekly = [payment("a", "2026-04-16"), payment("b", "2026-04-23"), payment("c", "2026-04-30")];
+
+test("[control:I8-EVIDENCE] count only posted canonical evidence through asOf", () => {
+  const row = payment("ignored", "2026-04-16");
+  const noise: HistoryRow[] = [
+    { ...row, status: "pending" },
+    { ...row, status: "needs_review" },
+    { ...row, status: "excluded" },
+    { ...row, held: true },
+    { ...row, removedAt: "2026-04-16" },
+    { ...row, mergedIntoId: "a" },
+    { ...row, supersededById: "b" },
+    { ...row, synthetic: true },
+    { ...row, amountMinor: null },
+    { ...row, amountMinor: 0n },
+    { ...row, bookedDate: null },
+    { ...row, bookedDate: "2026-02-29" },
+    { ...row, bookedDate: "2026-05-01" },
+    { ...row, merchantId: null, nameKey: "   " },
+  ];
+  const history = [...noise.map((r, i) => ({ ...r, id: String(i) })), ...weekly];
+  expect(detect({ asOf, history })).toMatchObject([{ memberIds: ["a", "b", "c"], gaps: [7, 7] }]);
+  expect(detect({ asOf, history: [row, row] })).toEqual([]);
+  expect(detect({ asOf: "invalid", history: weekly })).toEqual([]);
+});
+
+test("[control:I8-GROUP] Space, currency, sign and normalised name separate equal amounts", () => {
+  const history = weekly.flatMap((row) => [
+    row,
+    { ...row, spaceId: "s2" },
+    { ...row, id: "f" + row.id, currency: "CHF" },
+    { ...row, id: "i" + row.id, amountMinor: 100n },
+    {
+      ...row,
+      id: "n" + row.id,
+      merchantId: null,
+      nameKey: row.id === "a" ? "  MÉRCHANT   1 " : "merchant 1",
+    },
+  ]);
+  const result = detect({ asOf, history });
+  expect(result).toMatchObject([
+    { spaceId: "s1", memberIds: ["a", "b", "c"] },
+    { spaceId: "s2", memberIds: ["a", "b", "c"] },
+    { currency: "CHF", memberIds: ["fa", "fb", "fc"] },
+    { direction: "inflow", memberIds: ["ia", "ib", "ic"] },
+    { identity: { kind: "name", nameKey: "merchant 1" }, memberIds: ["na", "nb", "nc"] },
+  ]);
+  expect(detect({ asOf, history: [...history].reverse() })).toEqual(result);
+});
+
+function debit(row: HistoryRow, targetAccountId: string): HistoryRow {
+  return { ...row, leg: "debit", targetAccountId, merchantId: null };
+}
+
+const monthly = [
+  payment("a", "2026-02-28"),
+  payment("b", "2026-03-31"),
+  payment("c", "2026-04-30"),
+];
+
+test("[control:I8-TARGET] a Transfer contributes only its debit and follows its target across payers", () => {
+  const history = monthly.flatMap(
+    (row) =>
+      [
+        debit({ ...row, accountId: row.id === "c" ? "new" : "old" }, "loan"),
+        { ...debit(row, "card"), id: "card-" + row.id, merchantId: "m1" },
+        { ...row, leg: "credit", targetAccountId: null, id: "credit-" + row.id, amountMinor: 100n },
+      ] satisfies HistoryRow[],
+  );
+  const result = detect({ asOf, history });
+  expect(result).toMatchObject([
+    {
+      identity: { kind: "target", targetAccountId: "loan" },
+      primaryAccountId: "new",
+      memberIds: ["a", "b", "c"],
+    },
+    {
+      identity: { kind: "target", targetAccountId: "card" },
+      memberIds: ["card-a", "card-b", "card-c"],
+    },
+  ]);
+  expect(detect({ asOf, history: [...history, ...history].reverse() })).toEqual(result);
+});
+
+test.each([125n, 75n])("[control:I8-AMOUNT] a move to %s stays within 25 percent", (amount) => {
+  const history = [payment("a", "2026-04-01"), payment("b", "2026-04-08", -amount)];
+  expect(detect({ asOf, history })).toMatchObject([{ memberIds: ["a", "b"] }]);
+});
+
+test("[control:I8-AMOUNT] split at one minor unit over 25 percent before computing gaps", () => {
+  const large = 10000000000000000n;
+  const history = [
+    payment("a", "2026-04-01", -large),
+    payment("b", "2026-04-02", -12500000000000001n),
+    payment("c", "2026-04-08", -large),
+    payment("d", "2026-04-16", -12500000000000001n),
+  ];
+  expect(detect({ asOf, history })).toMatchObject([
+    { memberIds: ["a", "c"], gaps: [7] },
+    { memberIds: ["b", "d"], gaps: [14] },
+  ]);
+});
+
+function dated(...dates: string[]) {
+  return dates.map((date, i) => payment(String(i), date));
+}
+
+test.each([
+  ["2026-01-06", "weekly"],
+  ["2026-01-10", "weekly"],
+  ["2026-01-11", "irregular"],
+  ["2026-01-12", "biweekly"],
+  ["2026-01-18", "biweekly"],
+  ["2026-01-19", "irregular"],
+  ["2026-01-27", "irregular"],
+  ["2026-01-28", "monthly"],
+  ["2026-02-05", "monthly"],
+  ["2026-02-06", "irregular"],
+  ["2026-03-25", "quarterly"],
+  ["2026-04-08", "quarterly"],
+  ["2026-04-09", "irregular"],
+  ["2026-12-18", "annual"],
+  ["2027-01-15", "annual"],
+  ["2027-01-16", "irregular"],
+])("[control:I8-GAPS] from 1 January to %s is %s", (date, cadence) => {
+  expect(detect({ history: dated("2026-01-01", date), asOf: date })).toMatchObject([{ cadence }]);
+});
+
+test("[control:I8-GAPS] a majority tolerates one missed week and a tie stays irregular", () => {
+  const history = dated("2026-04-01", "2026-04-08", "2026-04-22", "2026-04-29");
+  expect(detect({ asOf, history })).toMatchObject([{ cadence: "weekly", gaps: [7, 14, 7] }]);
+  expect(detect({ asOf, history: history.slice(0, 3) })).toMatchObject([{ cadence: "irregular" }]);
+});
+
+test("[control:I8-GAPS] two calendar slots differ from a fortnight across short months", () => {
+  const input = { asOf: "2024-03-31" };
+  const history = dated(
+    "2024-01-15",
+    "2024-01-31",
+    "2024-02-15",
+    "2024-02-29",
+    "2024-03-15",
+    "2024-03-31",
+  );
+  expect(detect({ ...input, history })).toMatchObject([
+    { cadence: "semi_monthly", gaps: [16, 15, 14, 15, 16] },
+  ]);
+  expect(
+    detect({ ...input, history: dated("2024-01-31", "2024-02-14", "2024-02-28", "2024-03-13") }),
+  ).toMatchObject([{ cadence: "biweekly" }]);
+  expect(
+    detect({ ...input, history: dated("2024-01-31", "2024-02-29", "2024-03-31") }),
+  ).toMatchObject([{ cadence: "monthly", gaps: [29, 31] }]);
+  expect(detect({ asOf, history: monthly })).toMatchObject([
+    { cadence: "monthly", gaps: [31, 30] },
+  ]);
+});
+
+test("[control:I8-STATUS] annual needs two, other cadences need three, exactly 1.5 periods stays active", () => {
+  const history = dated("2024-02-29", "2025-02-28");
+  expect(detect({ asOf: "2025-03-01", history })).toMatchObject([
+    { cadence: "annual", status: "mature" },
+  ]);
+  const biweekly = dated("2026-03-26", "2026-04-09");
+  expect(detect({ asOf, history: biweekly })).toMatchObject([{ status: "early_detection" }]);
+  expect(detect({ asOf: "2026-05-01", history: biweekly })).toMatchObject([
+    { status: "tombstoned" },
+  ]);
+  const dates = dated("2026-02-01", "2026-03-01", "2026-04-01");
+  expect(detect({ asOf: "2026-05-16", history: dates })).toMatchObject([{ status: "mature" }]);
+  expect(detect({ asOf: "2026-05-17", history: dates })).toMatchObject([{ status: "tombstoned" }]);
+  expect(detect({ asOf: "2026-05-11", history: weekly })).toMatchObject([{ status: "tombstoned" }]);
+});
+
+test("[control:I8-HINT] hints can only corroborate the observed cadence and target", () => {
+  const history = monthly.slice(0, 2).map((row) => debit(row, "loan"));
+  const hint = {
+    spaceId: "s1",
+    currency: "EUR",
+    targetAccountId: "loan",
+    source: "PaymentPlan",
+    cadence: "monthly",
+  } satisfies MigrationHint;
+  const input = { asOf: "2026-03-31", history, hints: [hint, hint] };
+  expect(detect({ ...input, history: [] })).toEqual([]);
+  expect(detect({ ...input, history: history.slice(1) })).toEqual([]);
+  const result = detect(input);
+  expect(result).toMatchObject([
+    { memberIds: ["a", "b"], cadence: "monthly", status: "early_detection", corroborated: true },
+  ]);
+  const first = result[0];
+  if (!first) throw new Error("missing target");
+  expect(detect({ ...input, hints: [{ ...hint, source: "scheduled_payment" }] })).toEqual(result);
+  expect(
+    detect({
+      ...input,
+      hints: [
+        { ...hint, spaceId: "s2" },
+        { ...hint, currency: "CHF" },
+        { ...hint, targetAccountId: "card" },
+        { ...hint, cadence: "weekly" },
+      ],
+    }),
+  ).toEqual([{ ...first, corroborated: false }]);
+  expect(detect({ ...input, detection: new Map([["s1", "off"]]) })).toEqual([]);
+  const later = {
+    ...input,
+    asOf: "2026-09-30",
+    history: [...history, debit({ ...payment("c", "2026-04-30"), accountId: "new" }, "loan")],
+  };
+  expect(detect({ ...later, decisions: new Map([[first.key, "dismissed"]]) })).toEqual([]);
+  expect(detect({ ...later, decisions: new Map([[first.key, "muted"]]) })).toMatchObject([
+    { status: "muted", memberIds: ["a", "b", "c"] },
+  ]);
+});
