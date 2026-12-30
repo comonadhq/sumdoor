@@ -1,6 +1,6 @@
 import { getAccountById } from "@sumdoor/db/queries/accounts";
 import type { Db } from "@sumdoor/db/queries/db";
-import { linkedTransfers } from "@sumdoor/db/queries/duplicates";
+import { linkedTransfers, type MergeState, relatedDecisions } from "@sumdoor/db/queries/duplicates";
 import type { DomainEvent } from "@sumdoor/db/queries/events";
 import { insertTransactions } from "@sumdoor/db/queries/transactions";
 import {
@@ -42,7 +42,9 @@ import { z } from "zod";
 
 import { systemCategoryBySlug } from "../enrichment/read-contracts";
 import { lookupRate } from "../fx/rate-read";
+import { dismissalMoves, followDismissals } from "./duplicate-decisions";
 import { holdBaseCurrency, resnapshotTransactions, snapshotBase } from "./fx";
+import { withLedgerWrite } from "./ledger-write";
 import {
   lockPurchaseCredits,
   type RefundLocks,
@@ -493,6 +495,7 @@ export async function moveCanonical(
   change: Move,
   scope?: RefundLocks,
   moveFiles?: typeof import("./write-contracts").moveLedgerAttachments,
+  decisions?: MergeState["decisions"],
 ) {
   const from = fromId.toLowerCase();
   const to = toId.toLowerCase();
@@ -572,6 +575,12 @@ export async function moveCanonical(
   await classifyTransactions(db, spaceId, [next.id], { locked, move: { from, to } });
   await refreshPurchaseCredits(db, spaceId, [from], locked);
   await moveRejections(db, spaceId, from, to);
+  const moves = dismissalMoves(decisions ?? (await relatedDecisions(db, spaceId, [from, to])), {
+    canonicalId: to,
+    loserId: from,
+  });
+  if (moves.length)
+    await withLedgerWrite(db, spaceId, (write) => followDismissals(write, spaceId, moves));
   const onSource = and(eq(attachments.spaceId, spaceId), eq(attachments.transactionId, from));
   const existing = await db.select({ id: attachments.id }).from(attachments).where(onSource);
   const moved = moveFiles

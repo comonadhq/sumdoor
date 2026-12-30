@@ -7,10 +7,13 @@ import { sql as drizzleSql } from "drizzle-orm";
 import { z } from "zod";
 
 import { CONFIRM_TOKEN_TTL_MS } from "../api/confirm";
+import { mergeReceipt } from "../services/ledger/__tests__/confirmed-merge";
 import { openRecomputeStores } from "../services/ledger/__tests__/recompute-commits";
 import { insertInBase } from "../services/ledger/__tests__/recompute-fixture";
 import { mintAccount } from "../services/ledger/__tests__/snapshot-fixture";
+import { detectDuplicates } from "../services/ledger/duplicates";
 import { snapshotSpace } from "../services/ledger/jobs/snapshot-balances";
+import { detectTransfers } from "../services/ledger/transfers";
 import { dataOf, DOORS, type FourDoors, openFourDoors, refusalOf } from "./four-doors";
 import { ADMIN_ID, openDatabase, withPinnedDay } from "./harness";
 
@@ -609,5 +612,237 @@ test("[control:S9-SCOPE] discovery and execution require the same Scopes on an e
       ).toEqual(fresh);
   } finally {
     await owner.user.drop();
+  }
+}, 20000);
+
+test("[control:S10-RETRY] only a fresh request repeats the agreement and audit, without replacing a mark", async () => {
+  const owner = await doors.mintPerson("agreement", home);
+  const { spaceId, jwt: bearer } = owner;
+  try {
+    const accountId = await mintAccount(db, spaceId, "EUR");
+    const account = { accountId, spaceId, currency: "EUR" };
+    await sql`update accounts set current_minor=500,history_complete_from='2026-10-01' where id=${accountId}`;
+    const first = await insertInBase(db, account, { amountMinor: 500 });
+    const input = {
+      accountId,
+      currency: "EUR",
+      statementDate,
+      statementBalanceMinor: 500,
+      requestId: crypto.randomUUID(),
+    };
+    const start = { procedure: "reconcile.start", bearer, input };
+    const result = dataOf(await doors.call("trpc", start));
+    expect(result).toMatchObject({ status: "agreed", differenceMinor: 0 });
+    const marks = async () => [
+      ...(await sql`select id,reconciled_at::text as at from transactions
+      where space_id=${spaceId} and reconciled_at is not null order by reconciled_at,id`),
+    ];
+    const original = await marks();
+    expect(original).toMatchObject([{ id: first }]);
+    const second = await insertInBase(db, account, { amountMinor: -100 });
+    expect(dataOf(await doors.call("rest", start))).toEqual(result);
+    expect(await reconciliationCounts(spaceId)).toEqual({ rowCount: 1, auditCount: 1 });
+    expect(await marks()).toEqual(original);
+    const fresh = dataOf(
+      await doors.call("mcp", { ...start, input: { ...input, requestId: crypto.randomUUID() } }),
+    );
+    expect(fresh).toMatchObject({ status: "agreed", differenceMinor: 0 });
+    expect(guid.parse(fresh).id).not.toBe(guid.parse(result).id);
+    expect(await reconciliationCounts(spaceId)).toEqual({ rowCount: 2, auditCount: 2 });
+    expect(await marks()).toMatchObject([...original, { id: second }]);
+    expect(
+      dataOf(
+        await doors.call("cli", {
+          bearer,
+          procedure: "reconcile.status",
+          input: guid.parse(fresh),
+        }),
+      ),
+    ).toEqual(fresh);
+  } finally {
+    await owner.user.drop();
+  }
+}, 20000);
+
+test("[control:S10-DOORS] four Doors agree on all three outcomes and the review counts after replay", async () => {
+  const owner = await doors.mintPerson("replayed", home);
+  const { spaceId, jwt: bearer } = owner;
+  try {
+    const accountId = await mintAccount(db, spaceId, "EUR");
+    const account = { spaceId, accountId, currency: "EUR" };
+    const row = { rawDescription: "Station" };
+    const canonical = await insertInBase(db, account, row);
+    const loser = await insertInBase(db, account, row);
+    await mergeReceipt(api, db, owner, loser, canonical);
+    const held = await insertInBase(db, account, {
+      status: "needs_review",
+      bookedDate: "2026-10-31",
+    });
+    const start = async (balance: number) =>
+      dataOf(
+        await doors.call("rest", {
+          procedure: "reconcile.start",
+          bearer,
+          input: {
+            accountId,
+            statementDate,
+            currency: "EUR",
+            statementBalanceMinor: balance,
+            requestId: crypto.randomUUID(),
+          },
+        }),
+      );
+    const missing = await start(0);
+    expect(missing).toMatchObject({
+      status: "not_available",
+      reason: "no_balance",
+      differenceMinor: null,
+      ledgerBalanceMinor: null,
+    });
+    await sql`update accounts set history_complete_from='2026-10-01' where id=${accountId}`;
+    await sql`insert into valuations(space_id,account_id,currency,date,value_minor,kind)
+      values (${spaceId},${accountId},'EUR','2026-10-01',1500,'opening_anchor')`;
+    const different = await start(499);
+    expect(different).toMatchObject({
+      status: "mismatch",
+      differenceMinor: -1,
+      ledgerBalanceMinor: 500,
+    });
+    const agreed = await start(500);
+    expect(agreed).toMatchObject({ status: "agreed", differenceMinor: 0, ledgerBalanceMinor: 500 });
+    for (const transactionId of [canonical, loser, canonical])
+      expect(
+        await stores.jobs.transaction((tx) => detectDuplicates(tx, spaceId, { transactionId })),
+      ).toEqual([]);
+    const summary = { total: 1, affectsFigures: 1, byKind: { ...empty, needs_review: 1 } };
+    for (const door of DOORS) {
+      for (const result of [missing, different, agreed])
+        expect(
+          dataOf(
+            await doors.call(door, {
+              bearer,
+              procedure: "reconcile.status",
+              input: guid.parse(result),
+            }),
+          ),
+        ).toEqual(result);
+      expect(
+        dataOf(await doors.call(door, { bearer, procedure: "duplicates.summary", input: {} })),
+      ).toMatchObject({ state: "ready", data: summary });
+      expect(
+        dataOf(await doors.call(door, { bearer, procedure: "duplicates.find", input: {} })),
+      ).toMatchObject({ summary, items: [{ kind: "needs_review", id: held }] });
+    }
+    expect(await reconciliationCounts(spaceId)).toEqual({ rowCount: 3, auditCount: 3 });
+  } finally {
+    await owner.user.drop();
+  }
+}, 20000);
+
+async function decisionHistory(spaceId: string) {
+  return {
+    rows: [...(await sql`select * from transactions where space_id=${spaceId} order by id`)],
+    statements: [
+      ...(await sql`select * from reconciliations where space_id=${spaceId} order by id`),
+    ],
+    candidates: [
+      ...(await sql`select * from duplicate_candidates where space_id=${spaceId} order by id`),
+    ],
+    refusals: [
+      ...(await sql`select * from rejected_transfers where space_id=${spaceId} order by id`),
+    ],
+    audits: [
+      ...(await sql`select id from activities where space_id=${spaceId} and type='reconciliation_started' order by id`),
+    ],
+  };
+}
+
+async function recordDecisions({ spaceId, jwt: bearer }: { spaceId: string; jwt: string }) {
+  const accountId = await mintAccount(db, spaceId, "EUR");
+  const account = { spaceId, accountId, currency: "EUR" };
+  const debit = await insertInBase(db, account, { amountMinor: -300 });
+  const copy = await insertInBase(db, account, { amountMinor: -300 });
+  const credit = await insertInBase(
+    db,
+    { ...account, accountId: await mintAccount(db, spaceId, "EUR") },
+    { amountMinor: 300 },
+  );
+  const [aId, bId] = orderedIds(debit, copy);
+  await db.insert(duplicateCandidates).values({
+    spaceId,
+    aId,
+    bId,
+    tier: 4,
+    score: 1,
+    status: "dismissed",
+    evidence: { sameAmount: true, daysApart: 0, descriptorSimilarity: 1 },
+    createdAt,
+  });
+  const [left, right] = orderedIds(debit, credit);
+  await sql`insert into rejected_transfers(space_id,a_id,b_id) values (${spaceId},${left},${right})`;
+  await sql`update accounts set current_minor=400, history_complete_from='2026-10-01' where id=${accountId}`;
+  const input = { accountId, currency: "EUR", statementDate, statementBalanceMinor: 400 };
+  const result = dataOf(await doors.call("trpc", { bearer, procedure: "reconcile.start", input }));
+  expect(result).toMatchObject({ status: "agreed", differenceMinor: 0 });
+  const read = { procedure: "reconcile.status", input: guid.parse(result) };
+  expect(dataOf(await doors.call("rest", { ...read, bearer }))).toEqual(result);
+  const history = await decisionHistory(spaceId);
+  expect(history.rows).toHaveLength(3);
+  expect(history.statements).toHaveLength(1);
+  expect(history.audits).toHaveLength(1);
+  expect(history.candidates).toMatchObject([{ status: "dismissed" }]);
+  expect(history.refusals).toMatchObject([{ a_id: left, b_id: right }]);
+  return { read, input, debit, history };
+}
+
+test("[control:S10-SPACE] foreign Doors and jobs leave history intact and erasure removes one Space", async () => {
+  const survivor = await doors.mintPerson("retained", home);
+  try {
+    const retained = await recordDecisions(survivor);
+    const owner = await doors.mintPerson("erased", home);
+    try {
+      const original = await recordDecisions(owner);
+      for (const id of [retained.read.input.id, crypto.randomUUID()]) {
+        expect(
+          refusalOf(
+            await doors.call("rest", { ...retained.read, bearer: owner.jwt, input: { id } }),
+          ),
+        ).toEqual({ code: "FORBIDDEN" });
+      }
+      for (const accountId of [retained.input.accountId, crypto.randomUUID()]) {
+        expect(
+          refusalOf(
+            await doors.call("trpc", {
+              procedure: "reconcile.start",
+              bearer: owner.jwt,
+              input: { ...retained.input, accountId },
+            }),
+          ),
+        ).toEqual({ code: "FORBIDDEN" });
+      }
+      await expect(
+        stores.jobs.$client`select id from reconciliations where space_id=${owner.spaceId}`,
+      ).rejects.toMatchObject({ code: "42501" });
+      await stores.jobs.transaction(async (tx) => {
+        const source = { transactionId: retained.debit };
+        expect(await detectDuplicates(tx, owner.spaceId, source)).toEqual([]);
+        expect((await detectTransfers(tx, owner.spaceId, source)).events).toEqual([]);
+      });
+      expect(await decisionHistory(owner.spaceId)).toEqual(original.history);
+      expect(await decisionHistory(survivor.spaceId)).toEqual(retained.history);
+    } finally {
+      await owner.user.drop();
+    }
+    expect(await sql`select id from spaces where id=${owner.spaceId}`).toHaveLength(0);
+    expect(await decisionHistory(owner.spaceId)).toEqual({
+      rows: [],
+      statements: [],
+      candidates: [],
+      refusals: [],
+      audits: [],
+    });
+    expect(await decisionHistory(survivor.spaceId)).toEqual(retained.history);
+  } finally {
+    await survivor.user.drop();
   }
 }, 20000);

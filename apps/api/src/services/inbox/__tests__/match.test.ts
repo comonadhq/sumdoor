@@ -38,6 +38,7 @@ import { insertRow, mintAccount } from "../../ledger/__tests__/snapshot-fixture"
 import { fileHash } from "../../ledger/import-contract";
 import { run as importCsv } from "../../ledger/jobs/import-csv";
 import { run as recomputeBase } from "../../ledger/jobs/recompute-base";
+import { applyPending } from "../../ledger/pending";
 import { attachmentStorage } from "../../ledger/transaction-attachments";
 import { moveCanonical } from "../../ledger/transfers";
 import { defaultActivityRegistry } from "../../notifications/registry";
@@ -1462,3 +1463,52 @@ test("[control:B21-RECEIPT] a confirmed move expires a competing proposal once a
   expect(await links()).toEqual([original]);
   expect(refusalOf(await undo(merged.id)).reason).toBe("already_undone");
 }, 30000);
+
+test("[control:S10-UNMATCH] unmatch follows the posted ID and Undo restores only its receipt", async () => {
+  const { spaceId, accountId, id, transactionId, suggestionId, add } = await proposedReceipt();
+  const { attachmentId } = z
+    .object({ attachmentId: z.guid() })
+    .parse(dataOf(await doors.call("rest", call("inbox.confirmMatch", { id, suggestionId }))));
+  const confirmed = await one(id, "receipt_matched");
+  await db
+    .update(transactions)
+    .set({ status: "pending", providerTxnId: "hold" })
+    .where(eq(transactions.id, transactionId));
+  const posted = await add({ pendingProviderId: "hold", providerTxnId: "posted" });
+  expect(
+    (
+      await applyPending(stores.jobContext(crypto.randomUUID()), {
+        spaceId,
+        accountId,
+        kind: "link",
+        provider: "plaid",
+        source: { origin: "live" },
+      })
+    ).moved,
+  ).toEqual([posted]);
+  expect(refusalOf(await undo(confirmed.id)).reason).toBe("undo_stale");
+  const unmatch = (key: string, item: string) =>
+    doors.call("rest", call("inbox.unmatch", { id: item }, key));
+  expect(refusalOf(await unmatch(other.jwt, id))).toEqual(
+    refusalOf(await unmatch(other.jwt, crypto.randomUUID())),
+  );
+  const link = () => db.select().from(attachments).where(eq(attachments.inboxItemId, id));
+  const [original] = await link();
+  if (!original) throw new Error("Missing receipt");
+  expect(original).toMatchObject({ id: attachmentId, transactionId: posted });
+  expect(dataOf(await unmatch(bearer, id))).toMatchObject({
+    inboxItemId: id,
+    transactionId: posted,
+    attachmentId,
+  });
+  expect(await link()).toEqual([]);
+  const removed = await one(id, "receipt_unmatched");
+  expect(removed.payload).toMatchObject({ transactionId: posted });
+  dataOf(await undo(removed.id));
+  expect(await link()).toMatchObject([
+    { inboxItemId: id, transactionId: posted, path: original.path },
+  ]);
+  expect(
+    await db.select().from(transactions).where(eq(transactions.id, transactionId)),
+  ).toMatchObject([{ supersededById: posted }]);
+});

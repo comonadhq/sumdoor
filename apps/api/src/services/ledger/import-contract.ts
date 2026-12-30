@@ -151,12 +151,18 @@ const reason = z.enum([
   "merged_into_id",
   "canonical",
 ]);
-export const REVIEWED_ROW = z.object({ id: z.guid(), reason: reason.nullable() });
+const protection = z.enum([
+  "superseded_by_id",
+  "reconciled_at",
+  "recurring_series_id",
+  "recurring_membership",
+]);
+export const REVIEWED_ROW = z.object({ id: z.guid(), reason: reason.or(protection).nullable() });
 export const IMPORT_UNDONE = z.object({
   id: z.guid(),
   undone_at: z.iso.datetime({ precision: 3 }),
   softDeletedIds: z.array(z.guid()),
-  keptForReview: z.array(z.object({ id: z.guid(), reason })),
+  keptForReview: z.array(z.object({ id: z.guid(), reason, protectedBy: protection.optional() })),
 });
 
 export const IMPORT_UNDO = z
