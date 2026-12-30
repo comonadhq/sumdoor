@@ -5,6 +5,7 @@ import { join, relative, resolve } from "node:path";
 import {
   type DeployPipelineInput,
   type DeployTarget,
+  parseDeployFilters,
   verifyDeployPipeline,
 } from "./deploy-filters";
 
@@ -94,21 +95,6 @@ async function readCurrentDeployInput(): Promise<DeployPipelineInput> {
   const concurrency = isRecord(workflow.concurrency) ? workflow.concurrency : {};
   const jobs = isRecord(workflow.jobs) ? workflow.jobs : {};
 
-  const changesJob = isRecord(jobs.changes) ? jobs.changes : {};
-  const changesSteps = Array.isArray(changesJob.steps) ? changesJob.steps.filter(isRecord) : [];
-  const filterStep = changesSteps.find(
-    (step) => typeof step.uses === "string" && step.uses.startsWith("dorny/paths-filter@"),
-  );
-  const filterWith = filterStep && isRecord(filterStep.with) ? filterStep.with : {};
-  const filtersParsed: unknown = Bun.YAML.parse(
-    typeof filterWith.filters === "string" ? filterWith.filters : "",
-  );
-  const filtersRecord = isRecord(filtersParsed) ? filtersParsed : {};
-  const readPatterns = (key: DeployTarget): readonly string[] => {
-    const raw = filtersRecord[key];
-    return Array.isArray(raw) ? raw.filter((v): v is string => typeof v === "string") : [];
-  };
-
   const gatesJob = isRecord(jobs.gates) ? jobs.gates : {};
   const gatesSteps = Array.isArray(gatesJob.steps) ? gatesJob.steps.filter(isRecord) : [];
   const statusStep = gatesSteps.find((step) => step.id === "check_status");
@@ -121,13 +107,7 @@ async function readCurrentDeployInput(): Promise<DeployPipelineInput> {
   const jobOf = (name: string) => (isRecord(jobs[name]) ? jobs[name] : {});
 
   return {
-    filters: {
-      trigger: readPatterns("trigger"),
-      api: readPatterns("api"),
-      dashboard: readPatterns("dashboard"),
-      website: readPatterns("website"),
-      docs: readPatterns("docs"),
-    },
+    filters: parseDeployFilters(workflowRaw),
     transitivePackageDirs: readTransitivePackageDirs(),
     triggerBundleAppFiles: await readTriggerBundleAppFiles(),
     gatesWaitsForCheck,

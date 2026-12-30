@@ -1,3 +1,4 @@
+import { DEPLOY_BUILDS } from "./deploy-filters";
 import { DEFAULT_DB_SHARDS, DEFAULT_UNIT_SHARDS } from "./shard-tests";
 
 export type WorkflowYaml = string;
@@ -7,7 +8,7 @@ export type CheckWorkflowVerdict =
   | { readonly ok: false; readonly violations: readonly string[] };
 
 const ROOT_PARALLEL_JOBS = ["plan", "static", "build"] as const;
-const PLANNED_PARALLEL_JOBS = ["unit", "db-test", "db-integrity"] as const;
+const PLANNED_PARALLEL_JOBS = ["unit", "db-test", "db-integrity", "deploy-build"] as const;
 const REQUIRED_PARALLEL_JOBS = [...ROOT_PARALLEL_JOBS, ...PLANNED_PARALLEL_JOBS] as const;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -19,14 +20,15 @@ function stringList(value: unknown): string[] {
   return [];
 }
 
+const stepsOf = (job: Record<string, unknown> | undefined) =>
+  Array.isArray(job?.steps) ? job.steps.filter(isRecord) : [];
+
 function stepRuns(job: Record<string, unknown>): string[] {
-  const steps = Array.isArray(job.steps) ? job.steps.filter(isRecord) : [];
-  return steps.map((step) => (typeof step.run === "string" ? step.run : ""));
+  return stepsOf(job).map((step) => (typeof step.run === "string" ? step.run : ""));
 }
 
 function stepUses(job: Record<string, unknown>): string[] {
-  const steps = Array.isArray(job.steps) ? job.steps.filter(isRecord) : [];
-  return steps.map((step) => (typeof step.uses === "string" ? step.uses : ""));
+  return stepsOf(job).map((step) => (typeof step.uses === "string" ? step.uses : ""));
 }
 
 function hasContentsWrite(node: Record<string, unknown>): boolean {
@@ -36,9 +38,7 @@ function hasContentsWrite(node: Record<string, unknown>): boolean {
 }
 
 function hasContinueOnError(node: Record<string, unknown>): boolean {
-  if (node["continue-on-error"] === true) return true;
-  const steps = Array.isArray(node.steps) ? node.steps.filter(isRecord) : [];
-  return steps.some((step) => step["continue-on-error"] === true);
+  return [node, ...stepsOf(node)].some((part) => (part["continue-on-error"] ?? false) !== false);
 }
 
 export function verifyCheckWorkflow(yamlText: WorkflowYaml): CheckWorkflowVerdict {
@@ -198,10 +198,59 @@ export function verifyCheckWorkflow(yamlText: WorkflowYaml): CheckWorkflowVerdic
     violations.push("db-integrity job must run pgTAP");
   }
 
+  const deployJob = isRecord(jobs["deploy-build"]) ? jobs["deploy-build"] : {};
+  const deploySteps = stepsOf(deployJob);
+  for (const build of DEPLOY_BUILDS) {
+    const selected = `\${{ !cancelled() && contains(fromJson(needs.plan.outputs.deploy_builds), '${build}') }}`;
+    const step = deploySteps.find((candidate) => candidate.if === selected);
+    const run = `bun tooling/ci/deploy-build.ts ${build}`;
+    if (!Bun.deepEquals(step, { name: step?.name, if: selected, run })) {
+      violations.push(`deploy-build job must run the ${build} build when the plan selects it`);
+    }
+  }
+  const [checkout, setup, ...builds] = deploySteps;
+  const [sharedCheckout] = stepsOf(isRecord(jobs.unit) ? jobs.unit : undefined);
+  const known = new Set(["runs-on", "timeout-minutes", "needs", "if", "steps"]);
+  if (
+    Object.keys(deployJob).some((key) => !known.has(key)) ||
+    !Bun.deepEquals(checkout, sharedCheckout) ||
+    !Bun.deepEquals(setup, { uses: "./.github/actions/setup" }) ||
+    builds.length !== DEPLOY_BUILDS.length
+  ) {
+    violations.push("deploy-build job must have only its setup, its two builds and no other key");
+  }
+  const planOutputs =
+    isRecord(jobs.plan) && isRecord(jobs.plan.outputs) ? jobs.plan.outputs : undefined;
+  for (const output of ["run_deploy_build", "deploy_builds"]) {
+    if (planOutputs?.[output] !== `\${{ steps.select.outputs.${output} }}`) {
+      violations.push(`plan job must give ${output} from the select step`);
+    }
+  }
+  if (deployJob.if !== "${{ !cancelled() && needs.plan.outputs.run_deploy_build == 'true' }}") {
+    violations.push("deploy-build job must run when the plan selects a build");
+  }
+  const verifyStep = stepsOf(aggregator).find((step) => step.name === "verify required jobs");
+  const verifyEnv = isRecord(verifyStep?.env) ? verifyStep.env : {};
+  if (verifyEnv.RUN_DEPLOY_BUILD !== "${{ needs.plan.outputs.run_deploy_build }}") {
+    violations.push("check aggregator must read run_deploy_build from the plan");
+  }
+  if (typeof deployJob["timeout-minutes"] !== "number") {
+    violations.push("deploy-build job must have timeout-minutes");
+  }
+  const budgetCheck = isRecord(jobs["budget-check"]) ? jobs["budget-check"] : {};
+  if (!stringList(budgetCheck.needs).includes("deploy-build")) {
+    violations.push("budget-check must wait for deploy-build");
+  }
+
   const updateTimings = isRecord(jobs["update-timings"]) ? jobs["update-timings"] : undefined;
   if (!updateTimings) {
     violations.push("missing required update-timings job");
   } else {
+    const afterCheck = "!failure() && !cancelled() && needs.check.result == 'success'";
+    const onMain = "github.event_name == 'push' && github.ref == 'refs/heads/main'";
+    if (updateTimings.if !== `\${{ ${afterCheck} && ${onMain} }}`) {
+      violations.push("update-timings must run after a green check that has a skipped job");
+    }
     const uses = stepUses(updateTimings);
     if (!uses.some((u) => u.startsWith("actions/cache/save@"))) {
       violations.push("update-timings job must store timings via actions/cache/save");
