@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "B21/S8 A pending reset and later changes preserve canonical identity",
-  "base": "1c5bc0f3b3096cc60c1f4f006ced7946435ce23c",
+  "base": "6bbd6e94daecf566b00aa1a19a1a0e659b5494b6",
   "scope": [
     {
       "path": ".astack/proof.json",
@@ -355,6 +355,7 @@
       }
     ],
     "omitted": [
+      "Tests cover held Transfer legs and fees, locked kinds and synthetic mirrors during removal.",
       "The tests cover role grants, refund classification, FX values and concurrent row locks.",
       "The flag model assumes distinct posted rows in the recorded merge direction."
     ]

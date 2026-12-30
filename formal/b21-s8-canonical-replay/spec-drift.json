@@ -15,6 +15,8 @@
         "B21-DROP",
         "B21-RESET-SPACE",
         "B21-EXPIRE",
+        "B21-REMOVE-LEG",
+        "B21-REMOVE-FEE",
         "B21-I4-RESET",
         "B21-ARRIVAL",
         "B21-CARRY-EDITS",

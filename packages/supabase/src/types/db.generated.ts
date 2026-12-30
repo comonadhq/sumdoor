@@ -159,6 +159,7 @@ export type Database = {
           space_id: string
           sync_from_date: string | null
           wallet_id: string | null
+          wrapper_code: string | null
         }
         Insert: {
           available_minor?: number | null
@@ -181,6 +182,7 @@ export type Database = {
           space_id: string
           sync_from_date?: string | null
           wallet_id?: string | null
+          wrapper_code?: string | null
         }
         Update: {
           available_minor?: number | null
@@ -203,6 +205,7 @@ export type Database = {
           space_id?: string
           sync_from_date?: string | null
           wallet_id?: string | null
+          wrapper_code?: string | null
         }
         Relationships: [
           {
@@ -225,6 +228,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "wallets"
             referencedColumns: ["space_id", "id"]
+          },
+          {
+            foreignKeyName: "accounts_wrapper_code_fkey"
+            columns: ["wrapper_code"]
+            isOneToOne: false
+            referencedRelation: "account_wrappers"
+            referencedColumns: ["code"]
           },
         ]
       }

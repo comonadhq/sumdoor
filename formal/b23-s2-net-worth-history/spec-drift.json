@@ -1,0 +1,64 @@
+{
+  "version": 1,
+  "specs": [
+    "formal/b23-s2-net-worth-history/contract.md"
+  ],
+  "tests": [
+    "apps/api/src/services/insights/__tests__/net-worth.test.ts",
+    "apps/api/src/__tests__/net-worth-door.test.ts"
+  ],
+  "links": [
+    {
+      "criterion": "S2-FIGURES",
+      "controls": [
+        "S2-HISTORY",
+        "S2-WRAPPER",
+        "S2-CLOSING",
+        "B08-S4-ROUNDING",
+        "B08-S4-BASE-EXPONENT",
+        "B08-S4-FIGURE"
+      ]
+    },
+    {
+      "criterion": "S2-GAPS",
+      "controls": [
+        "S2-COVERAGE",
+        "S2-UNDATED",
+        "B08-S4-REASONS",
+        "B08-S4-COMPLETE-FROM",
+        "B08-S4-DISABLED",
+        "B08-S4-NOT-AVAILABLE"
+      ]
+    },
+    {
+      "criterion": "S2-CURRENCY",
+      "controls": [
+        "S2-FX",
+        "S2-SWITCH",
+        "S2-STATUS",
+        "B08-S4-MISSING-RATE",
+        "B08-S4-NO-RATE-READ",
+        "B08-S4-DAY"
+      ]
+    },
+    {
+      "criterion": "S2-DOORS",
+      "controls": [
+        "S2-RANGES",
+        "S2-INVALID",
+        "S2-LONG",
+        "B08-S4-DOORS",
+        "B08-S4-CLI"
+      ]
+    },
+    {
+      "criterion": "S2-ACCESS",
+      "controls": [
+        "S2-SCOPES",
+        "B08-S4-PERSONAS",
+        "B08-S4-OTHER-SPACE"
+      ]
+    }
+  ],
+  "exemptions": []
+}
