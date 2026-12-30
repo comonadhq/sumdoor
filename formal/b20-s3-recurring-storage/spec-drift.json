@@ -18,7 +18,8 @@
     {
       "criterion": "B20-TARGET",
       "controls": [
-        "B20-REFUSAL"
+        "B20-REFUSAL",
+        "B20-TARGET-UPDATE"
       ]
     },
     {
@@ -26,13 +27,19 @@
       "controls": [
         "B20-HISTORY",
         "B20-MEMBERS",
-        "B20-REPLAY"
+        "B20-REPLAY",
+        "B20-ORIGINAL",
+        "B20-OVERLAP"
       ]
     },
     {
       "criterion": "B20-RULES",
       "controls": [
-        "B20-MERGE"
+        "B20-MERGE",
+        "B20-EMPTY",
+        "B20-LOCKED",
+        "B20-WINNER",
+        "B20-NEW"
       ]
     },
     {

@@ -64,33 +64,41 @@ export async function dismissSeries(db: Db, spaceId: string, proposal: Series) {
   });
 }
 
+function sameRule({ merchantId, matchRule }: ReturnType<typeof evidence>) {
+  const rule = sql`${JSON.stringify(matchRule)}::jsonb`;
+  if (matchRule.target_account_id) return sql`${refusals.rejectionKey} = (${rule} - 'account_id')`;
+  const fallback = merchantId && matchRule.name_key === "merchant:" + merchantId;
+  const renamedProposal = fallback
+    ? and(
+        sql`${refusals.matchRule}->>'name_key' like 'merchant:%'`,
+        sql`(${refusals.matchRule} - 'name_key') = (${rule} - 'name_key')`,
+      )
+    : undefined;
+  return and(
+    merchantId ? eq(refusals.merchantId, merchantId) : isNull(refusals.merchantId),
+    or(eq(refusals.rejectionKey, matchRule), renamedProposal),
+  );
+}
+
 async function isDismissed(
   db: Db,
   row: ReturnType<typeof evidence>,
   memberIds: string[],
-  existing: boolean,
+  previous: Pick<typeof series.$inferSelect, "memberTransactionIds" | "evidenceIds"> | undefined,
 ) {
-  const { spaceId, currency, direction, merchantId, matchRule } = row;
-  const rule = sql`${JSON.stringify(matchRule)}::jsonb`;
+  const { spaceId, currency, direction, matchRule, evidenceIds } = row;
   const target = matchRule.target_account_id;
   const sameTarget = target
     ? eq(refusals.targetAccountId, target)
     : isNull(refusals.targetAccountId);
-  const overlap = arrayOverlaps(refusals.memberTransactionIds, memberIds);
-  const fallback = merchantId && matchRule.name_key === "merchant:" + merchantId;
-  const renamedProposal =
-    fallback && !existing
-      ? and(
-          sql`${refusals.matchRule}->>'name_key' like 'merchant:%'`,
-          sql`(${refusals.matchRule} - 'name_key') = (${rule} - 'name_key')`,
-        )
-      : undefined;
-  const sameRule = target
-    ? sql`${refusals.rejectionKey} = (${rule} - 'account_id')`
-    : and(
-        merchantId ? eq(refusals.merchantId, merchantId) : isNull(refusals.merchantId),
-        or(eq(refusals.rejectionKey, matchRule), renamedProposal),
-      );
+  const overlap = arrayOverlaps(
+    refusals.memberTransactionIds,
+    previous ? [...previous.memberTransactionIds, ...memberIds] : memberIds,
+  );
+  const evidenceOverlap = arrayOverlaps(
+    refusals.evidenceIds,
+    previous ? [...previous.evidenceIds, ...evidenceIds] : evidenceIds,
+  );
   const [found] = await db
     .select({ id: refusals.id })
     .from(refusals)
@@ -100,7 +108,7 @@ async function isDismissed(
         eq(refusals.currency, currency),
         eq(refusals.direction, direction),
         sameTarget,
-        or(overlap, sameRule),
+        or(overlap, evidenceOverlap, previous ? undefined : sameRule(row)),
       ),
     )
     .limit(1);
@@ -134,7 +142,7 @@ export async function recordSeries(db: Db, spaceId: string, proposal: Series) {
       .orderBy(series.id)
       .limit(1)
       .for("update");
-    if (await isDismissed(write, row, memberTransactionIds, previous !== undefined)) return null;
+    if (await isDismissed(write, row, memberTransactionIds, previous)) return null;
     if (canonical.size !== row.evidenceIds.length) return previous?.id ?? null;
     const evidenceIds = previous
       ? [

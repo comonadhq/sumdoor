@@ -19,6 +19,10 @@ RekeyOwner(rowSpace, name) == IF rowSpace = 1 /\ name = "old" THEN "winner" ELSE
 Resolve(id) == IF id = 0 THEN {} ELSE {id}
 LastSeen(days) == IF days = {} THEN 0 ELSE CHOOSE d \in days : \A other \in days : d >= other
 Classify(c, k) == IF k THEN "transfer" ELSE IF c THEN "essential_regular" ELSE "uncategorised"
+Dismissed(existing, sameRule, members, evidence) ==
+  \/ members \cap memory # {}
+  \/ original \in evidence
+  \/ ~existing /\ sameRule
 
 Init ==
   /\ visibleDays = {1} /\ stored = 1
@@ -46,7 +50,8 @@ Dismiss ==
 Propose ==
   /\ \E payer \in Payers, target \in Targets :
        /\ payer # target
-       /\ proposed' = IF target \in refused THEN proposed ELSE proposed \cup {target}
+       /\ proposed' = IF target \in refused /\ Dismissed(FALSE, TRUE, {}, {})
+                      THEN proposed ELSE proposed \cup {target}
   /\ UNCHANGED <<refused, merchant, remembered, history, settlement, classification, foreign>>
 
 Rekey ==
@@ -117,9 +122,20 @@ TypeOK ==
   /\ confirmed \in BOOLEAN /\ structural \in BOOLEAN
   /\ signal \in {"essential_regular", "transfer", "uncategorised"}
 Isolation == foreign = ForeignRow
-Target == refused \cap proposed = {} /\ 2 \notin refused
-TwoRules == Cardinality(DOMAIN merchant) = 2 /\ merchant["phone"] = "winner" /\ merchant["rent"] = remembered
-Current == active = Resolve(canonical) /\ memory = active /\ stored = LastSeen(visibleDays)
+Target ==
+  /\ refused \cap proposed = {} /\ 2 \notin refused
+  /\ ~Dismissed(TRUE, TRUE, {}, {})
+TwoRules ==
+  /\ Cardinality(DOMAIN merchant) = 2
+  /\ merchant["phone"] = "winner" /\ merchant["rent"] = remembered
+  /\ LET sameRule == merchant["phone"] = remembered
+     IN /\ ~Dismissed(TRUE, sameRule, {4}, {4})
+        /\ Dismissed(FALSE, sameRule, {4}, {4}) = sameRule
+  /\ active # {} => Dismissed(FALSE, "old" = remembered, active, {})
+Current ==
+  /\ active = Resolve(canonical) /\ memory = active /\ stored = LastSeen(visibleDays)
+  /\ Dismissed(TRUE, FALSE, {}, {original})
+  /\ active # {} => Dismissed(TRUE, FALSE, active, {})
 PaidStaysPaid == (paid <=> invoice = "paid") /\ (link => paid)
 ConfirmedOnly == (signal = "essential_regular" <=> (confirmed /\ ~structural)) /\ (structural <=> signal = "transfer")
 ====

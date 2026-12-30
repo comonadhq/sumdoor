@@ -258,9 +258,14 @@
       "modelRefs": ["TypeOK", "ConfirmedOnly"]
     },
     {
+      "path": "packages/db/__tests__/invariants/I14_no_resurrection.test.ts",
+      "obligation": "B20-RULES",
+      "modelRefs": ["Isolation", "TwoRules", "Current"]
+    },
+    {
       "path": "packages/db/src/queries/recurring.ts",
       "obligation": "B20-PAID",
-      "modelRefs": ["TypeOK", "Isolation", "PaidStaysPaid"]
+      "modelRefs": ["TypeOK", "Isolation", "TwoRules", "Current", "PaidStaysPaid"]
     },
     {
       "path": "packages/db/src/queries/transactions.timing.test.ts",
@@ -614,7 +619,7 @@
     "config": "formal/b20-s3-recurring-storage/Storage.cfg",
     "dependencies": [],
     "bounds": [
-      "One active Space and one protected Space, two Merchant rules, two targets and two payers.",
+      "One active Space and one protected Space, two Merchant streams with the same name, two targets and two payers. Payment 4 is separate from the dismissed stream.",
       "Three payment dates can arrive in any order. Undo and restore can leave any subset visible. One original Transaction can disappear, return or move twice. One invoice can have a link or a manual payment.",
       "One confirmed classification competes with one structural Kind."
     ],
@@ -644,6 +649,7 @@
   "limits": [
     "The model uses a single invoice key. SQL and API tests check multiple pages, null amounts and file groups.",
     "The model treats a canonical read as one step. Integration tests cover the recursive read and actual role grants.",
-    "The model tracks payment dates separately from one canonical ID. Integration tests check effective dates, duplicate IDs and replay order."
+    "The model tracks payment dates separately from one canonical ID. Integration tests check effective dates, duplicate IDs and replay order.",
+    "The model checks dismissal within a matching Space, direction and currency. API tests exercise target and Merchant keys, fallback names, locked assignments and merged ID arrays."
   ]
 }
