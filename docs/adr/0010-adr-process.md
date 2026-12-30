@@ -195,6 +195,9 @@ The matrix in `formal/b15-s7-lane-smoke/spec-drift.json` links each criterion to
 For B21/S4 (#729), `formal/b21-s4-confirmed-merge/ConfirmedMerge.tla` and `formal/b21-s4-confirmed-merge/ConfirmedMerge.cfg` cover access, the preview, the original receipt and one Undo.
 The matrix in `formal/b21-s4-confirmed-merge/spec-drift.json` links each criterion to its tests.
 
+For B21/S5 (#730), `formal/b21-s5-review-queue/ReviewQueue.tla` and `formal/b21-s5-review-queue/ReviewQueue.cfg` cover counts, access, confirmation, dismissal and Undo.
+The matrix in `formal/b21-s5-review-queue/spec-drift.json` links each criterion to its tests.
+
 #### Category composition
 
 For Session bookkeeping, `checkSessionLog` maps parsed documents and readonly commit history to ordered diagnostics without effects.
@@ -1006,6 +1009,11 @@ They use structural equality and introduce no custom composition, functor, or mo
 > The same inputs give the same survivor, conflicts and links. The function defines no custom composition, functor or monad.
 > The typed witness is `packages/matching/src/merge-precedence.test.ts`.
 
+> **Note 2026-12-30, B21/S5, review counts (#730)**
+> In `apps/api/src/services/ledger/review.ts`, `reviewSummary` counts all open cards and finds the earliest time.
+> The order of the cards does not affect the result. The function defines no custom composition, functor or monad.
+> The typed witness is `apps/api/src/services/ledger/__tests__/review-summary.test.ts`.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
@@ -1700,6 +1708,10 @@ ADR 0026 remains Proposed. Its planned procedure is a checked candidate rather t
 > **Note 2026-12-29, B21/S4, confirmed merge (#729)**
 > `Preview` represents `previewMerge`. `Confirm` covers the locked check and write in `confirmMerge`. `Undo` represents `checkMergeUndo` and `unmerge`.
 > A short Attachment move must roll back the whole merge. See `formal/b21-s4-confirmed-merge/contract.md` for the bounds.
+
+> **Note 2026-12-30, B21/S5, review queue (#730)**
+> `Read` represents `reviewCards`. `Preview` and `Confirm` cover `previewMerge` and `confirmMerge`. `Dismiss` represents `dismissDuplicate`. `Undo` represents `unmerge`.
+> A changed principal, input or plan requires a new preview. See `formal/b21-s5-review-queue/contract.md` for the bounds.
 
 #### Verification
 
