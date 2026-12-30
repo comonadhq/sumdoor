@@ -150,7 +150,10 @@ describe("the inputs of the deploy builds", () => {
       ["packages/i18n/package.json", ["trigger", "api"]],
       [".github/workflows/production.yml", ["trigger", "api"]],
       [".github/workflows/check.yml", ["trigger", "api"]],
+      [".github/actions/setup/action.yml", ["trigger", "api"]],
       ["tooling/ci/deploy-build.ts", ["trigger", "api"]],
+      ["tooling/ci/deploy-filters.ts", ["trigger", "api"]],
+      ["tooling/ci/select-affected.ts", ["trigger", "api"]],
       ["tooling/ci/trigger-index.ts", ["trigger", "api"]],
     ] as const) {
       expect([path, selectDeployBuilds(filters, ["README.md", path])]).toEqual([path, builds]);

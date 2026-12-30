@@ -111,8 +111,11 @@ export const DEPLOY_BUILDS: readonly DeployBuild[] = ["trigger", "api"];
 
 // A change to the check runs the check.
 const CHECK_INPUTS = [
+  ".github/actions/setup/action.yml",
   ".github/workflows/check.yml",
   "tooling/ci/deploy-build.ts",
+  "tooling/ci/deploy-filters.ts",
+  "tooling/ci/select-affected.ts",
   "tooling/ci/trigger-index.ts",
 ] as const;
 
