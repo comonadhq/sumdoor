@@ -350,6 +350,7 @@ describe("i18n catalogue gate (ADR 0023 D2, D5, D8) [control:i18n-catalogue]", (
     const scan = collectUsedLiterals([
       "apps/api/src",
       "apps/dashboard/src",
+      "apps/docs/src",
       "packages/i18n/src",
       "packages/notifications/src",
       "packages/email/src",

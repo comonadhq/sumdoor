@@ -204,10 +204,13 @@ jobs:
               - 'turbo.json'
               - '.github/workflows/production.yml'
             docs:
+              - 'apps/api/src/__snapshots__/openapi.json'
+              - 'apps/api/src/mcp/tools.snapshot.json'
               - 'apps/docs/**'
               - 'packages/i18n/**'
               - 'packages/permissions/**'
               - 'packages/tsconfig/**'
+              - 'tooling/parity/opt-outs.snapshot.json'
               - 'package.json'
               - 'bun.lock'
               - 'turbo.json'

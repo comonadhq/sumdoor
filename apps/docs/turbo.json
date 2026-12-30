@@ -1,0 +1,38 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "build": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "../../apps/api/src/__snapshots__/openapi.json",
+        "../../apps/api/src/mcp/tools.snapshot.json",
+        "../../tooling/parity/opt-outs.snapshot.json"
+      ]
+    },
+    "test": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "../../apps/api/src/__snapshots__/openapi.json",
+        "../../apps/api/src/mcp/tools.snapshot.json",
+        "../../tooling/parity/opt-outs.snapshot.json"
+      ]
+    },
+    "typecheck": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "../../apps/api/src/__snapshots__/openapi.json",
+        "../../apps/api/src/mcp/tools.snapshot.json",
+        "../../tooling/parity/opt-outs.snapshot.json"
+      ]
+    },
+    "transit": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "../../apps/api/src/__snapshots__/openapi.json",
+        "../../apps/api/src/mcp/tools.snapshot.json",
+        "../../tooling/parity/opt-outs.snapshot.json"
+      ]
+    }
+  }
+}
