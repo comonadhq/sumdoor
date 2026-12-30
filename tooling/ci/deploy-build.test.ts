@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, test } from "bun:test";
-import { spawnSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import {
   cpSync,
   existsSync,
@@ -591,13 +591,13 @@ describe("[control:DEPLOY-BUILD-CHECK] the deploy-build job of check.yml", () =>
 });
 
 describe("[control:DEPLOY-BUILD-PLAN] the plan names the deploy builds of a run", () => {
-  function plan(event: string, before: string) {
+  function plan(event: string, before: string, root = ROOT) {
     const directory = mkdtempSync(join(tmpdir(), "deploy-plan-"));
     const output = join(directory, "output");
     try {
       const run = Bun.spawnSync(
         [process.execPath, "tooling/ci/select-affected.ts", "--event", event, "--before", before],
-        { cwd: ROOT, env: { ...process.env, GITHUB_OUTPUT: output } },
+        { cwd: root, env: { ...gitEnv(), GITHUB_OUTPUT: output } },
       );
       expect(run.exitCode).toBe(0);
       return readFileSync(output, "utf8")
@@ -608,6 +608,54 @@ describe("[control:DEPLOY-BUILD-PLAN] the plan names the deploy builds of a run"
     }
   }
   const every = ["run_deploy_build=true", 'deploy_builds=["trigger","api"]'];
+
+  function mergeOfPullRequest(change: (root: string) => void) {
+    const root = mkdtempSync(join(temp, "repo-"));
+    const git = (...args: readonly string[]) =>
+      execFileSync("git", ["-c", "user.name=ci", "-c", "user.email=ci@sumdoor.test", ...args], {
+        cwd: root,
+        env: { ...gitEnv(), GIT_CONFIG_GLOBAL: "/dev/null" },
+        stdio: "ignore",
+      });
+    const commit = (message: string) => {
+      git("add", "--all");
+      git("commit", "--quiet", "--message", message);
+    };
+    for (const file of [
+      ".dockerignore",
+      PRODUCTION,
+      "tooling/ci/deploy-filters.ts",
+      "tooling/ci/full-run-inputs.json",
+      "tooling/ci/select-affected.ts",
+      "tooling/ci/shard-tests.ts",
+      "tooling/never-name.ts",
+      "tooling/proof-scope.ts",
+    ]) {
+      cpSync(join(ROOT, file), join(root, file));
+    }
+    git("init", "--quiet", "--initial-branch", "main");
+    commit("base");
+    git("checkout", "--quiet", "-b", "change");
+    change(root);
+    commit("change");
+    git("checkout", "--quiet", "main");
+    writeFileSync(join(root, "bunfig.toml"), "");
+    commit("another pull request that changes a deploy input");
+    git("merge", "--quiet", "--no-ff", "--message", "merge", "change");
+    return root;
+  }
+
+  test.each([
+    ["a changed .dockerignore", ["api"], (path: string) => writeFileSync(path, "docs\n")],
+    ["a deleted .dockerignore", ["api"], (path: string) => rmSync(path)],
+    ["an unrelated file", [], (path: string) => writeFileSync(`${path}.md`, "")],
+  ] as const)("the merge commit of a pull request with %s builds %j", (_, builds, change) => {
+    const root = mergeOfPullRequest((repo) => change(join(repo, ".dockerignore")));
+    expect(plan("pull_request", "", root)).toEqual([
+      `run_deploy_build=${builds.length > 0}`,
+      `deploy_builds=${JSON.stringify(builds)}`,
+    ]);
+  });
 
   test("a push with no change to a deploy input builds nothing", () => {
     const head = Bun.spawnSync(["git", "rev-parse", "HEAD"], { cwd: ROOT, env: gitEnv() });
