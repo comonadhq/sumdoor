@@ -65,7 +65,6 @@ function copiedSources(dockerfile: string): readonly string[] {
     });
 }
 
-/** What the API imports, and what `turbo prune` and each COPY of its Dockerfile put in the image. */
 async function readApiImageFiles(): Promise<readonly string[]> {
   const imported = await bundledFiles(["apps/api/src/index.ts"], "bun");
   const out = mkdtempSync(join(tmpdir(), "sumdoor-prune-"));

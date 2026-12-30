@@ -109,7 +109,6 @@ export type DeployBuild = {
 
 export const DEPLOY_BUILDS: readonly DeployBuild[] = ["trigger", "api"];
 
-// A change to the check runs the check.
 const CHECK_INPUTS = [
   ".github/actions/setup/action.yml",
   ".github/workflows/check.yml",

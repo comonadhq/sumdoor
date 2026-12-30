@@ -8,7 +8,6 @@ import { z } from "zod";
 const PRODUCTION = ".github/workflows/production.yml";
 const IMAGE = "sumdoor-api:deploy-build";
 
-// Fake values that the start and the config loader ask for. Neither names a real service.
 const PLACEHOLDER_DATABASE_URL = "postgresql://placeholder:placeholder@127.0.0.1:1/placeholder";
 const PLACEHOLDER_PROJECT_REF = "proj_placeholder";
 
@@ -46,7 +45,6 @@ const milliseconds = z
   .regex(/^\d+s$/)
   .transform((text) => Number.parseInt(text, 10) * 1000);
 
-// Strict tables refuse a build setting that the PR build does not copy.
 const flyConfig = z.strictObject({
   app: z.string(),
   primary_region: z.string(),
@@ -74,7 +72,6 @@ const flyConfig = z.strictObject({
   vm: z.array(z.looseObject({})),
 });
 
-// The probe job of production.yml reads the same three fields.
 const healthy = z.object({
   service: z.literal("api"),
   status: z.literal("ok"),
@@ -310,7 +307,6 @@ export async function checkApiImage(input: ApiImageInput): Promise<string | unde
   }
 }
 
-/** Bundles and indexes the tasks with the CLI of deploy-trigger and gives what the check refuses. */
 function checkTriggerBundle(root: string, { PATH, HOME }: Env): readonly string[] {
   const deploy = parseTriggerDeploy(readFileSync(join(root, PRODUCTION), "utf8"));
   const temp = mkdtempSync(join(tmpdir(), "trigger-build-"));
