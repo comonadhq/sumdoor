@@ -68,6 +68,7 @@ import {
 } from "../enrichment/read-contracts";
 import { CREATION_DIGEST, creationDigest } from "../notifications/events";
 import { hasRowActivity } from "../notifications/read-contracts";
+import { confirmedMembership } from "../recurring/read-contracts";
 import {
   LEDGER_DATE,
   LEDGER_NAME,
@@ -881,6 +882,7 @@ async function writeSplits(db: Db, spaceId: string, row: TransactionRow, splits:
       reason: "categoryId: no Category of this Space has this id",
     });
   const defaults = new Map(categories.map((category) => [category.id, category.flowTypeDefault]));
+  const membership = await confirmedMembership(db, spaceId, row.id);
   const saved = await replaceTransactionSplits(
     db,
     spaceId,
@@ -890,6 +892,7 @@ async function writeSplits(db: Db, spaceId: string, row: TransactionRow, splits:
       flowType: derivedFlow(
         { ...row, amountMinor: split.amountMinor },
         defaults.get(split.categoryId?.toLowerCase() ?? "") ?? null,
+        membership,
       ),
     })),
   );

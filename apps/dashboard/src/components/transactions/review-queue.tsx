@@ -30,6 +30,7 @@ import { isShortcutBlocked } from "./shortcuts";
 import { CashPrompt, TransferReview } from "./transfer-review";
 
 type Pair = Extract<ReviewCard, { kind: "duplicate" }>;
+type Tie = Extract<ReviewCard, { reason: "tie" }>;
 type ReceiptMatch = Extract<ReviewCard, { kind: "receipt_match" }>;
 type Actions = ReturnType<typeof useMerge>;
 const keys = [
@@ -46,7 +47,7 @@ function RowDetails({
   format,
   heading,
 }: {
-  row: Pair["a"] | ReceiptMatch["document"];
+  row: Pair["a"] | ReceiptMatch["document"] | Tie["ties"][number]["pending"];
   format: MoneyFormat;
   heading: string;
 }) {
@@ -54,13 +55,13 @@ function RowDetails({
   const { currency, amountMinor } = row;
   const receipt = "merchant" in row;
   const description = receipt ? row.merchant : row.description;
-  const bookedDate = receipt ? row.date : row.bookedDate;
+  const date = receipt ? row.date : "effectiveDate" in row ? row.effectiveDate : row.bookedDate;
   return (
     <div className="min-w-0 space-y-1">
       <p className="text-xs text-muted-foreground">{heading}</p>
       <p className="font-medium wrap-anywhere">{description ?? <AbsentWord />}</p>
       <div className="flex flex-wrap items-baseline justify-between gap-2 font-mono tabular-nums">
-        {bookedDate ? <DateText date={bookedDate} locale={format.locale} /> : <AbsentWord />}
+        {date ? <DateText date={date} locale={format.locale} /> : <AbsentWord />}
         {currency && amountMinor !== null ? (
           receipt ? (
             <MoneyOrNa
@@ -259,19 +260,97 @@ function Receipt({ card, format }: { card: ReceiptMatch; format: MoneyFormat }) 
   );
 }
 
+function PendingMatches({
+  ties,
+  format,
+  inspect,
+  dismiss,
+}: {
+  ties: Tie["ties"];
+  format: MoneyFormat;
+  inspect: (id: string) => void;
+  dismiss: ((candidateId: string) => void) | undefined;
+}) {
+  const t = useTranslations("ledger.review");
+  return (
+    <ul className="grid gap-3 md:grid-cols-2">
+      {ties.map(({ candidateId, pending }, index) => (
+        <li
+          key={candidateId}
+          data-slot="pending-match"
+          className="min-w-0 space-y-3 rounded-md border border-border p-3"
+        >
+          <RowDetails
+            row={pending}
+            format={format}
+            heading={t("pendingMatch", { number: index + 1 })}
+          />
+          <div className="flex flex-wrap gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              aria-label={t("openPending", { number: index + 1 })}
+              onClick={() => inspect(pending.id)}
+            >
+              {t("open")}
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              aria-label={t("dismissPending", { number: index + 1 })}
+              data-review-action="d"
+              disabled={!dismiss}
+              onClick={() => dismiss?.(candidateId)}
+            >
+              {t("dismiss")}
+            </Button>
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function ReviewReason({
+  reason,
+}: {
+  reason: Extract<ReviewCard, { kind: "needs_review" | "splits_stale" }>["reason"];
+}) {
+  const t = useTranslations("ledger.review");
+  switch (reason) {
+    case "amount_changed":
+      return t("amountChanged");
+    case "missing_amount":
+      return t("missingAmount");
+    case "check_currency":
+      return t("checkCurrency");
+    case "tie":
+      return t("tie");
+    default: {
+      const unseen: never = reason;
+      return unseen;
+    }
+  }
+}
+
 function Card({
+  dismissTie,
   card,
   format,
   action,
   selection,
 }: {
   selection: Selection;
+  dismissTie: ((candidateId: string) => void) | undefined;
   card: ReviewCard;
   format: MoneyFormat;
   action: Actions;
 }) {
   const t = useTranslations("ledger.review");
   const [, open] = useQueryStates(TRANSACTION_SHEET_PARAMS);
+  function inspect(id: string) {
+    void open({ sheet: TRANSACTION_SHEET, id }, { history: "push" });
+  }
   switch (card.kind) {
     case "transfer_pair":
       return <TransferReview proposal={card.proposal} format={format} />;
@@ -288,22 +367,24 @@ function Card({
             word={card.kind === "needs_review" ? t("needs") : t("splits")}
           />
           <p>
-            {card.reason === "amount_changed"
-              ? t("amountChanged")
-              : card.reason === "missing_amount"
-                ? t("missingAmount")
-                : t("checkCurrency")}
+            <ReviewReason reason={card.reason} />
           </p>
-          <RowDetails row={card.transaction} format={format} heading={t("transaction")} />
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() =>
-              void open({ sheet: TRANSACTION_SHEET, id: card.id }, { history: "push" })
-            }
-          >
+          <RowDetails
+            row={card.transaction}
+            format={format}
+            heading={card.reason === "tie" ? t("posted") : t("transaction")}
+          />
+          <Button size="sm" variant="outline" onClick={() => inspect(card.id)}>
             {t("open")}
           </Button>
+          {card.reason === "tie" && (
+            <PendingMatches
+              ties={card.ties}
+              format={format}
+              inspect={inspect}
+              dismiss={dismissTie}
+            />
+          )}
         </>
       );
     case "recurring_suggestion":
@@ -352,9 +433,14 @@ function useCardKeys(items: ReviewCard[], action: Actions) {
         const target = list.current?.children[next];
         if (target instanceof HTMLElement) target.focus();
       } else if (e.key === "l" || e.key === "d" || e.key === "m") {
-        const control = list.current?.children[index]?.querySelector<HTMLButtonElement>(
-          `[data-review-action="${e.key}"]`,
-        );
+        const card = items[index];
+        const scope =
+          card?.kind === "needs_review" && card.reason === "tie"
+            ? list.current?.children[index]?.querySelector(
+                '[data-slot="pending-match"]:focus-within',
+              )
+            : list.current?.children[index];
+        const control = scope?.querySelector<HTMLButtonElement>(`[data-review-action="${e.key}"]`);
         if (control) {
           e.preventDefault();
           control.click();
@@ -413,6 +499,10 @@ export function ReviewQueue() {
   function finishSelection() {
     selection.clear();
     requestAnimationFrame(() => heading.current?.focus());
+  }
+  function dismissTie(candidateId: string) {
+    action.clearError();
+    dismiss.mutate({ candidateId }, { onSuccess: finishSelection });
   }
   const { index, list, select } = useCardKeys(answer.data?.items ?? [], action);
   const reads = [answer, ...queries];
@@ -490,7 +580,17 @@ export function ReviewQueue() {
                 focusRing,
               )}
             >
-              <Card selection={selection} card={card} format={format} action={action} />
+              <Card
+                dismissTie={
+                  action.busy || dismiss.isPending || selection.selected.size
+                    ? undefined
+                    : dismissTie
+                }
+                selection={selection}
+                card={card}
+                format={format}
+                action={action}
+              />
             </li>
           ))}
         </ul>

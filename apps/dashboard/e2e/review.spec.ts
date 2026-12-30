@@ -34,6 +34,8 @@ function watchErrors(page: Page) {
 }
 
 async function capture(page: Page, route: string, fullPage = true) {
+  const target = process.env.SUMDOOR_CAPTURE_SCREENS;
+  const save = target === undefined || target === "1" || target === route;
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.evaluate(() => document.fonts.ready);
   for (const theme of ["light", "dark"]) {
@@ -64,9 +66,9 @@ async function capture(page: Page, route: string, fullPage = true) {
       const bytes = await page.screenshot({
         animations: "disabled",
         fullPage,
-        ...(process.env.SUMDOOR_CAPTURE_SCREENS === "0"
-          ? {}
-          : { path: join(import.meta.dirname, "screens", `${route}__${theme}__${width}.png`) }),
+        ...(save
+          ? { path: join(import.meta.dirname, "screens", `${route}__${theme}__${width}.png`) }
+          : {}),
       });
       expect(bytes.length).toBeLessThanOrEqual(300000);
       expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
@@ -273,6 +275,47 @@ test(
     await expect(page.getByText("Everything reconciled")).toBeVisible();
     await expect(page.getByText(/Last checked at .*\d.*\./)).toBeVisible();
     await capture(page, "transactions--state-review-empty", false);
+    expect(errors).toEqual([]);
+  },
+);
+
+test(
+  "a pending tie opens the chosen transaction and dismisses only the focused match",
+  { tag: "@lane:b" },
+  async ({ page, mintedUser }) => {
+    test.setTimeout(120000);
+    const errors = watchErrors(page);
+    const userId = z.uuid().parse(mintedUser.id);
+    const space = z.uuid().parse(sql(`select id from public.spaces where owner_id='${userId}'`));
+    const fixture = readFileSync(join(import.meta.dirname, "fixtures/pending-review.sql"), "utf8");
+    sql(fixture.replace("SPACE_ID", space));
+    const second = z
+      .uuid()
+      .parse(
+        sql(
+          `select id from public.transactions where space_id='${space}' and provider_txn_id='second'`,
+        ),
+      );
+    await signInWithLink(stack, page, mintedUser.email);
+    await page.goto(queue);
+    const card = page.locator('[data-review-card="needs_review"]');
+    const matches = card.locator('[data-slot="pending-match"]');
+    await expect(matches).toHaveText([/PENDING - Birch Café/, /SQ \*Birch Café/]);
+    await capture(page, "transactions--state-review-tie");
+    await card.focus();
+    await page.keyboard.press("d");
+    await expect(matches).toHaveCount(2);
+    const inspect = button(page, "Open transaction for pending match 2");
+    await inspect.press("Enter");
+    await expect(page).toHaveURL(new RegExp(second));
+    await expect(page.locator('[data-slot="transaction-sheet"]')).toContainText("SQ *Birch Café");
+    await page.keyboard.press("Escape");
+    await expect(page).toHaveURL(queue);
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await button(page, "Dismiss pending match 2").press("d");
+    await expect(matches).toHaveText([/PENDING - Birch Café/]);
+    await button(page, "Dismiss pending match 1").press("Space");
+    await expect(page.getByText("Everything reconciled")).toBeVisible();
     expect(errors).toEqual([]);
   },
 );

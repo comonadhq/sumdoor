@@ -361,6 +361,8 @@ select results_eq(
             ('private.platform_audit_append_only()', ''),
             ('private.prepare_inbox_item()', ''),
             ('private.record_platform_operation(text,text,text,text,uuid,jsonb,jsonb,text)', 'sumdoor_service'),
+            ('private.recurring_members_guard()', ''),
+            ('private.recurring_rule_valid(jsonb)', 'sumdoor_jobs,sumdoor_service'),
             ('private.rotate_inbox_slug(uuid)', 'sumdoor_service'),
             ('private.search_transaction_ids(uuid,text,text)', 'authenticated,sumdoor_service'),
             ('private.space_has_active_client(uuid)', 'authenticated'),

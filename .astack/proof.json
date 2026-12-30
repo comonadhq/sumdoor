@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "B23/S2 The report shows dated balances and coverage by Wrapper",
-  "base": "221f45f60ee21bc46d28a48a5154653cd0e72024",
+  "base": "1c5bc0f3b3096cc60c1f4f006ced7946435ce23c",
   "scope": [
     {
       "path": ".astack/proof.json",

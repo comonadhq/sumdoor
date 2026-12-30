@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from "node:util";
 
-import type { RuleChange } from "@sumdoor/categories";
+import type { RuleChange, SeriesSignal } from "@sumdoor/categories";
 import type { Db } from "@sumdoor/db/queries/db";
 import {
   ruleTransactionRows,
@@ -13,6 +13,7 @@ import { ABSENT_FX_SNAPSHOT } from "@sumdoor/ledger/fx";
 import { inArray } from "drizzle-orm";
 import type { z } from "zod";
 
+import { confirmedMemberships } from "../recurring/read-contracts";
 import { derivedFlow, refundKind } from "./classification";
 import { holdBaseCurrency, snapshotBaseOfRows, storedSnapshot } from "./fx";
 import { creditsAfter, historyFor, purchasesFor } from "./refund-history";
@@ -45,6 +46,7 @@ export async function ruleProjectionInputs(
   spaceId: string,
   rows: readonly Row[],
   changes: readonly RuleChange[],
+  targetMemberships: ReadonlyMap<string, SeriesSignal>,
 ) {
   const merchants = new Map(
     changes.flatMap(({ id, actions }) =>
@@ -58,15 +60,21 @@ export async function ruleProjectionInputs(
   const versions = dependencies.length
     ? [...rows, ...dependencies].sort((a, b) => a.id.localeCompare(b.id))
     : rows;
-  return { versions, dependencies, ...credits };
+  const memberships = ids.length
+    ? new Map([...targetMemberships, ...(await confirmedMemberships(db, spaceId, ids))])
+    : targetMemberships;
+  return { versions, dependencies, memberships, ...credits };
 }
 
-type ProjectionInputs = Awaited<ReturnType<typeof ruleCredits>> & { versions: readonly Row[] };
+type ProjectionInputs = Awaited<ReturnType<typeof ruleCredits>> & {
+  versions: readonly Row[];
+  memberships: ReadonlyMap<string, SeriesSignal>;
+};
 
 export async function projectRuleChanges(
   db: Db,
   spaceId: string,
-  { versions, merchants, dependent, creditIds }: ProjectionInputs,
+  { versions, merchants, dependent, creditIds, memberships }: ProjectionInputs,
   changes: readonly RuleChange[],
   defaults: ReadonlyMap<string, CategoryFlowTypeDefault | null>,
 ): Promise<ProjectedChange[]> {
@@ -141,7 +149,11 @@ export async function projectRuleChanges(
       !row.lockedFields.some((key) => key === "flow_type" || key === "flow_type_override")
     ) {
       const flow = (amountMinor: number | null, categoryId: string | null) =>
-        derivedFlow({ ...row, kind, amountMinor }, defaults.get(categoryId ?? "") ?? null);
+        derivedFlow(
+          { ...row, kind, amountMinor },
+          defaults.get(categoryId ?? "") ?? null,
+          memberships.get(row.id),
+        );
       const next = flow(row.amountMinor, change?.actions.categoryId ?? row.categoryId);
       if (next === row.flowType) delete result.actions.flowType;
       else result.actions.flowType = next;

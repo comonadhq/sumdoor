@@ -6,13 +6,14 @@ import {
   CATEGORY_FLOW_TYPE_DEFAULTS,
   FLOW_TYPES,
   type FlowType,
+  type Importance,
+  IMPORTANCES,
   type TransactionKind,
 } from "@sumdoor/db/vocabularies";
 
 import {
   deriveFlowType,
   type FlowTypeInput,
-  type Importance,
   isRefund,
   REFUND_WINDOW_DAYS,
   type RefundInput,
@@ -344,4 +345,15 @@ describe("I6_flow_type_precedence", () => {
       );
     });
   });
+});
+
+test("[control:B20-IMPORTANCE] the five classifications supply no signal before confirmation", () => {
+  expect(IMPORTANCES).toEqual(["essential", "subscription", "income", "transfer", "other"]);
+  for (const importance of IMPORTANCES) {
+    const series = { ...confirmed(importance, "income"), userConfirmed: false };
+    expect(deriveFlowType({ ...OUTFLOW, series })).toBe("uncategorised");
+    expect(deriveFlowType({ ...OUTFLOW, kind: "cc_payment", series: confirmed(importance) })).toBe(
+      "transfer",
+    );
+  }
 });

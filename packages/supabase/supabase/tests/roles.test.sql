@@ -47,7 +47,11 @@ create temp table sumdoor_api_own on commit drop as
 -- by PUBLIC; sumdoor_api needs only USAGE on extensions, for this transaction only.
 grant usage on schema extensions to sumdoor_api;
 
-select plan(55);
+select plan(56);
+select results_eq(
+  $$ select r from unnest(array['anon','authenticated','sumdoor_api','sumdoor_jobs','sumdoor_service']) r
+     where has_function_privilege(r, 'private.recurring_rule_valid(jsonb)', 'EXECUTE') order by r $$,
+  $$ values ('sumdoor_jobs'), ('sumdoor_service') $$, 'only Recurring writers can validate a rule');
 
 -- Roles and their attributes.
 select has_role('sumdoor_api');

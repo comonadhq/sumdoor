@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
-import { eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 
 import { createAccount } from "../../src/queries/accounts";
 import type { Db } from "../../src/queries/db";
@@ -153,6 +153,39 @@ describe("I5_locked_fields_survive", () => {
       expect(await getTransactionById(tx, spaceId, edited)).toMatchObject({
         notes: "second note",
         lockedFields: ["notes"],
+      });
+    });
+  });
+
+  test("[control:B21-I5] a same-ID amount and FX update applies only unlocked fields before I1", async () => {
+    await helper.withRolledBackRole({ role: "sumdoor_service" }, async (tx) => {
+      const { spaceId } = personas.owner;
+      const { edited } = await insertPair(tx);
+      await tx
+        .update(transactions)
+        .set({
+          providerTxnId: "stable",
+          lockedFields: ["amount_minor", "base_amount_minor", "notes"],
+          notes: "Keep",
+        })
+        .where(and(eq(transactions.id, edited), eq(transactions.spaceId, spaceId)));
+      await replaceTransactionSplits(tx, spaceId, edited, [{ amountMinor: -2500 }]);
+      const result = await updateTransactions(tx, spaceId, {
+        ids: [edited],
+        actor: "system",
+        fingerprint: "a".repeat(64),
+        patch: { amountMinor: -3000, ...LATER_SNAPSHOT, notes: null, bookedDate: "2026-04-04" },
+      });
+      await tx.execute(sql`set constraints all immediate`);
+      expect(result.items.map((row) => row.updatedFields)).toEqual([["booked_date"]]);
+      expect(await getTransactionById(tx, spaceId, edited)).toMatchObject({
+        providerTxnId: "stable",
+        bookedDate: "2026-04-04",
+        amountMinor: -2500,
+        notes: "Keep",
+        ...SNAPSHOT,
+        splits: [{ amountMinor: -2500 }],
+        splitsStale: false,
       });
     });
   });

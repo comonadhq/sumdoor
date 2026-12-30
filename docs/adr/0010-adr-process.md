@@ -6,7 +6,7 @@
 - **Implements:** D7 (the programme kit), D14 (full kit incl. ADRs + `docs:check`), D55 (PR conventions), D65 (everything logged, any agent can resume), D72 (records describe Sumdoor only)
 - **Amended:** 2026-10-08 by DZ-72 — §D8 citation forms and the Context table cite only Sumdoor's own material and external specifications; §D2 and §D6 add the `Amended:` header line for an owner decision that rewrites an unbuilt record in place
 - **Builds on:** none — establishes the process every ADR from 0001 follows from its first version
-- **Landed:** in part · B03 — §D7's gate as `docs:check` legs in `tooling/docs-check.test.ts` (B03/S1). `adr index` examines the index against the files, both Status copies, the *Lands* column and the *Reserved numbers* sentence (§D1, §D7). `adr headers` examines §D2's fields and order, §D5's `Landed:` forms and §D6's `Amended:` line. `adr citations` examines §D8's `ADR NNNN Dn`, `§Dn` and `D<n>` forms. `adr landed` examines §D5's rule that a Proposed record whose *Lands* block merged a session has a `Landed:` clause for it, and that a `none yet` clause names a session. `forbidden-words` examines §D7's alias rule. B25/S8 (#751) applies §D4. `formal/b25-s8-chatgpt-handshake/Handshake.tla` and `formal/b25-s8-chatgpt-handshake/Handshake.cfg` model the callback, consent, tool list and return to onboarding. `formal/b25-s8-chatgpt-handshake/spec-drift.json` links the tests to `formal/b25-s8-chatgpt-handshake/contract.md`. The negative control lists tools for an unapproved Scope. B21/S6 (#731) applies §D4 to bulk review. `formal/b21-s6-bulk-review/BulkReview.tla` and `formal/b21-s6-bulk-review/BulkReview.cfg` cover the selection, confirmation, retry and Undo. `formal/b21-s6-bulk-review/spec-drift.json` links each criterion to its tests. B25/S9 (#752, DS-384) records the public inventory check under §D4 in `formal/b25-s9-developers-docs/Inventory.tla`. The negative control admits a portal-only procedure when the snapshots agree. B23/S2 (#779) applies §D4 to the dated projection in `netWorthOf`. `formal/b23-s2-net-worth-history/History.tla` and `formal/b23-s2-net-worth-history/History.cfg` check coverage, signed groups, the previous Base currency and Scope. `formal/b23-s2-net-worth-history/spec-drift.json` links the contract to the service and Door tests. The negative control reveals Account ids without `accounts.read`.
+- **Landed:** in part · B03 — §D7's gate as `docs:check` legs in `tooling/docs-check.test.ts` (B03/S1). `adr index` examines the index against the files, both Status copies, the *Lands* column and the *Reserved numbers* sentence (§D1, §D7). `adr headers` examines §D2's fields and order, §D5's `Landed:` forms and §D6's `Amended:` line. `adr citations` examines §D8's `ADR NNNN Dn`, `§Dn` and `D<n>` forms. `adr landed` examines §D5's rule that a Proposed record whose *Lands* block merged a session has a `Landed:` clause for it, and that a `none yet` clause names a session. `forbidden-words` examines §D7's alias rule. B25/S8 (#751) applies §D4. `formal/b25-s8-chatgpt-handshake/Handshake.tla` and `formal/b25-s8-chatgpt-handshake/Handshake.cfg` model the callback, consent, tool list and return to onboarding. `formal/b25-s8-chatgpt-handshake/spec-drift.json` links the tests to `formal/b25-s8-chatgpt-handshake/contract.md`. The negative control lists tools for an unapproved Scope. B21/S6 (#731) applies §D4 to bulk review. `formal/b21-s6-bulk-review/BulkReview.tla` and `formal/b21-s6-bulk-review/BulkReview.cfg` cover the selection, confirmation, retry and Undo. `formal/b21-s6-bulk-review/spec-drift.json` links each criterion to its tests. B25/S9 (#752, DS-384) records the public inventory check under §D4 in `formal/b25-s9-developers-docs/Inventory.tla`. The negative control admits a portal-only procedure when the snapshots agree. B21/S7 (#732) applies §D4 to pending edits. `formal/b21-s7-pending-carry/PendingCarry.tla` and `formal/b21-s7-pending-carry/PendingCarry.cfg` cover I1 and I5. `formal/b21-s7-pending-carry/spec-drift.json` links the tests to the contract. B23/S2 (#779) applies §D4 to the dated projection in `netWorthOf`. `formal/b23-s2-net-worth-history/History.tla` and `formal/b23-s2-net-worth-history/History.cfg` check coverage, signed groups, the previous Base currency and Scope. `formal/b23-s2-net-worth-history/spec-drift.json` links the contract to the service and Door tests. The negative control reveals Account ids without `accounts.read`.
 - **Context:** — (programme-wide)
 
 ## Context
@@ -214,6 +214,9 @@ The matrix in `formal/b21-s5-review-queue/spec-drift.json` links each criterion 
 
 For B20/S2 (#757), `formal/b20-s2-events-tolerances/Lifecycle.tla` and `formal/b20-s2-events-tolerances/Lifecycle.cfg` check I8.
 The matrix in `formal/b20-s2-events-tolerances/spec-drift.json` links the rules to tests.
+
+For B20/S3 (#758), `formal/b20-s3-recurring-storage/Storage.tla` and `formal/b20-s3-recurring-storage/Storage.cfg` check replay.
+The matrix in `formal/b20-s3-recurring-storage/spec-drift.json` links the checks to the Space, invoice and membership rules.
 
 #### Category composition
 
@@ -1062,12 +1065,22 @@ They use structural equality and introduce no custom composition, functor, or mo
 > `Inspect` in `formal/b25-s9-developers-docs/Inventory.tla` models this check with `formal/b25-s9-developers-docs/Inventory.cfg`.
 > `formal/b25-s9-developers-docs/spec-drift.json` links the criteria to the tests in `apps/docs/src/lib/inventory.test.ts` and the browser checks.
 
+> **Note 2026-12-30, B20/S3, canonical membership (#758)**
+> `members` in `apps/api/src/services/recurring/series.ts` maps original IDs and current Ledger facts to distinct visible members.
+> The typed witness in `apps/api/src/__tests__/recurring-storage.test.ts` checks replay after Undo.
+> The function defines no custom composition, functor or monad.
+
 > **Note 2026-12-30, B23/S1, Net worth (#778, DS-385)**
 > `decomposeNetWorth` in `packages/ledger/src/net-worth.ts` maps Daily balances to four signed changes or a gap.
 > `Observe` in `formal/b23-s1-net-worth-decomposition/NetWorth.tla` models the two daily changes.
 > `formal/b23-s1-net-worth-decomposition/NetWorth.cfg` selects the I7 and I10 invariants.
 > The model subtracts the FX change in the negative control. This must violate `SignedChange`.
 > `formal/b23-s1-net-worth-decomposition/spec-drift.json` links `formal/b23-s1-net-worth-decomposition/contract.md` to `packages/ledger/src/net-worth.test.ts`.
+
+> **B21/S7 Pending links (#732)**
+> In `packages/matching/src/dedup.ts`, `assignPendingLinks` maps Provider rows to links and cases for review.
+> The typed witness in `packages/matching/src/dedup.test.ts` compares both orders and checks a prior claim.
+> The function defines no custom composition, functor or monad.
 
 #### Implementation correspondence
 
@@ -1793,6 +1806,16 @@ ADR 0026 remains Proposed. Its planned procedure is a checked candidate rather t
 > `Receive` covers `clusterAmounts`, `changes`, `tolerancePct` and the repeated ID check in `evidence`.
 > See `formal/b20-s2-events-tolerances/contract.md` for the bounds.
 
+> **Note 2026-12-30, B20/S3, stored decisions (#758)**
+> `Recheck` represents `recheckHistory`. `Dismiss` and `Propose` cover `dismissSeries` and `recordSeries`.
+> `Rekey` models `rekeyMerchant`. `Receive`, `Match` and `Unmatch` check `upsertInvoice`.
+> `ClassifyMember` covers the confirmed signal in `confirmedMemberships` and `deriveFlowType`.
+
+> **B21/S7 Pending edits (#732)**
+> `Arrive` represents the rows available to `candidateIds`. `Carry` covers `assignPendingLinks`, `planSupersession` and `linkRows`.
+> `Modify` represents `modifyAmount`. `Deliver` covers the effects of `applyPending` after commit.
+> See `formal/b21-s7-pending-carry/contract.md` for the bounds.
+
 #### Verification
 
 Run the three adoption controls through the tooling test script.
@@ -1873,6 +1896,11 @@ Let dispatch ignore disabled tools. This must violate `Guarded`. Restore the gua
 
 For B20/S2 (#757), let `Schedule` ignore the two months without payments. This must violate `Calendar`.
 Restore the month check. Compare the two positive runs.
+
+For B20/S3 (#758), let `Receive` forget a payment without a link. This must violate `PaidStaysPaid`.
+
+For B21/S7 (#732), let `Carry` move Splits to a parent with a different amount. This must violate `ExactSum`.
+Restore the amount check. Compare both positive runs.
 
 ### D5 — Landed ledgers
 
