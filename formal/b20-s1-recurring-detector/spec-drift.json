@@ -49,6 +49,8 @@
         "I8-MISS",
         "I8-SHIFT",
         "I8-ROLLOVER",
+        "I8-JITTER",
+        "I8-GRID",
         "I8-FORTNIGHT",
         "I8-PAIR",
         "I8-STATUS"

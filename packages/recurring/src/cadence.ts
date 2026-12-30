@@ -44,25 +44,42 @@ function inFortnightWindow(gap: number) {
   return Math.abs(gap - 14) <= 3;
 }
 
+function bestFortnightPhaseCount(members: readonly Observation[]) {
+  let best = 0;
+  for (let phase = 0; phase < 14; phase++) {
+    let count = 0;
+    let previousMatch: number | undefined;
+    for (const { day } of members) {
+      const offset = Math.abs((day - phase) % 14);
+      const matches = offset <= 1 || offset === 13;
+      if (matches && previousMatch !== undefined && inFortnightWindow(day - previousMatch)) count++;
+      previousMatch = matches ? day : undefined;
+    }
+    best = Math.max(best, count);
+  }
+  return best;
+}
+
 function hasMonthlyPair(members: readonly Observation[], gaps: readonly number[]) {
   if (gaps.length < 2) return false;
+  const fortnightCount = bestFortnightPhaseCount(members);
+  if (fortnightCount === gaps.length) return false;
   const slots = members.map(monthlySlots);
-  const pairs = new Map<string, { count: number; hasNonFortnight: boolean }>();
+  const pairs = new Map<string, number>();
+  let bestMonthlyPairCount = 0;
   for (const [i, gap] of gaps.entries()) {
     if (!inFortnightWindow(gap)) continue;
     for (const a of slots[i] ?? []) {
       for (const b of slots[i + 1] ?? []) {
         if (a === b) continue;
         const key = a < b ? `${a},${b}` : `${b},${a}`;
-        const pair = pairs.get(key) ?? { count: 0, hasNonFortnight: false };
-        pair.count++;
-        pair.hasNonFortnight ||= gap !== 14;
-        if (pair.count * 2 > gaps.length && pair.hasNonFortnight) return true;
-        pairs.set(key, pair);
+        const count = (pairs.get(key) ?? 0) + 1;
+        pairs.set(key, count);
+        bestMonthlyPairCount = Math.max(bestMonthlyPairCount, count);
       }
     }
   }
-  return false;
+  return bestMonthlyPairCount * 2 > gaps.length && bestMonthlyPairCount > fortnightCount;
 }
 
 function bin(previous: Observation, gap: number): Cadence {

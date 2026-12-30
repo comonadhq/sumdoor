@@ -327,12 +327,59 @@ test("[control:I8-SHIFT] a Sunday payment can arrive on Monday", () => {
 
 test("[control:I8-ROLLOVER] one day of variation can cross a month boundary in either direction", () => {
   for (const history of [
-    dated("2026-01-01", "2026-01-15", "2026-01-30"),
+    dated("2026-01-01", "2026-01-15", "2026-01-30", "2026-02-15"),
+    dated("2025-12-31", "2026-01-15", "2026-02-01"),
     dated("2025-12-31", "2026-01-16", "2026-02-02"),
   ]) {
     expect(detect({ asOf, history })).toMatchObject([{ cadence: "semi_monthly" }]);
   }
 });
+
+function expectBiweekly(dates: string[]) {
+  const last = dates.at(-1);
+  if (!last) throw new Error("missing payment dates");
+  const series = detect({ asOf: last, history: dated(...dates) });
+  expect(series, dates.join(", ")).toMatchObject([{ cadence: "biweekly" }]);
+}
+
+for (const dates of [
+  ["2026-01-01", "2026-01-15", "2026-01-30"],
+  ["2026-01-01", "2026-01-15", "2026-01-30", "2026-02-26"],
+  ["2026-01-01", "2026-01-15", "2026-01-29", "2026-02-12", "2026-02-27", "2026-03-12"],
+  ["2026-04-03", "2026-04-17", "2026-05-01", "2026-05-16", "2026-05-29", "2026-06-12"],
+  [
+    "2026-02-09",
+    "2026-02-23",
+    "2026-03-09",
+    "2026-03-23",
+    "2026-04-07",
+    "2026-04-20",
+    "2026-05-05",
+    "2026-05-18",
+  ],
+]) {
+  test(`[control:I8-JITTER] ${dates.length} payments from ${dates[0]} stay biweekly after a shift`, () => {
+    expectBiweekly(dates);
+  });
+}
+
+test.each([3, 4, 5, 6, 7, 8, 10])(
+  "[control:I8-GRID] %i biweekly payments from any start in 2026 allow a one-day shift",
+  (length) => {
+    const date = (day: number) => new Date(Date.UTC(2026, 0, day)).toISOString().slice(0, 10);
+    for (let start = 1; start <= 365; start++) {
+      const dates = Array.from({ length }, (_, i) => date(start + 14 * i));
+      expectBiweekly(dates);
+      for (let i = 0; i < length; i++) {
+        for (const shift of [-1, 1]) {
+          const shifted = [...dates];
+          shifted[i] = date(start + 14 * i + shift);
+          expectBiweekly(shifted);
+        }
+      }
+    }
+  },
+);
 
 test("[control:I8-FORTNIGHT] exact fortnights stay biweekly across six months", () => {
   const history = dated(

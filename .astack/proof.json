@@ -336,7 +336,7 @@
     }
   },
   "limits": [
-    "The model uses a 30-day month and a 366-day year. Tests cover calendar lengths and all cadence windows.",
+    "The model uses a 30-day month and a 366-day year. Tests cover calendar lengths, all cadence windows and the choice between a monthly pair and a 14-day grid.",
     "The model follows one target. Tests cover more than one price and target, other groups and the purity of the package."
   ]
 }
