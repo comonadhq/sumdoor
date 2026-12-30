@@ -21,7 +21,7 @@ The negative control adds setup to the measured work and must violate `SetupNeve
 
 Source: runs 52116056943, 52129677380, 52168112511 and 52208343267, and the [kernel documentation](https://docs.kernel.org/networking/ip-sysctl.html) of `ip_local_reserved_ports`.
 
-The stack binds 54822, which lies in the ephemeral range of Linux, 32768 to 60999. The kernel gave that port to an outgoing connection, and then the bind of the database failed with `address already in use`.
+The stack binds 54822, which lies in the ephemeral range of Linux, 32768 to 60999. The kernel can give such a port to an outgoing connection of the same job. In these four runs the bind of the database failed with `address already in use`. Their logs do not name the holder of the port, so this cause is probable and not proved.
 
 - [criterion:NOISE-PORT] `setup-supabase` reserves the ports 54820 to 54829 before `supabase start`. The kernel then gives none of them to a connection that asks for any free port. The step keeps each port that the runner reserved before. `verifyStackPorts` fails when an ephemeral port of `config.toml` has no reservation, or when a port there is not a whole number. A bind to a named port does not change, so a second stack on a port still stops the start.
 
@@ -41,7 +41,9 @@ The earlier CLI, `0c930d747`, took `--base` only when it equalled the base in th
 ## Limits
 
 `setup-supabase` replays the migrations and the seed. A migration that becomes slow now gives a warning and no failure.
+
 The sample holds only green runs, so the old limits cut its tail.
 The recorded work of `static` and `unit` leaves out the Post steps of `change-proof` and of the licences cache, which now count as work. They took at most 1 second in the ten red runs. One more second for these two jobs changes no limit.
 Only 43 runs had no DB jobs. Their maximum of 52 seconds gives 65, which is lower than one slow `build`. So the limit of `build`, 90 seconds, is their wall limit.
+
 A connection that an earlier step opened can still hold a stack port when the reservation starts. The model has no such connection.

@@ -219,6 +219,7 @@ For S0, CI noise, `formal/s0-ci-noise/CiNoise.tla` and `formal/s0-ci-noise/CiNoi
 They check `KeptReservations`, `StackPortsFree` and `SecondStackRefused` for the ports of the local stack.
 They check `MainMoveIgnored` and `ScopeHoleFails` for the base of the proof.
 The matrix in `formal/s0-ci-noise/spec-drift.json` links each criterion to its tests.
+
 For B20/S3 (#758), `formal/b20-s3-recurring-storage/Storage.tla` and `formal/b20-s3-recurring-storage/Storage.cfg` check replay.
 The matrix in `formal/b20-s3-recurring-storage/spec-drift.json` links the checks to the Space, invoice and membership rules.
 
