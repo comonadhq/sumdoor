@@ -1,6 +1,6 @@
 import { lockAccount } from "@sumdoor/db/queries/accounts";
 import type { Db } from "@sumdoor/db/queries/db";
-import { type MergeState, mergeState, storeProposals } from "@sumdoor/db/queries/duplicates";
+import { mergeState, storeProposals } from "@sumdoor/db/queries/duplicates";
 import { joinTransactionUpdatedEvents } from "@sumdoor/db/queries/events";
 import { holdSpaceBaseCurrency } from "@sumdoor/db/queries/space_base_currency";
 import {
@@ -20,7 +20,7 @@ import type { ExplicitJobContext } from "../jobs/context";
 import { applyCanonicalEdits, canonicalEdits, lockState, mergeRow } from "./duplicate-merge";
 import { duplicateNotices, duplicateRules } from "./duplicates";
 import { previewSnapshot } from "./fx";
-import { classifyTransactions } from "./refunds";
+import { classifyTransactions, refreshPurchaseCredits } from "./refunds";
 import { balanceSnapshot } from "./snapshot-trigger";
 import { withLedgerWrite } from "./write-contracts";
 
@@ -30,6 +30,8 @@ type Input = {
   provider: "saltedge" | "plaid";
   source: NoticeSource;
 } & ({ kind: "link" } | { kind: "modify"; providerTxnId: string; amountMinor: number });
+
+type Batch = NonNullable<Awaited<ReturnType<typeof lockState>>>;
 
 type Result = {
   moved: string[];
@@ -98,7 +100,7 @@ async function markStale(db: Db, input: Input, transactionId: string, result: Re
 async function modifyAmount(
   db: Db,
   input: Extract<Input, { kind: "modify" }>,
-  state: MergeState,
+  { state, locked }: Batch,
   result: Result,
 ) {
   const [row] = state.rows;
@@ -137,16 +139,12 @@ async function modifyAmount(
     fingerprint: fingerprint({ ...candidate, description: row.rawDescription }),
   });
   if (!update.ok) throw new Error("Transaction unavailable");
-  const classified = await classifyTransactions(db, input.spaceId, [row.id]);
-  return joinTransactionUpdatedEvents([...update.events, ...classified]);
+  const classified = await classifyTransactions(db, input.spaceId, [row.id], { locked });
+  const credits = await refreshPurchaseCredits(db, input.spaceId, [row.id], locked, [row]);
+  return joinTransactionUpdatedEvents([...update.events, ...classified, ...credits]);
 }
 
-async function linkRows(
-  db: Db,
-  input: Input,
-  batch: NonNullable<Awaited<ReturnType<typeof lockState>>>,
-  result: Result,
-) {
+async function linkRows(db: Db, input: Input, batch: Batch, result: Result) {
   const { spaceId, accountId, provider } = input;
   const ids = batch.state.rows.map((row) => row.id);
   const predecessors = await db
@@ -219,11 +217,16 @@ export async function applyPending(ctx: ExplicitJobContext, input: Input) {
     if (!(await lockAccount(db, spaceId, accountId))) throw new Error("Account unavailable");
     const ids = await candidateIds(db, input);
     if (!ids.length) return null;
-    const batch = await lockState(db, spaceId, ids);
+    const batch = await lockState(
+      db,
+      spaceId,
+      ids,
+      input.kind === "modify" ? { nextAmountMinor: input.amountMinor } : {},
+    );
     if (!batch) throw new Error("Transaction unavailable");
     const events =
       input.kind === "modify"
-        ? await modifyAmount(db, input, batch.state, result)
+        ? await modifyAmount(db, input, batch, result)
         : await linkRows(db, input, batch, result);
     if (!events.length) return null;
     record(

@@ -619,6 +619,52 @@ test("[control:B21-COMPATIBLE] a compatible same-ID change refreshes money once 
   });
 });
 
+test("[control:B21-FLIP] a purchase sign change refreshes only unlocked dependent refunds", async () => {
+  await stores.withCommittedSpace("EUR", "EUR", async (space) => {
+    const { spaceId, accountId } = space;
+    const merchant = {
+      merchantId: "b1800000-0000-4000-8000-000000000001",
+      merchantSource: "exact",
+      merchantConfidence: 100,
+    } as const;
+    const providerTxnId = "p-flip";
+    const purchase = await insertInBase(db, space, {
+      ...merchant,
+      providerTxnId,
+      bookedDate: "2026-10-26",
+      amountMinor: -1000,
+    });
+    const credit = { ...merchant, amountMinor: 1000, kind: "refund", flowType: "refund" } as const;
+    const refund = await insertInBase(db, space, { ...credit, providerTxnId: "r-flip" });
+    const lockedFields = ["kind", "flow_type"];
+    const locked = await insertInBase(db, space, {
+      ...credit,
+      providerTxnId: "r-locked",
+      lockedFields,
+    });
+    const modify = (amountMinor: number) =>
+      applyPending(stores.jobContext(crypto.randomUUID()), {
+        spaceId,
+        accountId,
+        provider: "plaid",
+        source: { origin: "live" },
+        kind: "modify",
+        providerTxnId,
+        amountMinor,
+      });
+    await modify(1000);
+    expect(await getTransactionById(db, spaceId, purchase)).toMatchObject({ amountMinor: 1000 });
+    expect(await getTransactionById(db, spaceId, locked)).toMatchObject({
+      ...credit,
+      lockedFields,
+    });
+    const updated = await getTransactionById(db, spaceId, refund);
+    expect([updated?.kind, updated?.flowType]).toEqual(["standard", "income"]);
+    await modify(-1000);
+    expect(await getTransactionById(db, spaceId, refund)).toMatchObject(credit);
+  });
+});
+
 function asOwner({ userId, spaceId }: MintedAccount): Transact {
   return (work) =>
     api.transaction(async (write) => {

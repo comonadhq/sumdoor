@@ -137,7 +137,13 @@ export async function lockState(
   db: Db,
   spaceId: string,
   ids: string[],
-  previous: z.output<typeof original>["rows"] = [],
+  {
+    previous = [],
+    nextAmountMinor,
+  }: {
+    previous?: z.output<typeof original>["rows"];
+    nextAmountMinor?: number;
+  } = {},
 ) {
   await holdSpaceBaseCurrency(db, spaceId);
   const pairs = await linkedTransfers(db, spaceId, ids);
@@ -147,7 +153,16 @@ export async function lockState(
       ? [{ ...row, effectiveDate: row.bookedDate }]
       : [],
   );
-  const sources = booked.length || previous.length ? [...rows, ...booked, ...previous] : [];
+  const purchases =
+    nextAmountMinor !== undefined && nextAmountMinor < 0
+      ? rows
+          .filter((row) => row.amountMinor !== null && row.amountMinor >= 0)
+          .map((row) => ({ ...row, amountMinor: nextAmountMinor }))
+      : [];
+  const sources =
+    booked.length || previous.length || purchases.length
+      ? [...rows, ...booked, ...previous, ...purchases]
+      : [];
   const credits = await creditsAfter(db, spaceId, sources, "classify");
   const locked = await lockPurchaseCredits(db, spaceId, [
     ...ids,
@@ -171,7 +186,7 @@ async function lockPair(
   candidate: Candidate,
   previous: z.output<typeof original>["rows"] = [],
 ) {
-  const pair = await lockState(db, spaceId, [candidate.aId, candidate.bId], previous);
+  const pair = await lockState(db, spaceId, [candidate.aId, candidate.bId], { previous });
   if (!pair) return null;
   const current = pair.state.decisions.find((row) => row.id === candidate.id);
   if (
