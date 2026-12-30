@@ -1015,6 +1015,95 @@ test("[control:B21-COMPATIBLE] a compatible same-ID change refreshes money once 
   });
 });
 
+test.each(["modify", "link"] as const)(
+  "holding a Split purchase on %s refreshes its unlocked refund and records one update per row",
+  async (kind) => {
+    await stores.withCommittedSpace("GBP", "EUR", async (space) => {
+      const { spaceId, accountId } = space;
+      const purchaseRate = {
+        merchantId: "b1800000-0000-4000-8000-000000000001",
+        merchantSource: "exact",
+        merchantConfidence: 100,
+        baseCurrency: "GBP",
+        fxRate: "0.8382000000",
+        fxRateDate: "2026-10-26",
+      } as const;
+      const providerTxnId = "split-purchase";
+      const purchase = await insertInBase(db, space, {
+        ...purchaseRate,
+        providerTxnId,
+        bookedDate: purchaseRate.fxRateDate,
+        baseAmountMinor: -838,
+        rawDescription: after.rawDescription,
+      });
+      await db.insert(transactionSplits).values({
+        spaceId,
+        transactionId: purchase,
+        currency: "EUR",
+        amountMinor: -1000,
+      });
+      const credit = {
+        ...purchaseRate,
+        amountMinor: 1000,
+        baseAmountMinor: 838,
+        bookedDate: "2026-10-29",
+        kind: "refund",
+        flowType: "refund",
+      } as const;
+      const refund = await insertInBase(db, space, { ...credit, providerTxnId: "credit" });
+      const locked = await insertInBase(db, space, {
+        ...credit,
+        providerTxnId: "locked",
+        lockedFields: ["kind", "flow_type", "base_amount_minor"],
+      });
+      if (kind === "link")
+        await insertInBase(db, space, {
+          ...before,
+          ...purchaseRate,
+          amountMinor: -900,
+          baseAmountMinor: -754,
+        });
+      const apply = () =>
+        kind === "link"
+          ? link(space)
+          : applyPending(stores.jobContext(crypto.randomUUID()), {
+              spaceId,
+              accountId,
+              provider: "plaid",
+              source: { origin: "live" },
+              kind,
+              providerTxnId,
+              amountMinor: -1300,
+            });
+      expect((await apply()).review).toEqual([{ transactionId: purchase, reason: "splits_stale" }]);
+      expect(await getTransactionById(db, spaceId, purchase)).toMatchObject({
+        amountMinor: -1000,
+        splitsStale: true,
+        splits: [{ amountMinor: -1000 }],
+      });
+      expect(await getTransactionById(db, spaceId, refund)).toMatchObject({
+        kind: "standard",
+        flowType: "income",
+        baseCurrency: "GBP",
+        baseAmountMinor: 836,
+        fxRate: "0.8357800000",
+        fxRateDate: credit.bookedDate,
+      });
+      expect(await getTransactionById(db, spaceId, locked)).toMatchObject(credit);
+      await apply();
+      const updates = await recorded(spaceId, "transaction_updated");
+      expect(updates).toHaveLength(2);
+      expect(updates).toEqual(
+        expect.arrayContaining(
+          [purchase, refund].map((transactionId) =>
+            expect.objectContaining({ payload: expect.objectContaining({ transactionId }) }),
+          ),
+        ),
+      );
+    });
+  },
+);
+
 test("[control:B21-FLIP] a purchase sign change refreshes only unlocked dependent refunds", async () => {
   await stores.withCommittedSpace("EUR", "EUR", async (space) => {
     const { spaceId, accountId } = space;

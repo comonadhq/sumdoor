@@ -89,7 +89,13 @@ async function candidateIds(db: Db, input: Input) {
   return rows.map(({ id }) => id);
 }
 
-async function markStale(db: Db, input: Input, transactionId: string, result: Result) {
+async function markStale(
+  db: Db,
+  input: Input,
+  transactionId: string,
+  result: Result,
+  locked: Batch["locked"],
+) {
   const update = await updateTransactions(db, input.spaceId, {
     ids: [transactionId],
     actor: "system",
@@ -104,7 +110,8 @@ async function markStale(db: Db, input: Input, transactionId: string, result: Re
     payload: { transactionId, reason },
     noticeSource: input.source,
   };
-  return [...update.events, notice];
+  const credits = await refreshPurchaseCredits(db, input.spaceId, [transactionId], locked);
+  return [...update.events, ...credits, notice];
 }
 
 async function modifyAmount(
@@ -135,7 +142,8 @@ async function modifyAmount(
     "system",
   );
   if (!columnsToWrite.length) return [];
-  if (state.splits.length || state.pairs.length) return markStale(db, input, row.id, result);
+  if (state.splits.length || state.pairs.length)
+    return markStale(db, input, row.id, result, locked);
   const candidate = { ...row, amountMinor: input.amountMinor };
   const fx = await previewSnapshot(db, input.spaceId, candidate);
   if (fx?.baseAmountMinor === null) {
@@ -246,7 +254,8 @@ async function linkRows(db: Db, input: Input, batch: Batch, result: Result) {
     events.push(
       await applyCanonicalEdits(db, spaceId, state, refreshed, batch.locked, "supersession"),
     );
-    if (plan.splitsStale) events.push(...(await markStale(db, input, postedId, result)));
+    if (plan.splitsStale)
+      events.push(...(await markStale(db, input, postedId, result, batch.locked)));
     result.moved.push(postedId);
   }
   return events;
