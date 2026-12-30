@@ -20,7 +20,7 @@ import { and, eq, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 
 import type { DomainEvent } from "../emission";
 import { canonicalRecurringMembers, type postedPayment } from "../ledger/read-contracts";
-import { calendarSeries } from "./read-contracts";
+import { calendarSeries, paymentIdentity } from "./read-contracts";
 import { withRecurringWrite } from "./write";
 
 type Bill = typeof bills.$inferSelect;
@@ -180,23 +180,6 @@ function followsDirection(
   amount: bigint,
 ) {
   return direction === "inflow" ? amount > 0n : amount < 0n;
-}
-
-function paymentIdentity({
-  id,
-  targetAccountId,
-  cadence,
-}: Pick<typeof recurringSeries.$inferSelect, "id" | "targetAccountId" | "cadence">) {
-  return or(
-    eq(bills.seriesId, id),
-    targetAccountId
-      ? and(
-          inArray(bills.source, ["loan_payment", "card_due"]),
-          eq(bills.targetAccountId, targetAccountId),
-          eq(bills.cadence, cadence),
-        )
-      : undefined,
-  );
 }
 
 function matchSeriesPayments(
@@ -443,8 +426,7 @@ export async function reconcileSeriesPayments(
   const storedDates = new Map<string, string[]>();
   const decisions = new Map<string, Map<string, "open" | "closed">>();
   for (const { previous, lastSeen } of changes) {
-    if (lastSeen && previous.lastSeen && lastSeen < previous.lastSeen)
-      decisions.set(previous.id, new Map());
+    if (lastSeen && lastSeen !== previous.lastSeen) decisions.set(previous.id, new Map());
   }
   const lastDue = new Map<string, string>();
   const incoming = changes.flatMap(({ memberTransactionIds }) => memberTransactionIds);

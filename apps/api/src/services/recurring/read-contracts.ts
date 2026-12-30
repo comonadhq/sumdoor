@@ -6,7 +6,15 @@ import {
   recurringSeries as series,
 } from "@sumdoor/db/schema";
 import { minorUnitsFromDriver } from "@sumdoor/db/types";
-import { openOccurrences, projectBills, type ScheduleRow, slotMargin } from "@sumdoor/recurring";
+import { calendarDay } from "@sumdoor/ledger/candidates";
+import {
+  isOpenBill,
+  isSlotOccupied,
+  openOccurrences,
+  projectBills,
+  type ScheduleRow,
+  slotMargin,
+} from "@sumdoor/recurring";
 import {
   and,
   arrayOverlaps,
@@ -118,6 +126,105 @@ export function eligibleSeries(db: Db, spaceId: string, mode: DetectionMode) {
   );
 }
 
+export function paymentIdentity({
+  id,
+  targetAccountId,
+  cadence,
+}: Pick<typeof series.$inferSelect | typeof series, "id" | "targetAccountId" | "cadence">) {
+  return or(
+    eq(bills.seriesId, id),
+    targetAccountId
+      ? and(
+          inArray(bills.source, ["loan_payment", "card_due"]),
+          eq(bills.targetAccountId, targetAccountId),
+          eq(bills.cadence, cadence),
+        )
+      : undefined,
+  );
+}
+
+const reminderFields = {
+  id: series.id,
+  targetAccountId: series.targetAccountId,
+  cadence: series.cadence,
+  matchRule: series.matchRule,
+  nextExpected: series.nextExpected,
+  importance: series.importance,
+  expectedMinor: series.expectedMinor,
+  currency: series.currency,
+};
+
+interface NextBill {
+  series: Pick<typeof series.$inferSelect, keyof typeof reminderFields>;
+  dayWindow: number;
+  stored: Map<string, Pick<typeof bills.$inferSelect, "status" | "transactionId">>;
+}
+
+export async function nextBills(
+  db: Db,
+  spaceId: string,
+  mode: DetectionMode,
+  filter: { dueDate: string } | { seriesIds: string[] },
+) {
+  const slots = new Map<string, NextBill>();
+  if ("seriesIds" in filter && !filter.seriesIds.length) return slots;
+  const rows = await db
+    .select({
+      series: reminderFields,
+      occurrence: {
+        expectedDate: bills.expectedDate,
+        status: bills.status,
+        transactionId: bills.transactionId,
+      },
+    })
+    .from(series)
+    .leftJoin(bills, and(eq(bills.spaceId, series.spaceId), paymentIdentity(series)))
+    .where(
+      and(
+        eligibleSeries(db, spaceId, mode),
+        eq(series.direction, "outflow"),
+        "dueDate" in filter
+          ? eq(series.nextExpected, filter.dueDate)
+          : inArray(series.id, filter.seriesIds),
+      ),
+    )
+    .orderBy(series.id);
+  for (const { series: row, occurrence } of rows) {
+    if (!row.nextExpected) continue;
+    let slot = slots.get(row.id);
+    if (!slot) {
+      slot = {
+        series: row,
+        stored: new Map(),
+        dayWindow: matchRule.parse(row.matchRule).day_window,
+      };
+      slots.set(row.id, slot);
+    }
+    if (
+      occurrence &&
+      isSlotOccupied(
+        [calendarDay(occurrence.expectedDate)],
+        calendarDay(row.nextExpected),
+        row.cadence,
+        slot.dayWindow,
+      )
+    )
+      slot.stored.set(occurrence.expectedDate, occurrence);
+  }
+  return slots;
+}
+
+function outstanding(slot: NextBill | undefined, date: string) {
+  if (!slot) return false;
+  const { series, stored } = slot;
+  if (date === series.nextExpected) {
+    if (stored.size === 0) return true;
+    if (stored.size > 1) return false;
+  }
+  const bill = stored.get(date);
+  return bill !== undefined && isOpenBill(bill);
+}
+
 export async function expectedBills(
   db: Db,
   spaceId: string,
@@ -141,26 +248,15 @@ export async function expectedBills(
             : undefined,
         ),
         isNull(bills.transactionId),
-        or(
-          isNull(bills.seriesId),
-          inArray(
-            bills.seriesId,
-            db
-              .select({ id: series.id })
-              .from(series)
-              .where(
-                and(
-                  eligibleSeries(db, spaceId, mode),
-                  eq(series.direction, "outflow"),
-                  eq(series.nextExpected, bills.expectedDate),
-                ),
-              ),
-          ),
-        ),
       ),
     )
     .orderBy(bills.id);
-  return due.map((bill) => ({ ...bill, status: "expected" as const }));
+  const slots = await nextBills(db, spaceId, mode, {
+    seriesIds: due.flatMap((bill) => (bill.seriesId ? [bill.seriesId] : [])),
+  });
+  return due
+    .filter((bill) => !bill.seriesId || outstanding(slots.get(bill.seriesId), bill.expectedDate))
+    .map((bill) => ({ ...bill, status: "expected" as const }));
 }
 
 export async function currentOccurrence(db: Db, spaceId: string, occurrenceId: string) {
@@ -176,32 +272,9 @@ export async function outstandingEssential(
 ) {
   const mode = await recurringDetection(db, spaceId);
   if (!mode) return false;
-  const [row] = await db
-    .select({ id: series.id })
-    .from(series)
-    .where(
-      and(
-        eligibleSeries(db, spaceId, mode),
-        eq(series.id, seriesId),
-        eq(series.direction, "outflow"),
-        eq(series.importance, "essential"),
-        eq(series.nextExpected, expectedDate),
-        notExists(
-          db
-            .select({ id: bills.id })
-            .from(bills)
-            .where(
-              and(
-                eq(bills.spaceId, spaceId),
-                eq(bills.seriesId, seriesId),
-                eq(bills.expectedDate, expectedDate),
-                inArray(bills.status, ["paid", "paid_different", "late", "skipped"]),
-              ),
-            ),
-        ),
-      ),
-    );
-  return row !== undefined;
+  const slots = await nextBills(db, spaceId, mode, { seriesIds: [seriesId] });
+  const slot = slots.get(seriesId);
+  return slot?.series.importance === "essential" && outstanding(slot, expectedDate);
 }
 
 export async function reminderSpaces(db: Db, after?: string) {

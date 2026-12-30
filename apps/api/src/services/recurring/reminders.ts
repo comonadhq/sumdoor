@@ -1,10 +1,9 @@
 import type { Db } from "@sumdoor/db/queries/db";
-import { billOccurrences, recurringSeries as series } from "@sumdoor/db/schema";
-import { and, eq } from "drizzle-orm";
+import { billOccurrences } from "@sumdoor/db/schema";
 
 import { recurringDetection } from "../access/read-contracts";
 import type { DomainEvent } from "../emission";
-import { eligibleSeries, expectedBills } from "./read-contracts";
+import { expectedBills, nextBills } from "./read-contracts";
 
 export function reminderDate(asOf: string) {
   return Temporal.PlainDate.from(asOf).add({ days: 3 }).toString();
@@ -18,17 +17,8 @@ export async function reminderEvents(
   const mode = await recurringDetection(db, spaceId);
   if (!mode) return [];
   const dueDate = reminderDate(asOf);
-  const due = await db
-    .select()
-    .from(series)
-    .where(
-      and(
-        eligibleSeries(db, spaceId, mode),
-        eq(series.direction, "outflow"),
-        eq(series.nextExpected, dueDate),
-      ),
-    )
-    .orderBy(series.id);
+  const slots = await nextBills(db, spaceId, mode, { dueDate });
+  const due = [...slots.values()].filter((slot) => !slot.stored.size).map((slot) => slot.series);
   if (due.length)
     await db
       .insert(billOccurrences)

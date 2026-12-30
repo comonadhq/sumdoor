@@ -163,7 +163,11 @@
         "B20-SHIFTED-WEEK",
         "B20-SHIFTED-WEEK-DB",
         "B20-REOPENED-DATE",
-        "B20-REOPENED-DATE-DB"
+        "B20-REOPENED-DATE-DB",
+        "B20-SHIFTED-REMINDER",
+        "B20-SHIFTED-REMINDER-TARGET",
+        "B20-SHIFTED-ROLLBACK",
+        "B20-SHIFTED-RESTORE"
       ]
     },
     {

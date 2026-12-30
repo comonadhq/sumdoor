@@ -6,7 +6,14 @@ import {
   recurringSeries as series,
 } from "@sumdoor/db/schema";
 import { minorUnitsFromDriver as minor } from "@sumdoor/db/types";
-import { nextAfterMembers, nextDueDate, type Series, type SeriesEvent } from "@sumdoor/recurring";
+import { calendarDay } from "@sumdoor/ledger/candidates";
+import {
+  isSlotOccupied,
+  nextAfterMembers,
+  nextDueDate,
+  type Series,
+  type SeriesEvent,
+} from "@sumdoor/recurring";
 import { and, arrayOverlaps, eq, isNull, or, sql } from "drizzle-orm";
 
 import { today } from "../../api/today";
@@ -319,7 +326,14 @@ export async function recheckHistory(db: Db, spaceId: string, transactionId?: st
           ? nextAfterMembers(rule, dates)
           : nextDueDate(rule, due ?? lastSeen);
       const stored = decisions.get(previous.id);
-      while (nextExpected && stored?.get(nextExpected) === "closed")
+      const closed = [...(stored ?? [])].flatMap(([date, state]) =>
+        state === "closed" ? [calendarDay(date)] : [],
+      );
+      while (
+        nextExpected &&
+        stored?.get(nextExpected) !== "open" &&
+        isSlotOccupied(closed, calendarDay(nextExpected), rule.cadence, rule.dayWindow)
+      )
         nextExpected = nextDueDate(rule, nextExpected);
       for (const [date, state] of stored ?? []) {
         if (date > lastSeen && state === "open" && (!nextExpected || date < nextExpected))
