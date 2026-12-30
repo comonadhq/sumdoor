@@ -1,0 +1,307 @@
+{
+  "version": 1,
+  "specs": [
+    "formal/b20-s1-recurring-detector/contract.md"
+  ],
+  "tests": [
+    "packages/recurring/src/detect.test.ts",
+    "packages/recurring/src/purity.test.ts",
+    "tooling/eval/recurring.test.ts",
+    "tooling/boundaries.test.ts",
+    "tooling/ci/select-affected.test.ts"
+  ],
+  "links": [
+    {
+      "criterion": "I8-INPUT",
+      "controls": [
+        "I8-EVIDENCE",
+        "I8-REPLAY",
+        "I8-TARGET"
+      ]
+    },
+    {
+      "criterion": "I8-IDENTITY",
+      "controls": [
+        "I8-GROUP",
+        "I8-TARGET",
+        "I8-AMOUNT",
+        "I8-SPLIT",
+        "I8-CLOSEST"
+      ]
+    },
+    {
+      "criterion": "I8-TIME",
+      "controls": [
+        "I8-GAPS",
+        "I8-MAJORITY",
+        "I8-TIE",
+        "I8-CALENDAR",
+        "I8-STATUS"
+      ]
+    },
+    {
+      "criterion": "I8-CHOICE",
+      "controls": [
+        "I8-HINT",
+        "I8-GOLDEN"
+      ]
+    },
+    {
+      "criterion": "I8-CHECKS",
+      "controls": [
+        "I8-PURE",
+        "I8-BOUNDARY",
+        "I8-SELECT",
+        "I8-GOLDEN",
+        "I8-PRIVATE"
+      ]
+    }
+  ],
+  "exemptions": [
+    {
+      "control": "B07-S4-BOUNDARY-MONEY",
+      "kind": "shared",
+      "reason": "Checks a separate rule in the shared boundary suite."
+    },
+    {
+      "control": "B07-S4-BOUNDARY-PURE",
+      "kind": "shared",
+      "reason": "Checks a separate rule in the shared boundary suite."
+    },
+    {
+      "control": "B07-S8-CROSS-CONTEXT-FORMS",
+      "kind": "shared",
+      "reason": "Checks a separate rule in the shared boundary suite."
+    },
+    {
+      "control": "B07-S8-CROSS-CONTEXT-MAP",
+      "kind": "shared",
+      "reason": "Checks a separate rule in the shared boundary suite."
+    },
+    {
+      "control": "B07-S8-CROSS-CONTEXT-PLANTED",
+      "kind": "shared",
+      "reason": "Checks a separate rule in the shared boundary suite."
+    },
+    {
+      "control": "B07-S8-CROSS-CONTEXT-TREE",
+      "kind": "shared",
+      "reason": "Checks a separate rule in the shared boundary suite."
+    },
+    {
+      "control": "B08-S1-EMISSION-MODULE",
+      "kind": "shared",
+      "reason": "Checks a separate rule in the shared boundary suite."
+    },
+    {
+      "control": "B08-S2-KIND-CONTRACTS",
+      "kind": "shared",
+      "reason": "Checks a separate rule in the shared boundary suite."
+    },
+    {
+      "control": "B08-S4-INSIGHTS-CONTRACTS",
+      "kind": "shared",
+      "reason": "Checks a separate rule in the shared boundary suite."
+    },
+    {
+      "control": "B10-S5-GLOBALS",
+      "kind": "shared",
+      "reason": "Checks a separate rule in the shared boundary suite."
+    },
+    {
+      "control": "B11-BOUNDARY",
+      "kind": "shared",
+      "reason": "Checks a separate rule in the shared boundary suite."
+    },
+    {
+      "control": "B12-S2-EMISSION-ENTRY",
+      "kind": "shared",
+      "reason": "Checks a separate rule in the shared boundary suite."
+    },
+    {
+      "control": "B15-CONTRACTS",
+      "kind": "shared",
+      "reason": "Checks a separate rule in the shared boundary suite."
+    },
+    {
+      "control": "B16b-PURE",
+      "kind": "shared",
+      "reason": "Checks a separate rule in the shared boundary suite."
+    },
+    {
+      "control": "B18-OWNERSHIP",
+      "kind": "shared",
+      "reason": "Checks a separate rule in the shared boundary suite."
+    },
+    {
+      "control": "B18-PURE",
+      "kind": "shared",
+      "reason": "Checks a separate rule in the shared boundary suite."
+    },
+    {
+      "control": "B19-INBOX-PURE",
+      "kind": "shared",
+      "reason": "Checks a separate rule in the shared boundary suite."
+    },
+    {
+      "control": "B19-PURE",
+      "kind": "shared",
+      "reason": "Checks a separate rule in the shared boundary suite."
+    },
+    {
+      "control": "CALLBACK-OWNER",
+      "kind": "shared",
+      "reason": "Checks a separate rule in the shared boundary suite."
+    },
+    {
+      "control": "CALLBACK-WRITER",
+      "kind": "shared",
+      "reason": "Checks a separate rule in the shared boundary suite."
+    },
+    {
+      "control": "INBOUND-ENV",
+      "kind": "shared",
+      "reason": "Checks a separate rule in the shared boundary suite."
+    },
+    {
+      "control": "INBOX-OWNERS",
+      "kind": "shared",
+      "reason": "Checks a separate rule in the shared boundary suite."
+    },
+    {
+      "control": "INGEST-ENV",
+      "kind": "shared",
+      "reason": "Checks a separate rule in the shared boundary suite."
+    },
+    {
+      "control": "P8-BOUNDARY",
+      "kind": "shared",
+      "reason": "Checks a separate rule in the shared boundary suite."
+    },
+    {
+      "control": "S551-ADMIT",
+      "kind": "shared",
+      "reason": "Checks a separate rule in the shared boundary suite."
+    },
+    {
+      "control": "S551-ASSIGNMENTS",
+      "kind": "shared",
+      "reason": "Checks a separate rule in the shared boundary suite."
+    },
+    {
+      "control": "S551-CONTRACTS",
+      "kind": "shared",
+      "reason": "Checks a separate rule in the shared boundary suite."
+    },
+    {
+      "control": "S551-DEFAULTS",
+      "kind": "shared",
+      "reason": "Checks a separate rule in the shared boundary suite."
+    },
+    {
+      "control": "S551-FIXTURES",
+      "kind": "shared",
+      "reason": "Checks a separate rule in the shared boundary suite."
+    },
+    {
+      "control": "S551-LOADERS",
+      "kind": "shared",
+      "reason": "Checks a separate rule in the shared boundary suite."
+    },
+    {
+      "control": "S551-NAMESPACES",
+      "kind": "shared",
+      "reason": "Checks a separate rule in the shared boundary suite."
+    },
+    {
+      "control": "S551-OWNERS",
+      "kind": "shared",
+      "reason": "Checks a separate rule in the shared boundary suite."
+    },
+    {
+      "control": "S551-PATHS",
+      "kind": "shared",
+      "reason": "Checks a separate rule in the shared boundary suite."
+    },
+    {
+      "control": "S551-QUERIES",
+      "kind": "shared",
+      "reason": "Checks a separate rule in the shared boundary suite."
+    },
+    {
+      "control": "S551-SCOPES",
+      "kind": "shared",
+      "reason": "Checks a separate rule in the shared boundary suite."
+    },
+    {
+      "control": "S551-TABLES",
+      "kind": "shared",
+      "reason": "Checks a separate rule in the shared boundary suite."
+    },
+    {
+      "control": "T27-EMISSION-ADMITTED",
+      "kind": "shared",
+      "reason": "Checks a separate rule in the shared boundary suite."
+    },
+    {
+      "control": "T27-EMISSION-NARROW",
+      "kind": "shared",
+      "reason": "Checks a separate rule in the shared boundary suite."
+    },
+    {
+      "control": "T27-EMISSION-REFUSED",
+      "kind": "shared",
+      "reason": "Checks a separate rule in the shared boundary suite."
+    },
+    {
+      "control": "T27-EMISSION-TREE",
+      "kind": "shared",
+      "reason": "Checks a separate rule in the shared boundary suite."
+    },
+    {
+      "control": "T42-ACCESS",
+      "kind": "shared",
+      "reason": "Checks a separate rule in the shared boundary suite."
+    },
+    {
+      "control": "CI-AFFECTED-FULL",
+      "kind": "shared",
+      "reason": "Checks a separate rule in the shared selection suite."
+    },
+    {
+      "control": "CI-AFFECTED-GRAPH",
+      "kind": "shared",
+      "reason": "Checks a separate rule in the shared selection suite."
+    },
+    {
+      "control": "CI-AFFECTED-GUARD",
+      "kind": "shared",
+      "reason": "Checks a separate rule in the shared selection suite."
+    },
+    {
+      "control": "CI-AFFECTED-SIDE-EFFECT",
+      "kind": "shared",
+      "reason": "Checks a separate rule in the shared selection suite."
+    },
+    {
+      "control": "P10-CI",
+      "kind": "shared",
+      "reason": "Checks a separate rule in the shared selection suite."
+    },
+    {
+      "control": "P8-CI",
+      "kind": "shared",
+      "reason": "Checks a separate rule in the shared selection suite."
+    },
+    {
+      "control": "S553-UNIT",
+      "kind": "shared",
+      "reason": "Checks a separate rule in the shared selection suite."
+    },
+    {
+      "control": "S7-SELECT",
+      "kind": "shared",
+      "reason": "Checks a separate rule in the shared selection suite."
+    }
+  ]
+}

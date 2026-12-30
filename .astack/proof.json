@@ -1,261 +1,171 @@
 {
   "version": 1,
-  "change": "B15/S7 The lane smoke proves CSV-to-report consistency",
-  "base": "d11e6e4bc0c1326a3fb27e049c93c47c913fbbee",
+  "change": "B20/S1 History identifies recurring payments by Merchant or target Account",
+  "base": "8159e93e0c191d2cfb2d0a88b671b60b5123f5d0",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "S7-ROWS",
-      "modelRefs": ["TypeOK", "Discovery", "Ownership", "SingleBatch", "Balance", "Cleanup"]
-    },
-    {
-      "path": ".github/workflows/production.yml",
-      "obligation": "S7-WIRING",
-      "modelRefs": ["TypeOK", "Discovery"]
-    },
-    {
-      "path": "apps/api/src/__tests__/dashboard-readback.ts",
-      "obligation": "S7-GRAPH",
-      "modelRefs": ["Ownership", "Balance"]
-    },
-    {
-      "path": "apps/dashboard/e2e/fixtures/csv-reports.ts",
-      "obligation": "S7-GRAPH",
-      "modelRefs": ["Ownership", "Balance"]
-    },
-    {
-      "path": "apps/dashboard/e2e/fixtures/csv-space.ts",
-      "obligation": "S7-SPACE",
-      "modelRefs": ["Ownership", "Cleanup"]
-    },
-    {
-      "path": "apps/dashboard/e2e/fixtures/statement.ts",
-      "obligation": "S7-ROWS",
-      "modelRefs": ["SingleBatch", "Balance", "Cleanup"]
-    },
-    {
-      "path": "apps/dashboard/e2e/flow.spec.ts",
-      "obligation": "S7-ROWS",
-      "modelRefs": ["TypeOK", "Discovery", "Ownership", "SingleBatch", "Balance", "Cleanup"]
-    },
-    {
-      "path": "apps/dashboard/e2e/import.spec.ts",
-      "obligation": "S7-ROWS",
-      "modelRefs": ["SingleBatch", "Balance", "Cleanup"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/flow--as-other--state-csv__dark__1440.png",
-      "obligation": "S7-SPACE",
-      "modelRefs": ["Ownership", "Cleanup"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/flow--as-other--state-csv__dark__390.png",
-      "obligation": "S7-SPACE",
-      "modelRefs": ["Ownership", "Cleanup"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/flow--as-other--state-csv__light__1440.png",
-      "obligation": "S7-SPACE",
-      "modelRefs": ["Ownership", "Cleanup"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/flow--as-other--state-csv__light__390.png",
-      "obligation": "S7-SPACE",
-      "modelRefs": ["Ownership", "Cleanup"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/flow--state-csv__dark__1440.png",
-      "obligation": "S7-GRAPH",
-      "modelRefs": ["Ownership", "Balance"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/flow--state-csv__dark__390.png",
-      "obligation": "S7-GRAPH",
-      "modelRefs": ["Ownership", "Balance"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/flow--state-csv__light__1440.png",
-      "obligation": "S7-GRAPH",
-      "modelRefs": ["Ownership", "Balance"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/flow--state-csv__light__390.png",
-      "obligation": "S7-GRAPH",
-      "modelRefs": ["Ownership", "Balance"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/home--as-other--state-csv__dark__1440.png",
-      "obligation": "S7-SPACE",
-      "modelRefs": ["Ownership", "Cleanup"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/home--as-other--state-csv__dark__390.png",
-      "obligation": "S7-SPACE",
-      "modelRefs": ["Ownership", "Cleanup"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/home--as-other--state-csv__light__1440.png",
-      "obligation": "S7-SPACE",
-      "modelRefs": ["Ownership", "Cleanup"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/home--as-other--state-csv__light__390.png",
-      "obligation": "S7-SPACE",
-      "modelRefs": ["Ownership", "Cleanup"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/home--state-csv__dark__1440.png",
-      "obligation": "S7-GRAPH",
-      "modelRefs": ["Ownership", "Balance"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/home--state-csv__dark__390.png",
-      "obligation": "S7-GRAPH",
-      "modelRefs": ["Ownership", "Balance"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/home--state-csv__light__1440.png",
-      "obligation": "S7-GRAPH",
-      "modelRefs": ["Ownership", "Balance"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/home--state-csv__light__390.png",
-      "obligation": "S7-GRAPH",
-      "modelRefs": ["Ownership", "Balance"]
-    },
-    {
-      "path": "apps/dashboard/e2e/search.spec.ts",
-      "obligation": "S7-WIRING",
-      "modelRefs": ["TypeOK", "Discovery"]
-    },
-    {
-      "path": "apps/dashboard/e2e/transactions.spec.ts",
-      "obligation": "S7-WIRING",
-      "modelRefs": ["TypeOK", "Discovery"]
-    },
-    {
-      "path": "apps/dashboard/package.json",
-      "obligation": "S7-WIRING",
-      "modelRefs": ["TypeOK", "Discovery"]
+      "obligation": "I8-INPUT",
+      "modelRefs": ["TypeOK", "OneDebit", "Membership", "HistoryOnly", "Decisions", "Lifecycle"]
     },
     {
       "path": "bun.lock",
-      "obligation": "S7-WIRING",
-      "modelRefs": ["TypeOK", "Discovery"]
+      "obligation": "I8-CHECKS",
+      "modelRefs": ["TypeOK", "HistoryOnly"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "S7-ROWS",
-      "modelRefs": ["TypeOK", "Discovery", "Ownership", "SingleBatch", "Balance", "Cleanup"]
+      "obligation": "I8-INPUT",
+      "modelRefs": ["TypeOK", "OneDebit", "Membership", "HistoryOnly", "Decisions", "Lifecycle"]
     },
     {
-      "path": "docs/adr/0013-sankey-allocation-balancing-flow-type-precedence.md",
-      "obligation": "S7-ROWS",
-      "modelRefs": ["TypeOK", "Discovery", "Ownership", "SingleBatch", "Balance", "Cleanup"]
+      "path": "docs/product/blocks/B20.md",
+      "obligation": "I8-INPUT",
+      "modelRefs": ["TypeOK", "OneDebit", "Membership", "HistoryOnly", "Decisions", "Lifecycle"]
     },
     {
-      "path": "docs/product/blocks/B15.md",
-      "obligation": "S7-ROWS",
-      "modelRefs": ["TypeOK", "Discovery", "Ownership", "SingleBatch", "Balance", "Cleanup"]
+      "path": "docs/product/domain/context-map.md",
+      "obligation": "I8-CHECKS",
+      "modelRefs": ["TypeOK", "HistoryOnly"]
     },
     {
-      "path": "docs/product/pending/alex-b15-s7-lane-smoke.md",
-      "obligation": "S7-ROWS",
-      "modelRefs": ["TypeOK", "Discovery", "Ownership", "SingleBatch", "Balance", "Cleanup"]
+      "path": "docs/product/pending/alex-b20-s1-recurring-detector.md",
+      "obligation": "I8-INPUT",
+      "modelRefs": ["TypeOK", "OneDebit", "Membership", "HistoryOnly", "Decisions", "Lifecycle"]
     },
     {
-      "path": "formal/b15-s7-lane-smoke/Smoke.cfg",
-      "obligation": "S7-ROWS",
-      "modelRefs": ["TypeOK", "Discovery", "Ownership", "SingleBatch", "Balance", "Cleanup"]
+      "path": "formal/b20-s1-recurring-detector/Detector.cfg",
+      "obligation": "I8-INPUT",
+      "modelRefs": ["TypeOK", "OneDebit", "Membership", "HistoryOnly", "Decisions", "Lifecycle"]
     },
     {
-      "path": "formal/b15-s7-lane-smoke/Smoke.tla",
-      "obligation": "S7-ROWS",
-      "modelRefs": ["TypeOK", "Discovery", "Ownership", "SingleBatch", "Balance", "Cleanup"]
+      "path": "formal/b20-s1-recurring-detector/Detector.tla",
+      "obligation": "I8-INPUT",
+      "modelRefs": ["TypeOK", "OneDebit", "Membership", "HistoryOnly", "Decisions", "Lifecycle"]
     },
     {
-      "path": "formal/b15-s7-lane-smoke/contract.md",
-      "obligation": "S7-ROWS",
-      "modelRefs": ["TypeOK", "Discovery", "Ownership", "SingleBatch", "Balance", "Cleanup"]
+      "path": "formal/b20-s1-recurring-detector/contract.md",
+      "obligation": "I8-INPUT",
+      "modelRefs": ["TypeOK", "OneDebit", "Membership", "HistoryOnly", "Decisions", "Lifecycle"]
     },
     {
-      "path": "formal/b15-s7-lane-smoke/spec-drift.json",
-      "obligation": "S7-ROWS",
-      "modelRefs": ["TypeOK", "Discovery", "Ownership", "SingleBatch", "Balance", "Cleanup"]
+      "path": "formal/b20-s1-recurring-detector/spec-drift.json",
+      "obligation": "I8-INPUT",
+      "modelRefs": ["TypeOK", "OneDebit", "Membership", "HistoryOnly", "Decisions", "Lifecycle"]
     },
     {
-      "path": "packages/e2e/package.json",
-      "obligation": "S7-WIRING",
-      "modelRefs": ["TypeOK", "Discovery"]
+      "path": "package.json",
+      "obligation": "I8-CHECKS",
+      "modelRefs": ["TypeOK", "HistoryOnly"]
     },
     {
-      "path": "packages/e2e/sankey.spec.ts",
-      "obligation": "S7-ROWS",
-      "modelRefs": ["SingleBatch", "Balance", "Cleanup"]
+      "path": "packages/recurring/goldens/merchants.json",
+      "obligation": "I8-INPUT",
+      "modelRefs": ["TypeOK", "OneDebit", "Membership", "HistoryOnly", "Decisions", "Lifecycle"]
     },
     {
-      "path": "packages/e2e/sankey.test.ts",
-      "obligation": "S7-ROWS",
-      "modelRefs": ["TypeOK", "Discovery", "Ownership", "SingleBatch", "Balance", "Cleanup"]
+      "path": "packages/recurring/goldens/migration.json",
+      "obligation": "I8-INPUT",
+      "modelRefs": ["TypeOK", "OneDebit", "Membership", "HistoryOnly", "Decisions", "Lifecycle"]
     },
     {
-      "path": "packages/e2e/src/db.ts",
-      "obligation": "S7-ROWS",
-      "modelRefs": ["SingleBatch", "Balance", "Cleanup"]
+      "path": "packages/recurring/package.json",
+      "obligation": "I8-CHECKS",
+      "modelRefs": ["TypeOK", "HistoryOnly"]
     },
     {
-      "path": "packages/e2e/src/login.ts",
-      "obligation": "S7-SPACE",
-      "modelRefs": ["Ownership", "Cleanup"]
+      "path": "packages/recurring/src/cadence.ts",
+      "obligation": "I8-TIME",
+      "modelRefs": ["Lifecycle", "Decisions"]
     },
     {
-      "path": "packages/e2e/src/space.ts",
-      "obligation": "S7-SPACE",
-      "modelRefs": ["Ownership", "Cleanup"]
+      "path": "packages/recurring/src/detect.test.ts",
+      "obligation": "I8-INPUT",
+      "modelRefs": ["TypeOK", "OneDebit", "Membership", "HistoryOnly", "Decisions", "Lifecycle"]
     },
     {
-      "path": "packages/e2e/tsconfig.json",
-      "obligation": "S7-WIRING",
-      "modelRefs": ["TypeOK", "Discovery"]
+      "path": "packages/recurring/src/detect.ts",
+      "obligation": "I8-IDENTITY",
+      "modelRefs": ["OneDebit", "Membership", "Decisions", "HistoryOnly"]
+    },
+    {
+      "path": "packages/recurring/src/index.ts",
+      "obligation": "I8-CHOICE",
+      "modelRefs": ["Decisions", "HistoryOnly"]
+    },
+    {
+      "path": "packages/recurring/src/purity.test.ts",
+      "obligation": "I8-CHECKS",
+      "modelRefs": ["TypeOK", "HistoryOnly"]
+    },
+    {
+      "path": "packages/recurring/src/types.ts",
+      "obligation": "I8-CHOICE",
+      "modelRefs": ["Decisions", "HistoryOnly"]
+    },
+    {
+      "path": "packages/recurring/tsconfig.json",
+      "obligation": "I8-CHECKS",
+      "modelRefs": ["TypeOK", "HistoryOnly"]
+    },
+    {
+      "path": "tooling/boundaries.test.ts",
+      "obligation": "I8-CHECKS",
+      "modelRefs": ["TypeOK", "HistoryOnly"]
     },
     {
       "path": "tooling/ci/select-affected.test.ts",
-      "obligation": "S7-WIRING",
-      "modelRefs": ["TypeOK", "Discovery"]
+      "obligation": "I8-CHECKS",
+      "modelRefs": ["TypeOK", "HistoryOnly"]
+    },
+    {
+      "path": "tooling/ci/select-affected.ts",
+      "obligation": "I8-CHECKS",
+      "modelRefs": ["TypeOK", "HistoryOnly"]
+    },
+    {
+      "path": "tooling/eval/recurring.test.ts",
+      "obligation": "I8-INPUT",
+      "modelRefs": ["TypeOK", "OneDebit", "Membership", "HistoryOnly", "Decisions", "Lifecycle"]
+    },
+    {
+      "path": "tooling/eval/recurring.ts",
+      "obligation": "I8-INPUT",
+      "modelRefs": ["TypeOK", "OneDebit", "Membership", "HistoryOnly", "Decisions", "Lifecycle"]
     }
   ],
   "domain": {
-    "context": "Insights and reports",
+    "context": "Recurring and calendar",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "packages/e2e/sankey.spec.ts",
-      "symbol": "csvToReports"
+      "path": "packages/recurring/src/detect.ts",
+      "symbol": "detect"
     },
-    "terms": ["User", "Space", "Import batch", "Report", "Sankey", "Door", "Scope"],
+    "terms": ["Space", "Transaction", "Transfer", "Merchant", "Account", "Recurring series"],
     "invariants": [
       {
         "name": "TypeOK",
         "modelRef": "TypeOK"
       },
       {
-        "name": "Discovery",
-        "modelRef": "Discovery"
+        "name": "OneDebit",
+        "modelRef": "OneDebit"
       },
       {
-        "name": "Ownership",
-        "modelRef": "Ownership"
+        "name": "Membership",
+        "modelRef": "Membership"
       },
       {
-        "name": "SingleBatch",
-        "modelRef": "SingleBatch"
+        "name": "HistoryOnly",
+        "modelRef": "HistoryOnly"
       },
       {
-        "name": "Balance",
-        "modelRef": "Balance"
+        "name": "Decisions",
+        "modelRef": "Decisions"
       },
       {
-        "name": "Cleanup",
-        "modelRef": "Cleanup"
+        "name": "Lifecycle",
+        "modelRef": "Lifecycle"
       }
     ],
     "adrs": [
@@ -265,8 +175,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b15-s7-lane-smoke/spec-drift.json",
-      "criteria": ["S7-WIRING", "S7-SPACE", "S7-ROWS", "S7-GRAPH"]
+      "matrix": "formal/b20-s1-recurring-detector/spec-drift.json",
+      "criteria": ["I8-INPUT", "I8-IDENTITY", "I8-TIME", "I8-CHOICE", "I8-CHECKS"]
     }
   },
   "category": {
@@ -275,179 +185,158 @@
     },
     "objects": [
       {
-        "name": "AllocationGraph",
+        "name": "DetectionInput",
         "link": {
-          "path": "packages/e2e/sankey.spec.ts",
-          "symbol": "assertAllocation"
+          "path": "packages/recurring/src/types.ts",
+          "symbol": "DetectionInput"
         }
       },
       {
-        "name": "BalanceCheck",
+        "name": "Series",
         "link": {
-          "path": "packages/e2e/sankey.spec.ts",
-          "symbol": "assertAllocation"
+          "path": "packages/recurring/src/types.ts",
+          "symbol": "Series"
         }
       }
     ],
     "arrows": [
       {
-        "name": "assertAllocation",
+        "name": "detect",
         "link": {
-          "path": "packages/e2e/sankey.spec.ts",
-          "symbol": "assertAllocation"
+          "path": "packages/recurring/src/detect.ts",
+          "symbol": "detect"
         },
         "effects": [],
-        "from": "AllocationGraph",
-        "to": "BalanceCheck"
+        "from": "DetectionInput",
+        "to": "Series"
       }
     ],
     "composites": [],
-    "equality": "The same nodes and links give the same result for each intermediate amount and both totals.",
+    "equality": "Equal canonical history, date, decisions and hints give the same ordered series. Input order and repeats do not matter.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "The balance check defines no custom composition, functor or monad."
+        "reason": "The detector defines no custom composition, functor or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "The balance check defines no custom composition, functor or monad."
+        "reason": "The detector defines no custom composition, functor or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "The balance check defines no custom composition, functor or monad."
+        "reason": "The detector defines no custom composition, functor or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "The balance check defines no custom composition, functor or monad."
+        "reason": "The detector defines no custom composition, functor or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "The balance check defines no custom composition, functor or monad."
+        "reason": "The detector defines no custom composition, functor or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "The balance check defines no custom composition, functor or monad."
+        "reason": "The detector defines no custom composition, functor or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "The balance check defines no custom composition, functor or monad."
+        "reason": "The detector defines no custom composition, functor or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "The balance check defines no custom composition, functor or monad."
+        "reason": "The detector defines no custom composition, functor or monad."
       }
     ],
-    "typedWitness": "packages/e2e/sankey.test.ts"
+    "typedWitness": "packages/recurring/src/detect.test.ts"
   },
   "abstraction": {
-    "hides": "The fixture owns the User, Space and file from sign-in through cleanup.",
+    "hides": "The detector selects canonical rows, groups amounts and counts calendar gaps.",
     "callersKnow": [
-      "Register once with a lane adapter.",
-      "Compare the committed rows on both bases."
+      "Supply an explicit date and the Transfer leg of each payment.",
+      "Use the returned key to apply a mute or dismissal."
     ],
-    "deletionTest": "Each caller would need to check the mail, batch and teardown order.",
+    "deletionTest": "Each caller would need the same rules for pairs, replay and maturity.",
     "alternatives": [
       {
-        "name": "Share a seed Account",
-        "rejectedBecause": "A concurrent import can change the figures or block a second run."
+        "name": "Group by payer",
+        "rejectedBecause": "A change of payer would split one obligation."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "packages/e2e/sankey.spec.ts",
-          "symbol": "registerSankey"
-        },
-        "modelAction": "Register"
-      },
-      {
-        "concrete": {
-          "path": "packages/e2e/src/login.ts",
-          "symbol": "login"
-        },
-        "modelAction": "Login"
-      },
-      {
-        "concrete": {
-          "path": "apps/dashboard/e2e/fixtures/statement.ts",
-          "symbol": "importStatement"
-        },
-        "modelAction": "Upload"
-      },
-      {
-        "concrete": {
-          "path": "packages/e2e/src/db.ts",
-          "symbol": "committedRows"
-        },
-        "modelAction": "Commit"
-      },
-      {
-        "concrete": {
-          "path": "packages/e2e/sankey.spec.ts",
-          "symbol": "csvToReports"
-        },
-        "modelAction": "Replay"
-      },
-      {
-        "concrete": {
-          "path": "packages/e2e/sankey.spec.ts",
-          "symbol": "assertAllocation"
+          "path": "packages/recurring/src/detect.ts",
+          "symbol": "evidence"
         },
         "modelAction": "Read"
       },
       {
         "concrete": {
-          "path": "apps/dashboard/e2e/fixtures/csv-space.ts",
-          "symbol": "clearVault"
+          "path": "packages/recurring/src/detect.ts",
+          "symbol": "evidence"
         },
-        "modelAction": "ClearVault"
+        "modelAction": "Replay"
       },
       {
         "concrete": {
-          "path": "packages/e2e/src/space.ts",
-          "symbol": "withSpace"
+          "path": "packages/recurring/src/detect.ts",
+          "symbol": "clusterAmounts"
         },
-        "modelAction": "DropUser"
+        "modelAction": "Cluster"
+      },
+      {
+        "concrete": {
+          "path": "packages/recurring/src/cadence.ts",
+          "symbol": "lifecycle"
+        },
+        "modelAction": "Classify"
+      },
+      {
+        "concrete": {
+          "path": "packages/recurring/src/detect.ts",
+          "symbol": "detect"
+        },
+        "modelAction": "Corroborate"
       }
     ],
     "omitted": [
-      "The selector and deploy tests cover the package graph. Playwright checks the rendered figures and refusals."
+      "The tests check actual dates, name keys, direction, currency, Space and the selection of tests."
     ]
   },
   "model": {
-    "module": "formal/b15-s7-lane-smoke/Smoke.tla",
-    "config": "formal/b15-s7-lane-smoke/Smoke.cfg",
+    "module": "formal/b20-s1-recurring-detector/Detector.tla",
+    "config": "formal/b20-s1-recurring-detector/Detector.cfg",
     "dependencies": [],
     "bounds": [
-      "One dashboard registration and five choices of a single changed file.",
-      "Three mail cases, two Users, two Scope choices and two bases.",
-      "One file with three valid rows, one replay and one failure at any active step."
+      "Up to three loan debits, one card debit, a credit and a synthetic row. One replay.",
+      "The last amount can stay at 100 or rise to 125 or 126.",
+      "Two cadences, three delays, four User choices and three hint cases."
     ],
     "fairness": [],
-    "invariants": ["TypeOK", "Discovery", "Ownership", "SingleBatch", "Balance", "Cleanup"],
+    "invariants": ["TypeOK", "OneDebit", "Membership", "HistoryOnly", "Decisions", "Lifecycle"],
     "properties": []
   },
   "negative": {
-    "file": "formal/b15-s7-lane-smoke/Smoke.tla",
-    "action": "Replay",
-    "original": "  /\\ rows' = rows /\\ stage' = \"replayed\"",
-    "replacement": "  /\\ rows' = rows + 3 /\\ stage' = \"replayed\"",
-    "defect": "A second import doubles the Transaction count.",
+    "file": "formal/b20-s1-recurring-detector/Detector.tla",
+    "action": "Corroborate",
+    "original": "  /\\ count' = count",
+    "replacement": "  /\\ count' = IF hint = \"match\" THEN count + 1 ELSE count",
+    "defect": "A matching hint adds a payment without a Transaction.",
     "expect": {
       "kind": "invariant",
-      "name": "SingleBatch"
+      "name": "HistoryOnly"
     }
   },
   "limits": [
-    "The model assumes that Storage and Auth accept the teardown requests. The fixture checks each response.",
-    "One allocation represents the October CSV. The tests check each link and compare six reports on four Doors."
+    "The model uses a 30-day month and a 366-day year. Tests cover calendar lengths and all cadence windows.",
+    "The model follows one target. Tests cover more than one price and target, other groups and the purity of the package."
   ]
 }
