@@ -132,6 +132,42 @@ export async function currentOccurrence(db: Db, spaceId: string, occurrenceId: s
   return bill ?? null;
 }
 
+export async function outstandingEssential(
+  db: Db,
+  spaceId: string,
+  seriesId: string,
+  expectedDate: string,
+) {
+  const mode = await recurringDetection(db, spaceId);
+  if (!mode || mode === "off") return false;
+  const [row] = await db
+    .select({ id: series.id })
+    .from(series)
+    .where(
+      and(
+        eligibleSeries(db, spaceId, mode),
+        eq(series.id, seriesId),
+        eq(series.direction, "outflow"),
+        eq(series.importance, "essential"),
+        eq(series.nextExpected, expectedDate),
+        notExists(
+          db
+            .select({ id: bills.id })
+            .from(bills)
+            .where(
+              and(
+                eq(bills.spaceId, spaceId),
+                eq(bills.seriesId, seriesId),
+                eq(bills.expectedDate, expectedDate),
+                inArray(bills.status, ["paid", "paid_different", "late", "skipped"]),
+              ),
+            ),
+        ),
+      ),
+    );
+  return row !== undefined;
+}
+
 export async function reminderSpaces(db: Db, after?: string) {
   const rows = await db.execute(sql`
     select space_id from (

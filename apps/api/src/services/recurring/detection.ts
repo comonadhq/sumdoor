@@ -9,6 +9,7 @@ import { recurringDetection } from "../access/read-contracts";
 import type { DomainEvent } from "../emission";
 import { categoriesByIds } from "../enrichment/read-contracts";
 import { recurringHistory } from "../ledger/read-contracts";
+import { outstandingEssential } from "./read-contracts";
 import { saveSeries } from "./series";
 
 type Source = { transactionId: string } | { importBatchId: string } | "daily" | "history";
@@ -114,8 +115,7 @@ export async function detectSeries(
         change.kind === "missed" &&
         source === "daily" &&
         change.at === asOf &&
-        proposal.nextExpected === change.payload.expectedDate &&
-        importance === "essential"
+        (await outstandingEssential(db, spaceId, seriesId, change.payload.expectedDate))
       ) {
         events.push({
           event: "series.missed",

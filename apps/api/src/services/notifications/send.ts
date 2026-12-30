@@ -14,7 +14,7 @@ import { captureUnhandledException } from "../../instrument";
 import type { Transaction } from "../../trpc/context";
 import type { WithServiceTransaction } from "../../trpc/init";
 import { readNotificationPreferences, timeZone } from "../access/read-contracts";
-import { expectedBills } from "../recurring/read-contracts";
+import { expectedBills, outstandingEssential } from "../recurring/read-contracts";
 import { dueEmailLeader, MAX_ATTEMPTS } from "./jobs";
 import { type EmailConfig, type Outcome, stale, transmit } from "./transport";
 import { canUnsubscribe, currentSubscriptionKeyVersion } from "./unsubscribe";
@@ -29,6 +29,7 @@ const exportPayload = z.object({
 });
 const email = z.email();
 const reminder = z.object({ occurrenceId: z.guid(), dueDate: z.iso.date(), source: z.string() });
+const miss = z.object({ seriesId: z.guid(), expectedDate: z.iso.date() });
 
 type Claim = typeof deliveries.$inferSelect;
 type Mail = Parameters<typeof transmit>[1];
@@ -128,6 +129,13 @@ async function evaluate(
           expectedDate: current.expectedDate,
           status: current.status,
         })
+      )
+        continue;
+    } else if (row.event === "series.missed") {
+      const notice = miss.safeParse(facts);
+      if (
+        !notice.success ||
+        !(await outstandingEssential(db, spaceId, notice.data.seriesId, notice.data.expectedDate))
       )
         continue;
     } else if (row.stillRelevant && !row.stillRelevant(facts)) continue;

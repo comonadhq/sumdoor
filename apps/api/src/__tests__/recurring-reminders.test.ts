@@ -15,6 +15,7 @@ import {
   users,
 } from "@sumdoor/db/schema";
 import { openOwnerTestDb } from "@sumdoor/db/test/owner";
+import type { ChildSpec } from "@sumdoor/jobs";
 import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 
@@ -22,11 +23,15 @@ import { asService, rlsContextStatement } from "../api/roles";
 import { createToday } from "../api/today";
 import { recurringDetection } from "../services/access/read-contracts";
 import { setRecurringDetection } from "../services/access/write-contracts";
-import { createGuardedExplicitContext, createRecordedTransaction } from "../services/jobs/context";
+import {
+  createGuardedExplicitContext,
+  createRecordedTransaction,
+  type JobChildWaiter,
+} from "../services/jobs/context";
 import { createJobDispatcher, withAfterCommitWindow } from "../services/jobs/dispatch";
 import { send } from "../services/notifications/send";
 import { detectSeries } from "../services/recurring/detection";
-import { remindSpace } from "../services/recurring/jobs";
+import { remind, remindSpace } from "../services/recurring/jobs";
 import { currentOccurrence } from "../services/recurring/read-contracts";
 import { reminderDate, reminderEvents } from "../services/recurring/reminders";
 import type { Transaction } from "../trpc/context";
@@ -160,6 +165,37 @@ test("[control:B20-HISTORY-EVENTS] history records each transition once without 
     expect((await detectSeries(db, spaceId, asOf)).filter(forSeries)).toEqual([]);
   }));
 
+test("[control:B20-MISS] only an unresolved essential bill can produce a missed payment notice", () =>
+  store.withRolledBackTransaction(async (db) => {
+    const { accountId } = await history(db, spaceId);
+    await db
+      .update(transactions)
+      .set({ authorizedDate: sql`${transactions.authorizedDate} - 8` })
+      .where(eq(transactions.accountId, accountId));
+    await setRecurringDetection(db, spaceId, "auto");
+    await detectSeries(db, spaceId, "2026-10-17");
+    await reminderEvents(db, spaceId, "2026-10-17");
+    const [row] = await db
+      .select()
+      .from(recurringSeries)
+      .where(eq(recurringSeries.primaryAccountId, accountId));
+    if (!row) throw new Error("Missing series");
+    const missed = async () =>
+      (await detectSeries(db, spaceId, asOf, "daily")).filter(
+        (event) => event.event === "series.missed" && event.payload.seriesId === row.id,
+      );
+    expect(await missed()).toEqual([]);
+    await db
+      .update(recurringSeries)
+      .set({ importance: "essential" })
+      .where(eq(recurringSeries.id, row.id));
+    expect(await missed()).toMatchObject([{ keyParts: [row.id, "2026-10-20"] }]);
+    for (const status of ["skipped", "paid"] as const) {
+      await db.update(billOccurrences).set({ status }).where(eq(billOccurrences.seriesId, row.id));
+      expect(await missed()).toEqual([]);
+    }
+  }));
+
 test("[control:B20-FALLBACK] rollback drops detection and a committed source runs inline before reminders", async () => {
   const database = openDatabase();
   const person = await mintUser(`recurring-${uuid()}@sumdoor.localhost`);
@@ -222,7 +258,7 @@ async function pendingPair(db: Db, spaceId: string) {
   });
 }
 
-function reminderJob() {
+function reminderJob(wait?: JobChildWaiter) {
   const database = openDatabase(loginAs("sumdoor_jobs", "sumdoor_jobs"));
   const correlationId = uuid();
   const unexpected = async () => {
@@ -237,10 +273,12 @@ function reminderJob() {
       transact: (work) => database.transaction(work),
     }),
     triggerTask: unexpected,
-    triggerChildrenAndWait: unexpected,
+    triggerChildrenAndWait: wait ?? unexpected,
     callApi: unexpected,
   });
   return {
+    fanOut: () => remind({}, ctx),
+    correlationId,
     run: (spaceId: string, time: string) =>
       remindSpace(
         { spaceId },
@@ -250,6 +288,42 @@ function reminderJob() {
     close: () => database.$client.end(),
   };
 }
+
+test("[control:B20-FANOUT] replay sends one ID per Space and surfaces a failed child", async () => {
+  const database = openDatabase();
+  const person = await mintUser(`fanout-${uuid()}@sumdoor.localhost`);
+  const children: ChildSpec[] = [];
+  const job = reminderJob(async (batch) => {
+    children.push(...batch);
+    return {
+      outcomes: batch.map(({ entityId }) => ({ entityId, ok: false, error: "unavailable" })),
+      failedEntityIds: batch.map(({ entityId }) => entityId),
+    };
+  });
+  try {
+    const assigned = await spaceIdOf(database, person.id);
+    await asService(database, "read write", async (db) => {
+      await pendingPair(db, assigned);
+      await detectSeries(db, assigned, asOf);
+    });
+    for (let attempt = 0; attempt < 2; attempt++) {
+      children.length = 0;
+      await expect(job.fanOut()).rejects.toThrow(assigned);
+      expect(children.filter(({ entityId }) => entityId === assigned)).toEqual([
+        {
+          id: "recurring.remind_space",
+          entityId: assigned,
+          payload: { spaceId: assigned },
+          idempotencyKey: `recurring.remind_space:${assigned}:${job.correlationId}`,
+        },
+      ]);
+    }
+  } finally {
+    await job.close();
+    await person.drop();
+    await database.$client.end();
+  }
+});
 
 test.each([
   "both",
