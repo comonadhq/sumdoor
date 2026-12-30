@@ -317,6 +317,38 @@ describe("@sumdoor/cli commands, exit codes, config, and loopback auth (B05/S5, 
       return { exitCode, sent, stdout: stdout.join(""), stderr: stderr.join("") };
     }
 
+    test("notification flags preserve arrays, nested preferences and a null reset", async () => {
+      const ids = ["00000000-0000-4000-8b16-000000000301"];
+      const cells = [{ type: "export_completed", channel: "email", enabled: null }];
+      const preferences = { quiet_hours: false };
+      const mark = await run(["notifications", "mark-read", "--activity-ids", JSON.stringify(ids)]);
+      expect(mark.sent).toMatchObject([
+        {
+          method: "POST",
+          url: "https://api.sumdoor.test/v1/notifications/mark-read",
+          body: JSON.stringify({ activityIds: ids }),
+        },
+      ]);
+      const settings = await run([
+        "notifications",
+        "settings-update",
+        "--cells",
+        JSON.stringify(cells),
+        "--preferences",
+        JSON.stringify(preferences),
+      ]);
+      expect(settings.sent).toMatchObject([
+        {
+          method: "PATCH",
+          url: "https://api.sumdoor.test/v1/notifications/settings",
+          body: JSON.stringify({ cells, preferences }),
+        },
+      ]);
+      expect((await run(["notifications", "mark-read", "--activity-ids", "["])).exitCode).toBe(
+        EXIT_CODES.USAGE,
+      );
+    });
+
     test.each(["fixed-vs-variable", "savings-rate", "fees-and-interest"])(
       "reports %s sends the inclusive period and basis",
       async (command) => {

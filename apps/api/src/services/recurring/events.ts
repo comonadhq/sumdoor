@@ -2,15 +2,66 @@ import { rekeyMerchant } from "@sumdoor/db/queries/recurring";
 import { LANE_A_ACTIVITY_TYPES } from "@sumdoor/db/vocabularies";
 import { z } from "zod";
 
-import { registerActivityConsumer, registerActivityEvents } from "../notifications/events";
+import {
+  postedSource,
+  registerActivityConsumer,
+  registerActivityEvents,
+} from "../notifications/events";
 import { recheckInvoiceLinks, syncInvoice } from "./invoices";
 import { recheckHistory } from "./series";
+import { seriesUndo } from "./undo";
 import { withRecurringWrite } from "./write";
 
 registerActivityEvents(LANE_A_ACTIVITY_TYPES, [
   {
     event: "series.detected",
     activities: [{ type: "series_detected", band: "audit", priority: 4 }],
+  },
+  { event: "series.matured", activities: [{ type: "series_matured", band: "audit", priority: 4 }] },
+  {
+    event: "series.confirmed",
+    activities: [{ type: "series_confirmed", band: "audit", priority: 4 }],
+    handler: seriesUndo("confirm"),
+  },
+  {
+    event: "series.muted",
+    activities: [{ type: "series_muted", band: "audit", priority: 4 }],
+    handler: seriesUndo("mute"),
+  },
+  {
+    event: "series.amount_changed",
+    activities: [{ type: "series_amount_changed", band: "notify", priority: 3 }],
+  },
+  {
+    event: "series.account_changed",
+    activities: [{ type: "series_account_changed", band: "notify", priority: 3 }],
+  },
+  {
+    event: "series.missed",
+    activities: [
+      {
+        type: "series_missed",
+        band: "notify",
+        priority: 3,
+        when: ({ importance }) => importance === "essential",
+      },
+    ],
+  },
+  {
+    event: "series.tombstoned",
+    activities: [{ type: "series_tombstoned", band: "audit", priority: 4 }],
+  },
+  {
+    event: "bill.due_soon",
+    activities: [
+      { type: "bill_due", band: "notify", priority: 2, when: ({ source }) => source !== "invoice" },
+      {
+        type: "invoice_due",
+        band: "notify",
+        priority: 2,
+        when: ({ source }) => source === "invoice",
+      },
+    ],
   },
   { event: "bill.paid", activities: [{ type: "bill_paid", band: "audit", priority: 4 }] },
 ]);
@@ -96,3 +147,10 @@ for (const schema of change.options) {
     },
   });
 }
+
+registerActivityConsumer({
+  event: "transaction.posted",
+  id: "recurring.detect",
+  kind: "task",
+  payload: postedSource,
+});

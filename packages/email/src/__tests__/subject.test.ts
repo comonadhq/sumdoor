@@ -4,6 +4,11 @@ import { renderNoticeEmail } from "../NoticeEmail";
 import { fixture } from "./fixture";
 
 for (const type of [
+  "bill_due",
+  "invoice_due",
+  "series_amount_changed",
+  "series_account_changed",
+  "series_missed",
   "export_completed",
   "api_key_created",
   "inbox_address_rotated",

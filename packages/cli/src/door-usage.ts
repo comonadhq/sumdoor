@@ -119,6 +119,7 @@ export const GROUP_DESCRIPTIONS: ReadonlyMap<string, string> = new Map([
   ["accounts", "Read, create and update your Accounts"],
   ["wallets", "List, create and rename your Wallets"],
   ["reports", "Read reports about your Space"],
+  ["notifications", "Read notices and manage their delivery"],
   ["reconcile", "Compare statements with Account balances"],
   ["duplicates", "Review statement overlaps and other open suggestions"],
   ["import", "List and undo imports or load a CSV"],
@@ -707,6 +708,25 @@ export const DOOR_USAGE: ReadonlyMap<string, DoorUsage> = new Map([
       flags: [
         text("candidateId", "candidate-id", "Duplicate candidate id"),
         importJson("selection", "JSON array of candidateId and version from duplicates find"),
+      ],
+    },
+  ],
+  ["notifications.list", { description: "List grouped notices and the unread count", flags: [] }],
+  [
+    "notifications.markRead",
+    {
+      description: "Mark notices as read",
+      flags: [{ ...importJson("activityIds", "JSON array of Activity IDs"), flag: "activity-ids" }],
+    },
+  ],
+  ["notifications.settingsGet", { description: "Show effective notification settings", flags: [] }],
+  [
+    "notifications.settingsUpdate",
+    {
+      description: "Change notification settings",
+      flags: [
+        importJson("cells", "JSON array of type, channel and enabled choices"),
+        importJson("preferences", "JSON object of local notification preferences"),
       ],
     },
   ],

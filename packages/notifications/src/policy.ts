@@ -4,6 +4,15 @@ import { z } from "zod";
 import type { NotificationDefinition } from "./registry";
 
 const localTime = z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/);
+export const spendThresholdInput = z.strictObject({
+  amountMinor: z.int().positive(),
+  currency: z.string().regex(/^[A-Z]{3}$/),
+});
+
+export function hasSpendCurrency(threshold: z.infer<typeof spendThresholdInput>) {
+  return threshold.currency !== "XXX";
+}
+
 export const notificationPreferences = z.strictObject({
   quiet_hours: z
     .union([
@@ -17,9 +26,7 @@ export const notificationPreferences = z.strictObject({
     .strictObject({ weekday: z.int().min(1).max(7), hour: z.int().min(0).max(23) })
     .optional(),
   email_detail: z.enum(["minimal", "full"]).default("minimal"),
-  large_spend_threshold: z
-    .strictObject({ amountMinor: z.int().positive(), currency: z.string().regex(/^[A-Z]{3}$/) })
-    .optional(),
+  large_spend_threshold: spendThresholdInput.refine(hasSpendCurrency).optional(),
   email_paused: z
     .strictObject({
       reason: z.enum(["bounced", "complained", "suppressed"]),
@@ -56,6 +63,10 @@ export function channelEnabled(
 const transactionNotices = new Set([
   "large_spend",
   "series_missed",
+  "series_amount_changed",
+  "series_account_changed",
+  "bill_due",
+  "invoice_due",
   "envelope_overspent",
   "duplicate_found",
   "transaction_needs_review",

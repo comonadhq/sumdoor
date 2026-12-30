@@ -88,6 +88,7 @@ test("settings keep currency and whole minor units and reject invalid times", ()
     { digest: { weekday: 0, hour: 24 } },
     { quiet_hours: { start: "8:00", end: "29:00" } },
     { large_spend_threshold: { amountMinor: 1.1, currency: "USD" } },
+    { large_spend_threshold: { amountMinor: 1, currency: "XXX" } },
     { large_spend_threshold: { amountMinor: 1 } },
     { email_paused: { reason: "other", at: "invalid" } },
   ])
@@ -217,4 +218,34 @@ test("a daily notice changes at local midnight even when the UTC day stays the s
   const day = (at: string) => noticeKey(row, "source", {}, Date.parse(at), "Europe/Berlin");
   expect(day("2026-10-23T21:59:00Z")).toBe("duplicate_found:2026-10-23");
   expect(day("2026-10-23T22:00:00Z")).toBe("duplicate_found:2026-10-24");
+});
+
+test("[control:B20-COMBINE] both sources wait together through local quiet hours and reject stale dates", () => {
+  for (const type of ["bill_due", "invoice_due"]) {
+    const row = requireDefinition(type);
+    const dueDate = "2026-10-28";
+    expect(deliveryPlans(row, { ...context, payload: { dueDate } })).toEqual(
+      (["email", "push"] as const).map((channel) => ({
+        channel,
+        combineKey: "bills:2026-10-28",
+        scheduledFor: Date.parse("2026-10-25T07:00:00Z"),
+        detail: "minimal",
+        status: "held",
+        reason: "quiet_hours",
+      })),
+    );
+    expect(
+      deliveryPlans(row, {
+        ...context,
+        preferences: { ...prefs, quiet_hours: false },
+        payload: { dueDate },
+      })[0]?.scheduledFor,
+    ).toBe(now + 600000);
+    expect(row.stillRelevant?.({ dueDate, expectedDate: dueDate, status: "expected" })).toBe(true);
+    expect(row.stillRelevant?.({ dueDate, expectedDate: "2026-10-29", status: "expected" })).toBe(
+      false,
+    );
+    expect(row.stillRelevant?.({ dueDate, expectedDate: dueDate, status: "paid" })).toBe(false);
+    expect(isNews(type, { origin: "import" }, now, "Etc/UTC")).toBe(false);
+  }
 });

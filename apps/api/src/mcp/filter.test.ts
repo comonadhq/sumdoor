@@ -280,6 +280,16 @@ describe("MCP route filtering, disabled_tools, 403 hidden-tool, and execution (B
     ]);
     for (const { scopes, disabledTools, expected } of [
       {
+        scopes: ["notifications.read"],
+        disabledTools: [],
+        expected: ["notifications_list", "notifications_settings_get"],
+      },
+      {
+        scopes: ["notifications.write"],
+        disabledTools: ["notifications_mark_read"],
+        expected: ["activities_undo", "notifications_settings_update"],
+      },
+      {
         scopes: ["documents.read"],
         disabledTools: [],
         expected: ["documents_download", "documents_get", "documents_list"],
@@ -406,6 +416,10 @@ describe("MCP route filtering, disabled_tools, 403 hidden-tool, and execution (B
       "merchants_submit",
       "merchants_takedown",
       "merchants_update",
+      "notifications_list",
+      "notifications_mark_read",
+      "notifications_settings_get",
+      "notifications_settings_update",
       "onboarding_get",
       "profile_get",
       "profile_options",

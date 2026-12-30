@@ -49,7 +49,104 @@ export function requireDefinition(type: string): NotificationDefinition {
   return row;
 }
 
+const dueNotice = {
+  priority: 2,
+  class: "service",
+  email: "on",
+  push: "on",
+  digestSlot: null,
+  entityScope: "recurring.read",
+  combine: {
+    key: ({ dueDate }) => {
+      if (typeof dueDate !== "string") throw new Error("Missing due date");
+      return `bills:${dueDate}`;
+    },
+    wait: 10,
+  },
+  stillRelevant: ({ status, dueDate, expectedDate }) =>
+    status === "expected" && typeof dueDate === "string" && expectedDate === dueDate,
+} satisfies Omit<NotificationDefinition, "type" | "event" | "copyKey">;
+
 export const NOTIFICATION_DEFINITIONS = notificationMatrix([
+  {
+    type: "bill_due",
+    event: "bill.due_soon",
+    ...dueNotice,
+    copyKey: {
+      action: "recurring.billDue.action",
+      body: "recurring.billDue.body",
+      preview: "recurring.billDue.preview",
+      subject: "recurring.billDue.subject",
+      title: "recurring.billDue.title",
+    },
+  },
+  {
+    type: "invoice_due",
+    event: "bill.due_soon",
+    ...dueNotice,
+    copyKey: {
+      action: "recurring.invoiceDue.action",
+      body: "recurring.invoiceDue.body",
+      preview: "recurring.invoiceDue.preview",
+      subject: "recurring.invoiceDue.subject",
+      title: "recurring.invoiceDue.title",
+    },
+  },
+  {
+    type: "series_amount_changed",
+    event: "series.amount_changed",
+    priority: 3,
+    class: "service",
+    email: "off",
+    push: "off",
+    combine: null,
+    digestSlot: "changes",
+    entityScope: "recurring.read",
+    copyKey: {
+      action: "recurring.amountChanged.action",
+      body: "recurring.amountChanged.body",
+      preview: "recurring.amountChanged.preview",
+      subject: "recurring.amountChanged.subject",
+      title: "recurring.amountChanged.title",
+    },
+  },
+  {
+    type: "series_account_changed",
+    event: "series.account_changed",
+    priority: 3,
+    class: "service",
+    email: "off",
+    push: "off",
+    combine: null,
+    digestSlot: null,
+    entityScope: "recurring.read",
+    copyKey: {
+      action: "recurring.accountChanged.action",
+      body: "recurring.accountChanged.body",
+      preview: "recurring.accountChanged.preview",
+      subject: "recurring.accountChanged.subject",
+      title: "recurring.accountChanged.title",
+    },
+  },
+  {
+    type: "series_missed",
+    event: "series.missed",
+    priority: 3,
+    class: "service",
+    email: "on",
+    push: "off",
+    combine: null,
+    digestSlot: null,
+    entityScope: "recurring.read",
+    copyKey: {
+      action: "recurring.missed.action",
+      body: "recurring.missed.body",
+      preview: "recurring.missed.preview",
+      subject: "recurring.missed.subject",
+      title: "recurring.missed.title",
+    },
+  },
+
   {
     type: "base_currency_changed",
     event: "profile.base_currency_changed",

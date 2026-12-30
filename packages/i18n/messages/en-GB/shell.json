@@ -14,7 +14,6 @@
     "triggerAria": "Search or open command menu"
   },
   "header": {
-    "notificationsAria": "Notifications",
     "userMenuAria": "Account menu"
   },
   "home": {
@@ -45,11 +44,6 @@
     "sidebarAria": "Primary navigation",
     "transactions": "Transactions",
     "trips": "Trips"
-  },
-  "notifications": {
-    "body": "Notification centre lands in B16/S12.",
-    "heading": "Notifications",
-    "title": "No notifications yet"
   },
   "placeholder": {
     "landsIn": "Lands in {block}."

@@ -4094,6 +4094,205 @@
     "operationId": "imports.confirm"
   },
   {
+    "name": "notifications_list",
+    "title": "List notifications",
+    "description": "List grouped notices and the unread count. Each notice needs its entity scope to show details.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    },
+    "confirm": false,
+    "scope": "notifications.read",
+    "operationId": "notifications.list"
+  },
+  {
+    "name": "notifications_mark_read",
+    "title": "Mark notifications as read",
+    "description": "Submit Activity IDs from the list. Returns only newly read IDs. An unknown ID leaves all notices unchanged.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "activityIds": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          }
+        }
+      },
+      "required": ["activityIds"],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true
+    },
+    "confirm": false,
+    "scope": "notifications.write",
+    "operationId": "notifications.markRead"
+  },
+  {
+    "name": "notifications_settings_get",
+    "title": "Read notification settings",
+    "description": "Show effective email and push choices, locks and local notification preferences.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    },
+    "confirm": false,
+    "scope": "notifications.read",
+    "operationId": "notifications.settingsGet"
+  },
+  {
+    "name": "notifications_settings_update",
+    "title": "Update notification settings",
+    "description": "Change cells or local preferences together. Use null to reset a choice. Locked channels refuse the entire request.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "cells": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "minLength": 1
+              },
+              "channel": {
+                "type": "string",
+                "enum": ["email", "push"]
+              },
+              "enabled": {
+                "type": ["boolean", "null"]
+              }
+            },
+            "required": ["type", "channel", "enabled"],
+            "additionalProperties": false
+          }
+        },
+        "preferences": {
+          "type": "object",
+          "properties": {
+            "quiet_hours": {
+              "anyOf": [
+                {
+                  "anyOf": [
+                    {
+                      "type": "boolean",
+                      "const": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "start": {
+                          "type": "string",
+                          "pattern": "^(?:[01]\\d|2[0-3]):[0-5]\\d$"
+                        },
+                        "end": {
+                          "type": "string",
+                          "pattern": "^(?:[01]\\d|2[0-3]):[0-5]\\d$"
+                        }
+                      },
+                      "required": ["start", "end"],
+                      "additionalProperties": false
+                    }
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "email_detail": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": ["minimal", "full"]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "digest": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "weekday": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 7
+                    },
+                    "hour": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 23
+                    }
+                  },
+                  "required": ["weekday", "hour"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "large_spend_threshold": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "amountMinor": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "currency": {
+                      "type": "string",
+                      "pattern": "^[A-Z]{3}$"
+                    }
+                  },
+                  "required": ["amountMinor", "currency"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true
+    },
+    "confirm": false,
+    "scope": "notifications.write",
+    "operationId": "notifications.settingsUpdate"
+  },
+  {
     "name": "inbox_address",
     "title": "Read Inbox address",
     "description": "Read the current forwarding address for your Inbox.",

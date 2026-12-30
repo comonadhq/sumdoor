@@ -685,6 +685,8 @@ type ActivityTypesByLane = [
         "reconciliation_started",
         "transaction_canonical_moved",
         "transaction_needs_review",
+        "notification_marked_read",
+        "notification_preferences_changed",
       ]
     >
   >,
