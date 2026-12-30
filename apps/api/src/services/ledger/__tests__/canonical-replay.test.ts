@@ -1,10 +1,11 @@
 import { afterAll, expect, test } from "bun:test";
 
-import { getTransactionById } from "@sumdoor/db/queries/transactions";
+import { getTransactionById, listTransactions } from "@sumdoor/db/queries/transactions";
 import { transactions as t, transactionSplits } from "@sumdoor/db/schema";
 import { eq } from "drizzle-orm";
 
-import { openDatabase } from "../../../__tests__/harness";
+import { openDatabase, userPrincipal } from "../../../__tests__/harness";
+import { rlsContextStatement } from "../../../api/roles";
 import { eligibleForSaltEdgeDuplicate } from "../duplicates";
 import { applyPending } from "../pending";
 import { mergeReceipt } from "./confirmed-merge";
@@ -241,5 +242,40 @@ test("[control:B21-FLAG-PAIR] the Salt Edge flag requires the committed directio
     );
     await remove(space, "second", "saltedge");
     expect(eligibleForSaltEdgeDuplicate(decision, await saltEdge(canonicalId), merged)).toBe(false);
+  });
+});
+
+function visibleTo(user: MintedAccount, target: MintedAccount) {
+  return api.transaction(async (tx) => {
+    await tx.execute(rlsContextStatement(userPrincipal(user.userId, user.spaceId)));
+    const page = await listTransactions(tx, target.spaceId, {
+      filters: { accountId: target.accountId },
+    });
+    return page.items.map(({ id, amountMinor }) => ({ id, amountMinor }));
+  });
+}
+
+test("[control:B21-REPLAY-RLS] a job cannot cross Spaces and each User sees only their own survivor", async () => {
+  await stores.withCommittedSpace("EUR", "EUR", async (owner) => {
+    await stores.withCommittedSpace("EUR", "EUR", async (other) => {
+      const first = await chain(owner);
+      const second = await chain(other);
+      const foreign = () => db.select().from(t).where(eq(t.spaceId, other.spaceId)).orderBy(t.id);
+      const before = await foreign();
+      const crossed = { ...owner, accountId: other.accountId };
+      await expect(replay(crossed, "hold", -2500)).rejects.toThrow("Account unavailable");
+      await expect(remove(crossed, "old")).rejects.toThrow("Account unavailable");
+      await replay(owner, "hold", -1500);
+      expect(await visibleTo(owner, owner)).toEqual([{ id: first.canonical, amountMinor: -1500 }]);
+      expect(await visibleTo(other, owner)).toEqual([]);
+      expect(await visibleTo(owner, other)).toEqual([]);
+      expect(await visibleTo(other, other)).toEqual([{ id: second.canonical, amountMinor: -1000 }]);
+      await remove(owner, "old");
+      await replay(owner, "hold", -900);
+      expect(await visibleTo(owner, owner)).toEqual([]);
+      expect(await visibleTo(other, owner)).toEqual([]);
+      expect(await visibleTo(other, other)).toEqual([{ id: second.canonical, amountMinor: -1000 }]);
+      expect(await foreign()).toEqual(before);
+    });
   });
 });
