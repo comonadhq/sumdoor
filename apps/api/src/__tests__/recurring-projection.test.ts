@@ -3594,3 +3594,52 @@ for (const mode of ["suggest", "auto", "off"] as const) {
       }),
   );
 }
+
+for (const mode of ["suggest", "auto", "off", "reconciliation"] as const) {
+  test.each(["2026-10-13", "2026-10-14"])(
+    `[control:B20-LATE-DRIFT] a payment on %s settles October rent after November 15 under ${mode}`,
+    (date) =>
+      withProjection(async (db, spaceId) => {
+        const rent = await unpaidRent(
+          db,
+          spaceId,
+          mode === "auto" ? "auto" : "suggest",
+          rentHistory,
+        );
+        const { asOf } = decemberRent;
+        const november = await postRent(db, spaceId, rent, "2026-11-15", asOf);
+        expect(november.dayRule).toMatchObject({ day: 15 });
+        const before = await rent.stored();
+        expect(before).toMatchObject([
+          overdueSeptember,
+          { expectedDate: octoberPayment, status: "overdue", transactionId: null },
+          { expectedDate: "2026-11-10", status: "late", transactionId: november.transactionId },
+        ]);
+        if (mode === "off") await setRecurringDetection(db, spaceId, "off");
+        const { transactionId, paid } = await postRent(
+          db,
+          spaceId,
+          rent,
+          date,
+          asOf,
+          mode === "reconciliation" ? mode : "detection",
+        );
+        expect(await rent.stored()).toMatchObject([
+          overdueSeptember,
+          { id: before[1]?.id, expectedDate: octoberPayment, status: "late", transactionId },
+          { transactionId: november.transactionId },
+        ]);
+        expect(paid).toMatchObject(
+          mode === "reconciliation"
+            ? []
+            : [{ payload: { occurrenceId: before[1]?.id, transactionId } }],
+        );
+        await rentBalance(db, rent, asOf, 120_000);
+        expect(await recurringProjection(db, spaceId, decemberRent)).toMatchObject({
+          overdue: [septemberDebt],
+          committed: [{ currency: "EUR", amountMinor: 100_000 }],
+          rows: [{ projectedBalanceMinor: 20_000, mayNotBeCovered: false }],
+        });
+      }),
+  );
+}

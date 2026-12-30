@@ -20,4 +20,11 @@ export {
   type ScheduleRow,
   type ProjectionInput,
 } from "./projection";
-export { matchDates, paymentStatus, paymentDates } from "./payments";
+export {
+  isSlotOccupied,
+  seriesSchedule,
+  slotMargin,
+  matchDates,
+  paymentStatus,
+  paymentDates,
+} from "./payments";

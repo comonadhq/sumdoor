@@ -4,6 +4,7 @@ import {
   type CalendarSeries,
   detect,
   type HistoryRow,
+  isSlotOccupied,
   matchDates,
   type MigrationHint,
   nextAfterMembers,
@@ -13,6 +14,8 @@ import {
   projectBills,
   type ProjectionInput,
   type ScheduleRow,
+  seriesSchedule,
+  slotMargin,
 } from "./index";
 
 const spaceId = "home";
@@ -1094,3 +1097,50 @@ test.each([
     expect(result.coverage).toEqual({ state: "partial", reasons: [reason] });
   },
 );
+
+test.each([
+  ["weekly", 2, "2026-09-17"],
+  ["biweekly", 5, "2026-09-24"],
+  ["semi_monthly", 5, "2026-09-25"],
+  ["monthly", 10, "2026-10-10"],
+  ["irregular", 10, "2026-10-10"],
+  ["quarterly", 30, "2026-12-10"],
+  ["annual", 60, "2027-09-10"],
+] as const)("[control:B20-SLOTS] %s keeps the next cycle distinct", (cadence, margin, next) => {
+  const first = "2026-09-10";
+  const series = {
+    ...monthly(),
+    nextExpected: first,
+    cadence,
+    days: [10, 25] as const,
+    dayWindow: 2,
+    cadenceHint: cadence === "irregular" ? { months: ["09", "10"] as const } : null,
+  };
+  expect(slotMargin(cadence, 2)).toBe(margin);
+  expect(slotMargin(cadence, margin + 1)).toBe(margin + 1);
+  expect(isSlotOccupied([0], margin, cadence, 2)).toBe(true);
+  expect(isSlotOccupied([0], -margin - 1, cadence, 2)).toBe(false);
+  expect(seriesSchedule(series, [first, first], next)).toEqual([first, next]);
+});
+
+test.each([15, 18])(
+  "[control:B20-SLOTS-MONTHLY] October 10 replaces the calculated day %i",
+  (day) => {
+    const series = { ...monthly(), day, dayWindow: 4, nextExpected: "2026-12-" + day };
+    const stored = ["2026-11-10", "2026-10-10", "2026-09-10"];
+    expect(seriesSchedule(series, stored, "2026-12-01")).toEqual([
+      "2026-09-10",
+      "2026-10-10",
+      "2026-11-10",
+      "2026-12-" + day,
+    ]);
+  },
+);
+
+test("[control:B20-SLOTS-EXTRA] a separate September 22 bill leaves September 10 due", () => {
+  const series = { ...monthly(), dayWindow: 4, nextExpected: "2026-09-10" };
+  expect(seriesSchedule(series, ["2026-09-22"], "2026-09-30")).toEqual([
+    "2026-09-10",
+    "2026-09-22",
+  ]);
+});

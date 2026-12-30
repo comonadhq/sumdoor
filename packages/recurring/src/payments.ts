@@ -1,8 +1,56 @@
 import { calendarDay } from "@sumdoor/ledger/candidates";
 
 import { amountMargin } from "./amounts";
-import { dateAt, dueDates } from "./cadence";
+import { dateAt, dueDates, nextDueDate } from "./cadence";
 import type { CalendarSeries } from "./projection";
+import type { Cadence } from "./types";
+
+const slotMargins = {
+  weekly: 2,
+  biweekly: 5,
+  semi_monthly: 5,
+  monthly: 10,
+  irregular: 10,
+  quarterly: 30,
+  annual: 60,
+} satisfies Record<Cadence, number>;
+
+export function slotMargin(cadence: Cadence, dayWindow: number) {
+  return Math.max(dayWindow, slotMargins[cadence]);
+}
+
+export function isSlotOccupied(
+  storedDays: readonly number[],
+  candidateDay: number,
+  cadence: Cadence,
+  dayWindow: number,
+) {
+  const margin = slotMargin(cadence, dayWindow);
+  return storedDays.some((day) => Math.abs(day - candidateDay) <= margin);
+}
+
+export function seriesSchedule(
+  series: CalendarSeries & { dayWindow: number },
+  storedDates: readonly string[],
+  through: string,
+) {
+  const schedule = new Set(storedDates);
+  const storedDays = [...schedule].map(calendarDay);
+  const { nextExpected, cadence, dayWindow } = series;
+  const end =
+    calendarDay(nextExpected && nextExpected > through ? nextExpected : through) + dayWindow;
+  let date = nextExpected;
+  for (const stored of schedule) {
+    if (!date || stored < date) date = stored;
+  }
+  while (date && calendarDay(date) <= end) {
+    if (!isSlotOccupied(storedDays, calendarDay(date), cadence, dayWindow)) schedule.add(date);
+    const next = nextDueDate(series, date);
+    date =
+      nextExpected && date < nextExpected && (!next || next > nextExpected) ? nextExpected : next;
+  }
+  return [...schedule].sort();
+}
 
 export interface Payment {
   id: string;

@@ -1,7 +1,6 @@
 import type { Db } from "@sumdoor/db/queries/db";
 import { billOccurrences as bills, recurringSeries } from "@sumdoor/db/schema";
 import { minorUnitsFromDriver } from "@sumdoor/db/types";
-import { calendarDay } from "@sumdoor/ledger/candidates";
 import { matchingKey } from "@sumdoor/merchants";
 import {
   amountMargin,
@@ -12,6 +11,7 @@ import {
   nextDueDate,
   paymentDates,
   paymentStatus,
+  seriesSchedule,
 } from "@sumdoor/recurring";
 import { and, eq, inArray, isNotNull, isNull, lt, ne, or, sql } from "drizzle-orm";
 
@@ -210,17 +210,9 @@ function matchOpenPayments(
     first,
   );
   const open = new Set(openDates);
-  const schedule = new Set([...openDates, ...storedDates]);
-  const storedDays = [...schedule].map(calendarDay);
-  const through = calendarDay(latest) + series.dayWindow;
-  for (let date: string | null = first; date; date = nextDueDate(series, date)) {
-    const day = calendarDay(date);
-    if (day > through) break;
-    if (!storedDays.some((stored) => Math.abs(stored - day) <= series.dayWindow))
-      schedule.add(date);
-  }
-  return matchDates([...schedule].sort(), payments, series.dayWindow, evidence).filter(
-    ({ dueDate }) => open.has(dueDate),
+  const schedule = seriesSchedule(series, storedDates, latest);
+  return matchDates(schedule, payments, series.dayWindow, evidence).filter(({ dueDate }) =>
+    open.has(dueDate),
   );
 }
 

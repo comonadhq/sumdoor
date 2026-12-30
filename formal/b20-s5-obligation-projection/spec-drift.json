@@ -50,7 +50,10 @@
         "B20-ROLLBACK-CLOSED",
         "B20-ROLLBACK-GAP",
         "B20-UNPAID-HISTORY",
-        "B20-UNPAID-INCOME"
+        "B20-UNPAID-INCOME",
+        "B20-SLOTS",
+        "B20-SLOTS-MONTHLY",
+        "B20-SLOTS-EXTRA"
       ]
     },
     {
@@ -145,7 +148,8 @@
         "B20-SCHEDULE-LINK",
         "B20-SCHEDULE-LINK-MANUAL",
         "B20-LIVE-RULE",
-        "B20-CLOSED-FIRST"
+        "B20-CLOSED-FIRST",
+        "B20-LATE-DRIFT"
       ]
     },
     {
