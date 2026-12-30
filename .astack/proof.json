@@ -17,6 +17,11 @@
       ]
     },
     {
+      "path": ".github/workflows/production.yml",
+      "obligation": "B20-CURRENT",
+      "modelRefs": ["TypeOK", "Current"]
+    },
+    {
       "path": "apps/api/package.json",
       "obligation": "B20-CURRENT",
       "modelRefs": ["TypeOK", "Current"]
