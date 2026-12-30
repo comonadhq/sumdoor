@@ -418,6 +418,10 @@ export const mergeSelection = withRefundRefusal(
   ) => {
     const checked = await lockSelection(db, spaceId, selection);
     if (!checked.ok) return checked;
+    for (const links of ["pairs", "rejections", "suggestions"] as const) {
+      const ids = checked.pairs.flatMap(({ state }) => state[links].map(({ id }) => id));
+      if (new Set(ids).size !== ids.length) return conflict;
+    }
     const plans: { state: MergeState; result: Preview }[] = [];
     for (const { input, candidate, state } of checked.pairs) {
       const plan = await preview(db, spaceId, state, candidate, input.choice);

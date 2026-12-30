@@ -10,7 +10,7 @@ vars == <<inputs, stage, token, ledger, reconciled>>
 selected == {1, 2}
 all == {1, 2, 3}
 initial == <<"open", IF defect = "closed" THEN "dismissed" ELSE "open", third>>
-canWrite == actor = "owner" /\ defect = "none"
+canWrite == actor = "owner" /\ (defect = "none" \/ (action = "dismiss" /\ defect = "linked"))
 fresh == retry = "same"
 openSet == \A i \in selected : status[i] = "open"
 

@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 
-import { duplicateCandidates } from "@sumdoor/db/schema";
+import { mergeState } from "@sumdoor/db/queries/duplicates";
+import { duplicateCandidates, rejectedTransfers, transferSuggestions } from "@sumdoor/db/schema";
 import { orderedIds } from "@sumdoor/ledger/candidates";
 import { z } from "zod";
 
@@ -9,6 +10,7 @@ import { insertInBase } from "../services/ledger/__tests__/recompute-fixture";
 import { mintAccount } from "../services/ledger/__tests__/snapshot-fixture";
 import { detectDuplicates } from "../services/ledger/duplicates";
 import { reviewVersion } from "../services/ledger/review";
+import { linkPair } from "../services/ledger/transfers";
 import { dataOf, DOORS, type FourDoors, openFourDoors, refusalOf } from "./four-doors";
 import { openDatabase } from "./harness";
 
@@ -184,10 +186,10 @@ async function proposePair(
   spaceId: string,
   accountId: string,
   description: string,
-  first?: string,
+  { first, ...fields }: { first?: string } & Parameters<typeof insertInBase>[2] = {},
 ) {
   const account = { spaceId, accountId, currency: "EUR" };
-  const row = () => insertInBase(db, account, { rawDescription: description });
+  const row = () => insertInBase(db, account, { rawDescription: description, ...fields });
   const [aId, bId] = orderedIds(first ?? (await row()), await row());
   const id = crypto.randomUUID();
   const evidence = { sameAmount: true, daysApart: 0, descriptorSimilarity: 1 };
@@ -200,6 +202,70 @@ async function proposePair(
 const selectedCards = z.object({
   items: z.array(z.object({ id: z.guid(), version: z.hash("sha256") })),
 });
+
+type ProposedPair = Awaited<ReturnType<typeof proposePair>>;
+
+async function bulkMerge(bearer: string, pairs: ProposedPair[]) {
+  const { items } = selectedCards.parse(
+    dataOf(await doors.call("rest", { bearer, procedure: "duplicates.find", input: {} })),
+  );
+  const selection = pairs.map(({ candidateId, choice }) => {
+    const card = items.find(({ id }) => id === candidateId);
+    if (!card) throw new Error("Missing selected pair");
+    return { candidateId, choice, version: card.version };
+  });
+  return { bearer, procedure: "duplicates.merge", input: { selection } };
+}
+
+async function expectCoupledRefusal(spaceId: string, bearer: string, pairs: ProposedPair[]) {
+  const ids = pairs.flatMap(({ choice, loserId }) => [choice, loserId]);
+  const call = await bulkMerge(bearer, pairs);
+  const snapshot = async () => ({
+    state: await mergeState(db, spaceId, ids),
+    audits: await sql`select id from activities where space_id=${spaceId} order by id`,
+  });
+  const before = await snapshot();
+  const response = await doors.call("rest", call);
+  expect(await snapshot()).toEqual(before);
+  if (response.ok) throw new Error("Unexpected merge");
+  expect(response.status).toBe(409);
+  expect(response.refusal).toEqual({ code: "CONFLICT", reason: "stale_merge" });
+  expect(response.confirmToken).toBeUndefined();
+}
+
+test.each(["transfers", "rejected_transfers", "transfer_suggestions"])(
+  "[control:B21-SHARED-TRANSFER] bulk merge refuses shared %s before confirmation",
+  async (relation) => {
+    const owner = await doors.mintPerson("linked", home);
+    try {
+      const { spaceId } = owner;
+      const bearer = await doors.mintKey(owner, ["transactions.read", "transactions.write"]);
+      const out = await proposePair(spaceId, await mintAccount(db, spaceId, "EUR"), "Outgoing");
+      const incoming = await proposePair(
+        spaceId,
+        await mintAccount(db, spaceId, "EUR"),
+        "Incoming",
+        {
+          amountMinor: 1000,
+        },
+      );
+      const [aId, bId] = orderedIds(out.loserId, incoming.loserId);
+      if (relation === "transfers")
+        await db.transaction((write) =>
+          linkPair(write, spaceId, { outflowId: out.loserId, inflowId: incoming.loserId }),
+        );
+      else if (relation === "rejected_transfers")
+        await db.insert(rejectedTransfers).values({ spaceId, aId, bId, reason: "Separate" });
+      else
+        await db
+          .insert(transferSuggestions)
+          .values({ spaceId, aId, bId, kind: "transfer", score: "0.8000", status: "open" });
+      await expectCoupledRefusal(spaceId, bearer, [out, incoming]);
+    } finally {
+      await owner.user.drop();
+    }
+  },
+);
 
 for (const door of DOORS)
   test(`[control:B21-BULK] ${door} confirms exactly two pairs and audits and restores each once`, async () => {
@@ -300,7 +366,7 @@ for (const door of DOORS)
       const account = await mintAccount(db, spaceId, "EUR");
       const first = await proposePair(spaceId, account, "Market");
       const second = await proposePair(spaceId, account, "Library");
-      const shared = await proposePair(spaceId, account, "Market", first.choice);
+      const shared = await proposePair(spaceId, account, "Market", { first: first.choice });
       const foreign = await proposePair(
         other.spaceId,
         await mintAccount(db, other.spaceId, "EUR"),
