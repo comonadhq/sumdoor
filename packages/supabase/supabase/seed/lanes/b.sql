@@ -68,3 +68,16 @@ from (values
 ) f(n, account_no, amount, booked, authorized, memo)
 join public.accounts a on a.id = ('00000000-0000-4000-8b21-' || lpad(f.account_no::text, 12, '0'))::uuid
 on conflict do nothing;
+
+-- Context: Notifications & Audit · Block: B16b/S3 · Band: 85–89
+insert into public.activities
+  (id, space_id, user_id, type, band, priority, actor_kind, door, status, group_id, dedup_key, correlation_id, created_at)
+select f.id, s.id, s.owner_id, f.kind, 'notify', f.priority, 'system', 'job', f.status,
+  f.group_id, f.id::text, f.id::text, f.created_at
+from (values
+  ('00000000-0000-4000-8b16-000000000301'::uuid, 'import_completed', 3, 'unread', 'statement', '2026-10-30 09:00:00+00'::timestamptz),
+  ('00000000-0000-4000-8b16-000000000302'::uuid, 'duplicate_found', 3, 'unread', 'statement', '2026-10-30 09:01:00+00'::timestamptz),
+  ('00000000-0000-4000-8b16-000000000303'::uuid, 'export_completed', 2, 'read', 'export', '2026-10-27 15:00:00+00'::timestamptz)
+) f(id,kind,priority,status,group_id,created_at)
+join public.spaces s on s.owner_id = '00000000-0000-4000-8000-000000000001'
+on conflict do nothing;

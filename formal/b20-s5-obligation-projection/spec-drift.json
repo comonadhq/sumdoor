@@ -15,7 +15,10 @@
         "B20-ONCE",
         "B20-ORDER",
         "B20-SCHEDULE",
-        "B20-TRANSFER"
+        "B20-TRANSFER",
+        "B20-ANCHOR",
+        "B20-ANCHOR-PAIR",
+        "B20-ANCHOR-REPLAY"
       ]
     },
     {
@@ -24,7 +27,9 @@
         "B20-CASH",
         "B20-PAYER",
         "B20-GAPS",
-        "B20-RATES"
+        "B20-RATES",
+        "B20-CARD",
+        "B20-CARD-GAP"
       ]
     },
     {
@@ -33,7 +38,9 @@
         "B20-TOLERANCE",
         "B20-SETTLE",
         "B20-MATCH",
-        "B20-FALLBACK"
+        "B20-FALLBACK",
+        "B20-MATURITY",
+        "B20-MATURITY-GUARDS"
       ]
     },
     {

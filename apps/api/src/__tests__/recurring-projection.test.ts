@@ -442,7 +442,7 @@ test.each([
     expected: ["2026-03-15", "2026-03-31", "2026-04-15", "2026-04-30"],
   },
 ])(
-  "[control:B20-ANCHOR] detection preserves the calendar rule on $asOf",
+  "[control:B20-ANCHOR-REPLAY] detection preserves the calendar rule on $asOf",
   ({ dates, asOf, to, dayRule, expected }) =>
     withProjection(async (db, spaceId) => {
       const accountId = uuid();
@@ -538,7 +538,7 @@ test.each(["monthly", "annual"] as const)(
 );
 
 test.each(["suggest", "off", "rejected", "muted"] as const)(
-  "[control:B20-MATURITY] %s leaves an unconfirmed payment off the calendar",
+  "[control:B20-MATURITY-GUARDS] %s leaves an unconfirmed payment off the calendar",
   (scenario) =>
     withProjection(async (db, spaceId) => {
       const { pay } = await loan(db, spaceId);

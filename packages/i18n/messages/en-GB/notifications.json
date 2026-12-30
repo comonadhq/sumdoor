@@ -1,4 +1,20 @@
 {
+  "centre": {
+    "all": "All",
+    "allRead": "You have read all your notifications.",
+    "badge": "{count, plural, one {Notifications, # unread} other {Notifications, # unread}}",
+    "caughtUp": "You’re all caught up",
+    "empty": "No notifications yet",
+    "emptyBody": "Updates about your activity will appear here.",
+    "heading": "Notifications",
+    "home": "Go to Home",
+    "loadError": "We couldn’t load your notifications.",
+    "mark": "{count, plural, one {Mark as read} other {Mark # as read}}",
+    "read": "Read",
+    "readError": "We couldn’t mark these notifications as read. Try again.",
+    "unread": "Unread",
+    "viewAll": "View all notifications"
+  },
   "duplicates": {
     "action": "Review matches",
     "body": "Check the matching Transactions before you merge them.",

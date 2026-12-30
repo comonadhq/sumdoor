@@ -342,7 +342,7 @@ test("[control:B20-PERIODS] biweekly, twice-monthly, quarterly and annual dates 
   expect(dates("irregular", 1)).toEqual(["2026-04-15"]);
 });
 
-test("[control:B20-ANCHOR] a twice-monthly bill starting on the first anchor retains both dates", () => {
+test("[control:B20-ANCHOR-PAIR] a twice-monthly bill starting on the first anchor retains both dates", () => {
   const result = projectBills({
     ...input,
     series: [
@@ -366,7 +366,7 @@ test("[control:B20-ANCHOR] a twice-monthly bill starting on the first anchor ret
   ]);
 });
 
-test("[control:B20-CARD] a known non-current payer needs no cash balance but a missing payer does", () => {
+test("[control:B20-CARD-GAP] a known non-current payer needs no cash balance but a missing payer does", () => {
   const card = {
     ...payer,
     accountId: "card",

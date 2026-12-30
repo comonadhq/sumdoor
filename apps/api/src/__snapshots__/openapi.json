@@ -27617,6 +27617,588 @@
         }
       }
     },
+    "/v1/notifications": {
+      "get": {
+        "operationId": "notifications.list",
+        "summary": "List notifications",
+        "x-sumdoor-scope": "notifications.read",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "List notifications",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "unreadCount": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "groups": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "notices": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "activityId": {
+                                  "type": "string",
+                                  "format": "uuid",
+                                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                },
+                                "status": {
+                                  "type": "string",
+                                  "enum": ["unread", "read"]
+                                },
+                                "createdAt": {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                },
+                                "copyKey": {
+                                  "type": "string",
+                                  "enum": [
+                                    "recurring.billDue.title",
+                                    "recurring.invoiceDue.title",
+                                    "recurring.amountChanged.title",
+                                    "recurring.accountChanged.title",
+                                    "recurring.missed.title",
+                                    "settings.notice.baseCurrencyChanged.title",
+                                    "settings.notice.apiKeyCreated.title",
+                                    "settings.notice.oauthClientAuthorised.title",
+                                    "export.notice.completed.title",
+                                    "fx.notice.baseCurrencyRecomputed.title",
+                                    "notifications.duplicates.title",
+                                    "notifications.review.title",
+                                    "imports.notice.completed.title",
+                                    "ui.merchants.notice.approved.title",
+                                    "ui.merchants.notice.rejected.title",
+                                    "inbox.notice.rotated.title",
+                                    "inbox.notice.suggested.title",
+                                    "inbox.notice.matched.title"
+                                  ]
+                                },
+                                "bodyKey": {
+                                  "type": "string",
+                                  "enum": [
+                                    "recurring.billDue.body",
+                                    "recurring.invoiceDue.body",
+                                    "recurring.amountChanged.body",
+                                    "recurring.accountChanged.body",
+                                    "recurring.missed.body",
+                                    "settings.notice.baseCurrencyChanged.body",
+                                    "settings.notice.apiKeyCreated.body",
+                                    "settings.notice.oauthClientAuthorised.body",
+                                    "export.notice.completed.body",
+                                    "fx.notice.baseCurrencyRecomputed.body",
+                                    "notifications.duplicates.body",
+                                    "notifications.review.body",
+                                    "imports.notice.completed.body",
+                                    "ui.merchants.notice.approved.body",
+                                    "ui.merchants.notice.rejected.body",
+                                    "inbox.notice.rotated.body",
+                                    "inbox.notice.suggested.body",
+                                    "inbox.notice.matched.body"
+                                  ]
+                                },
+                                "detail": {
+                                  "type": "object",
+                                  "properties": {
+                                    "href": {
+                                      "type": "string"
+                                    },
+                                    "actionKey": {
+                                      "type": "string",
+                                      "enum": [
+                                        "recurring.billDue.action",
+                                        "recurring.invoiceDue.action",
+                                        "recurring.amountChanged.action",
+                                        "recurring.accountChanged.action",
+                                        "recurring.missed.action",
+                                        "settings.notice.baseCurrencyChanged.action",
+                                        "settings.notice.apiKeyCreated.action",
+                                        "settings.notice.oauthClientAuthorised.action",
+                                        "export.notice.completed.action",
+                                        "fx.notice.baseCurrencyRecomputed.action",
+                                        "notifications.duplicates.action",
+                                        "notifications.review.action",
+                                        "imports.notice.completed.action",
+                                        "ui.merchants.notice.approved.action",
+                                        "ui.merchants.notice.rejected.action",
+                                        "inbox.notice.rotated.action",
+                                        "inbox.notice.suggested.action",
+                                        "inbox.notice.matched.action"
+                                      ]
+                                    },
+                                    "description": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": ["href", "actionKey"],
+                                  "additionalProperties": false
+                                }
+                              },
+                              "required": [
+                                "activityId",
+                                "status",
+                                "createdAt",
+                                "copyKey",
+                                "bodyKey"
+                              ],
+                              "additionalProperties": false
+                            }
+                          }
+                        },
+                        "required": ["notices"],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": ["unreadCount", "groups"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/notifications/mark-read": {
+      "post": {
+        "operationId": "notifications.markRead",
+        "summary": "Mark notifications as read",
+        "x-sumdoor-scope": "notifications.write",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "activityIds": {
+                    "minItems": 1,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    }
+                  }
+                },
+                "required": ["activityIds"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Mark notifications as read",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "activityIds": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      }
+                    }
+                  },
+                  "required": ["activityIds"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/notifications/settings": {
+      "get": {
+        "operationId": "notifications.settingsGet",
+        "summary": "Read notification settings",
+        "x-sumdoor-scope": "notifications.read",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Read notification settings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "timeZone": {
+                      "type": ["string", "null"]
+                    },
+                    "preferences": {
+                      "type": "object",
+                      "properties": {
+                        "quiet_hours": {
+                          "default": {
+                            "start": "22:00",
+                            "end": "07:00"
+                          },
+                          "anyOf": [
+                            {
+                              "type": "boolean",
+                              "const": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "start": {
+                                  "type": "string",
+                                  "pattern": "^(?:[01]\\d|2[0-3]):[0-5]\\d$"
+                                },
+                                "end": {
+                                  "type": "string",
+                                  "pattern": "^(?:[01]\\d|2[0-3]):[0-5]\\d$"
+                                }
+                              },
+                              "required": ["start", "end"],
+                              "additionalProperties": false
+                            }
+                          ]
+                        },
+                        "digest": {
+                          "type": "object",
+                          "properties": {
+                            "weekday": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 7
+                            },
+                            "hour": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 23
+                            }
+                          },
+                          "required": ["weekday", "hour"],
+                          "additionalProperties": false
+                        },
+                        "email_detail": {
+                          "default": "minimal",
+                          "type": "string",
+                          "enum": ["minimal", "full"]
+                        },
+                        "large_spend_threshold": {
+                          "type": "object",
+                          "properties": {
+                            "amountMinor": {
+                              "type": "integer",
+                              "exclusiveMinimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "currency": {
+                              "type": "string",
+                              "pattern": "^[A-Z]{3}$"
+                            }
+                          },
+                          "required": ["amountMinor", "currency"],
+                          "additionalProperties": false
+                        },
+                        "email_paused": {
+                          "type": "object",
+                          "properties": {
+                            "reason": {
+                              "type": "string",
+                              "enum": ["bounced", "complained", "suppressed"]
+                            },
+                            "at": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                            }
+                          },
+                          "required": ["reason", "at"],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": ["quiet_hours", "email_detail"],
+                      "additionalProperties": false
+                    },
+                    "cells": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "type": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "channel": {
+                            "type": "string",
+                            "enum": ["email", "push"]
+                          },
+                          "enabled": {
+                            "type": "boolean"
+                          },
+                          "lock": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": ["locked_on", "never"]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": ["type", "channel", "enabled", "lock"],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": ["timeZone", "preferences", "cells"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "notifications.settingsUpdate",
+        "summary": "Update notification settings",
+        "x-sumdoor-scope": "notifications.write",
+        "parameters": [],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "cells": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "channel": {
+                          "type": "string",
+                          "enum": ["email", "push"]
+                        },
+                        "enabled": {
+                          "type": ["boolean", "null"]
+                        }
+                      },
+                      "required": ["type", "channel", "enabled"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "preferences": {
+                    "type": "object",
+                    "properties": {
+                      "quiet_hours": {
+                        "anyOf": [
+                          {
+                            "anyOf": [
+                              {
+                                "type": "boolean",
+                                "const": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "start": {
+                                    "type": "string",
+                                    "pattern": "^(?:[01]\\d|2[0-3]):[0-5]\\d$"
+                                  },
+                                  "end": {
+                                    "type": "string",
+                                    "pattern": "^(?:[01]\\d|2[0-3]):[0-5]\\d$"
+                                  }
+                                },
+                                "required": ["start", "end"],
+                                "additionalProperties": false
+                              }
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "email_detail": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": ["minimal", "full"]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "digest": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "weekday": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 7
+                              },
+                              "hour": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 23
+                              }
+                            },
+                            "required": ["weekday", "hour"],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "large_spend_threshold": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "amountMinor": {
+                                "type": "integer",
+                                "exclusiveMinimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "currency": {
+                                "type": "string",
+                                "pattern": "^[A-Z]{3}$"
+                              }
+                            },
+                            "required": ["amountMinor", "currency"],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Update notification settings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "changed": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": ["changed"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/v1/inbox/address": {
       "get": {
         "operationId": "inbox.address",
