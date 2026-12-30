@@ -9,11 +9,12 @@ import { and, asc, desc, eq, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { doorError } from "../../api/errors";
+import { today } from "../../api/today";
 import { captureUnhandledException } from "../../instrument";
 import type { Transaction } from "../../trpc/context";
 import type { WithServiceTransaction } from "../../trpc/init";
 import { readNotificationPreferences, timeZone } from "../access/read-contracts";
-import { currentOccurrence } from "../recurring/read-contracts";
+import { expectedBills } from "../recurring/read-contracts";
 import { dueEmailLeader, MAX_ATTEMPTS } from "./jobs";
 import { type EmailConfig, type Outcome, stale, transmit } from "./transport";
 import { canUnsubscribe, currentSubscriptionKeyVersion } from "./unsubscribe";
@@ -81,14 +82,15 @@ async function evaluate(
       ),
     )
     .orderBy(desc(sql`${deliveries.id} = ${id}`), asc(deliveries.id));
-  const primary = group[0];
-  if (!primary) return { outcome: { status: "skipped", reason: "resolved" } };
+  if (!group.length) return { outcome: { status: "skipped", reason: "resolved" } };
   if (!preferences) return { outcome: { status: "skipped", reason: "resolved" } };
   const overrides = await db
     .select()
     .from(cells)
     .where(and(eq(cells.spaceId, spaceId), eq(cells.channel, "email")));
   const notices = [];
+  const due = new Map<string, Map<string, Awaited<ReturnType<typeof expectedBills>>[number]>>();
+  let asOf: string | undefined;
   let disabled = false;
   for (const { type, payload } of group) {
     const row = requireDefinition(type);
@@ -108,7 +110,16 @@ async function evaluate(
     if (row.event === "bill.due_soon") {
       const notice = reminder.safeParse(facts);
       if (!notice.success) continue;
-      const current = await currentOccurrence(db, spaceId, notice.data.occurrenceId);
+      const { dueDate, occurrenceId } = notice.data;
+      asOf ??= today(await timeZone(db, spaceId));
+      if (dueDate < asOf) continue;
+      let byId = due.get(dueDate);
+      if (!byId) {
+        const bills = await expectedBills(db, spaceId, { dueDate });
+        byId = new Map(bills.map((bill) => [bill.id, bill]));
+        due.set(dueDate, byId);
+      }
+      const current = byId.get(occurrenceId);
       if (
         !current ||
         current.source !== notice.data.source ||

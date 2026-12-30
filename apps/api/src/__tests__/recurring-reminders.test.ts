@@ -1,24 +1,43 @@
-import { afterAll, expect, test } from "bun:test";
+import { afterAll, expect, spyOn, test } from "bun:test";
 
 import type { Db } from "@sumdoor/db/queries/db";
 import {
   accounts,
+  activities,
   billOccurrences,
+  categories,
+  inboxItems,
+  notificationDeliveries as deliveries,
+  recurringRejections,
   recurringSeries,
   spaces,
   transactions,
+  users,
 } from "@sumdoor/db/schema";
 import { openOwnerTestDb } from "@sumdoor/db/test/owner";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
+import { z } from "zod";
 
-import { asService } from "../api/roles";
+import { asService, rlsContextStatement } from "../api/roles";
+import { createToday } from "../api/today";
 import { recurringDetection } from "../services/access/read-contracts";
 import { setRecurringDetection } from "../services/access/write-contracts";
+import { createGuardedExplicitContext, createRecordedTransaction } from "../services/jobs/context";
 import { createJobDispatcher, withAfterCommitWindow } from "../services/jobs/dispatch";
+import { send } from "../services/notifications/send";
 import { detectSeries } from "../services/recurring/detection";
+import { remindSpace } from "../services/recurring/jobs";
 import { currentOccurrence } from "../services/recurring/read-contracts";
-import { reminderEvents } from "../services/recurring/reminders";
-import { mintUser, openDatabase, spaceIdOf, withPinnedDay } from "./harness";
+import { reminderDate, reminderEvents } from "../services/recurring/reminders";
+import type { Transaction } from "../trpc/context";
+import {
+  loginAs,
+  mintUser,
+  openDatabase,
+  spaceIdOf,
+  userPrincipal,
+  withPinnedDay,
+} from "./harness";
 
 const store = await openOwnerTestDb();
 afterAll(() => store.close());
@@ -178,4 +197,277 @@ test("[control:B20-FALLBACK] rollback drops detection and a committed source run
     await person.drop();
     await database.$client.end();
   }
+});
+
+const dueDate = "2026-10-28";
+
+async function pendingPair(db: Db, spaceId: string) {
+  await setRecurringDetection(db, spaceId, "auto");
+  await history(db, spaceId);
+  const inboxItemId = uuid();
+  await db.insert(inboxItems).values({
+    id: inboxItemId,
+    spaceId,
+    source: "upload",
+    type: "invoice",
+    status: "pending",
+    dueDate,
+    filePaths: [spaceId + "/inbox/" + inboxItemId],
+  });
+  await db.insert(billOccurrences).values({
+    inboxItemId,
+    spaceId,
+    source: "invoice",
+    expectedDate: dueDate,
+  });
+}
+
+function reminderJob() {
+  const database = openDatabase(loginAs("sumdoor_jobs", "sumdoor_jobs"));
+  const correlationId = uuid();
+  const unexpected = async () => {
+    throw new Error("Unexpected external call");
+  };
+  const ctx = createGuardedExplicitContext<Transaction>({
+    correlationId,
+    signal: new AbortController().signal,
+    log: { info() {}, error() {} },
+    runTransaction: createRecordedTransaction<Transaction>({
+      correlationId,
+      transact: (work) => database.transaction(work),
+    }),
+    triggerTask: unexpected,
+    triggerChildrenAndWait: unexpected,
+    callApi: unexpected,
+  });
+  return {
+    run: (spaceId: string, time: string) =>
+      remindSpace(
+        { spaceId },
+        ctx,
+        createToday({ env: {}, now: () => new Date(time), onIgnoredPin() {} }),
+      ),
+    close: () => database.$client.end(),
+  };
+}
+
+test.each([
+  "both",
+  "paid",
+  "skipped",
+  "rescheduled",
+  "muted",
+  "all",
+  "expired",
+  "off",
+  "dismissed",
+  "tombstoned",
+] as const)(
+  "[control:B20-DELIVERY] local midnight, replay and quiet hours with %s",
+  async (scenario) => {
+    const database = openDatabase();
+    const person = await mintUser(`due-${uuid()}@sumdoor.localhost`);
+    const job = reminderJob();
+    const clock = spyOn(Date, "now").mockReturnValue(Date.parse("2026-10-24T23:00Z"));
+    const network = spyOn(globalThis, "fetch").mockResolvedValue(Response.json({ id: "accept" }));
+    try {
+      const spaceId = await spaceIdOf(database, person.id);
+      await database.transaction(async (db) => {
+        await db.execute(rlsContextStatement(userPrincipal(person.id, spaceId)));
+        await db.update(users).set({ timezone: "Europe/London" }).where(eq(users.id, person.id));
+      });
+      await asService(database, "read write", (db) => pendingPair(db, spaceId));
+      const group = () =>
+        asService(database, "read only", (db) =>
+          db
+            .select({
+              id: deliveries.id,
+              type: activities.type,
+              reason: deliveries.reason,
+              status: deliveries.status,
+              leader: deliveries.combinedIntoId,
+              key: deliveries.combineKey,
+            })
+            .from(deliveries)
+            .innerJoin(activities, eq(deliveries.activityId, activities.id))
+            .where(and(eq(deliveries.spaceId, spaceId), eq(deliveries.channel, "email")))
+            .orderBy(deliveries.id),
+        );
+      await job.run(spaceId, "2026-10-24T22:59:59Z");
+      expect(await group()).toEqual([]);
+      await job.run(spaceId, "2026-10-24T23:00:00Z");
+      const held = await group();
+      expect(held.map((r) => r.type).sort()).toEqual(["bill_due", "invoice_due"]);
+      const leader = held.find((row) => !row.leader);
+      if (!leader) throw new Error("Missing leader");
+      expect(leader).toMatchObject({
+        reason: "quiet_hours",
+        status: "held",
+        key: "bills:2026-10-28",
+      });
+      expect(held.find((row) => row.leader)?.leader).toBe(leader.id);
+      await job.run(spaceId, "2026-10-24T23:01:00Z");
+      expect(await group()).toEqual(held);
+      const attempt = () =>
+        send(leader.id, (run) => asService(database, "read write", run), {
+          SUMDOOR_APP_URL: "https://app.example.test",
+          SUMDOOR_API_URL: "https://api.example.test",
+          SUMDOOR_EMAIL_LINK_SECRET: "synthetic-only",
+          RESEND_API_KEY: "synthetic-only",
+        });
+      await asService(database, "read write", (db) =>
+        db
+          .update(deliveries)
+          .set({ scheduledFor: sql`now()` })
+          .where(eq(deliveries.id, leader.id)),
+      );
+      await attempt();
+      expect(network).not.toHaveBeenCalled();
+      await asService(database, "read write", async (db) => {
+        const source = leader.type === "invoice_due" ? "invoice" : "series";
+        const target = and(
+          eq(billOccurrences.spaceId, spaceId),
+          eq(billOccurrences.source, source),
+        );
+        switch (scenario) {
+          case "paid":
+          case "skipped":
+            await db.update(billOccurrences).set({ status: scenario }).where(target);
+            break;
+          case "rescheduled":
+            await db.update(billOccurrences).set({ expectedDate: "2026-10-29" }).where(target);
+            break;
+          case "off":
+            await setRecurringDetection(db, spaceId, "off");
+            break;
+          case "dismissed": {
+            const [row] = await db
+              .select()
+              .from(recurringSeries)
+              .where(eq(recurringSeries.spaceId, spaceId));
+            if (!row) throw new Error("Missing series");
+            await db.insert(recurringRejections).values({
+              spaceId,
+              direction: row.direction,
+              currency: row.currency,
+              merchantId: row.merchantId,
+              matchRule: row.matchRule,
+              evidenceIds: row.evidenceIds,
+              memberTransactionIds: row.memberTransactionIds,
+            });
+            break;
+          }
+          case "tombstoned":
+          case "all":
+          case "muted":
+            await db
+              .update(recurringSeries)
+              .set({ status: scenario === "tombstoned" ? "tombstoned" : "muted" })
+              .where(eq(recurringSeries.spaceId, spaceId));
+            if (scenario === "all")
+              await db
+                .update(billOccurrences)
+                .set({ status: "skipped" })
+                .where(
+                  and(eq(billOccurrences.spaceId, spaceId), eq(billOccurrences.source, "invoice")),
+                );
+            break;
+          case "expired":
+          case "both":
+            break;
+          default: {
+            const unhandled: never = scenario;
+            return unhandled;
+          }
+        }
+        await db
+          .update(deliveries)
+          .set({ scheduledFor: sql`now()` })
+          .where(eq(deliveries.id, leader.id));
+      });
+      clock.mockReturnValue(Date.parse("2026-10-25T07:00Z"));
+      await withPinnedDay(scenario === "expired" ? "2026-10-29" : asOf, async () => {
+        await attempt();
+        await attempt();
+      });
+      const finished = (await group()).find((r) => r.id === leader.id);
+      if (scenario === "all" || scenario === "expired" || scenario === "off") {
+        expect(finished).toMatchObject({ status: "skipped", reason: "resolved" });
+        expect(network).not.toHaveBeenCalled();
+        return;
+      }
+      expect(finished?.status).toBe("sent");
+      expect(network).toHaveBeenCalledTimes(1);
+      const request = network.mock.calls[0]?.[1];
+      expect(new Headers(request?.headers).get("Idempotency-Key")).toBe(leader.id);
+      const mail = z
+        .object({
+          text: z.string(),
+          subject: z.string(),
+          headers: z.record(z.string(), z.string()),
+        })
+        .parse(JSON.parse(String(request?.body)));
+      expect(mail.headers["List-Unsubscribe-Post"]).toBe("List-Unsubscribe=One-Click");
+      expect(mail.subject).toBe("You have payments due soon");
+      const seriesGone =
+        scenario === "muted" || scenario === "dismissed" || scenario === "tombstoned";
+      expect(mail.text.includes("A BILL IS DUE SOON")).toBe(
+        scenario === "both" || (!seriesGone && leader.type !== "bill_due"),
+      );
+      expect(mail.text.includes("AN INVOICE IS DUE SOON")).toBe(
+        scenario === "both" || seriesGone || leader.type !== "invoice_due",
+      );
+      expect(mail.text).not.toContain(spaceId);
+      expect(mail.text).not.toContain("500");
+    } finally {
+      clock.mockRestore();
+      network.mockRestore();
+      await job.close();
+      await person.drop();
+      await database.$client.end();
+    }
+  },
+);
+
+test("[control:B20-HINTS] Category variation and a rescheduled payment survive the daily retry", () =>
+  store.withRolledBackTransaction(async (db) => {
+    const { accountId, ids } = await history(db, spaceId);
+    const [utility] = await db
+      .select({ id: categories.id })
+      .from(categories)
+      .where(eq(categories.amountAgnostic, true))
+      .limit(1);
+    const last = ids.at(-1);
+    if (!utility || !last) throw new Error("Missing utility or payment");
+    await db
+      .update(transactions)
+      .set({ categoryId: utility.id })
+      .where(eq(transactions.accountId, accountId));
+    await db.update(transactions).set({ amountMinor: -1900 }).where(eq(transactions.id, last));
+    await setRecurringDetection(db, spaceId, "auto");
+    await detectSeries(db, spaceId, asOf);
+    const [row] = await db
+      .select()
+      .from(recurringSeries)
+      .where(eq(recurringSeries.primaryAccountId, accountId));
+    if (!row) throw new Error("Missing variable series");
+    expect(row).toMatchObject({
+      amountAgnostic: true,
+      status: "mature",
+      memberTransactionIds: ids,
+    });
+    await db
+      .update(recurringSeries)
+      .set({ nextExpected: "2026-10-30" })
+      .where(eq(recurringSeries.id, row.id));
+    await detectSeries(db, spaceId, asOf, "daily");
+    await reminderEvents(db, spaceId, asOf);
+    expect(
+      await db.select().from(billOccurrences).where(eq(billOccurrences.seriesId, row.id)),
+    ).toEqual([]);
+  }));
+
+test("[control:B20-DATE] T minus three uses local calendar days through a leap day and a clock change", () => {
+  expect(reminderDate("2024-02-27")).toBe("2024-03-01");
+  expect(reminderDate("2026-10-24")).toBe("2026-10-27");
 });

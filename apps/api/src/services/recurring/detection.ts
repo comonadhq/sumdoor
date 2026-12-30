@@ -55,14 +55,14 @@ export async function detectSeries(
     typeof source === "object" &&
     !history.some((row) =>
       "transactionId" in source
-        ? row.id === source.transactionId
+        ? row.id === source.transactionId && row.importBatchId === null
         : row.importBatchId === source.importBatchId,
     )
   )
     return [];
   const events: DomainEvent[] = [];
   for (const proposal of detect({ history, asOf })) {
-    const result = await saveSeries(db, spaceId, proposal);
+    const result = await saveSeries(db, spaceId, proposal, "detect");
     if (!result?.change) continue;
     const { created, saved, transitions } = result.change;
     const seriesId = result.id;

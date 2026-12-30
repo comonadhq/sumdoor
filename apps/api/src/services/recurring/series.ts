@@ -135,10 +135,15 @@ function eventPayload(event: SeriesEvent) {
 }
 
 export async function recordSeries(db: Db, spaceId: string, proposal: Series) {
-  return (await saveSeries(db, spaceId, proposal))?.id ?? null;
+  return (await saveSeries(db, spaceId, proposal, "record"))?.id ?? null;
 }
 
-export async function saveSeries(db: Db, spaceId: string, proposal: Series) {
+export async function saveSeries(
+  db: Db,
+  spaceId: string,
+  proposal: Series,
+  operation: "record" | "detect",
+) {
   const row = evidence(spaceId, proposal);
   return withRecurringWrite(db, spaceId, async (write) => {
     const canonical = await canonicalRecurringMembers(write, spaceId, row.evidenceIds);
@@ -166,6 +171,15 @@ export async function saveSeries(db: Db, spaceId: string, proposal: Series) {
     if (await isDismissed(write, row, memberTransactionIds, previous)) return null;
     if (canonical.size !== row.evidenceIds.length)
       return previous ? { id: previous.id, change: null } : null;
+    if (
+      operation === "detect" &&
+      previous &&
+      previous.nextExpected !== proposal.nextExpected &&
+      previous.lastSeen === lastSeen &&
+      previous.memberTransactionIds.length === memberTransactionIds.length &&
+      previous.memberTransactionIds.every((id, i) => id === memberTransactionIds[i])
+    )
+      return { id: previous.id, change: null };
     const evidenceIds = previous
       ? [
           ...new Set([

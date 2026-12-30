@@ -6,6 +6,10 @@ import { recurringDetection } from "../access/read-contracts";
 import type { DomainEvent } from "../emission";
 import { eligibleSeries, expectedBills } from "./read-contracts";
 
+export function reminderDate(asOf: string) {
+  return Temporal.PlainDate.from(asOf).add({ days: 3 }).toString();
+}
+
 export async function reminderEvents(
   db: Db,
   spaceId: string,
@@ -13,7 +17,7 @@ export async function reminderEvents(
 ): Promise<DomainEvent[]> {
   const mode = await recurringDetection(db, spaceId);
   if (!mode || mode === "off") return [];
-  const dueDate = Temporal.PlainDate.from(asOf).add({ days: 3 }).toString();
+  const dueDate = reminderDate(asOf);
   const due = await db
     .select()
     .from(series)

@@ -1,6 +1,6 @@
 import { assertAllChildrenSucceeded, type ChildOutcome, type TaskPayload } from "@sumdoor/jobs";
 
-import { today } from "../../../api/today";
+import { type Today, today } from "../../../api/today";
 import { timeZone } from "../../access/read-contracts";
 import type { ExplicitJobContext } from "../../jobs/context";
 import { detectSeries } from "../detection";
@@ -26,10 +26,11 @@ export async function detectRecurring(
 export async function remindSpace(
   { spaceId }: TaskPayload<"recurring.remind_space">,
   ctx: ExplicitJobContext,
+  day: Today = today,
 ) {
   await ctx.withTransaction(async (db, record) => {
     ctx.signal.throwIfAborted();
-    const asOf = today(await timeZone(db, spaceId));
+    const asOf = day(await timeZone(db, spaceId));
     const changes = await detectSeries(db, spaceId, asOf, "daily");
     const due = await reminderEvents(db, spaceId, asOf);
     if (changes.length || due.length) record(spaceId, [...changes, ...due]);
