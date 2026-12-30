@@ -13,6 +13,8 @@ import { useState, useTransition } from "react";
 import { z } from "zod";
 
 import { useTRPC } from "../../trpc/client";
+import type { MoneyFormat } from "../accounts/use-money-format";
+import { SignedMoney } from "./cells";
 import type { ReviewCard } from "./door-types";
 import { reviewChallenge } from "./review-challenge";
 
@@ -52,6 +54,7 @@ function isField(field: string): field is keyof typeof fieldKeys {
 }
 type Pair = Extract<ReviewCard, { kind: "duplicate" }>;
 const split = z.object({
+  id: z.guid(),
   amountMinor: z.int(),
   currency: z.string(),
   note: z.string().nullable(),
@@ -61,8 +64,10 @@ const value = z.union([z.string(), z.number(), z.null(), z.array(split)]);
 const plan = z.object({
   canonicalId: z.guid(),
   loserId: z.guid(),
+  loserValues: z.object({ baseCurrency: z.string().nullable() }),
   survivingFields: z
     .object({
+      baseCurrency: z.string().nullable(),
       rawDescription: z.string().nullable(),
       bookedDate: z.string().nullable(),
       notes: z.string().nullable(),
@@ -166,23 +171,32 @@ export function useMerge() {
   };
 }
 
-function Differences({ result }: { result: Plan }) {
+function Differences({ result, format }: { result: Plan; format: MoneyFormat }) {
   const t = useTranslations("ledger.review");
   const translate = useTranslations();
   const fields = result.survivingFields;
-  const display = (v: unknown) => {
+  const currencyChange = result.conflicts.find(({ field }) => field === "baseCurrency");
+  const originalCurrency = currencyChange ? currencyChange.survivor : fields.baseCurrency;
+  const display = (field: keyof typeof fieldKeys, v: unknown, currency: unknown) => {
     if (v == null || v === "") return t("missing");
+    if (field === "baseAmountMinor")
+      return typeof currency === "string" && typeof v === "number" ? (
+        <SignedMoney
+          figure={{ state: "ready", data: { amountMinor: v, currency } }}
+          format={format}
+        />
+      ) : (
+        t("unavailable")
+      );
     if (typeof v !== "object") return String(v);
     const parts = z.array(split).parse(v);
-    return (
-      parts
-        .map((part) =>
-          [part.amountMinor, part.currency, part.note, part.categoryId]
-            .filter((x) => x !== null)
-            .join(" "),
-        )
-        .join(", ") || t("missing")
-    );
+    if (!parts.length) return t("missing");
+    return parts.map(({ id, amountMinor, currency, note, categoryId }) => (
+      <span key={id} className="block">
+        <SignedMoney figure={{ state: "ready", data: { amountMinor, currency } }} format={format} />{" "}
+        {note} {categoryId}
+      </span>
+    ));
   };
   return (
     <div className="space-y-4 text-sm wrap-anywhere">
@@ -212,15 +226,17 @@ function Differences({ result }: { result: Plan }) {
               <h4 className="text-xs font-medium">{translate(fieldKeys[field])}</h4>
               <div className="grid grid-cols-2 gap-3">
                 <span className={winner === "survivor" ? "font-semibold" : undefined}>
-                  {display(survivor)}
+                  {display(field, survivor, originalCurrency)}
                 </span>
                 <span className={winner === "loser" ? "font-semibold" : undefined}>
-                  {display(loser)}
+                  {display(field, loser, result.loserValues.baseCurrency)}
                 </span>
               </div>
               <p className="text-xs text-muted-foreground">
                 {t("result")} ·{" "}
-                <strong className="text-foreground">{display(fields[field])}</strong>
+                <strong className="text-foreground">
+                  {display(field, fields[field], fields.baseCurrency)}
+                </strong>
               </p>
             </div>
           ))}
@@ -232,7 +248,13 @@ function Differences({ result }: { result: Plan }) {
   );
 }
 
-export function MergePreview({ action }: { action: ReturnType<typeof useMerge> }) {
+export function MergePreview({
+  action,
+  format,
+}: {
+  action: ReturnType<typeof useMerge>;
+  format: MoneyFormat;
+}) {
   const t = useTranslations("ledger.review");
   const { confirmation, busy, confirm, cancel } = action;
   if (!confirmation) return null;
@@ -252,7 +274,9 @@ export function MergePreview({ action }: { action: ReturnType<typeof useMerge> }
             {confirmation.kind === "merge" ? t("mergeHint") : confirmation.effect}
           </DialogDescription>
         </DialogHeader>
-        {confirmation.kind === "merge" && <Differences result={confirmation.plan} />}
+        {confirmation.kind === "merge" && (
+          <Differences result={confirmation.plan} format={format} />
+        )}
         <DialogFooter>
           <Button disabled={busy} variant="ghost" onClick={cancel}>
             {t("cancel")}

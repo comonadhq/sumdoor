@@ -401,7 +401,7 @@ export function ReviewQueue() {
           </span>
         ))}
       </footer>
-      <MergePreview action={action} />
+      <MergePreview action={action} format={format} />
     </section>
   );
 }

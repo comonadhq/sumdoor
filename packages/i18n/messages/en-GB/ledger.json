@@ -129,7 +129,7 @@
     "failed": "We could not load the review queue.",
     "fields": {
       "authorizedDate": "Authorised date",
-      "baseAmountMinor": "Base amount in minor units",
+      "baseAmountMinor": "Base amount",
       "baseCurrency": "Base currency",
       "bookedDate": "Booked date",
       "categoryId": "Category",

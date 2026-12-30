@@ -74,6 +74,10 @@ test(
     insert into public.transactions(space_id,account_id,currency,amount_minor,booked_date,raw_description,status,manual,notes,locked_fields)
     select '${space}',account.id,'EUR',amount,day::date,description,'posted',true,'Keep this note',array['notes'] from account cross join
       (values (-360,'2026-10-03','Harbour tram'),(-1825,'2026-10-09','Orchard Press West')) t(amount,day,description)`);
+    sql(`insert into public.transaction_splits(space_id,transaction_id,currency,amount_minor,note)
+      select space_id,id,currency,part.amount,part.note from public.transactions
+      cross join lateral (values (-125,'Ticket'),(amount_minor+125,'Remainder')) part(amount,note)
+      where space_id='${space}'`);
     try {
       await signInWithLink(stack, page, mintedUser.email);
       await page.goto("/import");
@@ -138,6 +142,9 @@ test(
       await page.keyboard.press("m");
       const dialog = page.getByRole("dialog");
       await expect(dialog).toContainText("Keep this note");
+      await expect(dialog).toContainText("Ticket");
+      await expect(dialog).toContainText("€1.25");
+      await expect(dialog).not.toContainText("125 EUR");
       await expect(cards).toHaveCount(2);
       await expect(dialog).toContainText("After the merge");
       expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
