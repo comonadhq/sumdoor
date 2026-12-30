@@ -317,7 +317,8 @@
     ],
     "omitted": [
       "The model takes a changed input of a build as one path. The path list has its own test.",
-      "The model leaves out the other jobs of check and the duration budget.",
+      "Judge represents the bash step verify required jobs of check.yml. The DEPLOY-BUILD-CHECK test runs that step. verifyCheckWorkflow reads only the shape of the workflow, so its relation to Judge covers the wiring and not the verdict.",
+      "The model leaves out the other jobs of check and the duration budget. No model action holds the two budget rows of the scope. The DEPLOY-BUILD-BUDGET test holds them.",
       "The model takes a build defect as a Boolean. The replay of the two commits gives the real defects."
     ]
   },
