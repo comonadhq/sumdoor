@@ -238,6 +238,11 @@
       "modelRefs": ["TypeOK", "Isolation", "PaidStaysPaid"]
     },
     {
+      "path": "packages/db/src/queries/transactions.timing.test.ts",
+      "obligation": "B20-SPACE",
+      "modelRefs": ["TypeOK", "Isolation"]
+    },
+    {
       "path": "packages/db/src/schema/bill_occurrences.ts",
       "obligation": "B20-PAID",
       "modelRefs": ["TypeOK", "Isolation", "PaidStaysPaid"]
