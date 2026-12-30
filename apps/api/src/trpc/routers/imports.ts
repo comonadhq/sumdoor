@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { afterMutation } from "../../api/after-mutation";
+import { requireScope } from "../../api/scope";
 import {
   batchSpace,
   confirm,
@@ -142,14 +143,17 @@ export const importsRouter = router({
         tool: "imports_preview",
         title: "Preview a CSV batch",
         description:
-          "Check rows, invalid lines, repeats, statement overlaps by line and batch status. Try a mapping or sign without saving changes.",
+          "Check rows, invalid lines, repeats, statement overlaps by line and batch status. The preview saves no changes. A custom mapping also requires accounts.read.",
         readOnlyHint: true,
         destructiveHint: false,
         idempotentHint: true,
       },
     })
     .output(PREVIEW)
-    .query(({ ctx, input }) => preview(ctx.db, ctx.principal.spaceId, input)),
+    .query(({ ctx, input }) => {
+      if (input.mapping !== undefined) requireScope(ctx.principal, "accounts.read");
+      return preview(ctx.db, ctx.principal.spaceId, input);
+    }),
   confirm: rowScoped(BATCH, batchSpace)
     .meta({
       scope: "transactions.write",
