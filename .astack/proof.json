@@ -1,112 +1,202 @@
 {
   "version": 1,
-  "change": "B25/S1 Registration enforces client expiry and validated redirects",
-  "base": "540ec1ff342a06ef01536972c17dda560dfceba3",
+  "change": "B25/S2 The owner can change disabled tools on an existing API key",
+  "base": "9737da6071ef8ad6c5bb4a9e09a5a1d929c5b381",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "DCR-AGE",
-      "modelRefs": ["TypeOK", "Rate", "Atomic", "BoundRedirect", "Lifetime"]
+      "obligation": "KEY-SAVE",
+      "modelRefs": ["TypeOK", "Owned", "Preserved", "Visible", "Notice"]
     },
     {
-      "path": "apps/api/src/__tests__/oauth-allowlist.test.ts",
-      "obligation": "DCR-URI",
-      "modelRefs": ["BoundRedirect"]
+      "path": "apps/api/src/__tests__/api-key-tools.test.ts",
+      "obligation": "KEY-SCOPE",
+      "modelRefs": ["TypeOK", "Owned", "Preserved", "Visible", "Notice"]
     },
     {
-      "path": "apps/api/src/__tests__/oauth-dcr.test.ts",
-      "obligation": "DCR-INPUT",
-      "modelRefs": ["TypeOK", "Rate", "Atomic", "BoundRedirect", "Lifetime"]
+      "path": "apps/api/src/__tests__/api-keys.test.ts",
+      "obligation": "KEY-OWNER",
+      "modelRefs": ["Owned", "Preserved"]
     },
     {
-      "path": "apps/api/src/__tests__/oauth-pkce.test.ts",
-      "obligation": "DCR-URI",
-      "modelRefs": ["BoundRedirect"]
+      "path": "apps/api/src/api/resolve-principal.ts",
+      "obligation": "KEY-MCP",
+      "modelRefs": ["Visible", "Preserved"]
     },
     {
-      "path": "apps/api/src/api/rate-limit.ts",
-      "obligation": "DCR-RATE",
-      "modelRefs": ["Rate"]
+      "path": "apps/api/src/app.ts",
+      "obligation": "KEY-MCP",
+      "modelRefs": ["Visible", "Preserved"]
     },
     {
-      "path": "apps/api/src/rest/routers/oauth.ts",
-      "obligation": "DCR-RATE",
-      "modelRefs": ["Rate", "Lifetime"]
+      "path": "apps/api/src/services/access/api-keys.ts",
+      "obligation": "KEY-SAVE",
+      "modelRefs": ["TypeOK", "Owned", "Preserved", "Visible", "Notice"]
     },
     {
-      "path": "apps/api/src/services/access/oauth.ts",
-      "obligation": "DCR-INPUT",
-      "modelRefs": ["Atomic", "BoundRedirect", "Lifetime"]
+      "path": "apps/api/src/services/access/events.ts",
+      "obligation": "KEY-EMAIL",
+      "modelRefs": ["Notice", "Owned"]
+    },
+    {
+      "path": "apps/api/src/trpc/routers/developer.ts",
+      "obligation": "KEY-OWNER",
+      "modelRefs": ["Owned", "Preserved"]
+    },
+    {
+      "path": "apps/dashboard/e2e/developer.spec.ts",
+      "obligation": "KEY-UI",
+      "modelRefs": ["Owned", "Visible"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/settings-developer--edit__dark__1440.png",
+      "obligation": "KEY-UI",
+      "modelRefs": ["Owned", "Visible"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/settings-developer--edit__dark__390.png",
+      "obligation": "KEY-UI",
+      "modelRefs": ["Owned", "Visible"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/settings-developer--edit__light__1440.png",
+      "obligation": "KEY-UI",
+      "modelRefs": ["Owned", "Visible"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/settings-developer--edit__light__390.png",
+      "obligation": "KEY-UI",
+      "modelRefs": ["Owned", "Visible"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/settings-developer__dark__1440.png",
+      "obligation": "KEY-UI",
+      "modelRefs": ["Owned", "Visible"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/settings-developer__dark__390.png",
+      "obligation": "KEY-UI",
+      "modelRefs": ["Owned", "Visible"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/settings-developer__light__1440.png",
+      "obligation": "KEY-UI",
+      "modelRefs": ["Owned", "Visible"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/settings-developer__light__390.png",
+      "obligation": "KEY-UI",
+      "modelRefs": ["Owned", "Visible"]
+    },
+    {
+      "path": "apps/dashboard/src/components/developer/developer-settings.tsx",
+      "obligation": "KEY-UI",
+      "modelRefs": ["Owned", "Visible"]
+    },
+    {
+      "path": "apps/dashboard/src/components/developer/disabled-tools.tsx",
+      "obligation": "KEY-UI",
+      "modelRefs": ["Owned", "Visible"]
+    },
+    {
+      "path": "docs/adr/0006-one-annotated-procedure-four-doors-registry-is-the-only-openapi-generator.md",
+      "obligation": "KEY-OWNER",
+      "modelRefs": ["Owned", "Preserved"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "DCR-AGE",
-      "modelRefs": ["TypeOK", "Rate", "Atomic", "BoundRedirect", "Lifetime"]
+      "obligation": "KEY-SAVE",
+      "modelRefs": ["TypeOK", "Owned", "Preserved", "Visible", "Notice"]
     },
     {
       "path": "docs/adr/0011-mcp-sdk-v2-in-hono-descriptors-oauth-contract-test.md",
-      "obligation": "DCR-AGE",
-      "modelRefs": ["TypeOK", "Rate", "Atomic", "BoundRedirect", "Lifetime"]
+      "obligation": "KEY-MCP",
+      "modelRefs": ["Visible", "Preserved"]
     },
     {
       "path": "docs/product/blocks/B25.md",
-      "obligation": "DCR-AGE",
-      "modelRefs": ["TypeOK", "Rate", "Atomic", "BoundRedirect", "Lifetime"]
+      "obligation": "KEY-SAVE",
+      "modelRefs": ["TypeOK", "Owned", "Preserved", "Visible", "Notice"]
     },
     {
-      "path": "docs/product/pending/alex-b25-s1-dcr-hardening.md",
-      "obligation": "DCR-AGE",
-      "modelRefs": ["Lifetime"]
+      "path": "docs/product/domain/events.md",
+      "obligation": "KEY-EMAIL",
+      "modelRefs": ["Notice", "Owned"]
     },
     {
-      "path": "formal/b25-s1-dcr-hardening/Dcr.cfg",
-      "obligation": "DCR-AGE",
-      "modelRefs": ["TypeOK", "Rate", "Atomic", "BoundRedirect", "Lifetime"]
+      "path": "docs/product/pending/alex-b25-s2-api-keys-polish.md",
+      "obligation": "KEY-MCP",
+      "modelRefs": ["Visible", "Preserved"]
     },
     {
-      "path": "formal/b25-s1-dcr-hardening/Dcr.tla",
-      "obligation": "DCR-AGE",
-      "modelRefs": ["TypeOK", "Rate", "Atomic", "BoundRedirect", "Lifetime"]
+      "path": "formal/b25-s2-api-keys-polish/KeyTools.cfg",
+      "obligation": "KEY-SAVE",
+      "modelRefs": ["TypeOK", "Owned", "Preserved", "Visible", "Notice"]
     },
     {
-      "path": "formal/b25-s1-dcr-hardening/contract.md",
-      "obligation": "DCR-AGE",
-      "modelRefs": ["TypeOK", "Rate", "Atomic", "BoundRedirect", "Lifetime"]
+      "path": "formal/b25-s2-api-keys-polish/KeyTools.tla",
+      "obligation": "KEY-SAVE",
+      "modelRefs": ["TypeOK", "Owned", "Preserved", "Visible", "Notice"]
     },
     {
-      "path": "formal/b25-s1-dcr-hardening/spec-drift.json",
-      "obligation": "DCR-AGE",
-      "modelRefs": ["TypeOK", "Rate", "Atomic", "BoundRedirect", "Lifetime"]
+      "path": "formal/b25-s2-api-keys-polish/contract.md",
+      "obligation": "KEY-SAVE",
+      "modelRefs": ["TypeOK", "Owned", "Preserved", "Visible", "Notice"]
+    },
+    {
+      "path": "formal/b25-s2-api-keys-polish/spec-drift.json",
+      "obligation": "KEY-SAVE",
+      "modelRefs": ["TypeOK", "Owned", "Preserved", "Visible", "Notice"]
+    },
+    {
+      "path": "packages/db/src/vocabularies.test.ts",
+      "obligation": "KEY-EMAIL",
+      "modelRefs": ["Notice", "Owned"]
+    },
+    {
+      "path": "packages/db/src/vocabularies.ts",
+      "obligation": "KEY-EMAIL",
+      "modelRefs": ["Notice", "Owned"]
+    },
+    {
+      "path": "packages/i18n/messages/en-GB/settings.json",
+      "obligation": "KEY-UI",
+      "modelRefs": ["Owned", "Visible"]
+    },
+    {
+      "path": "tooling/parity/report.md",
+      "obligation": "KEY-OWNER",
+      "modelRefs": ["Owned", "Preserved"]
     }
   ],
   "domain": {
     "context": "Agentic surface",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "apps/api/src/services/access/oauth.ts",
-      "symbol": "registerDcrClient"
+      "path": "apps/api/src/services/access/api-keys.ts",
+      "symbol": "updateDisabledTools"
     },
-    "terms": ["User", "Space", "Scope", "OAuth token", "AI client"],
+    "terms": ["User", "Space", "API key", "Scope", "Activity"],
     "invariants": [
       {
         "name": "TypeOK",
         "modelRef": "TypeOK"
       },
       {
-        "name": "Rate",
-        "modelRef": "Rate"
+        "name": "Owned",
+        "modelRef": "Owned"
       },
       {
-        "name": "Atomic",
-        "modelRef": "Atomic"
+        "name": "Preserved",
+        "modelRef": "Preserved"
       },
       {
-        "name": "BoundRedirect",
-        "modelRef": "BoundRedirect"
+        "name": "Visible",
+        "modelRef": "Visible"
       },
       {
-        "name": "Lifetime",
-        "modelRef": "Lifetime"
+        "name": "Notice",
+        "modelRef": "Notice"
       }
     ],
     "adrs": [
@@ -116,8 +206,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b25-s1-dcr-hardening/spec-drift.json",
-      "criteria": ["DCR-INPUT", "DCR-RATE", "DCR-URI", "DCR-AGE", "DCR-REVOKE"]
+      "matrix": "formal/b25-s2-api-keys-polish/spec-drift.json",
+      "criteria": ["KEY-OWNER", "KEY-SAVE", "KEY-SCOPE", "KEY-MCP", "KEY-EMAIL", "KEY-UI"]
     }
   },
   "category": {
@@ -126,179 +216,150 @@
     },
     "objects": [
       {
-        "name": "RedirectRequest",
+        "name": "RequestedTools",
         "link": {
-          "path": "apps/api/src/services/access/oauth.ts",
-          "symbol": "matchesRegisteredRedirect"
+          "path": "apps/api/src/services/access/api-keys.ts",
+          "symbol": "validateDisabledTools"
         }
       },
       {
-        "name": "RedirectMatch",
+        "name": "ValidatedSelection",
         "link": {
-          "path": "apps/api/src/services/access/oauth.ts",
-          "symbol": "matchesRegisteredRedirect"
+          "path": "apps/api/src/services/access/api-keys.ts",
+          "symbol": "validateDisabledTools"
         }
       }
     ],
     "arrows": [
       {
-        "name": "matchesRegisteredRedirect",
+        "name": "validateDisabledTools",
         "link": {
-          "path": "apps/api/src/services/access/oauth.ts",
-          "symbol": "matchesRegisteredRedirect"
+          "path": "apps/api/src/services/access/api-keys.ts",
+          "symbol": "validateDisabledTools"
         },
         "effects": [],
-        "from": "RedirectRequest",
-        "to": "RedirectMatch"
+        "from": "RequestedTools",
+        "to": "ValidatedSelection"
       }
     ],
     "composites": [],
-    "equality": "Equal registered lists and requested URIs produce the same boolean.",
+    "equality": "The same names and registry give the same refusal or the same ordered list of unique names.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "URI matching defines no custom composition, functor or monad."
+        "reason": "Tool validation defines no custom composition, functor or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "URI matching defines no custom composition, functor or monad."
+        "reason": "Tool validation defines no custom composition, functor or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "URI matching defines no custom composition, functor or monad."
+        "reason": "Tool validation defines no custom composition, functor or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "URI matching defines no custom composition, functor or monad."
+        "reason": "Tool validation defines no custom composition, functor or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "URI matching defines no custom composition, functor or monad."
+        "reason": "Tool validation defines no custom composition, functor or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "URI matching defines no custom composition, functor or monad."
+        "reason": "Tool validation defines no custom composition, functor or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "URI matching defines no custom composition, functor or monad."
+        "reason": "Tool validation defines no custom composition, functor or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "URI matching defines no custom composition, functor or monad."
+        "reason": "Tool validation defines no custom composition, functor or monad."
       }
     ],
-    "typedWitness": "apps/api/src/__tests__/oauth-allowlist.test.ts"
+    "typedWitness": "apps/api/src/__tests__/api-key-tools.test.ts"
   },
   "abstraction": {
-    "hides": "Access checks registration age and callback identity before it grants access.",
+    "hides": "Access locks the active key, validates the selection and clears cached permissions after commit.",
     "callersKnow": [
-      "Send public metadata with all callbacks.",
-      "Use the chosen callback for exchange and register again after expiry."
+      "Supply the key ID and the complete list of disabled tool names.",
+      "An empty list removes all tool restrictions within the existing Scopes."
     ],
-    "deletionTest": "Each route would have to decide when a registration expires and which callback can receive a code.",
+    "deletionTest": "Every caller would have to enforce ownership, check the registry and distinguish an edit from creation.",
     "alternatives": [
       {
-        "name": "Use the refresh deadline",
-        "rejectedBecause": "Rotation would extend the registration and a new client has no token."
+        "name": "Evict only on the local process",
+        "rejectedBecause": "Another API process could still allow a disabled tool until the cache expires."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "apps/api/src/rest/routers/oauth.ts",
-          "symbol": "dcrRateLimit"
+          "path": "apps/api/src/services/access/api-keys.ts",
+          "symbol": "createApiKey"
         },
-        "modelAction": "Call"
+        "modelAction": "Create"
       },
       {
         "concrete": {
-          "path": "apps/api/src/rest/routers/oauth.ts",
-          "symbol": "dcrRateLimit"
+          "path": "apps/api/src/services/access/api-keys.ts",
+          "symbol": "updateDisabledTools"
         },
-        "modelAction": "Reset"
+        "modelAction": "Edit"
       },
       {
         "concrete": {
-          "path": "apps/api/src/services/access/oauth.ts",
-          "symbol": "registerDcrClient"
+          "path": "apps/api/src/services/access/api-keys.ts",
+          "symbol": "revokeApiKey"
         },
-        "modelAction": "Register"
+        "modelAction": "Deactivate"
       },
       {
         "concrete": {
-          "path": "apps/api/src/services/access/oauth.ts",
-          "symbol": "readAuthorizationRequest"
+          "path": "apps/api/src/api/resolve-principal.ts",
+          "symbol": "createPrincipalResolver"
         },
-        "modelAction": "Preview"
-      },
-      {
-        "concrete": {
-          "path": "apps/api/src/services/access/oauth.ts",
-          "symbol": "decideAuthorization"
-        },
-        "modelAction": "Consent"
-      },
-      {
-        "concrete": {
-          "path": "apps/api/src/services/access/oauth.ts",
-          "symbol": "exchangeAuthorizationCode"
-        },
-        "modelAction": "Exchange"
-      },
-      {
-        "concrete": {
-          "path": "apps/api/src/services/access/oauth.ts",
-          "symbol": "exchangeRefreshToken"
-        },
-        "modelAction": "Refresh"
-      },
-      {
-        "concrete": {
-          "path": "apps/api/src/services/access/oauth.ts",
-          "symbol": "revokeOAuthToken"
-        },
-        "modelAction": "Revoke"
+        "modelAction": "Read"
       }
     ],
     "omitted": [
-      "The API tests check each concrete URI, error body, wait time, cache eviction and revocation event."
+      "The API tests cover hash and expiry preservation, the email text and the complete Door inventory."
     ]
   },
   "model": {
-    "module": "formal/b25-s1-dcr-hardening/Dcr.tla",
-    "config": "formal/b25-s1-dcr-hardening/Dcr.cfg",
+    "module": "formal/b25-s2-api-keys-polish/KeyTools.tla",
+    "config": "formal/b25-s2-api-keys-polish/KeyTools.cfg",
     "dependencies": [],
     "bounds": [
-      "Three IPs, two tracked per minute, up to eleven calls each and a reset.",
-      "One static or dynamic registration, three metadata classes and three callback classes.",
-      "Three ages, one code, one exchange, one rotation and revocation with a matching, foreign or absent client ID."
+      "One key, two Scope presets, two registered tools and six selections.",
+      "Six callers, three states after creation and a second process with a cached view."
     ],
     "fairness": [],
-    "invariants": ["TypeOK", "Rate", "Atomic", "BoundRedirect", "Lifetime"],
+    "invariants": ["TypeOK", "Owned", "Preserved", "Visible", "Notice"],
     "properties": []
   },
   "negative": {
-    "file": "formal/b25-s1-dcr-hardening/Dcr.tla",
-    "action": "Exchange",
-    "original": "  /\\ tokens' = IF Active /\\ sameUri' THEN 1 ELSE 0",
-    "replacement": "  /\\ tokens' = IF sameUri' THEN 1 ELSE 0",
-    "defect": "An expired client can exchange a code for tokens.",
+    "file": "formal/b25-s2-api-keys-polish/KeyTools.tla",
+    "action": "Read",
+    "original": "     IN /\\ listed' = current",
+    "replacement": "     IN /\\ listed' = peer",
+    "defect": "Discovery returns a stale view from another API process.",
     "expect": {
       "kind": "invariant",
-      "name": "Lifetime"
+      "name": "Visible"
     }
   },
   "limits": [
-    "The model assumes a valid User, Scopes and PKCE. The API tests cover refusals and replay.",
-    "The clock represents request time. The model does not simulate concurrent database transactions or separate API processes."
+    "The model treats a locked edit as a single transaction and represents expiry as a state change.",
+    "The model counts the security email at creation. The outbox test exercises delivery and retry with a simulated provider."
   ]
 }
