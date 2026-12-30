@@ -23,7 +23,7 @@ NoPort == 0
 Since(base) == IF base = "event" THEN change ELSE moved \cup change
 
 Init ==
-  /\ setup \in 0..2 /\ plan \in 0..1 /\ step \in 0..3 /\ other \in 0..2
+  /\ setup \in 0..2 /\ plan \in 0..2 /\ step \in 0..3 /\ other \in 0..3
   /\ budget = "pending" /\ warned = {}
   /\ reserved = Before /\ outgoing = NoPort
   /\ second \in BOOLEAN /\ stack = "waiting"
@@ -61,7 +61,7 @@ Next == Judge \/ Reserve \/ Connect \/ Start \/ Prove \/ UNCHANGED vars
 Spec == Init /\ [][Next]_vars
 
 TypeOK ==
-  /\ setup \in 0..2 /\ plan \in 0..1 /\ step \in 0..3 /\ other \in 0..2
+  /\ setup \in 0..2 /\ plan \in 0..2 /\ step \in 0..3 /\ other \in 0..3
   /\ budget \in {"pending", "pass", "fail"}
   /\ warned \subseteq {"setup", "step", "job", "wall"}
   /\ reserved \subseteq Ephemeral /\ outgoing \in Ephemeral \cup {NoPort}

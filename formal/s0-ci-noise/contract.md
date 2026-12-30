@@ -26,7 +26,8 @@ The step sample in `tooling/ci/fixtures/step-budget-runs.csv` comes from the sam
 
 `Judge` represents `evaluateRunBudgets`. The model gives small integers to setup, the `plan` job, one budgeted step and the other work of its job.
 `OnlyStepsFail` allows a failure only for a step over its hard limit, so a job, a wall or setup over its level never fails. `SlowStepFails` allows no pass over a hard limit. `SlowRunWarns` allows a pass with no warning only when setup, step, job and wall are each within their level.
-The negative control also fails a job over its level and must violate `OnlyStepsFail`.
+The bounds hold a slow job whose budgeted step is within its level, as in run 52724951796, and a slow critical path whose job is within its level.
+The negative control also fails such a slow job and must violate `OnlyStepsFail`.
 
 ## Stack ports
 

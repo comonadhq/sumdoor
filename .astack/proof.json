@@ -364,7 +364,7 @@
     "config": "formal/s0-ci-noise/CiNoise.cfg",
     "dependencies": [],
     "bounds": [
-      "Setup and other work take 0 to 2 units, the plan job 0 to 1 and the budgeted step 0 to 3.",
+      "Setup and the plan job take 0 to 2 units, the budgeted step and other work 0 to 3.",
       "One outgoing connection and at most one second stack.",
       "One record, one move of main and one path outside the scope rows."
     ],
@@ -386,8 +386,8 @@
     "file": "formal/s0-ci-noise/CiNoise.tla",
     "action": "Judge",
     "original": "IF step > StepLimit",
-    "replacement": "IF step > StepLimit \\/ step + other > JobLevel",
-    "defect": "A job over its level fails the run, so a cold cache fails a run with no defect.",
+    "replacement": "IF step > StepLimit \\/ (step <= StepLevel /\\ step + other > JobLevel)",
+    "defect": "A job over its level fails the run while its budgeted step is within its level, as in run 52724951796.",
     "expect": {
       "kind": "invariant",
       "name": "OnlyStepsFail"
