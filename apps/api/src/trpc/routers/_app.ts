@@ -17,6 +17,7 @@ import { merchantsRouter } from "./merchants";
 import { notificationsRouter } from "./notifications";
 import { onboardingRouter } from "./onboarding";
 import { profileRouter } from "./profile";
+import { reconcileRouter } from "./reconcile";
 import { reportsRouter } from "./reports";
 import { rulesRouter } from "./rules";
 import { searchRouter } from "./search";
@@ -56,6 +57,7 @@ export const appRouter = router({
   job: jobRouter,
   /* lane: B */
   duplicates: duplicatesRouter,
+  reconcile: reconcileRouter,
   imports: importsRouter,
   notifications: notificationsRouter,
   /* lane: C */

@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "S0 CI noise: a gate measures the repository and not the runner",
-  "base": "a2aaddb3d0b265a7c242504b5b61f63c74c773c1",
+  "base": "e2683592f0516454d027c5588558ffc8da118490",
   "scope": [
     {
       "path": ".astack/actions/proof/action.yml",

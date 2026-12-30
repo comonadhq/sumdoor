@@ -7,8 +7,8 @@ import { readInventory } from "./inventory";
 
 test("[control:S9-PUBLIC] every public operation has exactly one tool, including the recorded binary download", () => {
   const rows = readInventory(openapi, tools, exceptions);
-  expect(rows).toHaveLength(92);
-  expect(rows.filter((row) => !row.binary)).toHaveLength(91);
+  expect(rows).toHaveLength(95);
+  expect(rows.filter((row) => !row.binary)).toHaveLength(94);
   expect(rows.filter((row) => row.binary).map((row) => row.name)).toEqual(["documents_download"]);
   expect(rows.map((row) => row.name).sort()).toEqual(tools.map((tool) => tool.name).sort());
   expect(rows).toContainEqual(

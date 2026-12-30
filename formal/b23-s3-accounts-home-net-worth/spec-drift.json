@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "specs": [
+    "formal/b23-s3-accounts-home-net-worth/contract.md"
+  ],
+  "tests": [
+    "apps/dashboard/src/components/accounts/net-worth.test.tsx",
+    "apps/dashboard/src/components/widgets/registry.test.ts",
+    "apps/dashboard/e2e/net-worth.spec.ts"
+  ],
+  "links": [
+    {
+      "criterion": "S3-REPORT",
+      "controls": [
+        "B08-S4-HEADER",
+        "B08-S4-BANNER",
+        "S3-HOME",
+        "S3-BASE",
+        "S3-ROUTES"
+      ]
+    },
+    {
+      "criterion": "S3-DATES",
+      "controls": [
+        "B08-S4-HATCH",
+        "S3-SERIES",
+        "S3-TWIN"
+      ]
+    },
+    {
+      "criterion": "S3-MASK",
+      "controls": [
+        "S3-MASK",
+        "S3-SCOPE"
+      ]
+    },
+    {
+      "criterion": "S3-GROUP",
+      "controls": [
+        "S3-ACCESS"
+      ]
+    }
+  ],
+  "exemptions": []
+}
