@@ -110,7 +110,7 @@ test(
       await button(page, "Choose accounts").click();
       await button(page, "Preview transactions").click();
       await expect(previewTable(page)).toContainText("Harbour tram");
-      const id = batchId(page);
+      const id = await batchId(page);
       await expect(evidence(page)).toHaveCount(2);
       const before = await evidence(page).allTextContents();
       expect(before).toEqual([
