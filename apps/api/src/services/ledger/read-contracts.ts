@@ -1136,6 +1136,36 @@ export async function projectionRates(
   }));
 }
 
+function postedPaymentWhere(spaceId: string) {
+  return and(
+    eq(transactions.spaceId, spaceId),
+    visibleTransactionsWhere(),
+    eq(transactions.status, "posted"),
+    eq(transactions.synthetic, false),
+  );
+}
+
+export function postedPaymentIdsThrough(db: Db, spaceId: string, asOf: string) {
+  return db
+    .select({ id: transactions.id })
+    .from(transactions)
+    .where(and(postedPaymentWhere(spaceId), sql`${transactions.effectiveDate} <= ${asOf}`));
+}
+
+export async function projectionPayments(db: Db, spaceId: string, ids: readonly string[]) {
+  if (!ids.length) return [];
+  return db
+    .select({
+      id: transactions.id,
+      accountId: transactions.accountId,
+      effectiveDate: transactions.effectiveDate,
+    })
+    .from(transactions)
+    .where(
+      and(postedPaymentWhere(spaceId), sql`${transactions.id} = any(${sql.param(ids)}::uuid[])`),
+    );
+}
+
 export async function postedPayment(db: Db, spaceId: string, transactionId: string) {
   const [row] = await db
     .select({
@@ -1145,15 +1175,7 @@ export async function postedPayment(db: Db, spaceId: string, transactionId: stri
       effectiveDate: transactions.effectiveDate,
     })
     .from(transactions)
-    .where(
-      and(
-        eq(transactions.spaceId, spaceId),
-        eq(transactions.id, transactionId),
-        visibleTransactionsWhere(),
-        eq(transactions.status, "posted"),
-        eq(transactions.synthetic, false),
-      ),
-    );
+    .where(and(postedPaymentWhere(spaceId), eq(transactions.id, transactionId)));
   return row && row.amountMinor !== null && row.effectiveDate
     ? { ...row, amountMinor: BigInt(row.amountMinor), effectiveDate: row.effectiveDate }
     : null;

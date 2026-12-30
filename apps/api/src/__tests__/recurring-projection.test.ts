@@ -2136,3 +2136,142 @@ test.each([
       });
     }),
 );
+
+const beforePayment = { from: "2026-09-09", asOf: "2026-09-09", to: "2026-10-31" };
+
+test.each([
+  { expectedDate: "2026-09-10", status: "late", projected: "expected", amount: 50_000 },
+  { expectedDate: "2026-09-08", status: "late", projected: "overdue", amount: 50_000 },
+  { expectedDate: "2026-09-10", status: "paid_different", projected: "expected", amount: 55_000 },
+] as const)(
+  "[control:B20-ASOF-BALANCE] $status rent due $expectedDate is $projected on September 9",
+  ({ expectedDate, status, projected, amount }) =>
+    withProjection(async (db, spaceId, userId) => {
+      const post = await checking(db, spaceId);
+      for (const date of monthlyHistory) await post("Rent", date, -50_000);
+      await detectSeries(db, spaceId, rentDates.reminder, "history");
+      const { accountId, transactionId } = await post("Rent", "2026-09-11", -50_000);
+      const [series] = await db
+        .update(recurringSeries)
+        .set({ nextExpected: "2026-10-10" })
+        .where(eq(recurringSeries.spaceId, spaceId))
+        .returning();
+      if (!series) throw new Error("Missing rent series");
+      await db.insert(billOccurrences).values({
+        spaceId,
+        seriesId: series.id,
+        source: "series",
+        expectedDate,
+        expectedMinor: 50_000,
+        overrideAmountMinor: amount === 50_000 ? null : amount,
+        currency: "EUR",
+        status,
+        transactionId,
+      });
+      await db.insert(accountBalancesDaily).values({
+        spaceId,
+        accountId,
+        currency: "EUR",
+        date: beforePayment.asOf,
+        balanceMinor: 80_000,
+        source: "derived",
+      });
+      await db.execute(rlsContextStatement(userPrincipal(userId, spaceId)));
+      const result = await recurringProjection(db, spaceId, beforePayment);
+      expect([...result.overdue, ...result.rows]).toMatchObject([
+        {
+          dueDate: expectedDate,
+          status: projected,
+          transactionId: null,
+          cashMinor: -amount,
+          projectedBalanceMinor: 80_000 - amount,
+        },
+        { dueDate: "2026-10-10", projectedBalanceMinor: 30_000 - amount, mayNotBeCovered: true },
+      ]);
+      expect(result.overdue).toHaveLength(projected === "overdue" ? 1 : 0);
+      expect(result.committed).toEqual([{ currency: "EUR", amountMinor: 50_000 + amount }]);
+      expect(
+        await db.select().from(billOccurrences).where(eq(billOccurrences.spaceId, spaceId)),
+      ).toMatchObject([{ transactionId, status }]);
+    }),
+);
+
+test.each(["2026-09-09", "2026-09-11"])(
+  "[control:B20-ASOF-LINK] a September 12 payment leaves an invoice open on %s",
+  (asOf) =>
+    withProjection(async (db, spaceId) => {
+      const post = await checking(db, spaceId);
+      const { transactionId, accountId } = await post("Invoice", "2026-09-12", -50_000);
+      await confirmInvoice(db, spaceId, transactionId);
+      await db.insert(accountBalancesDaily).values({
+        spaceId,
+        accountId,
+        currency: "EUR",
+        date: asOf,
+        balanceMinor: 80_000,
+        source: "derived",
+      });
+      const read = () => recurringProjection(db, spaceId, { ...september, from: asOf, asOf });
+      const result = await read();
+      expect([...result.overdue, ...result.rows]).toMatchObject([
+        {
+          source: "invoice",
+          status: asOf < rentDates.posted ? "expected" : "overdue",
+          transactionId: null,
+          cashMinor: -50_000,
+          projectedBalanceMinor: 30_000,
+        },
+      ]);
+      expect(result.committed).toEqual(committedPayment);
+      await db
+        .update(transactions)
+        .set({ authorizedDate: "2026-09-08" })
+        .where(eq(transactions.id, transactionId));
+      const settled = await recurringProjection(db, spaceId, { ...september, asOf });
+      expect(settled.rows).toMatchObject([{ status: "late", transactionId, cashMinor: null }]);
+      expect(settled.committed).toEqual([]);
+    }),
+);
+
+test.each(["pending", "excluded", "removed", "merged", "superseded"] as const)(
+  "[control:B20-ASOF-HIDDEN] Transactions with state %s cannot settle an older invoice",
+  (state) =>
+    withProjection(async (db, spaceId) => {
+      const post = await checking(db, spaceId);
+      const { transactionId } = await post("Invoice", rentDates.posted, -50_000);
+      await confirmInvoice(db, spaceId, transactionId);
+      const other = await post("Other", rentDates.posted, -50_000);
+      const change =
+        state === "removed"
+          ? { removedAt: new Date().toISOString() }
+          : state === "merged"
+            ? { mergedIntoId: other.transactionId }
+            : state === "superseded"
+              ? { supersededById: other.transactionId }
+              : { status: state };
+      await db.update(transactions).set(change).where(eq(transactions.id, transactionId));
+      const result = await recurringProjection(db, spaceId, { ...september, from: september.asOf });
+      expect(result.overdue).toMatchObject([
+        { source: "invoice", status: "overdue", transactionId: null, cashMinor: -50_000 },
+      ]);
+      expect(result.committed).toEqual(committedPayment);
+    }),
+);
+
+test.each([
+  { paid: "2026-09-08", asOf: "2026-09-09", status: "paid" },
+  { paid: "2026-09-10", asOf: "2026-09-10", status: "paid" },
+  { paid: "2026-09-11", asOf: "2026-09-11", status: "late" },
+])(
+  "[control:B20-ASOF-COVERED] the $paid invoice payment stays settled on $asOf",
+  ({ paid, asOf, status }) =>
+    withProjection(async (db, spaceId) => {
+      const post = await checking(db, spaceId);
+      const { transactionId } = await post("Invoice", paid, -50_000);
+      await confirmInvoice(db, spaceId, transactionId);
+      expect(await recurringProjection(db, spaceId, { ...september, asOf })).toMatchObject({
+        rows: [{ status, transactionId, cashMinor: null, committedMinor: null }],
+        committed: [],
+      });
+    }),
+);

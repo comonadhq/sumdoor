@@ -101,6 +101,7 @@ const bill: Occurrence = {
   overrideAmountMinor: 501n,
   currency: "EUR",
   transactionId: null,
+  paymentDate: null,
   status: "expected",
 };
 const input: ProjectionInput = {
@@ -209,7 +210,9 @@ test("[control:B20-MEMBER-STATE] only open bills take a historical payment withi
     projectBills({
       ...backfilled("loan", date),
       schedules: [septemberSchedule],
-      occurrences: [{ ...septemberBill, status, transactionId }],
+      occurrences: [
+        { ...septemberBill, status, transactionId, paymentDate: transactionId ? date : null },
+      ],
     }).rows[0];
   for (const status of ["skipped", "paid", "paid_different", "late"] as const) {
     expect(read(status, null, "2026-09-11")).toMatchObject({
@@ -256,7 +259,9 @@ test("[control:B20-MEMBER-KEY] a target and cadence can match without a series I
     ["bill", "sep"],
     ["other", null],
   ]);
-  expect(read({ ...other, status: "paid", transactionId: "sep" })).toEqual([
+  expect(
+    read({ ...other, status: "paid", transactionId: "sep", paymentDate: payment.effectiveDate }),
+  ).toEqual([
     ["bill", null],
     ["other", "sep"],
   ]);
@@ -380,7 +385,7 @@ test("[control:B20-CASH] a prior overdue override is due until paid or skipped",
   ] as const) {
     const outstanding = status === "missed" || status === "overdue";
     const transactionId = outstanding || status === "skipped" ? null : "posted";
-    const row = { ...bill, status, transactionId };
+    const row = { ...bill, status, transactionId, paymentDate: transactionId ? range.asOf : null };
     const result = projectBills({ ...input, occurrences: [row, row] });
     expect(result.rows).toMatchObject([
       {
@@ -553,7 +558,12 @@ test("[control:B20-TOLERANCE] compare the absolute payment with the edited amoun
 });
 
 test("[control:B20-SCHEDULE] a matching feed cannot reopen a stored target after its series leaves the calendar", () => {
-  const stored = { ...bill, transactionId: "posted", status: "paid" as const };
+  const stored = {
+    ...bill,
+    transactionId: "posted",
+    paymentDate: range.asOf,
+    status: "paid" as const,
+  };
   const result = projectBills({ ...input, series: [], occurrences: [stored] });
   expect(result.rows).toMatchObject([
     { transactionId: "posted", cashMinor: null, payingAccountId: "payer" },
@@ -813,3 +823,110 @@ test("[control:B20-FEED-KEY] a schedule keeps its details without a unique match
     { seriesId: "series", name: "Schedule", payingAccountId: "payer" },
   ]);
 });
+
+const beforePayment = { from: "2026-09-09", asOf: "2026-09-09", to: "2026-10-31" };
+const lateRent = {
+  ...septemberBill,
+  targetAccountId: null,
+  cadence: null,
+  status: "late" as const,
+  transactionId: "later",
+  paymentDate: "2026-09-11",
+};
+
+test.each([
+  { expectedDate: "2026-09-10", status: "expected" },
+  { expectedDate: "2026-09-08", status: "overdue" },
+])(
+  "[control:B20-ASOF-RENT] rent due on $expectedDate stays $status until payment",
+  ({ expectedDate, status }) => {
+    const result = projectBills({
+      ...backfilled(null, "2026-09-08"),
+      ...beforePayment,
+      accounts: october.accounts,
+      occurrences: [{ ...lateRent, expectedDate }],
+    });
+    expect([...result.overdue, ...result.rows]).toMatchObject([
+      {
+        status,
+        dueDate: expectedDate,
+        transactionId: null,
+        cashMinor: -50_000n,
+        committedMinor: 50_000n,
+        projectedBalanceMinor: 30_000n,
+      },
+      { dueDate: "2026-10-10", projectedBalanceMinor: -20_000n, mayNotBeCovered: true },
+    ]);
+    expect(result.overdue).toHaveLength(status === "overdue" ? 1 : 0);
+    expect(result.committed).toEqual([{ currency: "EUR", amountMinor: 100_000n }]);
+  },
+);
+
+test.each(["2026-09-11", null])(
+  "[control:B20-ASOF-EDIT] edited rent stays due without a payment in the balance (%s)",
+  (paymentDate) => {
+    const result = projectBills({
+      ...backfilled(null),
+      ...beforePayment,
+      occurrences: [
+        { ...lateRent, paymentDate, status: "paid_different", overrideAmountMinor: 55_000n },
+      ],
+    });
+    expect(result.rows[0]).toMatchObject({
+      status: "expected",
+      transactionId: null,
+      cashMinor: -55_000n,
+      committedMinor: 55_000n,
+    });
+  },
+);
+
+test.each(["2026-09-08", "2026-09-10"])(
+  "[control:B20-ASOF-INVOICE] the invoice due on %s still takes cash before payment",
+  (expectedDate) => {
+    const result = projectBills({
+      ...october,
+      ...beforePayment,
+      series: [],
+      schedules: [],
+      occurrences: [
+        {
+          ...lateRent,
+          source: "invoice",
+          seriesId: null,
+          inboxItemId: "invoice",
+          expectedDate,
+          paymentAccountId: payer.accountId,
+        },
+      ],
+    });
+    expect([...result.overdue, ...result.rows]).toMatchObject([
+      {
+        status: expectedDate < beforePayment.asOf ? "overdue" : "expected",
+        transactionId: null,
+        cashMinor: -50_000n,
+        projectedBalanceMinor: 30_000n,
+      },
+    ]);
+    expect(result.committed).toEqual([{ currency: "EUR", amountMinor: 50_000n }]);
+  },
+);
+
+test.each([
+  { status: "paid", paymentDate: "2026-09-08", asOf: "2026-09-09" },
+  { status: "paid", paymentDate: "2026-09-10", asOf: "2026-09-10" },
+  { status: "late", paymentDate: "2026-09-11", asOf: "2026-09-11" },
+] as const)(
+  "[control:B20-ASOF-SETTLED] the $paymentDate payment is in the $asOf balance",
+  ({ status, paymentDate, asOf }) => {
+    expect(
+      projectBills({
+        ...backfilled(null),
+        asOf,
+        occurrences: [{ ...lateRent, status, paymentDate }],
+      }).rows,
+    ).toMatchObject([
+      { status, transactionId: lateRent.transactionId, cashMinor: null, committedMinor: null },
+    ]);
+  },
+);

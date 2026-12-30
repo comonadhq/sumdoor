@@ -55,6 +55,8 @@ export interface Occurrence {
   currency: string | null;
   status: BillStatus;
   transactionId: string | null;
+  paymentDate: string | null;
+  paymentAccountId?: string;
 }
 
 interface Bill {
@@ -248,22 +250,28 @@ function orderedBills(input: ProjectionInput) {
         ? byTarget.get(targetKey(row.targetAccountId, row.cadence, row.currency))
         : direct;
     const name = series?.name ?? previous?.name;
+    const reopen =
+      row.transactionId !== null &&
+      (row.status === "paid" || row.status === "paid_different" || row.status === "late") &&
+      (row.paymentDate === null || row.paymentDate > input.asOf);
     const bill: Bill = {
       ...identity,
       ...(name !== undefined && { name }),
       source: previous?.source ?? row.source,
       seriesId: previous ? previous.seriesId : row.seriesId,
       inboxItemId: row.inboxItemId,
-      transactionId: row.transactionId,
-      status: row.status,
-      payingAccountId: series?.primaryAccountId ?? previous?.payingAccountId ?? null,
+      transactionId: reopen ? null : row.transactionId,
+      status: reopen ? "expected" : row.status,
+      payingAccountId:
+        series?.primaryAccountId ?? previous?.payingAccountId ?? row.paymentAccountId ?? null,
       importance: series?.importance ?? previous?.importance ?? "other",
       direction: series?.direction ?? previous?.direction ?? "outflow",
       currency: row.currency,
       amountMinor: row.overrideAmountMinor ?? row.expectedMinor,
     };
     bills.set(id, bill);
-    candidates.set(id, bill);
+    if (reopen) candidates.delete(id);
+    else candidates.set(id, bill);
   }
   const linked = new Set(
     input.occurrences.filter((row) => row.spaceId === spaceId).map((row) => row.transactionId),

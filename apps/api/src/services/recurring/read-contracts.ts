@@ -7,7 +7,19 @@ import {
 } from "@sumdoor/db/schema";
 import { minorUnitsFromDriver } from "@sumdoor/db/types";
 import { openOccurrences, projectBills, type ScheduleRow } from "@sumdoor/recurring";
-import { and, arrayOverlaps, eq, inArray, isNull, lte, notExists, or, sql } from "drizzle-orm";
+import {
+  and,
+  arrayOverlaps,
+  eq,
+  inArray,
+  isNotNull,
+  isNull,
+  lte,
+  notExists,
+  notInArray,
+  or,
+  sql,
+} from "drizzle-orm";
 import { z } from "zod";
 
 import { today } from "../../api/today";
@@ -15,7 +27,9 @@ import { type DetectionMode, recurringDetection, timeZone } from "../access/read
 import { getInboxItem, invoiceGroup } from "../inbox/read-contracts";
 import {
   canonicalRecurringMembers,
+  postedPaymentIdsThrough,
   projectionAccounts,
+  projectionPayments,
   projectionRates,
 } from "../ledger/read-contracts";
 
@@ -283,18 +297,37 @@ export async function recurringProjection(
             or(
               sql`${bills.expectedDate} >= ${earliest}`,
               inArray(bills.status, ["expected", "overdue", "missed"]),
+              and(
+                isNotNull(bills.transactionId),
+                inArray(bills.status, ["paid", "paid_different", "late"]),
+                notInArray(bills.transactionId, postedPaymentIdsThrough(db, spaceId, asOf)),
+              ),
             ),
           ),
         )
     : [];
-  const occurrences = stored.map((b) => ({
-    ...b,
-    expectedMinor: b.expectedMinor === null ? null : BigInt(b.expectedMinor),
-    overrideAmountMinor: b.overrideAmountMinor === null ? null : BigInt(b.overrideAmountMinor),
-  }));
+  const linked = await projectionPayments(
+    db,
+    spaceId,
+    stored.flatMap((b) => (b.transactionId ? [b.transactionId] : [])),
+  );
+  const byId = new Map(linked.map((payment) => [payment.id, payment]));
+  const occurrences = stored.map((b) => {
+    const payment = b.transactionId ? byId.get(b.transactionId) : undefined;
+    return {
+      ...b,
+      paymentDate: payment?.effectiveDate ?? null,
+      ...(b.source === "invoice" &&
+        payment?.effectiveDate &&
+        payment.effectiveDate > asOf && { paymentAccountId: payment.accountId }),
+      expectedMinor: b.expectedMinor === null ? null : BigInt(b.expectedMinor),
+      overrideAmountMinor: b.overrideAmountMinor === null ? null : BigInt(b.overrideAmountMinor),
+    };
+  });
   const payers = new Set([
     ...active.map((s) => s.primaryAccountId),
     ...schedules.map((s) => s.payingAccountId),
+    ...occurrences.flatMap((b) => (b.paymentAccountId ? [b.paymentAccountId] : [])),
   ]);
   const accounts = mode ? await projectionAccounts(db, spaceId, asOf, payers) : [];
   const currencies = new Set(
