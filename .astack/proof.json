@@ -1,137 +1,107 @@
 {
   "version": 1,
-  "change": "B20/S1 History identifies recurring payments by Merchant or target Account",
-  "base": "9737da6071ef8ad6c5bb4a9e09a5a1d929c5b381",
+  "change": "B20/S2 A price or paying Account change keeps the series history",
+  "base": "eba102411d1b97d63a4316d7ef889f97a49f482b",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "I8-INPUT",
-      "modelRefs": ["TypeOK", "OneDebit", "Membership", "HistoryOnly", "Decisions", "Lifecycle"]
+      "obligation": "I8-EVENTS",
+      "modelRefs": ["TypeOK", "Membership", "Variation", "Calendar", "Transitions", "Once"]
     },
     {
       "path": "bun.lock",
-      "obligation": "I8-CHECKS",
-      "modelRefs": ["TypeOK", "HistoryOnly"]
+      "obligation": "I8-REPEAT",
+      "modelRefs": ["Once", "TypeOK"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "I8-INPUT",
-      "modelRefs": ["TypeOK", "OneDebit", "Membership", "HistoryOnly", "Decisions", "Lifecycle"]
+      "obligation": "I8-EVENTS",
+      "modelRefs": ["TypeOK", "Membership", "Variation", "Calendar", "Transitions", "Once"]
     },
     {
       "path": "docs/product/blocks/B20.md",
-      "obligation": "I8-INPUT",
-      "modelRefs": ["TypeOK", "OneDebit", "Membership", "HistoryOnly", "Decisions", "Lifecycle"]
+      "obligation": "I8-EVENTS",
+      "modelRefs": ["TypeOK", "Membership", "Variation", "Calendar", "Transitions", "Once"]
     },
     {
-      "path": "docs/product/domain/context-map.md",
-      "obligation": "I8-CHECKS",
-      "modelRefs": ["TypeOK", "HistoryOnly"]
+      "path": "docs/product/pending/alex-b20-s2-events-tolerances.md",
+      "obligation": "I8-EVENTS",
+      "modelRefs": ["TypeOK", "Membership", "Variation", "Calendar", "Transitions", "Once"]
     },
     {
-      "path": "docs/product/pending/alex-b20-s1-recurring-detector.md",
-      "obligation": "I8-INPUT",
-      "modelRefs": ["TypeOK", "OneDebit", "Membership", "HistoryOnly", "Decisions", "Lifecycle"]
+      "path": "formal/b20-s2-events-tolerances/Lifecycle.cfg",
+      "obligation": "I8-EVENTS",
+      "modelRefs": ["TypeOK", "Membership", "Variation", "Calendar", "Transitions", "Once"]
     },
     {
-      "path": "formal/b20-s1-recurring-detector/Detector.cfg",
-      "obligation": "I8-INPUT",
-      "modelRefs": ["TypeOK", "OneDebit", "Membership", "HistoryOnly", "Decisions", "Lifecycle"]
+      "path": "formal/b20-s2-events-tolerances/Lifecycle.tla",
+      "obligation": "I8-EVENTS",
+      "modelRefs": ["TypeOK", "Membership", "Variation", "Calendar", "Transitions", "Once"]
     },
     {
-      "path": "formal/b20-s1-recurring-detector/Detector.tla",
-      "obligation": "I8-INPUT",
-      "modelRefs": ["TypeOK", "OneDebit", "Membership", "HistoryOnly", "Decisions", "Lifecycle"]
+      "path": "formal/b20-s2-events-tolerances/contract.md",
+      "obligation": "I8-EVENTS",
+      "modelRefs": ["TypeOK", "Membership", "Variation", "Calendar", "Transitions", "Once"]
     },
     {
-      "path": "formal/b20-s1-recurring-detector/contract.md",
-      "obligation": "I8-INPUT",
-      "modelRefs": ["TypeOK", "OneDebit", "Membership", "HistoryOnly", "Decisions", "Lifecycle"]
+      "path": "formal/b20-s2-events-tolerances/spec-drift.json",
+      "obligation": "I8-EVENTS",
+      "modelRefs": ["TypeOK", "Membership", "Variation", "Calendar", "Transitions", "Once"]
     },
     {
-      "path": "formal/b20-s1-recurring-detector/spec-drift.json",
-      "obligation": "I8-INPUT",
-      "modelRefs": ["TypeOK", "OneDebit", "Membership", "HistoryOnly", "Decisions", "Lifecycle"]
-    },
-    {
-      "path": "package.json",
-      "obligation": "I8-CHECKS",
-      "modelRefs": ["TypeOK", "HistoryOnly"]
-    },
-    {
-      "path": "packages/recurring/goldens/merchants.json",
-      "obligation": "I8-INPUT",
-      "modelRefs": ["TypeOK", "OneDebit", "Membership", "HistoryOnly", "Decisions", "Lifecycle"]
-    },
-    {
-      "path": "packages/recurring/goldens/migration.json",
-      "obligation": "I8-INPUT",
-      "modelRefs": ["TypeOK", "OneDebit", "Membership", "HistoryOnly", "Decisions", "Lifecycle"]
+      "path": "packages/recurring/goldens/lifecycle.json",
+      "obligation": "I8-EVENTS",
+      "modelRefs": ["TypeOK", "Membership", "Variation", "Calendar", "Transitions", "Once"]
     },
     {
       "path": "packages/recurring/package.json",
-      "obligation": "I8-CHECKS",
-      "modelRefs": ["TypeOK", "HistoryOnly"]
+      "obligation": "I8-REPEAT",
+      "modelRefs": ["Once", "TypeOK"]
+    },
+    {
+      "path": "packages/recurring/src/amounts.ts",
+      "obligation": "I8-VARIATION",
+      "modelRefs": ["Variation", "Membership"]
     },
     {
       "path": "packages/recurring/src/cadence.ts",
-      "obligation": "I8-TIME",
-      "modelRefs": ["Lifecycle", "Decisions"]
+      "obligation": "I8-SCHEDULE",
+      "modelRefs": ["Calendar", "Transitions"]
     },
     {
       "path": "packages/recurring/src/detect.test.ts",
-      "obligation": "I8-INPUT",
-      "modelRefs": ["TypeOK", "OneDebit", "Membership", "HistoryOnly", "Decisions", "Lifecycle"]
+      "obligation": "I8-EVENTS",
+      "modelRefs": ["TypeOK", "Membership", "Variation", "Calendar", "Transitions", "Once"]
     },
     {
       "path": "packages/recurring/src/detect.ts",
-      "obligation": "I8-IDENTITY",
-      "modelRefs": ["OneDebit", "Membership", "Decisions", "HistoryOnly"]
+      "obligation": "I8-EVENTS",
+      "modelRefs": ["TypeOK", "Membership", "Variation", "Calendar", "Transitions", "Once"]
     },
     {
       "path": "packages/recurring/src/index.ts",
-      "obligation": "I8-CHOICE",
-      "modelRefs": ["Decisions", "HistoryOnly"]
+      "obligation": "I8-MEMBERSHIP",
+      "modelRefs": ["TypeOK", "Membership", "Transitions"]
     },
     {
       "path": "packages/recurring/src/purity.test.ts",
-      "obligation": "I8-CHECKS",
-      "modelRefs": ["TypeOK", "HistoryOnly"]
+      "obligation": "I8-REPEAT",
+      "modelRefs": ["Once", "TypeOK"]
     },
     {
       "path": "packages/recurring/src/types.ts",
-      "obligation": "I8-CHOICE",
-      "modelRefs": ["Decisions", "HistoryOnly"]
-    },
-    {
-      "path": "packages/recurring/tsconfig.json",
-      "obligation": "I8-CHECKS",
-      "modelRefs": ["TypeOK", "HistoryOnly"]
-    },
-    {
-      "path": "tooling/boundaries.test.ts",
-      "obligation": "I8-CHECKS",
-      "modelRefs": ["TypeOK", "HistoryOnly"]
-    },
-    {
-      "path": "tooling/ci/select-affected.test.ts",
-      "obligation": "I8-CHECKS",
-      "modelRefs": ["TypeOK", "HistoryOnly"]
-    },
-    {
-      "path": "tooling/ci/select-affected.ts",
-      "obligation": "I8-CHECKS",
-      "modelRefs": ["TypeOK", "HistoryOnly"]
+      "obligation": "I8-MEMBERSHIP",
+      "modelRefs": ["TypeOK", "Membership", "Transitions"]
     },
     {
       "path": "tooling/eval/recurring.test.ts",
-      "obligation": "I8-INPUT",
-      "modelRefs": ["TypeOK", "OneDebit", "Membership", "HistoryOnly", "Decisions", "Lifecycle"]
+      "obligation": "I8-REPEAT",
+      "modelRefs": ["Once", "TypeOK"]
     },
     {
       "path": "tooling/eval/recurring.ts",
-      "obligation": "I8-INPUT",
-      "modelRefs": ["TypeOK", "OneDebit", "Membership", "HistoryOnly", "Decisions", "Lifecycle"]
+      "obligation": "I8-REPEAT",
+      "modelRefs": ["Once", "TypeOK"]
     }
   ],
   "domain": {
@@ -148,24 +118,24 @@
         "modelRef": "TypeOK"
       },
       {
-        "name": "OneDebit",
-        "modelRef": "OneDebit"
-      },
-      {
         "name": "Membership",
         "modelRef": "Membership"
       },
       {
-        "name": "HistoryOnly",
-        "modelRef": "HistoryOnly"
+        "name": "Variation",
+        "modelRef": "Variation"
       },
       {
-        "name": "Decisions",
-        "modelRef": "Decisions"
+        "name": "Calendar",
+        "modelRef": "Calendar"
       },
       {
-        "name": "Lifecycle",
-        "modelRef": "Lifecycle"
+        "name": "Transitions",
+        "modelRef": "Transitions"
+      },
+      {
+        "name": "Once",
+        "modelRef": "Once"
       }
     ],
     "adrs": [
@@ -175,8 +145,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b20-s1-recurring-detector/spec-drift.json",
-      "criteria": ["I8-INPUT", "I8-IDENTITY", "I8-TIME", "I8-CHOICE", "I8-CHECKS"]
+      "matrix": "formal/b20-s2-events-tolerances/spec-drift.json",
+      "criteria": ["I8-MEMBERSHIP", "I8-VARIATION", "I8-SCHEDULE", "I8-EVENTS", "I8-REPEAT"]
     }
   },
   "category": {
@@ -212,7 +182,7 @@
       }
     ],
     "composites": [],
-    "equality": "Equal canonical history, date, decisions and hints give the same ordered series. Input order and repeats do not matter.",
+    "equality": "The same canonical IDs, amounts, Category data, date and decisions give the same series, match rules and ordered events on replay.",
     "laws": [
       {
         "law": "id-left",
@@ -258,85 +228,91 @@
     "typedWitness": "packages/recurring/src/detect.test.ts"
   },
   "abstraction": {
-    "hides": "The detector selects canonical rows, groups amounts and counts calendar gaps.",
+    "hides": "The detector separates membership from expected variation and dates each transition.",
     "callersKnow": [
-      "Supply an explicit date and the Transfer leg of each payment.",
-      "Use the returned key to apply a mute or dismissal."
+      "Supply the evaluation date, the Category hints and the variable payment flag.",
+      "Store a change by Transaction ID and a miss by expected date within each series."
     ],
-    "deletionTest": "Each caller would need the same rules for pairs, replay and maturity.",
+    "deletionTest": "Each caller would have to repeat the price and calendar rules to preserve history.",
     "alternatives": [
       {
-        "name": "Group by payer",
-        "rejectedBecause": "A change of payer would split one obligation."
+        "name": "One tolerance for alerts and membership",
+        "rejectedBecause": "A small price rise would disappear or a variable bill would split."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "packages/recurring/src/detect.ts",
-          "symbol": "evidence"
+          "path": "packages/recurring/src/cadence.ts",
+          "symbol": "forecast"
         },
-        "modelAction": "Read"
+        "modelAction": "Schedule"
       },
       {
         "concrete": {
           "path": "packages/recurring/src/detect.ts",
-          "symbol": "evidence"
+          "symbol": "lifecycle"
         },
-        "modelAction": "Replay"
+        "modelAction": "Advance"
       },
       {
         "concrete": {
           "path": "packages/recurring/src/detect.ts",
           "symbol": "clusterAmounts"
         },
-        "modelAction": "Cluster"
-      },
-      {
-        "concrete": {
-          "path": "packages/recurring/src/cadence.ts",
-          "symbol": "lifecycle"
-        },
-        "modelAction": "Classify"
+        "modelAction": "Receive"
       },
       {
         "concrete": {
           "path": "packages/recurring/src/detect.ts",
-          "symbol": "detect"
+          "symbol": "changes"
         },
-        "modelAction": "Corroborate"
+        "modelAction": "Receive"
+      },
+      {
+        "concrete": {
+          "path": "packages/recurring/src/amounts.ts",
+          "symbol": "tolerancePct"
+        },
+        "modelAction": "Receive"
+      },
+      {
+        "concrete": {
+          "path": "packages/recurring/src/detect.ts",
+          "symbol": "evidence"
+        },
+        "modelAction": "Receive"
       }
     ],
     "omitted": [
-      "Tests check actual dates, ID trimming, blank IDs, distinct Accounts, name keys, direction, currency, Space and test selection."
+      "The tests cover actual month lengths, the cadence histogram, several targets and the contents of match rules."
     ]
   },
   "model": {
-    "module": "formal/b20-s1-recurring-detector/Detector.tla",
-    "config": "formal/b20-s1-recurring-detector/Detector.cfg",
+    "module": "formal/b20-s2-events-tolerances/Lifecycle.tla",
+    "config": "formal/b20-s2-events-tolerances/Lifecycle.cfg",
     "dependencies": [],
     "bounds": [
-      "Up to three loan debits, one card debit, a credit and a synthetic row. One replay.",
-      "The last amount can stay at 100 or rise to 125 or 126.",
-      "Two cadences, three delays, four User choices and three hint cases."
+      "Two monthly payments of 100, one possible payment at seven prices, two payers and a repeat of the third ID.",
+      "Three price patterns, two choices for mute and two calendars with a 30-day period."
     ],
     "fairness": [],
-    "invariants": ["TypeOK", "OneDebit", "Membership", "HistoryOnly", "Decisions", "Lifecycle"],
+    "invariants": ["TypeOK", "Membership", "Variation", "Calendar", "Transitions", "Once"],
     "properties": []
   },
   "negative": {
-    "file": "formal/b20-s1-recurring-detector/Detector.tla",
-    "action": "Corroborate",
-    "original": "  /\\ count' = count",
-    "replacement": "  /\\ count' = IF hint = \"match\" THEN count + 1 ELSE count",
-    "defect": "A matching hint adds a payment without a Transaction.",
+    "file": "formal/b20-s2-events-tolerances/Lifecycle.tla",
+    "action": "Schedule",
+    "original": "  /\\ due' = IF hinted THEN 3 * Period ELSE Period",
+    "replacement": "  /\\ due' = Period",
+    "defect": "A skipped month causes a false miss.",
     "expect": {
       "kind": "invariant",
-      "name": "HistoryOnly"
+      "name": "Calendar"
     }
   },
   "limits": [
-    "The model uses a 30-day month and a 366-day year. Tests cover calendar lengths, all cadence windows and the choice between a monthly pair and a 14-day grid.",
-    "The model follows one target. Tests cover more than one price and target, other groups and the purity of the package."
+    "The model checks one series through its third payment and a repeat. Tests use longer histories, real calendar dates and all cadences.",
+    "The model checks event order and membership. Tests cover event payloads, currency, direction, match rules and input order."
   ]
 }
