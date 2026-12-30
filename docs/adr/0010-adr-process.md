@@ -1338,7 +1338,7 @@ Check 2 of `schema:drift`, `pullCheck`, is its catcher of the shape class.
 > **Note 2026-12-02, S0 — CI duration budget enforcement (Change 9).**
 > Source: `formal/ci-budgets/contract.md` and `tooling/ci/check-budgets.ts`.
 > `evaluateRunBudgets` corresponds to `AdmitWithinBudget` and `RejectBudgetViolation`, preserving `AdmittedRunWithinBudgets` and `AdmittedRunNonEmpty` across `.github/workflows/check.yml`, `tooling/ci/budgets.json`, and `tooling/ci/check-budgets.ts`.
-> Since 2026-12-30 `AdmittedRunWithinStepLimits` replaces `AdmittedRunWithinBudgets`, and `SlowJobOrWallAdmitted` admits a slow job or critical path with a warning.
+> Since 2026-12-30 `AdmittedRunWithinStepLimits` replaces `AdmittedRunWithinBudgets`, and `SlowJobOrWallAdmitted` admits a slow job or critical path.
 > `formal/ci-budgets/CiBudgets.tla`, `formal/ci-budgets/CiBudgets.cfg`, and `formal/ci-budgets/spec-drift.json` record the finite correspondence and controls.
 > ADR 0010 D4 governs the gate proof record.
 

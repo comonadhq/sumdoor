@@ -59,7 +59,7 @@ The `plan` and `build` jobs have no budgeted step. Slow work there, or in anothe
 A budgeted step that becomes slower only warns up to its hard limit, which is at least twice its warning level. Only the hard limit of pgTAP, 80 seconds, comes from the sample. It is 12 seconds over the maximum of these 35 hours, and pgTAP took 79 seconds in the recorded run 52026155421.
 
 The sample of the jobs holds only green runs, so the old limits cut its tail. The step sample has no such cut, because it also holds the steps of failed runs.
-The recorded work of `static` and `unit` leaves out the Post steps of `change-proof` and of the licences cache, which now count as work. They took at most 1 second in the ten red runs. One more second for these two jobs changes no limit.
+The recorded work of `static` and `unit` leaves out the Post steps of `change-proof` and of the licences cache, which now count as work. They took at most 1 second in the twelve red runs. One more second for these two jobs changes no limit.
 Only 43 runs had no DB jobs. Their maximum of 52 seconds gives 65, which is lower than one slow `build`. So the limit of `build`, 90 seconds, is their wall limit.
 
 A connection that an earlier step opened can still hold a stack port when the reservation starts. The model has no such connection.
