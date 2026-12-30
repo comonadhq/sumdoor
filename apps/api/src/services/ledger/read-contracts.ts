@@ -966,8 +966,19 @@ export type InboxWriters = Pick<
   "linkInboxAttachment" | "unlinkInboxAttachment"
 >;
 
-const recurringMember = z.object({ original: z.guid(), id: z.guid(), effectiveDate: z.iso.date() });
-export type RecurringMember = Omit<z.output<typeof recurringMember>, "original">;
+const recurringMember = z.object({
+  original: z.guid(),
+  id: z.guid(),
+  effectiveDate: z.iso.date(),
+  amountMinor: z
+    .string()
+    .regex(/^-?\d+$/)
+    .transform(BigInt)
+    .nullable(),
+  currency: z.string(),
+});
+type CanonicalMember = Omit<z.output<typeof recurringMember>, "original">;
+export type RecurringMember = Pick<CanonicalMember, "id" | "effectiveDate">;
 
 export async function recurringEvidenceIds(db: Db, spaceId: string, transactionId: string) {
   const rows = await db.execute(sql`
@@ -984,19 +995,22 @@ export async function recurringEvidenceIds(db: Db, spaceId: string, transactionI
 }
 
 export async function canonicalRecurringMembers(db: Db, spaceId: string, ids: readonly string[]) {
-  const members = new Map<string, RecurringMember>();
+  const members = new Map<string, CanonicalMember>();
   if (!ids.length) return members;
   const result = await db.execute(sql`
-    with recursive history(original, id, successor, effective_date, eligible) as (
+    with recursive history(original, id, successor, effective_date, amount_minor, currency, eligible) as (
       select id, id, coalesce(merged_into_id,superseded_by_id), effective_date,
+             amount_minor, currency,
              removed_at is null and status='posted' and not synthetic
       from public.transactions where space_id=${spaceId} and id = any(${sql.param(ids)}::uuid[])
       union
       select h.original, t.id, coalesce(t.merged_into_id,t.superseded_by_id), t.effective_date,
+             t.amount_minor, t.currency,
              t.removed_at is null and t.status='posted' and not t.synthetic
       from history h join public.transactions t on t.space_id=${spaceId} and t.id=h.successor
     )
-    select original, id, effective_date::text as "effectiveDate" from history where successor is null and eligible
+    select original, id, effective_date::text as "effectiveDate", amount_minor::text as "amountMinor", currency
+    from history where successor is null and eligible
   `);
   for (const row of result) {
     const { original, ...member } = recurringMember.parse(row);

@@ -2,6 +2,7 @@ import type { SeriesSignal } from "@sumdoor/categories";
 import { calendarDay } from "@sumdoor/ledger/candidates";
 
 import { dueDates } from "./cadence";
+import { matchDates, type Payment, paymentStatus } from "./payments";
 import type { Cadence, HistoryRow, Series } from "./types";
 
 type Importance = SeriesSignal["importance"];
@@ -87,7 +88,12 @@ export interface ProjectionInput {
   series: readonly CalendarSeries[];
   occurrences: readonly Occurrence[];
   schedules?: readonly ScheduleRow[];
-  memberPayments?: readonly { seriesId: string; transactionId: string; dueDate: string }[];
+  memberPayments?: readonly {
+    seriesId: string;
+    dayWindow: number;
+    tolerancePct: number;
+    payments: readonly Payment[];
+  }[];
   accounts: readonly Account[];
   missingRates?: ReadonlySet<string>;
   unavailable?: boolean;
@@ -189,14 +195,36 @@ function orderedBills(input: ProjectionInput) {
     }
     bills.set(id, bill);
   }
-  for (const { seriesId, transactionId, dueDate } of input.memberPayments ?? []) {
+  const linked = new Set(input.occurrences.map((row) => row.transactionId));
+  for (const { seriesId, dayWindow, tolerancePct, payments } of input.memberPayments ?? []) {
     const series = byId.get(seriesId);
     if (!series?.targetAccountId || series.direction !== "outflow") continue;
-    const bill = bills.get(key({ ...series, seriesId, dueDate }));
-    if (!bill || bill.occurrenceId || bill.transactionId) continue;
-    bill.seriesId = seriesId;
-    bill.transactionId = transactionId;
-    bill.status = "paid";
+    const dates = new Set(
+      (input.schedules ?? []).flatMap((s) =>
+        s.spaceId === spaceId &&
+        s.targetAccountId === series.targetAccountId &&
+        s.cadence === series.cadence &&
+        s.dueDate <= to
+          ? [s.dueDate]
+          : [],
+      ),
+    );
+    for (const { payment, dueDate } of matchDates(
+      [...dates].sort(),
+      payments,
+      dayWindow,
+      "candidate",
+    )) {
+      const bill = bills.get(key({ ...series, seriesId, dueDate }));
+      if (!bill || bill.occurrenceId || bill.transactionId || linked.has(payment.id)) continue;
+      bill.seriesId = seriesId;
+      bill.transactionId = payment.id;
+      bill.status = paymentStatus(
+        { expectedMinor: bill.amountMinor, currency: bill.currency, dueDate, tolerancePct },
+        payment,
+      );
+      linked.add(payment.id);
+    }
   }
   return [...bills.values()].sort(
     (a, b) =>

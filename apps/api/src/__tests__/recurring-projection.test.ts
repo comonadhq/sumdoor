@@ -840,3 +840,47 @@ test("[control:B20-CONFIRMED-TARGET] off respects the target, amount range and d
       },
     ]);
   }));
+
+test.each([
+  { prior: ["06-10", "07-10", "08-10"], posted: "09-11", due: "09-10", status: "late" },
+  { prior: ["06-10", "07-10", "08-10"], posted: "09-09", due: "09-10", status: "paid" },
+  { prior: ["07-01", "08-01", "09-01"], posted: "09-30", due: "10-01", status: "paid" },
+  { prior: ["07-31", "08-31", "09-30"], posted: "11-01", due: "10-31", status: "late" },
+  { prior: ["06-10", "07-10", "08-10"], posted: "09-06", due: "09-10", status: "paid_different" },
+])(
+  "[control:B20-BACKFILL] history maps $posted to the $due loan without a stored bill",
+  ({ prior, posted, due, status }) =>
+    withProjection(async (db, spaceId) => {
+      const { pay, schedule } = await loan(db, spaceId);
+      for (const date of prior) await pay("2026-" + date);
+      const transactionId = await pay("2026-" + posted);
+      const dueDate = "2026-" + due;
+      const asOf = due === "09-10" ? "2026-09-12" : "2026-11-02";
+      await db.insert(accountBalancesDaily).values({
+        spaceId,
+        accountId: schedule.payingAccountId,
+        date: asOf,
+        balanceMinor: 40_000,
+        currency: "EUR",
+        source: "derived",
+      });
+      await detectSeries(db, spaceId, asOf, "history");
+      const result = await recurringProjection(db, spaceId, { asOf, from: dueDate, to: dueDate }, [
+        { ...schedule, dueDate, amountMinor: status === "paid_different" ? 60_000n : 50_000n },
+      ]);
+      expect(result.rows).toMatchObject([
+        {
+          dueDate,
+          status,
+          transactionId,
+          cashMinor: null,
+          committedMinor: null,
+          projectedBalanceMinor: 40_000,
+          mayNotBeCovered: false,
+        },
+      ]);
+      expect(
+        await db.select().from(billOccurrences).where(eq(billOccurrences.spaceId, spaceId)),
+      ).toEqual([]);
+    }),
+);

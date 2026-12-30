@@ -4,7 +4,7 @@ import { amountMargin } from "./amounts";
 import { dateAt, dueDates } from "./cadence";
 import type { CalendarSeries } from "./projection";
 
-interface Payment {
+export interface Payment {
   id: string;
   amountMinor: bigint;
   currency: string;
@@ -41,14 +41,25 @@ export function paymentDates(
   dayWindow: number,
   evidence: "member" | "candidate" = "member",
 ) {
-  const ordered = [...payments].sort(
-    (a, b) => a.effectiveDate.localeCompare(b.effectiveDate) || a.id.localeCompare(b.id),
+  const last = payments.reduce<Payment | undefined>(
+    (latest, row) => (!latest || row.effectiveDate > latest.effectiveDate ? row : latest),
+    undefined,
   );
-  const last = ordered.at(-1);
   if (!last || !series.nextExpected) return [];
   const day = calendarDay(last.effectiveDate);
   const through = dateAt({ date: last.effectiveDate, day, cadenceHint: null }, day + dayWindow);
-  const dates = [...dueDates(series, through)];
+  return matchDates([...dueDates(series, through)], payments, dayWindow, evidence);
+}
+
+export function matchDates(
+  dates: readonly string[],
+  payments: readonly Payment[],
+  dayWindow: number,
+  evidence: "member" | "candidate",
+) {
+  const ordered = [...payments].sort(
+    (a, b) => a.effectiveDate.localeCompare(b.effectiveDate) || a.id.localeCompare(b.id),
+  );
   const matches = [];
   let i = 0;
   for (const payment of ordered) {

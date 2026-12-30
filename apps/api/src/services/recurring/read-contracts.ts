@@ -200,6 +200,7 @@ const projectionRange = z
   .object({ from: z.iso.date(), to: z.iso.date(), asOf: z.iso.date().optional() })
   .refine(({ from, to }) => from <= to);
 const dayOfMonth = z.int().min(1).max(31);
+const matchRule = z.object({ day_window: z.int().nonnegative() });
 const rule = z.object({
   day: dayOfMonth.optional(),
   days: z
@@ -217,6 +218,7 @@ export function calendarSeries(row: typeof series.$inferSelect) {
     ...row,
     expectedMinor: BigInt(row.expectedMinor),
     day: day ?? Number(row.nextExpected?.slice(-2) ?? 1),
+    dayWindow: matchRule.parse(row.matchRule).day_window,
     days,
     cadenceHint: hint?.value,
   };
@@ -311,14 +313,20 @@ export async function recurringProjection(
     spaceId,
     matching.flatMap((s) => s.memberTransactionIds),
   );
-  const memberPayments = matching.flatMap((s) =>
-    s.memberTransactionIds.flatMap((id) => {
+  const memberPayments = matching.map((s) => ({
+    seriesId: s.id,
+    dayWindow: s.dayWindow,
+    tolerancePct: s.expectedTolerancePct,
+    payments: s.memberTransactionIds.flatMap((id) => {
       const member = members.get(id);
-      return member && member.effectiveDate <= asOf
-        ? [{ seriesId: s.id, transactionId: member.id, dueDate: member.effectiveDate }]
+      return member &&
+        member.effectiveDate <= asOf &&
+        member.amountMinor !== null &&
+        member.amountMinor < 0n
+        ? [{ ...member, amountMinor: member.amountMinor }]
         : [];
     }),
-  );
+  }));
   const projection = projectBills({
     memberPayments,
     spaceId,
