@@ -2,7 +2,7 @@ import { calendarDay } from "@sumdoor/ledger/candidates";
 import { matchingKey } from "@sumdoor/merchants";
 
 import { amountMargin, membershipTolerancePct, tolerancePct } from "./amounts";
-import { dateAt, forecast, inferCadence } from "./cadence";
+import { dateAt, inferCadence } from "./cadence";
 import type {
   DetectionInput,
   HistoryRow,
@@ -223,7 +223,7 @@ function changes(
 
 function lifecycle(cluster: Cluster, cutoff: number, muted: boolean) {
   const { members } = cluster;
-  const { gaps, cadences } = inferCadence(members);
+  const { gaps, cadences, schedules } = inferCadence(members);
   const events: SeriesEvent[] = [];
   let total = 0n;
   let squares = 0n;
@@ -250,7 +250,7 @@ function lifecycle(cluster: Cluster, cutoff: number, muted: boolean) {
       });
     }
 
-    const schedule = forecast(cadence, row, previous);
+    const schedule = schedules[i];
     nextExpected = schedule ? dateAt(row, schedule.due) : null;
     dayWindow = schedule?.dayWindow ?? 0;
     if (!schedule || !nextExpected || muted) continue;

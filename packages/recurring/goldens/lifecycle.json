@@ -869,5 +869,155 @@
         ]
       }
     ]
+  },
+  {
+    "id": "L22",
+    "asOf": "2026-02-28",
+    "streams": [
+      {
+        "id": "p1",
+        "subject": "m1",
+        "amountMinor": "-100",
+        "dates": ["2025-10-31", "2025-11-30", "2025-12-31", "2026-01-31", "2026-02-28"],
+        "changePayer": false
+      }
+    ],
+    "hints": [],
+    "expected": [
+      {
+        "subject": "m1",
+        "cadence": "monthly",
+        "status": "mature",
+        "count": 5,
+        "payer": "a1",
+        "corroborated": false,
+        "nextExpected": "2026-03-31",
+        "expectedTolerancePct": 2,
+        "events": [
+          {
+            "kind": "matured",
+            "at": "2025-12-31"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "L23",
+    "asOf": "2026-04-28",
+    "streams": [
+      {
+        "id": "p1",
+        "subject": "m1",
+        "amountMinor": "-100",
+        "dates": ["2026-02-28", "2026-03-28", "2026-04-28"],
+        "changePayer": false
+      }
+    ],
+    "hints": [],
+    "expected": [
+      {
+        "subject": "m1",
+        "cadence": "monthly",
+        "status": "mature",
+        "count": 3,
+        "payer": "a1",
+        "corroborated": false,
+        "nextExpected": "2026-05-28",
+        "expectedTolerancePct": 2,
+        "events": [
+          {
+            "kind": "matured",
+            "at": "2026-04-28"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "L24",
+    "asOf": "2024-05-15",
+    "streams": [
+      {
+        "id": "p1",
+        "subject": "m1",
+        "amountMinor": "-100",
+        "dates": ["2023-10-31", "2023-11-30", "2023-12-31", "2024-01-31"],
+        "changePayer": false,
+        "cadenceHint": {
+          "every": "month",
+          "count": 10,
+          "starts": "04"
+        }
+      }
+    ],
+    "hints": [],
+    "expected": [
+      {
+        "subject": "m1",
+        "cadence": "monthly",
+        "status": "mature",
+        "count": 4,
+        "payer": "a1",
+        "corroborated": false,
+        "nextExpected": "2024-04-30",
+        "expectedTolerancePct": 2,
+        "events": [
+          {
+            "kind": "matured",
+            "at": "2023-12-31"
+          },
+          {
+            "kind": "missed",
+            "at": "2024-05-05"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "L25",
+    "asOf": "2026-05-16",
+    "streams": [
+      {
+        "id": "p1",
+        "subject": "m1",
+        "amountMinor": "-100",
+        "dates": ["2025-10-31", "2025-11-30", "2025-12-31", "2026-01-31"],
+        "changePayer": false,
+        "cadenceHint": {
+          "every": "month",
+          "count": 10,
+          "starts": "04"
+        }
+      }
+    ],
+    "hints": [],
+    "expected": [
+      {
+        "subject": "m1",
+        "cadence": "monthly",
+        "status": "tombstoned",
+        "count": 4,
+        "payer": "a1",
+        "corroborated": false,
+        "nextExpected": "2026-04-30",
+        "expectedTolerancePct": 2,
+        "events": [
+          {
+            "kind": "matured",
+            "at": "2025-12-31"
+          },
+          {
+            "kind": "missed",
+            "at": "2026-05-05"
+          },
+          {
+            "kind": "tombstoned",
+            "at": "2026-05-16"
+          }
+        ]
+      }
+    ]
   }
 ]

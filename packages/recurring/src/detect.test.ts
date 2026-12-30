@@ -286,10 +286,13 @@ test("[control:I8-YEAR] clamp January to February and accept the leap day next y
   ]);
 });
 
-test("[control:I8-PERIOD] a payment on 28 February gives a 28-day monthly period", () => {
-  const history = dated("2025-12-28", "2026-01-28", "2026-02-28");
-  expect(detect({ asOf: "2026-04-11", history })).toMatchObject([{ status: "mature" }]);
-  expect(detect({ asOf: "2026-04-12", history })).toMatchObject([{ status: "tombstoned" }]);
+test("[control:I8-PERIOD] measure the half period in the month of the due date", () => {
+  const history = dated("2025-11-28", "2025-12-28", "2026-01-28");
+  expect(detect({ asOf: "2026-03-14", history })[0]?.status).toBe("mature");
+  expect(detect({ asOf: "2026-03-15", history })[0]?.status).toBe("tombstoned");
+  const paid = [...history, payment("3", "2026-02-28")];
+  expect(detect({ asOf: "2026-04-12", history: paid })[0]?.status).toBe("mature");
+  expect(detect({ asOf: "2026-04-13", history: paid })[0]?.status).toBe("tombstoned");
 });
 
 test("[control:I8-MISS] the first and fifteenth survive a missed March payment", () => {
@@ -921,4 +924,95 @@ test("[control:I8-UNSCHEDULED] an irregular payment needs a plan for a payment w
   expect(unknown).toMatchObject({ nextExpected: null, matchRule: { dayWindow: 0 } });
   const [planned] = detect({ asOf, history: scheduled(tenMonths, ...dates) });
   expect(planned?.matchRule.dayWindow).toBe(4);
+});
+
+for (const year of [2024, 2026]) {
+  test(`[control:I8-SKIP] the April bill stays active through 15 May ${year}`, () => {
+    const history = scheduled(
+      tenMonths,
+      `${year - 1}-10-31`,
+      `${year - 1}-11-30`,
+      `${year - 1}-12-31`,
+      `${year}-01-31`,
+    );
+    const [active] = detect({ history, asOf: `${year}-05-15` });
+    expect(active?.nextExpected).toBe(`${year}-04-30`);
+    expect(active?.status).toBe("mature");
+    const [ended] = detect({ history, asOf: `${year}-05-16` });
+    expect(ended?.events.at(-1)).toEqual({
+      kind: "tombstoned",
+      at: `${year}-05-16`,
+      payload: { expectedDate: `${year}-04-30`, missedBy: 16 },
+    });
+  });
+}
+
+for (const { dates, due, lastActive, after } of [
+  {
+    dates: ["2025-04-30", "2025-07-31", "2025-10-31"],
+    due: "2026-01-31",
+    lastActive: "2026-03-16",
+    after: "2026-03-17",
+  },
+  {
+    dates: ["2020-02-29", "2021-02-28", "2022-02-28", "2023-02-28"],
+    due: "2024-02-29",
+    lastActive: "2024-08-29",
+    after: "2024-08-30",
+  },
+  {
+    dates: ["2025-10-01", "2026-01-01", "2026-04-01"],
+    due: "2026-07-01",
+    lastActive: "2026-08-16",
+    after: "2026-08-17",
+  },
+  {
+    dates: ["2021-03-01", "2022-03-01"],
+    due: "2023-03-01",
+    lastActive: "2023-08-31",
+    after: "2023-09-01",
+  },
+]) {
+  test(`[control:I8-DUE] the period starts on ${due} for a longer cadence`, () => {
+    const history = dated(...dates);
+    const [active] = detect({ history, asOf: lastActive });
+    expect(active?.nextExpected).toBe(due);
+    expect(active?.status).toBe("mature");
+    expect(detect({ history, asOf: after })[0]?.status).toBe("tombstoned");
+  });
+}
+
+for (const { dates, next } of [
+  {
+    dates: ["2025-10-31", "2025-11-30", "2025-12-31", "2026-01-31", "2026-02-28"],
+    next: "2026-03-31",
+  },
+  { dates: ["2024-01-31", "2024-02-29"], next: "2024-03-31" },
+  { dates: ["2026-01-30", "2026-02-28"], next: "2026-03-30" },
+  { dates: ["2026-02-28", "2026-03-28", "2026-04-28"], next: "2026-05-28" },
+  { dates: ["2026-03-30", "2026-04-30"], next: "2026-05-30" },
+  { dates: ["2026-03-31", "2026-04-30"], next: "2026-05-31" },
+  { dates: ["2025-08-31", "2025-11-30", "2026-02-28"], next: "2026-05-31" },
+  { dates: ["2024-02-29", "2025-02-28", "2026-02-28", "2027-02-28"], next: "2028-02-29" },
+]) {
+  test(`[control:I8-ANCHOR] the observed day gives ${next} after a short month`, () => {
+    const last = dates.at(-1);
+    if (!last) throw new Error("missing payment dates");
+    expect(detect({ history: dated(...dates), asOf: last })[0]?.nextExpected).toBe(next);
+  });
+}
+
+test("[control:I8-APRIL] a payment on 2 April meets the 31 March deadline", () => {
+  const history = dated(
+    "2025-10-31",
+    "2025-11-30",
+    "2025-12-31",
+    "2026-01-31",
+    "2026-02-28",
+    "2026-04-02",
+  );
+  const [series] = detect({ history, asOf: "2026-04-02" });
+  expect(series?.events.map((event) => event.kind)).toEqual(["matured"]);
+  expect(series?.nextExpected).toBe("2026-04-30");
+  expect(series?.lastSeen).toBe("2026-04-02");
 });

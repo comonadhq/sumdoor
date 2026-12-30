@@ -44,9 +44,9 @@ function dayOfMonth(row: Observation) {
   return Number(row.date.slice(8));
 }
 
-function anniversary(row: Observation, months: number) {
+function anniversary(row: Observation, months: number, anchor = dayOfMonth(row)) {
   const end = monthStart(row, months + 1) - 1;
-  return Math.min(monthStart(row, months) + dayOfMonth(row) - 1, end);
+  return Math.min(monthStart(row, months) + anchor - 1, end);
 }
 
 function monthlySlots(row: Observation) {
@@ -92,12 +92,37 @@ function shortestStep(hint: NonNullable<Observation["cadenceHint"]>) {
   return shortest;
 }
 
-function bin(previous: Observation, gap: number, established: Cadence): Cadence {
+interface CalendarSlot extends Observation {
+  anchor: number;
+}
+
+interface Schedule {
+  due: number;
+  dayWindow: number;
+  end: number;
+}
+
+function calendarSlot(
+  row: Observation,
+  prior: CalendarSlot,
+  schedule: Schedule | undefined,
+): CalendarSlot {
+  if (schedule && Math.abs(row.day - schedule.due) <= schedule.dayWindow) {
+    const date = dateAt(prior, schedule.due);
+    if (date.slice(0, 7) !== row.date.slice(0, 7)) {
+      return { date, day: schedule.due, anchor: prior.anchor, cadenceHint: row.cadenceHint };
+    }
+  }
+  const day = dayOfMonth(row);
+  const clamped = day >= 28 && day < prior.anchor && row.day === monthStart(row, 1) - 1;
+  return { ...row, anchor: clamped ? prior.anchor : day };
+}
+
+function bin(previous: CalendarSlot, day: number, gap: number, established: Cadence): Cadence {
   if (Math.abs(gap - 7) <= dayWindows.weekly) return "weekly";
   if (inFortnightWindow(gap)) return "biweekly";
-  const day = previous.day + gap;
   const matches = (cadence: keyof typeof stepMonths, months = stepMonths[cadence]) =>
-    Math.abs(day - anniversary(previous, months)) <= dayWindows[cadence];
+    Math.abs(day - anniversary(previous, months, previous.anchor)) <= dayWindows[cadence];
   if (matches("monthly")) return "monthly";
   if (matches("annual")) return "annual";
   const quarterly = matches("quarterly");
@@ -129,6 +154,8 @@ function vote(counts: Map<string, number>, key: string) {
 export function inferCadence(members: readonly Observation[]) {
   const gaps: number[] = [];
   const cadences: Cadence[] = ["irregular"];
+  const schedules: (Schedule | undefined)[] = [undefined];
+  let slot: CalendarSlot | undefined;
   const histogram = new Map<Cadence, number>();
   const grids = new Map<string, number>();
   const pairs = new Map<string, number>();
@@ -136,10 +163,13 @@ export function inferCadence(members: readonly Observation[]) {
   let bestPair = 0;
   for (const [i, current] of members.entries()) {
     const previous = members[i - 1];
-    if (!previous) continue;
+    if (!previous || !slot) {
+      slot = { ...current, anchor: dayOfMonth(current) };
+      continue;
+    }
     const gap = current.day - previous.day;
     gaps.push(gap);
-    const binName = bin(previous, gap, cadences[i - 1] ?? "irregular");
+    const binName = bin(slot, current.day, gap, cadences[i - 1] ?? "irregular");
     histogram.set(binName, (histogram.get(binName) ?? 0) + 1);
     if (binName === "biweekly") {
       for (let phase = 0; phase < 14; phase++) {
@@ -162,8 +192,13 @@ export function inferCadence(members: readonly Observation[]) {
     if (cadence === "biweekly" && i >= 2 && bestPair * 2 > i && bestPair > bestGrid)
       cadence = "semi_monthly";
     cadences.push(cadence);
+    slot =
+      cadence in stepMonths || (cadence === "irregular" && current.cadenceHint)
+        ? calendarSlot(current, slot, schedules[i - 1])
+        : { ...current, anchor: dayOfMonth(current) };
+    schedules.push(forecast(cadence, slot, previous));
   }
-  return { gaps, cadences };
+  return { gaps, cadences, schedules };
 }
 
 function withinMonths(last: Observation, slot: number, step?: number) {
@@ -186,7 +221,7 @@ function intervalWindow(days: number) {
   return dayWindows.annual;
 }
 
-export function forecast(cadence: Cadence, last: Observation, prior: Observation) {
+function forecast(cadence: Cadence, last: CalendarSlot, prior: Observation): Schedule | undefined {
   switch (cadence) {
     case "weekly":
     case "biweekly": {
@@ -206,12 +241,18 @@ export function forecast(cadence: Cadence, last: Observation, prior: Observation
     case "quarterly":
     case "annual": {
       const step = stepMonths[cadence];
-      const due = anniversary(last, nextMonth(last, step));
-      return scheduled(due, anniversary(last, step) - last.day, dayWindows[cadence]);
+      const offset = nextMonth(last, step);
+      const due = anniversary(last, offset, last.anchor);
+      const start = monthStart(last, offset);
+      const period =
+        cadence === "monthly"
+          ? monthStart(last, offset + 1) - start
+          : anniversary(last, offset + step, due - start + 1) - due;
+      return scheduled(due, period, dayWindows[cadence]);
     }
     case "irregular": {
       if (!last.cadenceHint) return;
-      const due = anniversary(last, nextMonth(last));
+      const due = anniversary(last, nextMonth(last), last.anchor);
       const period = due - last.day;
       return scheduled(due, period, intervalWindow(period));
     }

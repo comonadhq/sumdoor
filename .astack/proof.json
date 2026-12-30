@@ -244,6 +244,13 @@
       {
         "concrete": {
           "path": "packages/recurring/src/cadence.ts",
+          "symbol": "calendarSlot"
+        },
+        "modelAction": "Schedule"
+      },
+      {
+        "concrete": {
+          "path": "packages/recurring/src/cadence.ts",
           "symbol": "forecast"
         },
         "modelAction": "Schedule"
@@ -285,7 +292,7 @@
       }
     ],
     "omitted": [
-      "The tests cover actual month lengths, the cadence histogram, several targets and the contents of match rules."
+      "Tests cover the full calendar, the cadence histogram, several targets and the contents of match rules."
     ]
   },
   "model": {
@@ -294,7 +301,8 @@
     "dependencies": [],
     "bounds": [
       "Two monthly payments of 100, one possible payment at nine prices, two payers and a repeat of the third ID.",
-      "Three price patterns, two choices for mute and two calendars with a 30-day period. The calendar also checks steps of three and twelve months and grace windows at 45, 46, 120 and 121 days."
+      "Three price patterns, two choices for mute and a 30-day due month with or without a pause over February and March.",
+      "Days and month lengths from 28 to 31, steps of three and twelve months and grace windows at 45, 46, 120 and 121 days."
     ],
     "fairness": [],
     "invariants": ["TypeOK", "Membership", "Variation", "Calendar", "Transitions", "Once"],
@@ -303,7 +311,7 @@
   "negative": {
     "file": "formal/b20-s2-events-tolerances/Lifecycle.tla",
     "action": "Schedule",
-    "original": "  /\\ due' = Offset(1) * Period",
+    "original": "  /\\ due' = IF hinted THEN Lengths[1] + Lengths[2] + Period ELSE Period",
     "replacement": "  /\\ due' = Period",
     "defect": "A skipped month causes a false miss.",
     "expect": {

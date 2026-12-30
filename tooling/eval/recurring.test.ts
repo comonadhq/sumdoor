@@ -39,6 +39,10 @@ test("[control:I8-GOLDEN] I8_series_lifecycle replays the Merchant year and both
       "L19 irregular:early_detection:2",
       "L20 irregular:early_detection:2",
       "L21 irregular:mature:3",
+      "L22 monthly:mature:5",
+      "L23 monthly:mature:3",
+      "L24 monthly:mature:4",
+      "L25 monthly:tombstoned:4",
     ],
   });
   const run = Bun.spawnSync([process.execPath, "run", "eval:recurring"], {

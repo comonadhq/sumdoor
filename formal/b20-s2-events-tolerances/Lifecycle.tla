@@ -1,10 +1,10 @@
 ---- MODULE Lifecycle ----
 EXTENDS Naturals, Sequences, FiniteSets
 
-VARIABLES stage, price, pattern, changePayer, muted, hinted, elapsed, paid,
+VARIABLES stage, price, pattern, changePayer, muted, february, elapsed, paid,
           due, seen, payer, tolerance, status, events
 
-inputs == <<price, pattern, changePayer, muted, hinted, elapsed, paid>>
+inputs == <<price, pattern, changePayer, muted, february, elapsed, paid>>
 result == <<seen, payer, tolerance, status, events>>
 vars == <<stage, inputs, due, result>>
 Delta == IF price < 100 THEN 100 - price ELSE price - 100
@@ -12,7 +12,13 @@ Seed == IF pattern = "fixed" THEN 2 ELSE 40
 InRange == pattern = "agnostic" \/ Delta * 100 <= 100 * 25
 Returns == paid /\ InRange
 NextPayer == IF changePayer THEN "b" ELSE "a"
-Period == 30
+hinted == february # 0
+Offset(step) == IF hinted /\ step < 3 THEN 3 ELSE step
+Lengths == IF hinted THEN <<february, 31, 30>> ELSE <<30>>
+Period == Lengths[Offset(1)]
+Clamp(day, length) == IF day > length THEN length ELSE day
+Anchor(prior, observed, length) ==
+  IF observed = length /\ prior > observed THEN prior ELSE observed
 Grace(days) == IF days <= 45 THEN 4 ELSE IF days <= 120 THEN 7 ELSE 14
 Window == Grace(Period)
 PriceAlert == pattern # "agnostic" /\ (Delta = 25 \/ Delta > tolerance)
@@ -27,18 +33,16 @@ Init ==
   /\ price \in {74, 75, 98, 100, 102, 103, 125, 126, 180}
   /\ pattern \in {"fixed", "variable", "agnostic"}
   /\ changePayer \in BOOLEAN /\ muted \in BOOLEAN
-  /\ hinted \in BOOLEAN /\ paid \in BOOLEAN
-  /\ elapsed \in (IF hinted THEN {30, 60, 90, 94, 95, 105, 106}
+  /\ february \in {0, 28, 29} /\ paid \in BOOLEAN
+  /\ elapsed \in (IF hinted THEN {30, 60, 89, 90, 93, 94, 95, 104, 105, 106}
                  ELSE {30, 34, 35, 45, 46})
   /\ due = 0 /\ seen = {1, 2} /\ payer = "a" /\ tolerance = Seed
   /\ status = IF muted THEN "muted" ELSE "early"
   /\ events = <<>>
 
-Offset(step) == IF hinted /\ step < 3 THEN 3 ELSE step
-
 Schedule ==
   /\ stage = "start" /\ stage' = "scheduled"
-  /\ due' = Offset(1) * Period
+  /\ due' = IF hinted THEN Lengths[1] + Lengths[2] + Period ELSE Period
   /\ UNCHANGED <<inputs, result>>
 
 Advance ==
@@ -68,7 +72,7 @@ Spec == Init /\ [][Next]_vars
 
 Final == stage \in {"received", "done"}
 Admitted == Final /\ paid /\ (pattern = "agnostic" \/ price \in 75..125)
-Expected == IF hinted THEN 90 ELSE 30
+Expected == CASE february = 28 -> 89 [] february = 29 -> 90 [] OTHER -> 30
 Miss == ~muted /\ elapsed >= Expected + 5
 End == ~muted /\ elapsed >= Expected + 16
 TimeEvents == Emit(Miss, "missed") \o Emit(End, "tombstoned")
@@ -88,6 +92,8 @@ Variation == tolerance = (IF ~Admitted THEN Seed ELSE
                            [] OTHER -> 2)
 Calendar == /\ (stage # "start" => due = Expected)
             /\ Offset(3) = 3 /\ Offset(12) = 12
+            /\ Period = 30
+            /\ (\A d \in 28..31, n \in 28..31 : Anchor(d, Clamp(d, n), n) = d)
             /\ Grace(45) = 4 /\ Grace(46) = 7
             /\ Grace(120) = 7 /\ Grace(121) = 14
 Transitions == stage = "advanced" \/ Final =>
