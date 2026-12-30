@@ -109,7 +109,8 @@
         "B20-LOOKAHEAD",
         "B20-LOOKAHEAD-DB",
         "B20-LOOKAHEAD-EMPTY",
-        "B20-LOOKAHEAD-EMPTY-DB"
+        "B20-LOOKAHEAD-EMPTY-DB",
+        "B20-CARD-LOOKAHEAD"
       ]
     },
     {

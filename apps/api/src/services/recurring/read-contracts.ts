@@ -411,7 +411,7 @@ export async function recurringProjection(
   );
   const byId = new Map(linked.map((payment) => [payment.id, payment]));
   const occurrences = stored.map((b) => {
-    const payment = b.transactionId ? byId.get(b.transactionId) : undefined;
+    const payment = b.expectedDate <= to && b.transactionId ? byId.get(b.transactionId) : undefined;
     return {
       ...b,
       paymentDate: payment?.effectiveDate ?? null,
@@ -427,7 +427,21 @@ export async function recurringProjection(
     ...inRangeSchedules.map((s) => s.payingAccountId),
     ...occurrences.flatMap((b) => (b.paymentAccountId ? [b.paymentAccountId] : [])),
   ]);
-  const balancePayers = new Set([...payers, ...schedules.map((s) => s.payingAccountId)]);
+  const balancePayers = new Set(payers);
+  for (const s of schedules) {
+    if (s.dueDate <= to || balancePayers.has(s.payingAccountId)) continue;
+    const sameTarget = (
+      row: Pick<typeof bills.$inferSelect, "targetAccountId" | "cadence" | "currency">,
+    ) =>
+      row.targetAccountId === s.targetAccountId &&
+      row.cadence === s.cadence &&
+      row.currency === s.currency;
+    const [match, other] = active.filter(sameTarget);
+    const margin = slotMargin(s.cadence, other ? 0 : (match?.dayWindow ?? 0));
+    const firstDay = calendarDay(s.dueDate) - margin;
+    if (inRange.some((row) => sameTarget(row) && calendarDay(row.expectedDate) >= firstDay))
+      balancePayers.add(s.payingAccountId);
+  }
   const accounts = mode ? await projectionAccounts(db, spaceId, asOf, balancePayers) : [];
   const currencies = new Set(
     [...active, ...inRangeSchedules, ...inRange].flatMap((row) =>

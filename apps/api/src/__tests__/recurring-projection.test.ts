@@ -4878,6 +4878,65 @@ test("[control:B20-LOOKAHEAD-RESERVE-DB] the October weekly payment protects ove
     });
   }));
 
+test.each(["active", "empty"] as const)(
+  "[control:B20-CARD-LOOKAHEAD] an October payer leaves an %s card-only September unchanged",
+  (month) =>
+    withProjection(async (db, spaceId) => {
+      const card = {
+        spaceId,
+        kind: "credit_card",
+        classification: "liability",
+        currency: "EUR",
+      } as const;
+      const deep = uuid();
+      const payingAccountId = month === "active" ? uuid() : deep;
+      await db.insert(accounts).values({
+        ...card,
+        id: deep,
+        name: "Card A",
+        historyCompleteFrom: "2025-01-01",
+      });
+      if (month === "active") {
+        await db.insert(accounts).values({ ...card, id: payingAccountId, name: "Card B" });
+        await db.insert(transactions).values(
+          ["2026-06-12", "2026-07-12", "2026-08-12"].map((bookedDate) => ({
+            spaceId,
+            accountId: deep,
+            bookedDate,
+            manual: true,
+            status: "posted" as const,
+            currency: "EUR",
+            displayName: "Streaming",
+            amountMinor: -1200,
+          })),
+        );
+        await detectSeries(db, spaceId, september.asOf);
+      }
+      const before = await recurringProjection(db, spaceId, september);
+      if (month === "active") {
+        expect(before.rows).toMatchObject([{ dueDate: "2026-09-12", payingAccountId: deep }]);
+        expect(before.coverage).toEqual({ state: "ready", reasons: [] });
+      } else {
+        expect(before.rows).toEqual([]);
+        expect(before.coverage).toEqual({ state: "partial", reasons: ["history_shallow"] });
+      }
+      const after = await recurringProjection(db, spaceId, september, [
+        {
+          spaceId,
+          payingAccountId,
+          targetAccountId: uuid(),
+          source: "loan_payment",
+          cadence: "monthly",
+          currency: "EUR",
+          amountMinor: 50_000n,
+          importance: "essential",
+          dueDate: "2026-10-05",
+        },
+      ]);
+      expect(after).toEqual(before);
+    }),
+);
+
 test("[control:B20-LOOKAHEAD-EMPTY-DB] a later USD schedule leaves September rates and coverage unchanged", () =>
   withProjection(async (db, spaceId) => {
     const { schedule } = await loan(db, spaceId);
