@@ -1,0 +1,285 @@
+import { expect, test } from "bun:test";
+
+import {
+  detect,
+  type HistoryRow,
+  type MigrationHint,
+  type Occurrence,
+  projectBills,
+  type ProjectionInput,
+  type ScheduleRow,
+} from "./index";
+
+const spaceId = "home";
+const range = { spaceId, from: "2026-04-01", to: "2026-04-30", asOf: "2026-04-01" };
+const payer = {
+  accountId: "payer",
+  currency: "EUR",
+  balanceMinor: 500n,
+  historyCompleteFrom: "2025-01-01",
+};
+const schedule: ScheduleRow = {
+  spaceId,
+  targetAccountId: "loan",
+  payingAccountId: "payer",
+  cadence: "monthly",
+  dueDate: "2026-04-10",
+  amountMinor: 500n,
+  currency: "EUR",
+  source: "loan_payment",
+  importance: "essential",
+};
+const history: HistoryRow[] = ["01", "02", "03"].map((month) => ({
+  id: month,
+  spaceId,
+  accountId: "payer",
+  leg: "debit",
+  targetAccountId: "loan",
+  currency: "EUR",
+  bookedDate: "2026-" + month + "-10",
+  authorizedDate: null,
+  amountMinor: -500n,
+  merchantId: null,
+  nameKey: null,
+  synthetic: false,
+  status: "posted",
+}));
+const hint: MigrationHint = {
+  spaceId,
+  targetAccountId: "loan",
+  cadence: "monthly",
+  currency: "EUR",
+  source: "PaymentPlan",
+};
+
+function monthly(hints: MigrationHint[] = []) {
+  const [series] = detect({ history, hints, asOf: range.asOf });
+  if (!series) throw new Error("Missing monthly history");
+  return {
+    ...series,
+    id: "series",
+    targetAccountId: "loan",
+    importance: "essential" as const,
+    day: 10,
+  };
+}
+
+test("[control:B20-ONCE] history, corroboration and repeated schedules yield the same debit", () => {
+  const read = (hints: MigrationHint[], schedules: ScheduleRow[]) =>
+    projectBills({
+      ...range,
+      series: [monthly(hints)],
+      occurrences: [],
+      schedules,
+      accounts: [payer],
+    });
+  const original = read([], []);
+  expect(original.rows).toMatchObject([
+    { dueDate: "2026-04-10", amountMinor: 500n, projectedBalanceMinor: 0n, mayNotBeCovered: false },
+  ]);
+  expect(original.committed).toEqual([{ currency: "EUR", amountMinor: 500n }]);
+  expect(read([hint], [])).toEqual(original);
+  expect(read([], [schedule])).toEqual(original);
+  expect(read([hint], [schedule, { ...schedule, source: "card_due" }, schedule])).toEqual(original);
+});
+
+const bill: Occurrence = {
+  id: "bill",
+  spaceId,
+  seriesId: "series",
+  source: "series",
+  inboxItemId: null,
+  expectedDate: schedule.dueDate,
+  targetAccountId: "loan",
+  cadence: "monthly",
+  expectedMinor: 500n,
+  overrideAmountMinor: 501n,
+  currency: "EUR",
+  transactionId: null,
+  status: "expected",
+};
+const input: ProjectionInput = {
+  ...range,
+  accounts: [payer],
+  series: [monthly()],
+  occurrences: [bill],
+  schedules: [schedule],
+};
+
+test("[control:B20-CASH] a prior overdue override is due until paid or skipped", () => {
+  const date = "2026-04-11";
+  const due = projectBills({ ...input, asOf: date, from: date });
+  expect(due.rows).toEqual([]);
+  expect(due.overdue).toMatchObject([
+    { status: "overdue", amountMinor: 501n, projectedBalanceMinor: -1n, mayNotBeCovered: true },
+  ]);
+  expect(due.committed).toEqual([{ currency: "EUR", amountMinor: 501n }]);
+  for (const status of [
+    "paid",
+    "late",
+    "paid_different",
+    "skipped",
+    "missed",
+    "overdue",
+  ] as const) {
+    const outstanding = status === "missed" || status === "overdue";
+    const transactionId = outstanding || status === "skipped" ? null : "posted";
+    const row = { ...bill, status, transactionId };
+    const result = projectBills({ ...input, occurrences: [row, row] });
+    expect(result.rows).toMatchObject([
+      {
+        status,
+        transactionId,
+        cashMinor: outstanding ? -501n : null,
+        projectedBalanceMinor: outstanding ? -1n : 500n,
+      },
+    ]);
+    expect(result.committed).toEqual(outstanding ? [{ currency: "EUR", amountMinor: 501n }] : []);
+  }
+});
+
+test("[control:B20-ORDER] separate targets, Merchant streams, invoices and manual bills survive permutations", () => {
+  const series = [
+    monthly(),
+    ...["small", "large"].map((id) => ({ ...monthly(), id, targetAccountId: null })),
+  ];
+  const schedules = [
+    schedule,
+    { ...schedule, targetAccountId: "card" },
+    { ...schedule, spaceId: "foreign", targetAccountId: "different" },
+  ];
+  const occurrences: Occurrence[] = [
+    bill,
+    ...["one", "two"].flatMap((id) => {
+      const manual: Occurrence = {
+        ...bill,
+        id,
+        source: "manual",
+        seriesId: null,
+        targetAccountId: null,
+        cadence: null,
+        overrideAmountMinor: null,
+      };
+      return [manual, { ...manual, id: "file" + id, source: "invoice" as const, inboxItemId: id }];
+    }),
+  ];
+  const expected = projectBills({ ...input, series, schedules, occurrences });
+  expect(expected.rows).toHaveLength(8);
+  expect(expected.committed).toEqual([{ currency: "EUR", amountMinor: 4001n }]);
+  for (let i = 0; i < occurrences.length; i++) {
+    const rotated = [...occurrences.slice(i), ...occurrences.slice(0, i)];
+    expect(
+      projectBills({
+        ...input,
+        series: [...series.reverse(), ...series],
+        schedules: schedules.reverse(),
+        occurrences: [...rotated, ...rotated],
+      }),
+    ).toEqual(expected);
+  }
+});
+
+test("[control:B20-PAYER] only income on this payer funds subsequent bills, Transfers never add spend", () => {
+  const salary = {
+    ...monthly(),
+    id: "salary",
+    targetAccountId: null,
+    importance: "income" as const,
+    direction: "inflow" as const,
+    nextExpected: "2026-04-11",
+    expectedMinor: 200n,
+  };
+  const other = {
+    ...salary,
+    id: "second",
+    primaryAccountId: "second",
+    currency: "GBP",
+    nextExpected: "2026-04-05",
+    expectedMinor: 99999999999999999n,
+  };
+  const transfer: ScheduleRow = {
+    ...schedule,
+    dueDate: "2026-04-13",
+    amountMinor: 199n,
+    importance: "transfer",
+  };
+  const result = projectBills({
+    ...input,
+    accounts: [payer, { ...payer, accountId: "second", currency: "GBP" }],
+    series: [salary, monthly(), other],
+    schedules: [transfer],
+  });
+  expect(result.rows.map((r) => [r.projectedBalanceMinor, r.mayNotBeCovered])).toEqual([
+    [100000000000000499n, false],
+    [-1n, true],
+    [199n, false],
+    [0n, false],
+  ]);
+  expect(result.committed).toEqual([{ currency: "EUR", amountMinor: 501n }]);
+  expect(result.income).toEqual([
+    { currency: "EUR", amountMinor: 200n },
+    { currency: "GBP", amountMinor: 99999999999999999n },
+  ]);
+  expect(result.rows.at(-1)).toMatchObject({ cashMinor: -199n, committedMinor: null });
+  expect(
+    projectBills({ ...input, accounts: [{ ...payer, currency: "GBP" }] }).rows[0]
+      ?.projectedBalanceMinor,
+  ).toBeNull();
+});
+
+test("[control:B20-GAPS] unknown balances and invoice amounts stay unavailable, shallow history precedes empty", () => {
+  const unknown: Occurrence = {
+    ...bill,
+    source: "invoice",
+    seriesId: null,
+    targetAccountId: null,
+    cadence: null,
+    inboxItemId: "file",
+    currency: null,
+    expectedMinor: null,
+    overrideAmountMinor: null,
+  };
+  const result = projectBills({
+    ...input,
+    accounts: [{ ...payer, balanceMinor: null, historyCompleteFrom: null }],
+    occurrences: [unknown],
+  });
+  expect(result.rows.find((r) => r.source === "invoice")).toMatchObject({
+    amountMinor: null,
+    cashMinor: null,
+    projectedBalanceMinor: null,
+    mayNotBeCovered: null,
+  });
+  expect(result.rows.find((r) => r.source === "series")).toMatchObject({
+    projectedBalanceMinor: null,
+    mayNotBeCovered: null,
+  });
+  expect(result.coverage).toMatchObject({
+    state: "partial",
+    reasons: expect.arrayContaining(["no_balance", "history_shallow", "unknown_amount"]),
+  });
+  const empty = { ...range, series: [], occurrences: [] };
+  for (const [historyCompleteFrom, state] of [
+    ["2026-02-01", "partial"],
+    ["2026-01-31", "empty"],
+  ] as const) {
+    expect(
+      projectBills({ ...empty, accounts: [{ ...payer, historyCompleteFrom }] }).coverage.state,
+    ).toBe(state);
+  }
+});
+
+test("[control:B20-DATES] month-end anchors and Category months survive the requested range", () => {
+  const series = { ...monthly(), nextExpected: "2027-12-31", day: 31 };
+  const dates = (cadenceHint?: HistoryRow["cadenceHint"]) =>
+    projectBills({
+      ...range,
+      from: "2028-01-01",
+      to: "2028-04-30",
+      series: [{ ...series, cadenceHint }],
+      occurrences: [],
+      accounts: [payer],
+    }).rows.map((r) => r.dueDate);
+  expect(dates()).toEqual(["2028-01-31", "2028-02-29", "2028-03-31", "2028-04-30"]);
+  expect(dates({ months: ["01", "04", "12"] })).toEqual(["2028-01-31", "2028-04-30"]);
+});

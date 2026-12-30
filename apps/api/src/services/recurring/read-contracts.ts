@@ -1,15 +1,19 @@
-import type { SeriesSignal } from "@sumdoor/categories";
+import { parseCadenceHint, type SeriesSignal } from "@sumdoor/categories";
 import type { Db } from "@sumdoor/db/queries/db";
 import {
   billOccurrences as bills,
   recurringRejections,
   recurringSeries as series,
 } from "@sumdoor/db/schema";
-import { and, arrayOverlaps, eq, inArray, isNull, notExists, or, sql } from "drizzle-orm";
+import { minorUnitsFromDriver } from "@sumdoor/db/types";
+import { projectBills, type ScheduleRow } from "@sumdoor/recurring";
+import { and, arrayOverlaps, eq, inArray, isNull, lte, notExists, or, sql } from "drizzle-orm";
 import { z } from "zod";
 
-import { type DetectionMode, recurringDetection } from "../access/read-contracts";
+import { today } from "../../api/today";
+import { type DetectionMode, recurringDetection, timeZone } from "../access/read-contracts";
 import { getInboxItem, invoiceGroup } from "../inbox/read-contracts";
+import { projectionAccounts, projectionRates } from "../ledger/read-contracts";
 
 export async function invoiceFiles(db: Db, spaceId: string, inboxItemId: string) {
   const item = await getInboxItem(db, spaceId, inboxItemId);
@@ -186,4 +190,124 @@ export async function reminderSpaces(db: Db, after?: string) {
     order by space_id limit 500
   `);
   return rows.map((row) => z.guid().parse(row.space_id));
+}
+
+const projectionRange = z
+  .object({ from: z.iso.date(), to: z.iso.date(), asOf: z.iso.date().optional() })
+  .refine(({ from, to }) => from <= to);
+const rule = z.object({
+  day: z.int().min(1).max(31).optional(),
+  cadence_hint: z.unknown().optional(),
+});
+
+function calendarSeries(row: typeof series.$inferSelect) {
+  const { day, cadence_hint } = rule.parse(row.dayRule);
+  const hint = cadence_hint == null ? null : parseCadenceHint(cadence_hint);
+  if (hint && !hint.ok) throw new Error(hint.problem);
+  return {
+    ...row,
+    expectedMinor: BigInt(row.expectedMinor),
+    day: day ?? Number(row.nextExpected?.slice(-2) ?? 1),
+    cadenceHint: hint?.value,
+  };
+}
+
+type Projection = ReturnType<typeof projectBills>;
+const minor = (value: bigint | null) => (value === null ? null : minorUnitsFromDriver(value));
+function projectedRow(row: Projection["rows"][number]) {
+  return {
+    ...row,
+    amountMinor: minor(row.amountMinor),
+    cashMinor: minor(row.cashMinor),
+    committedMinor: minor(row.committedMinor),
+    projectedBalanceMinor: minor(row.projectedBalanceMinor),
+  };
+}
+function currencyTotal({ currency, amountMinor }: Projection["income"][number]) {
+  return { currency, amountMinor: minorUnitsFromDriver(amountMinor) };
+}
+
+export async function recurringProjection(
+  db: Db,
+  spaceId: string,
+  range: z.input<typeof projectionRange>,
+  schedule: readonly ScheduleRow[] = [],
+) {
+  const { from, to, asOf = today(await timeZone(db, spaceId)) } = projectionRange.parse(range);
+  const mode = await recurringDetection(db, spaceId);
+  const schedules = mode ? schedule.filter((s) => s.spaceId === spaceId && s.dueDate <= to) : [];
+  const eligible = mode
+    ? await db
+        .select()
+        .from(series)
+        .where(eligibleSeries(db, spaceId, mode))
+    : [];
+  const active = eligible.map(calendarSeries);
+  const ids = new Set(active.map((s) => s.id));
+  const earliest = [
+    from,
+    asOf,
+    ...active.flatMap((s) => (s.nextExpected ? [s.nextExpected] : [])),
+    ...schedules.map((s) => s.dueDate),
+  ].reduce((a, b) => (a < b ? a : b));
+  const stored = mode
+    ? await db
+        .select()
+        .from(bills)
+        .where(
+          and(
+            eq(bills.spaceId, spaceId),
+            lte(bills.expectedDate, to),
+            or(
+              sql`${bills.expectedDate} >= ${earliest}`,
+              inArray(bills.status, ["expected", "overdue", "missed"]),
+            ),
+          ),
+        )
+    : [];
+  const occurrences = stored
+    .filter((b) => !b.seriesId || ids.has(b.seriesId))
+    .map((b) => ({
+      ...b,
+      expectedMinor: b.expectedMinor === null ? null : BigInt(b.expectedMinor),
+      overrideAmountMinor: b.overrideAmountMinor === null ? null : BigInt(b.overrideAmountMinor),
+    }));
+  const payers = new Set([
+    ...active.map((s) => s.primaryAccountId),
+    ...schedules.map((s) => s.payingAccountId),
+  ]);
+  const accounts = mode ? await projectionAccounts(db, spaceId, asOf, payers) : [];
+  const currencies = new Set(
+    [...active, ...schedules, ...occurrences].flatMap((row) =>
+      row.currency ? [row.currency] : [],
+    ),
+  );
+  const rates = mode ? await projectionRates(db, spaceId, asOf, currencies) : [];
+  const missingRates = new Set(rates.filter((r) => !r.rate).map((r) => r.currency));
+  const projection = projectBills({
+    spaceId,
+    asOf,
+    from,
+    to,
+    series: active,
+    occurrences,
+    schedules,
+    accounts,
+    missingRates,
+    unavailable: !mode,
+  });
+  return {
+    asOf,
+    from,
+    to,
+    rates,
+    accounts: accounts
+      .filter((a) => payers.has(a.accountId))
+      .map((a) => ({ ...a, balanceMinor: minor(a.balanceMinor) })),
+    coverage: projection.coverage,
+    rows: projection.rows.map(projectedRow),
+    overdue: projection.overdue.map(projectedRow),
+    committed: projection.committed.map(currencyTotal),
+    income: projection.income.map(currencyTotal),
+  };
 }

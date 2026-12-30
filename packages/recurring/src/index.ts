@@ -10,3 +10,10 @@ export type {
   SeriesEvent,
   SeriesStatus,
 } from "./types";
+export {
+  projectBills,
+  type CalendarSeries,
+  type Occurrence,
+  type ScheduleRow,
+  type ProjectionInput,
+} from "./projection";

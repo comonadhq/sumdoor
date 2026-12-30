@@ -1050,3 +1050,48 @@ export async function recurringHistory(db: Db, spaceId: string, asOf: string, af
     return { ...row, destination: credit && credit.id !== row.id ? credit.accountId : null };
   });
 }
+
+export async function projectionAccounts(
+  db: Db,
+  spaceId: string,
+  asOf: string,
+  payers: ReadonlySet<string>,
+) {
+  const current = await db
+    .select({
+      accountId: accounts.id,
+      currency: accounts.currency,
+      historyCompleteFrom: accounts.historyCompleteFrom,
+    })
+    .from(accounts)
+    .where(
+      and(eq(accounts.spaceId, spaceId), eq(accounts.enabled, true), eq(accounts.kind, "checking")),
+    )
+    .orderBy(accounts.id);
+  const balances = [];
+  for (const account of current) {
+    const balance = payers.has(account.accountId)
+      ? await balanceOn(db, spaceId, account.accountId, asOf)
+      : null;
+    balances.push({
+      ...account,
+      balanceMinor: balance?.state === "ready" ? BigInt(balance.data.amount.amountMinor) : null,
+    });
+  }
+  return balances;
+}
+
+export async function projectionRates(
+  db: Db,
+  spaceId: string,
+  asOf: string,
+  currencies: ReadonlySet<string>,
+) {
+  const base = await activeCurrency(db, spaceId);
+  const rates = await ratesInto(db, base?.code ?? NO_CURRENCY, currencies, asOf);
+  return [...currencies].sort().map((currency) => ({
+    currency,
+    baseCurrency: base?.code ?? null,
+    rate: rates.get(currency) ?? null,
+  }));
+}

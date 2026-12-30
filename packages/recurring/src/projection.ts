@@ -1,0 +1,303 @@
+import type { SeriesSignal } from "@sumdoor/categories";
+import { calendarDay } from "@sumdoor/ledger/candidates";
+
+import { dueDates } from "./cadence";
+import type { Cadence, HistoryRow, Series } from "./types";
+
+type Importance = SeriesSignal["importance"];
+type BillStatus =
+  "expected" | "overdue" | "missed" | "skipped" | "paid" | "paid_different" | "late";
+
+export interface CalendarSeries extends Pick<
+  Series,
+  | "spaceId"
+  | "primaryAccountId"
+  | "cadence"
+  | "currency"
+  | "expectedMinor"
+  | "direction"
+  | "nextExpected"
+> {
+  id: string;
+  importance: Importance;
+  targetAccountId: string | null;
+  day: number;
+  cadenceHint?: HistoryRow["cadenceHint"];
+}
+
+export interface ScheduleRow {
+  spaceId: string;
+  source: "card_due" | "loan_payment";
+  targetAccountId: string;
+  cadence: Cadence;
+  dueDate: string;
+  payingAccountId: string;
+  amountMinor: bigint;
+  currency: string;
+  importance: Exclude<Importance, "income">;
+}
+
+export interface Occurrence {
+  spaceId: string;
+  id: string;
+  source: "series" | "invoice" | "manual" | ScheduleRow["source"];
+  seriesId: string | null;
+  inboxItemId: string | null;
+  targetAccountId: string | null;
+  cadence: Cadence | null;
+  expectedDate: string;
+  expectedMinor: bigint | null;
+  overrideAmountMinor: bigint | null;
+  currency: string | null;
+  status: BillStatus;
+  transactionId: string | null;
+}
+
+interface Bill {
+  source: Occurrence["source"];
+  dueDate: string;
+  occurrenceId: string | null;
+  seriesId: string | null;
+  inboxItemId: string | null;
+  payingAccountId: string | null;
+  targetAccountId: string | null;
+  cadence: Cadence | null;
+  importance: Importance;
+  direction: Series["direction"];
+  currency: string | null;
+  amountMinor: bigint | null;
+  status: BillStatus;
+  transactionId: string | null;
+}
+
+interface Account {
+  accountId: string;
+  balanceMinor: bigint | null;
+  historyCompleteFrom: string | null;
+  currency: string;
+}
+
+export interface ProjectionInput {
+  spaceId: string;
+  from: string;
+  to: string;
+  asOf: string;
+  series: readonly CalendarSeries[];
+  occurrences: readonly Occurrence[];
+  schedules?: readonly ScheduleRow[];
+  accounts: readonly Account[];
+  missingRates?: ReadonlySet<string>;
+  unavailable?: boolean;
+}
+
+function key(bill: Bill) {
+  const { targetAccountId, cadence, seriesId, occurrenceId, dueDate } = bill;
+  return JSON.stringify([
+    dueDate,
+    ...(targetAccountId
+      ? ["target", targetAccountId, cadence]
+      : seriesId
+        ? ["series", seriesId]
+        : ["occurrence", occurrenceId]),
+  ]);
+}
+
+const blank = {
+  occurrenceId: null,
+  seriesId: null,
+  inboxItemId: null,
+  transactionId: null,
+  status: "expected",
+  direction: "outflow",
+} as const;
+
+function orderedBills(input: ProjectionInput) {
+  const { spaceId, to } = input;
+  const bills = new Map<string, Bill>();
+  const byId = new Map(input.series.filter((s) => s.spaceId === spaceId).map((s) => [s.id, s]));
+  for (const series of [...byId.values()].sort((a, b) => a.id.localeCompare(b.id))) {
+    const {
+      id,
+      primaryAccountId,
+      cadence,
+      targetAccountId,
+      importance,
+      direction,
+      currency,
+      expectedMinor,
+    } = series;
+    for (const dueDate of dueDates(series, to)) {
+      const bill = {
+        ...blank,
+        source: "series" as const,
+        seriesId: id,
+        payingAccountId: primaryAccountId,
+        cadence,
+        targetAccountId,
+        importance,
+        direction,
+        currency,
+        amountMinor: expectedMinor,
+        dueDate,
+      };
+      const idKey = key(bill);
+      if (!bills.has(idKey)) bills.set(idKey, bill);
+    }
+  }
+  for (const { spaceId: owner, ...schedule } of input.schedules ?? []) {
+    if (owner !== spaceId || schedule.dueDate > to) continue;
+    const bill = { ...blank, ...schedule };
+    const previous = bills.get(key(bill));
+    if (!previous || (!previous.seriesId && scheduleOrder(bill) < scheduleOrder(previous)))
+      bills.set(key(bill), bill);
+  }
+  for (const row of input.occurrences) {
+    if (row.spaceId !== spaceId || row.expectedDate > to) continue;
+    const series = row.seriesId ? byId.get(row.seriesId) : undefined;
+    if (row.seriesId && !series) continue;
+    const bill: Bill = {
+      source: row.source,
+      occurrenceId: row.id,
+      seriesId: row.seriesId,
+      inboxItemId: row.inboxItemId,
+      dueDate: row.expectedDate,
+      targetAccountId: row.targetAccountId ?? series?.targetAccountId ?? null,
+      cadence: row.cadence ?? series?.cadence ?? null,
+      transactionId: row.transactionId,
+      status: row.status,
+      payingAccountId: series?.primaryAccountId ?? null,
+      importance: series?.importance ?? "other",
+      direction: series?.direction ?? "outflow",
+      currency: row.currency,
+      amountMinor: row.overrideAmountMinor ?? row.expectedMinor,
+    };
+    const id = key(bill);
+    const previous = bills.get(id);
+    if (previous && !series) {
+      bill.seriesId = previous.seriesId;
+      bill.payingAccountId = previous.payingAccountId;
+      bill.importance = previous.importance;
+      bill.direction = previous.direction;
+    }
+    bills.set(id, bill);
+  }
+  return [...bills.values()].sort(
+    (a, b) =>
+      a.dueDate.localeCompare(b.dueDate) ||
+      a.direction.localeCompare(b.direction) ||
+      key(a).localeCompare(key(b)),
+  );
+}
+
+function scheduleOrder(bill: Bill) {
+  return JSON.stringify([
+    bill.source,
+    bill.payingAccountId,
+    bill.currency,
+    String(bill.amountMinor),
+    bill.importance,
+  ]);
+}
+
+type Gap =
+  | "no_balance"
+  | "history_shallow"
+  | "unknown_amount"
+  | "missing_rate"
+  | "no_payer"
+  | "currency_mismatch"
+  | "no_space";
+type CoverageState = "ready" | "empty" | "partial" | "not_available";
+
+function totals(values: Map<string, bigint>) {
+  return [...values]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([currency, amountMinor]) => ({ currency, amountMinor }));
+}
+
+function movement(bill: Bill, asOf: string) {
+  const { status, direction, transactionId, amountMinor } = bill;
+  if (
+    transactionId ||
+    status === "paid" ||
+    status === "late" ||
+    status === "paid_different" ||
+    status === "skipped" ||
+    (direction === "inflow" && bill.dueDate < asOf)
+  )
+    return null;
+  if (amountMinor === null) return null;
+  return direction === "outflow" ? -amountMinor : amountMinor;
+}
+
+export function projectBills(input: ProjectionInput) {
+  const { asOf, from } = input;
+  const accounts = new Map(input.accounts.map((a) => [a.accountId, { ...a }]));
+  const committed = new Map<string, bigint>();
+  const income = new Map<string, bigint>();
+  const reasons = new Set<Gap>();
+  if (input.unavailable) reasons.add("no_space");
+  else if (
+    !accounts.size ||
+    input.accounts.some(
+      (a) => !a.historyCompleteFrom || calendarDay(asOf) - calendarDay(a.historyCompleteFrom) < 60,
+    )
+  )
+    reasons.add("history_shallow");
+  const projected = orderedBills(input).map((bill) => {
+    const { payingAccountId, currency, amountMinor, dueDate, direction, importance } = bill;
+    const status =
+      bill.status === "expected" && dueDate < asOf ? ("overdue" as const) : bill.status;
+    const cashMinor = movement(bill, asOf);
+    const committedMinor =
+      cashMinor !== null && direction === "outflow" && importance !== "transfer"
+        ? amountMinor
+        : null;
+    const account = payingAccountId ? accounts.get(payingAccountId) : undefined;
+    const sameCurrency = account && account.currency === currency;
+    if (
+      dueDate >= from ||
+      (direction === "outflow" && dueDate < asOf && (status === "overdue" || status === "missed"))
+    ) {
+      if (amountMinor === null || currency === null) reasons.add("unknown_amount");
+      if (currency && input.missingRates?.has(currency)) reasons.add("missing_rate");
+      if (cashMinor !== null && !account) reasons.add(payingAccountId ? "no_balance" : "no_payer");
+      if (account && !sameCurrency) reasons.add("currency_mismatch");
+      if (account?.balanceMinor === null) reasons.add("no_balance");
+      if (currency && committedMinor !== null)
+        committed.set(currency, (committed.get(currency) ?? 0n) + committedMinor);
+      if (currency && cashMinor !== null && direction === "inflow" && importance !== "transfer")
+        income.set(currency, (income.get(currency) ?? 0n) + cashMinor);
+    }
+    if (sameCurrency && account.balanceMinor !== null && cashMinor !== null)
+      account.balanceMinor += cashMinor;
+    const projectedBalanceMinor = sameCurrency ? account.balanceMinor : null;
+    const mayNotBeCovered =
+      projectedBalanceMinor === null || amountMinor === null
+        ? null
+        : cashMinor !== null && direction === "outflow" && projectedBalanceMinor < 0n;
+    return { ...bill, status, cashMinor, committedMinor, projectedBalanceMinor, mayNotBeCovered };
+  });
+  const rows = projected.filter((r) => r.dueDate >= from);
+  const overdue = projected.filter(
+    (r) =>
+      r.dueDate < from &&
+      r.dueDate < asOf &&
+      (r.status === "overdue" || r.status === "missed") &&
+      r.direction === "outflow",
+  );
+  const state: CoverageState = input.unavailable
+    ? "not_available"
+    : reasons.size
+      ? "partial"
+      : rows.length || overdue.length
+        ? "ready"
+        : "empty";
+  return {
+    rows,
+    overdue,
+    committed: totals(committed),
+    income: totals(income),
+    coverage: { state, reasons: [...reasons].sort() },
+  };
+}

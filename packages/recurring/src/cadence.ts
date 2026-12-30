@@ -237,7 +237,10 @@ export function inferCadence(members: readonly Observation[]) {
   return { gaps, cadences, schedules };
 }
 
-function semiMonthly(last: Observation, { first, second }: AnchorPair): Schedule {
+function semiMonthly(
+  last: Observation,
+  { first, second }: Pick<AnchorPair, "first" | "second">,
+): Schedule {
   const dayWindow = dayWindows.semi_monthly;
   const through = last.day + dayWindow;
   const month = through < monthStart(last, 1) ? 0 : 1;
@@ -299,5 +302,28 @@ function forecast(cadence: GapCadence, last: CalendarSlot): Schedule | undefined
       const unhandled: never = cadence;
       return unhandled;
     }
+  }
+}
+
+export function* dueDates(
+  rule: {
+    nextExpected: string | null;
+    cadence: Cadence;
+    day: number;
+    cadenceHint?: HistoryRow["cadenceHint"];
+  },
+  through: string,
+) {
+  const { cadence, day: anchor, cadenceHint } = rule;
+  if (!rule.nextExpected) return;
+  const other = Number(rule.nextExpected.slice(-2));
+  const pair = { first: Math.min(anchor, other), second: Math.max(anchor, other) };
+  let date = rule.nextExpected;
+  while (date && date <= through) {
+    yield date;
+    const slot = { date, day: calendarDay(date), anchor, cadenceHint };
+    const next = cadence === "semi_monthly" ? semiMonthly(slot, pair) : forecast(cadence, slot);
+    if (!next || !(next.due > slot.day)) break;
+    date = dateAt(slot, next.due);
   }
 }
