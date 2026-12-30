@@ -1,12 +1,17 @@
 {
   "version": 1,
   "change": "B21/S7 Pending edits reach the posted row without breaking Splits",
-  "base": "d69d43fe71887af15df200d3475f22774c30f817",
+  "base": "0927939db2f6f713086d0168191aa1e4503cc2dd",
   "scope": [
     {
       "path": ".astack/proof.json",
       "obligation": "B21-SUM",
       "modelRefs": ["Isolation", "Selection", "ExactSum", "Locks", "Once", "Delivery", "Completion"]
+    },
+    {
+      "path": "apps/api/src/__snapshots__/openapi.json",
+      "obligation": "B21-SELECT",
+      "modelRefs": ["Selection"]
     },
     {
       "path": "apps/api/src/services/ledger/__tests__/pending-carry.test.ts",
@@ -16,7 +21,7 @@
     {
       "path": "apps/api/src/services/ledger/duplicate-merge.ts",
       "obligation": "B21-KEEP",
-      "modelRefs": ["Locks", "Once", "ExactSum"]
+      "modelRefs": ["Locks", "Once", "ExactSum", "Selection"]
     },
     {
       "path": "apps/api/src/services/ledger/duplicates.ts",
@@ -187,7 +192,7 @@
       }
     ],
     "composites": [],
-    "equality": "Permutations of the same Provider rows give the same ordered links and reasons for review.",
+    "equality": "For a fixed set of dismissed pairs, permutations of the same Provider rows give the same ordered links and reasons for review.",
     "laws": [
       {
         "law": "id-left",
@@ -296,7 +301,8 @@
     ],
     "omitted": [
       "Database tests check role changes and exact minor units.",
-      "Service tests exercise dependent credits, fee classification, the Inbox consumer and the balance task."
+      "Service tests exercise dependent credits, fee classification, the Inbox consumer and the balance task.",
+      "The model represents one tied pair. Door tests check the candidate IDs, grouping by posted Transaction and bulk decisions."
     ]
   },
   "model": {
@@ -306,7 +312,8 @@
     "bounds": [
       "One Account, two arrival orders and two access levels.",
       "Five refusal cases each include an independent pair with a known rate.",
-      "Eight cases cover a reference, equal amounts, two tips, a tie, a prior claim, the same ID and an authorised date.",
+      "Eight cases cover a reference, equal amounts, two tips, a prior claim, a dismissal, the same ID and an authorised date.",
+      "Three ties cover equal amounts, a tip and a later change to the posted amount. A dismissed pair leaves the independent pair free to move.",
       "Two attempts and two deliveries with optional locks, Splits, rates and live notices."
     ],
     "fairness": ["Weak fairness of Next completes both attempts and both deliveries."],
