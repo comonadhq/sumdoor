@@ -972,6 +972,162 @@ const shortfall = {
   mayNotBeCovered: true,
 };
 const committedPayment = [{ currency: "EUR", amountMinor: 50_000 }];
+
+async function confirmInvoice(db: Db, spaceId: string, transactionId: string) {
+  const inboxItemId = uuid();
+  const path = spaceId + "/inbox/" + inboxItemId;
+  await db.insert(inboxItems).values({
+    id: inboxItemId,
+    spaceId,
+    source: "upload",
+    type: "invoice",
+    status: "pending",
+    dueDate: rentDates.posted,
+    amountMinor: 50_000,
+    currency: "EUR",
+    filePaths: [path],
+  });
+  await db
+    .insert(attachments)
+    .values({ spaceId, inboxItemId, transactionId, kind: "invoice", path });
+  await deliverHistory(db, spaceId, "receipt.match_confirmed", { inboxItemId, transactionId });
+  return inboxItemId;
+}
+
+test.each([
+  "5A series first",
+  "5B auto",
+  "5B suggest",
+  "5C restore",
+  "5C merge",
+  "5D off",
+] as const)("[control:B20-PAYMENT-OWNER] %s leaves only the invoice paid", (scenario) =>
+  withProjection(async (db, spaceId) => {
+    const post = await checking(db, spaceId);
+    for (const date of monthlyHistory) await post("Rent", date, -50_000);
+    await detectSeries(db, spaceId, rentDates.reminder);
+    await reminderEvents(db, spaceId, rentDates.reminder);
+    const { transactionId, accountId } = await post("Rent", rentDates.posted, -50_000);
+    const { asOf } = september;
+    await db.insert(accountBalancesDaily).values({
+      spaceId,
+      accountId,
+      date: asOf,
+      balanceMinor: 40_000,
+      currency: "EUR",
+      source: "derived",
+    });
+    const settle = async () => {
+      const events = await detectSeries(db, spaceId, asOf, { transactionId });
+      return events.filter((event) => event.event === "bill.paid");
+    };
+    const stored = () =>
+      db.select().from(billOccurrences).where(eq(billOccurrences.spaceId, spaceId));
+    const seriesFirst = scenario === "5A series first" || scenario.startsWith("5C");
+    await withPinnedDay(asOf, async () => {
+      if (seriesFirst) {
+        expect(await settle()).toMatchObject([{ payload: { transactionId } }]);
+        expect(await stored()).toMatchObject([{ source: "series", status: "paid", transactionId }]);
+      }
+      const payment =
+        scenario === "5C merge"
+          ? (await post("Rent", rentDates.posted, -50_000)).transactionId
+          : transactionId;
+      const statusChanged = () =>
+        deliverHistory(db, spaceId, "transaction.updated", {
+          transactionId,
+          diff: [{ field: "status" }],
+        });
+      if (scenario === "5C restore") {
+        await db
+          .update(transactions)
+          .set({ status: "excluded" })
+          .where(eq(transactions.id, transactionId));
+        await statusChanged();
+        expect(await stored()).toMatchObject([{ status: "overdue", transactionId: null }]);
+        await db
+          .update(transactions)
+          .set({ status: "posted" })
+          .where(eq(transactions.id, transactionId));
+      }
+      const inboxItemId = await confirmInvoice(db, spaceId, payment);
+      if (scenario === "5C restore") await statusChanged();
+      if (scenario === "5C merge") {
+        await db
+          .update(transactions)
+          .set({ mergedIntoId: payment })
+          .where(eq(transactions.id, transactionId));
+        await deliverHistory(db, spaceId, "duplicate.merged", {
+          loserId: transactionId,
+          canonicalId: payment,
+        });
+      }
+      if (scenario === "5B suggest" || scenario === "5D off") {
+        await db
+          .update(recurringSeries)
+          .set({ userConfirmed: true })
+          .where(eq(recurringSeries.spaceId, spaceId));
+        await setRecurringDetection(db, spaceId, scenario === "5D off" ? "off" : "suggest");
+      }
+      const events = seriesFirst ? [] : await settle();
+      const rows = await stored();
+      expect(rows.filter((row) => row.transactionId === payment)).toHaveLength(1);
+      expect(events).toEqual([]);
+      expect(rows.find((row) => row.source === "invoice")).toMatchObject({
+        status: "paid",
+        inboxItemId,
+        transactionId: payment,
+      });
+      expect(rows.find((row) => row.source === "series")).toMatchObject({
+        status: seriesFirst ? "overdue" : "expected",
+        transactionId: null,
+      });
+      if (scenario === "5D off") {
+        const [series] = await db
+          .select()
+          .from(recurringSeries)
+          .where(eq(recurringSeries.spaceId, spaceId));
+        expect(series?.nextExpected).toBe(rentDates.posted);
+      }
+      const projection = await recurringProjection(db, spaceId, { ...september, from: asOf });
+      expect(projection.overdue).toMatchObject([shortfall]);
+      expect(projection.committed).toEqual(committedPayment);
+    });
+  }),
+);
+
+test("[control:B20-PAYMENT-OWNER-RACE] concurrent invoices cannot share a payment", async () => {
+  const database = openDatabase();
+  const owner = await mintUser("invoices-" + uuid() + "@sumdoor.localhost");
+  try {
+    const spaceId = await spaceIdOf(database, owner.id);
+    const { transactionId } = await asService(database, "read write", async (db) => {
+      const post = await checking(db, spaceId);
+      return post("Invoice", rentDates.posted, -50_000);
+    });
+    const confirm = () =>
+      asService(database, "read write", (db) => confirmInvoice(db, spaceId, transactionId));
+    await Promise.all([confirm(), confirm()]);
+    await asService(database, "read only", async (db) => {
+      const invoices = await db
+        .select()
+        .from(billOccurrences)
+        .where(eq(billOccurrences.spaceId, spaceId));
+      expect(invoices.filter((row) => row.transactionId === transactionId)).toMatchObject([
+        { status: "paid" },
+      ]);
+      expect(invoices.filter((row) => row.transactionId === null)).toMatchObject([
+        { status: "expected" },
+      ]);
+      const audit = await db.select().from(activities).where(eq(activities.spaceId, spaceId));
+      expect(audit.filter((a) => a.type === "bill_paid")).toHaveLength(1);
+    });
+  } finally {
+    await owner.drop();
+    await database.$client.end();
+  }
+});
+
 const paidManualBill = {
   source: "manual",
   expectedDate: "2026-09-10",

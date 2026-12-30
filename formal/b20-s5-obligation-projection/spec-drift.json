@@ -60,6 +60,8 @@
       "controls": [
         "B20-TOLERANCE",
         "B20-SETTLE",
+        "B20-PAYMENT-OWNER",
+        "B20-PAYMENT-OWNER-RACE",
         "B20-MATCH",
         "B20-FALLBACK",
         "B20-MATURITY",

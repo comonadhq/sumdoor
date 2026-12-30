@@ -24,8 +24,54 @@ import { withRecurringWrite } from "./write";
 type Bill = typeof bills.$inferSelect;
 type Payment = NonNullable<Awaited<ReturnType<typeof postedPayment>>>;
 
-async function linkPayment(db: Db, bill: Bill, payment: Payment, tolerancePct: number) {
+async function lockOtherOwners(db: Db, bill: Bill, transactionId: string) {
+  await db.execute(
+    sql`select pg_advisory_xact_lock(hashtextextended(${bill.spaceId} || ':' || ${transactionId}, 0))`,
+  );
+  return db
+    .select({ id: bills.id, source: bills.source, expectedDate: bills.expectedDate })
+    .from(bills)
+    .where(
+      and(
+        eq(bills.spaceId, bill.spaceId),
+        eq(bills.transactionId, transactionId),
+        ne(bills.id, bill.id),
+      ),
+    )
+    .orderBy(bills.id)
+    .for("update");
+}
+
+function openStatus(expectedDate: string, asOf: string) {
+  return expectedDate < asOf ? "overdue" : "expected";
+}
+
+async function linkPayment(
+  db: Db,
+  bill: Bill,
+  payment: Payment,
+  tolerancePct: number,
+  asOf: string,
+) {
   if (bill.transactionId === payment.id || bill.status === "skipped") return null;
+  const owners = await lockOtherOwners(db, bill, payment.id);
+  if (
+    owners.length &&
+    (bill.source !== "invoice" || owners.some((row) => row.source === "invoice"))
+  )
+    return null;
+  for (const owner of owners) {
+    await db
+      .update(bills)
+      .set({ transactionId: null, status: openStatus(owner.expectedDate, asOf) })
+      .where(
+        and(
+          eq(bills.spaceId, bill.spaceId),
+          eq(bills.id, owner.id),
+          eq(bills.transactionId, payment.id),
+        ),
+      );
+  }
   const amount = bill.overrideAmountMinor ?? bill.expectedMinor;
   const status = paymentStatus(
     {
@@ -58,8 +104,9 @@ export async function settlePayment(
   bill: Bill,
   payment: Payment,
   tolerancePct: number,
+  asOf = payment.effectiveDate,
 ): Promise<DomainEvent | null> {
-  if (!(await linkPayment(db, bill, payment, tolerancePct))) return null;
+  if (!(await linkPayment(db, bill, payment, tolerancePct, asOf))) return null;
   return {
     event: "bill.paid",
     keyParts: [bill.id],
@@ -151,6 +198,7 @@ export async function settleSeries(
   if (!matches.length || previous.direction === "inflow") return { events: [], matches };
   return withRecurringWrite(db, spaceId, async (write) => {
     const events: DomainEvent[] = [];
+    const settled = [];
     for (const { dueDate, payment } of matches) {
       await write
         .insert(bills)
@@ -180,9 +228,12 @@ export async function settleSeries(
         .for("update");
       if (!bill) continue;
       const event = await settlePayment(write, bill, payment, previous.expectedTolerancePct);
-      if (event) events.push(event);
+      if (event) {
+        events.push(event);
+        settled.push({ dueDate, payment });
+      }
     }
-    return { events, matches };
+    return { events, matches: settled };
   });
 }
 
@@ -294,7 +345,16 @@ export async function reconcileSeriesPayments(
   const outstanding = new Map<string, Bill[]>();
   const reopened = new Map<string, string>();
   const lastDue = new Map<string, string>();
-  const linked = new Set<string>();
+  const incoming = changes.flatMap(({ previous, memberTransactionIds }) =>
+    memberTransactionIds.filter((id) => !previous.memberTransactionIds.includes(id)),
+  );
+  const owners = incoming.length
+    ? await db
+        .select({ transactionId: bills.transactionId })
+        .from(bills)
+        .where(and(eq(bills.spaceId, spaceId), inArray(bills.transactionId, incoming)))
+    : [];
+  const linked = new Set(owners.map((row) => row.transactionId));
   for (const bill of rows) {
     const change = bill.seriesId
       ? bySeries.get(bill.seriesId)
@@ -309,21 +369,23 @@ export async function reconcileSeriesPayments(
     let candidate = bill;
     if (bill.transactionId) {
       const current = canonical.get(bill.transactionId) ?? otherLinks.get(bill.transactionId);
-      const transactionId =
+      let transactionId =
         current && (!change || change.memberTransactionIds.includes(current.id))
           ? current.id
           : null;
+      if (
+        transactionId &&
+        transactionId !== bill.transactionId &&
+        (linked.has(transactionId) || (await lockOtherOwners(db, bill, transactionId)).length)
+      )
+        transactionId = null;
       if (transactionId) {
         linked.add(transactionId);
         if (seriesId && current?.effectiveDate === change?.lastSeen)
           lastDue.set(seriesId, bill.expectedDate);
       }
       if (transactionId === bill.transactionId) continue;
-      const status = transactionId
-        ? bill.status
-        : bill.expectedDate < asOf
-          ? "overdue"
-          : "expected";
+      const status = transactionId ? bill.status : openStatus(bill.expectedDate, asOf);
       await db
         .update(bills)
         .set({ transactionId, status })
@@ -358,7 +420,9 @@ export async function reconcileSeriesPayments(
     const rule = { ...calendarSeries(previous), nextExpected: first.expectedDate };
     for (const { dueDate, payment } of paymentDates(rule, restored, rule.dayWindow)) {
       const bill = open.find((b) => b.expectedDate === dueDate);
-      if (!bill || !(await linkPayment(db, bill, payment, previous.expectedTolerancePct))) continue;
+      if (!bill || !(await linkPayment(db, bill, payment, previous.expectedTolerancePct, asOf)))
+        continue;
+      linked.add(payment.id);
       if (payment.effectiveDate === lastSeen) lastDue.set(previous.id, dueDate);
     }
   }

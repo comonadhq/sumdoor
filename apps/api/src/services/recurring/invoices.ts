@@ -3,6 +3,8 @@ import { upsertInvoice } from "@sumdoor/db/queries/recurring";
 import { billOccurrences as bills } from "@sumdoor/db/schema";
 import { and, eq, inArray } from "drizzle-orm";
 
+import { today } from "../../api/today";
+import { timeZone } from "../access/read-contracts";
 import { emit, type EnvelopedEvents } from "../emission";
 import { invoicesForBackfill, lockInboxItem } from "../inbox/read-contracts";
 import { inboxLink, postedPayment } from "../ledger/read-contracts";
@@ -39,7 +41,7 @@ export async function syncInvoice(
     .where(and(eq(bills.spaceId, spaceId), eq(bills.inboxItemId, inboxItemId)))
     .for("update");
   if (!bill) return [];
-  const event = await settlePayment(db, bill, payment, 0);
+  const event = await settlePayment(db, bill, payment, 0, today(await timeZone(db, spaceId)));
   if (!event) return [];
   const envelope = { spaceId, actorKind: "system" as const, door: null, correlationId: bill.id };
   const [audit] = await emit(db, envelope, [event]);
