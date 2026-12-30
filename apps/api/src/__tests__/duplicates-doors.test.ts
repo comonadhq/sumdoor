@@ -653,7 +653,7 @@ for (const door of DOORS) {
         differenceMinor: -699,
       });
       const read = { procedure: "reconcile.status", input: guid.parse(result) };
-      for (const id of [read.input.id, crypto.randomUUID()])
+      for (const id of [read.input.id, crypto.randomUUID(), "malformed"])
         expect(
           refusalOf(await doors.call(door, { ...read, input: { id }, bearer: withoutAccounts })),
         ).toEqual(refusal);
