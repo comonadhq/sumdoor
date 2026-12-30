@@ -80,6 +80,7 @@
     "parity:doors": "bun tooling/parity/doors.ts --check",
     "eval:duplicates": "bun tooling/eval/duplicates.ts",
     "eval:inbox": "bun tooling/eval/inbox.ts",
+    "eval:recurring": "bun tooling/eval/recurring.ts",
     "forecast": "bun tooling/forecast.ts",
     "stack:new": "bun --no-env-file tooling/stack/new.ts",
     "stack:down": "bun --no-env-file tooling/stack/down.ts",

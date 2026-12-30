@@ -9,7 +9,7 @@ export const REST_CALLS_PER_WINDOW = 60;
 export const ADDRESS_CALLS_PER_WINDOW = 300;
 export const RATE_WINDOW_MS = 60_000;
 // Source: docs/DEPLOYMENT.md §1 (1 GB Fly machine memory ceiling).
-const MAX_TRACKED_KEYS = 10_000;
+export const MAX_TRACKED_KEYS = 10_000;
 
 function callerOf(principal: SpacePrincipal): string {
   switch (principal.kind) {

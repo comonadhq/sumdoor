@@ -417,7 +417,7 @@ describe("affected test selection", () => {
     });
   });
 
-  test("maps Fumadocs MDX and every tracked source file in the repository without failing the coverage guard", () => {
+  test("[control:I8-SELECT] maps Fumadocs MDX and every tracked source file in the repository without failing the coverage guard", () => {
     const tracked = discoverTrackedFiles(ROOT);
     const workspacePackages = discoverWorkspacePackages(ROOT);
     const allTestFiles = discoverRunnableTestFiles(ROOT);
@@ -447,7 +447,10 @@ describe("affected test selection", () => {
     for (const file of tracked) {
       const inbox = /^(packages\/inbox\/(src|goldens)\/|tooling\/eval\/inbox)/.test(file);
       const duplicates = file === "tooling/eval/duplicates.ts";
-      if (!inbox && !duplicates && !isSourceFile(file)) continue;
+      const recurring = /^(packages\/recurring\/(src|goldens)\/|tooling\/eval\/recurring\.)/.test(
+        file,
+      );
+      if (!inbox && !duplicates && !recurring && !isSourceFile(file)) continue;
       const verdict = selectAffectedTests({
         event: "pull_request",
         changedFiles: [file],
@@ -457,9 +460,17 @@ describe("affected test selection", () => {
         workspacePackages,
       });
       if (verdict.mode === "error") uncovered.push(file);
-      if (!inbox && !duplicates) continue;
+      if (!inbox && !duplicates && !recurring) continue;
       expect(verdict.mode, file).toBe("affected");
       if (verdict.mode !== "affected") continue;
+      if (recurring) {
+        expect(verdict.unitFiles, file).toContain("tooling/eval/recurring.test.ts");
+        if (file.startsWith("packages/recurring/src/")) {
+          expect(verdict.unitFiles, file).toContain("packages/recurring/src/detect.test.ts");
+          expect(verdict.unitFiles, file).toContain("packages/recurring/src/purity.test.ts");
+        }
+        continue;
+      }
       if (duplicates) {
         expect(verdict.unitFiles, file).toContain("packages/matching/src/dedup.test.ts");
         continue;

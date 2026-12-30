@@ -1,0 +1,121 @@
+[
+  {
+    "id": "T01",
+    "asOf": "2026-09-30",
+    "streams": [
+      {
+        "id": "p1",
+        "subject": "loan",
+        "amountMinor": "-20000",
+        "dates": ["2026-07-31", "2026-08-31", "2026-09-30"],
+        "changePayer": true
+      },
+      {
+        "id": "p2",
+        "subject": "credit_card",
+        "amountMinor": "-20000",
+        "dates": ["2026-07-31", "2026-08-31", "2026-09-30"],
+        "changePayer": false
+      }
+    ],
+    "hints": [
+      {
+        "source": "PaymentPlan",
+        "targetAccountId": "loan",
+        "cadence": "monthly"
+      },
+      {
+        "source": "scheduled_payment",
+        "targetAccountId": "credit_card",
+        "cadence": "monthly"
+      }
+    ],
+    "expected": [
+      {
+        "subject": "loan",
+        "cadence": "monthly",
+        "status": "mature",
+        "count": 3,
+        "payer": "a2",
+        "corroborated": true
+      },
+      {
+        "subject": "credit_card",
+        "cadence": "monthly",
+        "status": "mature",
+        "count": 3,
+        "payer": "a1",
+        "corroborated": true
+      }
+    ]
+  },
+  {
+    "id": "T02",
+    "asOf": "2026-09-30",
+    "streams": [],
+    "hints": [
+      {
+        "source": "PaymentPlan",
+        "targetAccountId": "loan",
+        "cadence": "monthly"
+      },
+      {
+        "source": "scheduled_payment",
+        "targetAccountId": "credit_card",
+        "cadence": "monthly"
+      }
+    ],
+    "expected": []
+  },
+  {
+    "id": "T03",
+    "asOf": "2026-09-30",
+    "streams": [
+      {
+        "id": "p1",
+        "subject": "savings",
+        "amountMinor": "-5500",
+        "dates": ["2026-08-31", "2026-09-30"],
+        "changePayer": false
+      }
+    ],
+    "hints": [
+      {
+        "source": "scheduled_payment",
+        "targetAccountId": "savings",
+        "cadence": "weekly"
+      }
+    ],
+    "expected": [
+      {
+        "subject": "savings",
+        "cadence": "monthly",
+        "status": "early_detection",
+        "count": 2,
+        "payer": "a1",
+        "corroborated": false
+      }
+    ]
+  },
+  {
+    "id": "T04",
+    "asOf": "2026-09-30",
+    "streams": [
+      {
+        "id": "p1",
+        "subject": "loan",
+        "amountMinor": "-20000",
+        "dates": ["2026-09-30"],
+        "changePayer": false
+      }
+    ],
+    "hints": [
+      {
+        "source": "PaymentPlan",
+        "targetAccountId": "loan",
+        "cadence": "monthly"
+      }
+    ],
+    "expected": []
+  }
+]

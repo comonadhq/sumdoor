@@ -2641,6 +2641,16 @@ export const q = (db: Db) => db.insert(map).values([]);`,
     );
   });
 
+  test("[control:I8-BOUNDARY] pure-packages-have-no-io covers packages/recurring", () => {
+    expect(checkPurePackageHasNoIo(join(REPO_ROOT, "packages/recurring/src"))).toEqual([]);
+    const planted = plantFiles("sumdoor-recurring-io-", {
+      "detect.ts": 'export { readFile } from "node:fs/promises";',
+    });
+    expect(checkPurePackageHasNoIo(planted)).toEqual([
+      'detect.ts: forbidden Node runtime import "node:fs/promises" in pure package',
+    ]);
+  });
+
   test("[control:B16b-PURE] pure-packages-have-no-io covers packages/notifications", () => {
     expect(checkPurePackageHasNoIo(join(REPO_ROOT, "packages/notifications/src"))).toEqual([]);
   });
