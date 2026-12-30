@@ -58,7 +58,11 @@ const flyConfig = z.strictObject({
     auto_start_machines: z.boolean(),
     min_machines_running: z.number().int(),
     processes: z.tuple([z.literal("web")]),
-    concurrency: z.looseObject({}),
+    concurrency: z.strictObject({
+      type: z.string(),
+      soft_limit: z.number().int(),
+      hard_limit: z.number().int(),
+    }),
     checks: z.tuple([
       z.strictObject({
         interval: milliseconds,
@@ -69,7 +73,7 @@ const flyConfig = z.strictObject({
       }),
     ]),
   }),
-  vm: z.array(z.looseObject({})),
+  vm: z.tuple([z.strictObject({ size: z.string(), memory: z.string().regex(/^\d+[mg]b$/) })]),
 });
 
 const healthy = z.object({
@@ -263,6 +267,7 @@ export async function checkApiImage(input: ApiImageInput): Promise<string | unde
   const fly = readFlyConfig(root, deploy.config);
   const [{ interval, timeout, grace_period: steady, path }] = fly.http_service.checks;
   const port = fly.http_service.internal_port;
+  const [{ memory }] = fly.vm;
   const build = [
     "build",
     "--progress",
@@ -281,6 +286,10 @@ export async function checkApiImage(input: ApiImageInput): Promise<string | unde
     "--detach",
     "--publish",
     `127.0.0.1::${port}`,
+    "--memory",
+    memory,
+    "--memory-swap",
+    memory,
     ...Object.entries(settings).flatMap(([name, value]) => ["--env", `${name}=${value}`]),
     IMAGE,
     ...fly.processes.web.split(" "),

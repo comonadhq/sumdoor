@@ -247,11 +247,25 @@ describe("[control:DEPLOY-BUILD-SOURCE] the PR build takes its commands from the
   test.each([
     ["build", "build-target"],
     ["processes", "worker"],
+    ["http_service.concurrency", "burst_limit"],
+    ["[vm]", "kernel_args"],
   ])("refuses another key in the [%s] table of fly.toml", async (table, key) => {
     const { failure, calls } = await start("healthy", (text) =>
       text.replace(`[${table}]`, `[${table}]\n  ${key} = "slim"`),
     );
-    expect(failure).toContain(`${table}: Unrecognized key: "${key}"`);
+    expect(failure).toContain(`: Unrecognized key: "${key}"`);
+    expect(calls).toEqual([]);
+  });
+
+  test.each([
+    ["a second VM", '  memory = "1gb"', '  memory = "1gb"\n\n[[vm]]\n  memory = "2gb"', "vm: "],
+    ["a VM with no memory", '  memory = "1gb"', "", "vm: 0: memory: "],
+    ["a memory with no unit", 'memory = "1gb"', 'memory = "1024"', "vm: 0: memory: "],
+    ["a limit that is not a number", "hard_limit = 75", 'hard_limit = "75"', "hard_limit: "],
+  ])("refuses %s in fly.toml", async (_, from, to, named) => {
+    expect(fly).toContain(from);
+    const { failure, calls } = await start("healthy", (text) => text.replace(from, to));
+    expect(failure).toContain(named);
     expect(calls).toEqual([]);
   });
 });
@@ -278,6 +292,10 @@ describe("[control:DEPLOY-BUILD-START] the API image must start and answer /heal
       "--detach",
       "--publish",
       "127.0.0.1::3502",
+      "--memory",
+      "1gb",
+      "--memory-swap",
+      "1gb",
       "--env",
       "NODE_ENV=production",
       "--env",
@@ -330,11 +348,15 @@ describe("[control:DEPLOY-BUILD-START] the API image must start and answer /heal
     ]);
   });
 
-  test("starts the process and reads the health path that fly.toml names", async () => {
+  test("starts the process with the memory and reads the health path that fly.toml names", async () => {
     const { failure, calls } = await start("healthy", (text) =>
       text
         .replace('web = "bun apps/api/src/index.ts"', 'web = "bun other.ts --port 1"')
-        .replace('path = "/health"', 'path = "/ready"'),
+        .replace('path = "/health"', 'path = "/ready"')
+        .replace('memory = "1gb"', 'memory = "512mb"'),
+    );
+    expect(calls[1]).toEqual(
+      expect.arrayContaining(["--memory", "512mb", "--memory-swap", "512mb"]),
     );
     expect(calls[1]).toEqual(expect.arrayContaining(["bun", "other.ts", "--port", "1"]));
     expect(failure).toStartWith("/ready answered 404 ");
