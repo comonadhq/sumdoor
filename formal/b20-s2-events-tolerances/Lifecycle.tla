@@ -9,12 +9,12 @@ result == <<seen, payer, tolerance, status, events>>
 vars == <<stage, inputs, due, result>>
 Delta == IF price < 100 THEN 100 - price ELSE price - 100
 Seed == IF pattern = "fixed" THEN 2 ELSE 40
-InRange == Delta * 100 <= 100 * 25
+InRange == pattern = "agnostic" \/ Delta * 100 <= 100 * 25
 Returns == paid /\ InRange
 NextPayer == IF changePayer THEN "b" ELSE "a"
 Window == 4
 Period == 30
-PriceAlert == pattern # "agnostic" /\ Delta > tolerance
+PriceAlert == pattern # "agnostic" /\ (Delta = 25 \/ Delta > tolerance)
 Emit(guard, kind) == IF guard THEN <<kind>> ELSE <<>>
 Learned ==
   LET fits(p) == p*p*(200+price)*(200+price) >= 20000*Delta*Delta
@@ -23,7 +23,7 @@ Learned ==
 
 Init ==
   /\ stage = "start"
-  /\ price \in {75, 98, 100, 102, 103, 125, 126}
+  /\ price \in {74, 75, 98, 100, 102, 103, 125, 126, 180}
   /\ pattern \in {"fixed", "variable", "agnostic"}
   /\ changePayer \in BOOLEAN /\ muted \in BOOLEAN
   /\ hinted \in BOOLEAN /\ paid \in BOOLEAN
@@ -64,12 +64,13 @@ Next == Schedule \/ Advance \/ Receive \/ (stage = "done" /\ UNCHANGED vars)
 Spec == Init /\ [][Next]_vars
 
 Final == stage \in {"received", "done"}
-Admitted == Final /\ paid /\ price <= 125
+Admitted == Final /\ paid /\ (pattern = "agnostic" \/ price \in 75..125)
 Expected == IF hinted THEN 90 ELSE 30
 Miss == ~muted /\ elapsed >= Expected + 5
 End == ~muted /\ elapsed >= Expected + 16
 TimeEvents == Emit(Miss, "missed") \o Emit(End, "tombstoned")
-AmountEvent == pattern = "fixed" /\ price \notin {98, 100, 102}
+AmountEvent == \/ pattern = "fixed" /\ price \notin {98, 100, 102}
+               \/ pattern = "variable" /\ price \in {75, 125}
 ChangeEvents == Emit(Miss, "resumed") \o Emit(AmountEvent, "amount_changed")
                 \o Emit(changePayer, "account_changed") \o <<"matured">>
 TypeOK == /\ stage \in {"start","scheduled","advanced","received","done"}

@@ -228,7 +228,7 @@
     "typedWitness": "packages/recurring/src/detect.test.ts"
   },
   "abstraction": {
-    "hides": "The detector separates membership from expected variation and dates each transition.",
+    "hides": "The detector keeps seasonal bills together, separates membership from expected variation and dates each transition.",
     "callersKnow": [
       "Supply the evaluation date, the Category hints and the variable payment flag.",
       "Store a change by Transaction ID and a miss by expected date within each series."
@@ -293,7 +293,7 @@
     "config": "formal/b20-s2-events-tolerances/Lifecycle.cfg",
     "dependencies": [],
     "bounds": [
-      "Two monthly payments of 100, one possible payment at seven prices, two payers and a repeat of the third ID.",
+      "Two monthly payments of 100, one possible payment at nine prices, two payers and a repeat of the third ID.",
       "Three price patterns, two choices for mute and two calendars with a 30-day period."
     ],
     "fairness": [],

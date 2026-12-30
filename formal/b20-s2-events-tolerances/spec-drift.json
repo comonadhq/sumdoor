@@ -21,6 +21,8 @@
         "I8-TRIM",
         "I8-TRIM-TARGET",
         "I8-AMOUNT",
+        "I8-SEASON",
+        "I8-BOUNDARY",
         "I8-SPLIT",
         "I8-CLOSEST",
         "I8-PRICE",
@@ -33,6 +35,8 @@
         "I8-PRICE",
         "I8-CV",
         "I8-VARIABLE",
+        "I8-SEASON",
+        "I8-BOUNDARY",
         "I8-UTILITY",
         "I8-SEEDS",
         "I8-SPLIT"

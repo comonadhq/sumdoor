@@ -1,6 +1,6 @@
 # Changes to a Recurring series
 
-- [criterion:I8-MEMBERSHIP] Keep the nearest last amount within 25% in either direction. Keep the target Account separate from the payer. A rule uses the last amount and rounds both bounds inwards. A Merchant with no name key uses `merchant:<id>`. A change of payer preserves the members.
+- [criterion:I8-MEMBERSHIP] For fixed and variable payments, keep the nearest last amount within 25% in either direction. At exactly 25%, record a price change. Keep the target Account separate from the payer. Round both bounds inwards from the last amount. If any payment in the group has `amount_agnostic`, keep one series. Its rule accepts amounts from 0 through the largest observed amount plus 25%. A Merchant with no name key uses `merchant:<id>`. A change of payer preserves the members.
 - [criterion:I8-VARIATION] Compare each amount with the previous amount before you learn from it. Start at 2% for fixed payments and 40% for variable payments. The same rules apply to income. From payment three, round the population coefficient of variation up to a whole percent between 2 and 40. Use integer squares to compare the percentages. A Category with `amount_agnostic` keeps 40% and suppresses price alerts.
 - [criterion:I8-SCHEDULE] Count the gaps through each payment. Use the Category months to set the next date. A ten-month year from April skips February and March. After 1 January, expect 1 April. The window ends on 5 April, so a miss starts on 6 April. Without a cadence or a hint, the next date stays unknown.
 - [criterion:I8-EVENTS] Record each change on its Transaction date. A series matures once at three payments or two annual payments. Record one miss after the window and one tombstone after 1.5 periods. Skip months outside the plan before you count the extra half period. Keep a mute. A later payment resumes the series once.
@@ -9,4 +9,4 @@
 
 The model starts after two monthly payments of 100. It tries a third payment and a repeat of its ID.
 A month has 30 days. The next date falls on day 30 or day 90. The tests use actual dates and all cadence windows.
-Run `bun run eval:recurring` for the synthetic histories. Cases L01 to L12 check dates, tolerances and event order.
+Run `bun run eval:recurring` for the synthetic histories. Cases L01 to L15 check dates, tolerances and event order.

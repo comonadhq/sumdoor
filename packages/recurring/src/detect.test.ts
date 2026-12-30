@@ -549,12 +549,57 @@ test("[control:I8-VARIABLE] apply the variable seed to payments and income witho
       variableAmount: true,
     }));
     expect(detect({ asOf: "2026-04-01", history })).toMatchObject([
-      { expectedTolerancePct: 40, events: [] },
+      { expectedTolerancePct: 40, events: [{ kind: "amount_changed" }] },
     ]);
     expect(detect({ asOf: "2026-07-01", history })).toMatchObject([
       { memberIds: ["0", "1", "2"], expectedTolerancePct: 11 },
       { memberIds: ["3", "4"], expectedTolerancePct: 40 },
     ]);
+  }
+});
+
+for (const { pattern, amounts, maximum } of [
+  { pattern: "swing", amounts: [-10000n, -18000n, -17500n, -9500n], maximum: 22500n },
+  { pattern: "ramp", amounts: [-8000n, -11000n, -15000n, -21000n], maximum: 26250n },
+  {
+    pattern: "curve",
+    amounts: [-8000n, -8500n, -11500n, -16000n, -21000n, -22000n],
+    maximum: 27500n,
+  },
+]) {
+  test(`[control:I8-SEASON] a seasonal ${pattern} keeps every bill without a price alert`, () => {
+    const history = amounts.map((amount, i) => ({
+      ...payment(String(i), `2026-0${i + 1}-01`, amount),
+      amountAgnostic: true,
+    }));
+    const result = detect({ history, asOf: `2026-0${amounts.length}-01` });
+    expect(result.map((series) => series.memberIds)).toEqual([history.map((row) => row.id)]);
+    expect(result[0]).toMatchObject({
+      status: "mature",
+      matchRule: { amountMinMinor: 0n, amountMaxMinor: maximum },
+      events: [{ kind: "matured" }],
+    });
+  });
+}
+
+test("[control:I8-BOUNDARY] fixed and variable payments and income share the exact 25 percent boundary", () => {
+  for (const sign of [-1n, 1n]) {
+    for (const variableAmount of [true, false]) {
+      const pair = (amount: bigint) =>
+        detect({
+          asOf: "2026-04-01",
+          history: [100n, amount].map((value, i) => ({
+            ...payment(String(i), `2026-0${i + 3}-01`, sign * value),
+            variableAmount,
+          })),
+        });
+      for (const amount of [75n, 125n]) {
+        expect(pair(amount)[0]?.events.map((e) => e.kind)).toEqual(["amount_changed"]);
+      }
+      expect(pair(74n)).toEqual([]);
+      expect(pair(126n)).toEqual([]);
+      if (variableAmount) expect(pair(124n)[0]?.events).toEqual([]);
+    }
   }
 });
 

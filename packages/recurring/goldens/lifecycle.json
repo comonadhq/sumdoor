@@ -473,5 +473,192 @@
         "events": []
       }
     ]
+  },
+  {
+    "id": "L13",
+    "asOf": "2026-04-01",
+    "streams": [
+      {
+        "id": "p1",
+        "subject": "m1",
+        "amountMinor": "-10000",
+        "dates": ["2026-01-01"],
+        "changePayer": false,
+        "amountAgnostic": true
+      },
+      {
+        "id": "p2",
+        "subject": "m1",
+        "amountMinor": "-18000",
+        "dates": ["2026-02-01"],
+        "changePayer": false,
+        "amountAgnostic": true
+      },
+      {
+        "id": "p3",
+        "subject": "m1",
+        "amountMinor": "-17500",
+        "dates": ["2026-03-01"],
+        "changePayer": false,
+        "amountAgnostic": true
+      },
+      {
+        "id": "p4",
+        "subject": "m1",
+        "amountMinor": "-9500",
+        "dates": ["2026-04-01"],
+        "changePayer": false,
+        "amountAgnostic": true
+      }
+    ],
+    "hints": [],
+    "expected": [
+      {
+        "subject": "m1",
+        "cadence": "monthly",
+        "status": "mature",
+        "count": 4,
+        "payer": "a1",
+        "corroborated": false,
+        "nextExpected": "2026-05-01",
+        "expectedTolerancePct": 40,
+        "events": [
+          {
+            "kind": "matured",
+            "at": "2026-03-01"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "L14",
+    "asOf": "2026-04-01",
+    "streams": [
+      {
+        "id": "p1",
+        "subject": "m1",
+        "amountMinor": "-8000",
+        "dates": ["2026-01-01"],
+        "changePayer": false,
+        "amountAgnostic": true
+      },
+      {
+        "id": "p2",
+        "subject": "m1",
+        "amountMinor": "-11000",
+        "dates": ["2026-02-01"],
+        "changePayer": false,
+        "amountAgnostic": true
+      },
+      {
+        "id": "p3",
+        "subject": "m1",
+        "amountMinor": "-15000",
+        "dates": ["2026-03-01"],
+        "changePayer": false,
+        "amountAgnostic": true
+      },
+      {
+        "id": "p4",
+        "subject": "m1",
+        "amountMinor": "-21000",
+        "dates": ["2026-04-01"],
+        "changePayer": false,
+        "amountAgnostic": true
+      }
+    ],
+    "hints": [],
+    "expected": [
+      {
+        "subject": "m1",
+        "cadence": "monthly",
+        "status": "mature",
+        "count": 4,
+        "payer": "a1",
+        "corroborated": false,
+        "nextExpected": "2026-05-01",
+        "expectedTolerancePct": 40,
+        "events": [
+          {
+            "kind": "matured",
+            "at": "2026-03-01"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "L15",
+    "asOf": "2026-06-01",
+    "streams": [
+      {
+        "id": "p1",
+        "subject": "m1",
+        "amountMinor": "-8000",
+        "dates": ["2026-01-01"],
+        "changePayer": false,
+        "amountAgnostic": true
+      },
+      {
+        "id": "p2",
+        "subject": "m1",
+        "amountMinor": "-8500",
+        "dates": ["2026-02-01"],
+        "changePayer": false,
+        "amountAgnostic": true
+      },
+      {
+        "id": "p3",
+        "subject": "m1",
+        "amountMinor": "-11500",
+        "dates": ["2026-03-01"],
+        "changePayer": false,
+        "amountAgnostic": true
+      },
+      {
+        "id": "p4",
+        "subject": "m1",
+        "amountMinor": "-16000",
+        "dates": ["2026-04-01"],
+        "changePayer": false,
+        "amountAgnostic": true
+      },
+      {
+        "id": "p5",
+        "subject": "m1",
+        "amountMinor": "-21000",
+        "dates": ["2026-05-01"],
+        "changePayer": false,
+        "amountAgnostic": true
+      },
+      {
+        "id": "p6",
+        "subject": "m1",
+        "amountMinor": "-22000",
+        "dates": ["2026-06-01"],
+        "changePayer": false,
+        "amountAgnostic": true
+      }
+    ],
+    "hints": [],
+    "expected": [
+      {
+        "subject": "m1",
+        "cadence": "monthly",
+        "status": "mature",
+        "count": 6,
+        "payer": "a1",
+        "corroborated": false,
+        "nextExpected": "2026-07-01",
+        "expectedTolerancePct": 40,
+        "events": [
+          {
+            "kind": "matured",
+            "at": "2026-03-01"
+          }
+        ]
+      }
+    ]
   }
 ]

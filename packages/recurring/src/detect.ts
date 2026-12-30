@@ -135,17 +135,20 @@ interface Cluster {
 }
 
 function clusterAmounts(rows: Evidence[]) {
+  const agnostic = new Set(rows.filter((row) => row.amountAgnostic).map(groupKey));
   const groups = new Map<string, Cluster[]>();
   const clusters: Cluster[] = [];
-  for (const row of rows) {
-    const key = groupKey(row);
+  for (const observed of rows) {
+    const key = groupKey(observed);
+    const row = agnostic.has(key) ? { ...observed, amountAgnostic: true } : observed;
     const group = groups.get(key) ?? [];
     let closest: Cluster | undefined;
     let distance: bigint | undefined;
     for (const cluster of group) {
       const delta = magnitude(row.amount - cluster.last.amount);
       if (
-        delta <= amountMargin(cluster.last.amount, membershipTolerancePct) &&
+        (row.amountAgnostic ||
+          delta <= amountMargin(cluster.last.amount, membershipTolerancePct)) &&
         (distance === undefined || delta < distance)
       ) {
         closest = cluster;
@@ -165,11 +168,14 @@ function clusterAmounts(rows: Evidence[]) {
   return clusters;
 }
 
-function matchRule(last: Evidence, cadence: Cadence): MatchRule {
-  const margin = amountMargin(last.amount, membershipTolerancePct);
+function matchRule({ last, members }: Cluster, cadence: Cadence): MatchRule {
+  const amount = last.amountAgnostic
+    ? members.reduce((peak, row) => (row.amount > peak ? row.amount : peak), last.amount)
+    : last.amount;
+  const margin = amountMargin(amount, membershipTolerancePct);
   const limits = {
-    amountMinMinor: last.amount - margin,
-    amountMaxMinor: last.amount + margin,
+    amountMinMinor: last.amountAgnostic ? 0n : amount - margin,
+    amountMaxMinor: amount + margin,
     dayWindow: dayWindows[cadence],
     accountId: last.accountId,
   };
@@ -195,9 +201,11 @@ function changes(
   events: SeriesEvent[],
 ) {
   const { id: transactionId, date: at } = row;
+  const delta = magnitude(row.amount - previous.amount);
   if (
     !row.amountAgnostic &&
-    magnitude(row.amount - previous.amount) > amountMargin(previous.amount, expectedTolerancePct)
+    (delta * 100n === previous.amount * BigInt(membershipTolerancePct) ||
+      delta > amountMargin(previous.amount, expectedTolerancePct))
   ) {
     events.push({
       kind: "amount_changed",
@@ -282,7 +290,8 @@ function lifecycle(members: readonly Evidence[], cutoff: number, muted: boolean)
 export function detect(input: DetectionInput): Series[] {
   const series: Series[] = [];
   const cutoff = calendarDay(input.asOf);
-  for (const { first, last, members } of clusterAmounts(evidence(input, cutoff))) {
+  for (const cluster of clusterAmounts(evidence(input, cutoff))) {
+    const { first, last, members } = cluster;
     if (members.length < 2) continue;
     const key = JSON.stringify([groupKey(first), first.id]);
     const decision = input.decisions?.get(key);
@@ -308,7 +317,7 @@ export function detect(input: DetectionInput): Series[] {
       membershipTolerancePct,
       expectedMinor: last.amount,
       amountAgnostic: last.amountAgnostic,
-      matchRule: matchRule(last, timeline.cadence),
+      matchRule: matchRule(cluster, timeline.cadence),
       lastSeen: last.date,
       memberIds: members.map((row) => row.id),
       ...timeline,
