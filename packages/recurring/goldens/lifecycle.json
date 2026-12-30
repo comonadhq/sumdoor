@@ -660,5 +660,114 @@
         ]
       }
     ]
+  },
+  {
+    "id": "L16",
+    "asOf": "2026-03-01",
+    "streams": [
+      {
+        "id": "p1",
+        "subject": "m1",
+        "amountMinor": "-100",
+        "dates": ["2024-04-01", "2025-04-01"],
+        "changePayer": false,
+        "cadenceHint": {
+          "every": "month",
+          "count": 10,
+          "starts": "04"
+        }
+      }
+    ],
+    "hints": [],
+    "expected": [
+      {
+        "subject": "m1",
+        "cadence": "annual",
+        "status": "mature",
+        "count": 2,
+        "payer": "a1",
+        "corroborated": false,
+        "nextExpected": "2026-04-01",
+        "expectedTolerancePct": 2,
+        "events": [
+          {
+            "kind": "matured",
+            "at": "2025-04-01"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "L17",
+    "asOf": "2025-12-31",
+    "streams": [
+      {
+        "id": "p1",
+        "subject": "m1",
+        "amountMinor": "-100",
+        "dates": ["2025-04-01", "2025-07-01", "2025-10-01"],
+        "changePayer": false,
+        "cadenceHint": {
+          "every": "month",
+          "count": 10,
+          "starts": "04"
+        }
+      }
+    ],
+    "hints": [],
+    "expected": [
+      {
+        "subject": "m1",
+        "cadence": "quarterly",
+        "status": "mature",
+        "count": 3,
+        "payer": "a1",
+        "corroborated": false,
+        "nextExpected": "2026-01-01",
+        "expectedTolerancePct": 2,
+        "events": [
+          {
+            "kind": "matured",
+            "at": "2025-10-01"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "L18",
+    "asOf": "2025-01-01",
+    "streams": [
+      {
+        "id": "p1",
+        "subject": "m1",
+        "amountMinor": "-100",
+        "dates": ["2024-01-01", "2024-12-01", "2025-01-01"],
+        "changePayer": false,
+        "cadenceHint": {
+          "months": ["01", "12"]
+        }
+      }
+    ],
+    "hints": [],
+    "expected": [
+      {
+        "subject": "m1",
+        "cadence": "monthly",
+        "status": "mature",
+        "count": 3,
+        "payer": "a1",
+        "corroborated": false,
+        "nextExpected": "2025-12-01",
+        "expectedTolerancePct": 2,
+        "events": [
+          {
+            "kind": "matured",
+            "at": "2025-01-01"
+          }
+        ]
+      }
+    ]
   }
 ]

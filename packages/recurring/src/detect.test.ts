@@ -805,3 +805,51 @@ test("[control:I8-PAUSE] a semi-monthly series respects the same skipped months"
   expect(series?.nextExpected).toBe("2026-04-01");
   expect(series?.events.map((e) => e.kind)).toEqual(["matured"]);
 });
+
+const tenMonths = { every: "month", count: 10, starts: "04" } satisfies HistoryRow["cadenceHint"];
+
+function scheduled(cadenceHint: NonNullable<HistoryRow["cadenceHint"]>, ...dates: string[]) {
+  return dated(...dates).map((row) => ({ ...row, cadenceHint }));
+}
+
+for (const { dates, through, cadence, nextExpected } of [
+  {
+    dates: ["2025-04-01", "2026-04-01"],
+    through: "2026-12-31",
+    cadence: "annual",
+    nextExpected: "2027-04-01",
+  },
+  {
+    dates: ["2025-04-01", "2025-07-01", "2025-10-01"],
+    through: "2025-12-31",
+    cadence: "quarterly",
+    nextExpected: "2026-01-01",
+  },
+  {
+    dates: ["2026-01-01", "2026-04-01", "2026-07-01"],
+    through: "2026-07-01",
+    cadence: "quarterly",
+    nextExpected: "2026-10-01",
+  },
+  {
+    dates: ["2025-08-01", "2025-11-01", "2026-04-01"],
+    through: "2026-04-01",
+    cadence: "quarterly",
+    nextExpected: "2026-07-01",
+  },
+]) {
+  test(`[control:I8-STEPS] keep the ${cadence} step from ${dates[0]} inside a ten-month plan`, () => {
+    const [series] = detect({ asOf: through, history: scheduled(tenMonths, ...dates) });
+    expect([series?.cadence, series?.nextExpected]).toEqual([cadence, nextExpected]);
+    expect(series?.events.map((event) => event.kind)).toEqual(["matured"]);
+    expect(series?.status).toBe("mature");
+  });
+}
+
+test("[control:I8-WRAP] December and January form a monthly plan across the year", () => {
+  const history = scheduled({ months: ["01", "12"] }, "2025-01-01", "2025-12-01", "2026-01-01");
+  const [series] = detect({ history, asOf: "2026-01-01" });
+  expect(series?.cadence).toBe("monthly");
+  expect(series?.nextExpected).toBe("2026-12-01");
+  expect(series?.events.map((event) => event.kind)).toEqual(["matured"]);
+});

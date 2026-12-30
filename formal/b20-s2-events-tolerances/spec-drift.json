@@ -45,6 +45,8 @@
     {
       "criterion": "I8-SCHEDULE",
       "controls": [
+        "I8-STEPS",
+        "I8-WRAP",
         "I8-SLOTS",
         "I8-PAUSE",
         "I8-GAPS",

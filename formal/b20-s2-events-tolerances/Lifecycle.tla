@@ -33,9 +33,11 @@ Init ==
   /\ status = IF muted THEN "muted" ELSE "early"
   /\ events = <<>>
 
+Offset(step) == IF hinted /\ step < 3 THEN 3 ELSE step
+
 Schedule ==
   /\ stage = "start" /\ stage' = "scheduled"
-  /\ due' = IF hinted THEN 3 * Period ELSE Period
+  /\ due' = Offset(1) * Period
   /\ UNCHANGED <<inputs, result>>
 
 Advance ==
@@ -83,7 +85,8 @@ Variation == tolerance = (IF ~Admitted THEN Seed ELSE
                            [] price = 75 -> 13
                            [] price = 125 -> 11
                            [] OTHER -> 2)
-Calendar == stage # "start" => due = Expected
+Calendar == /\ (stage # "start" => due = Expected)
+            /\ Offset(3) = 3 /\ Offset(12) = 12
 Transitions == stage = "advanced" \/ Final =>
   /\ events = (IF Admitted THEN TimeEvents \o ChangeEvents ELSE TimeEvents)
   /\ status = (IF muted THEN "muted" ELSE IF Admitted THEN "mature"

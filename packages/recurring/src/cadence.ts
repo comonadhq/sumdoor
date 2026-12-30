@@ -79,22 +79,32 @@ export const dayWindows = {
   irregular: 0,
 } satisfies Record<Cadence, number>;
 
-function bin(previous: Observation, gap: number): Cadence {
+const stepMonths = { monthly: 1, quarterly: 3, annual: 12 };
+
+function bin(previous: Observation, gap: number, established: Cadence): Cadence {
   if (Math.abs(gap - 7) <= dayWindows.weekly) return "weekly";
   if (inFortnightWindow(gap)) return "biweekly";
   const day = previous.day + gap;
-  if (Math.abs(day - anniversary(previous, 1)) <= dayWindows.monthly) return "monthly";
+  const matches = (cadence: keyof typeof stepMonths, months = stepMonths[cadence]) =>
+    Math.abs(day - anniversary(previous, months)) <= dayWindows[cadence];
+  if (matches("monthly")) return "monthly";
+  if (matches("annual")) return "annual";
+  const quarterly = matches("quarterly");
   const hint = previous.cadenceHint;
   if (
     hint &&
     ("every" in hint ||
-      hint.months.some((month, i) => Number(month) === Number(hint.months[i - 1]) + 1)) &&
-    Math.abs(day - anniversary(previous, nextMonth(previous))) <= dayWindows.monthly
-  )
-    return "monthly";
-  if (Math.abs(day - anniversary(previous, 3)) <= dayWindows.quarterly) return "quarterly";
-  if (Math.abs(day - anniversary(previous, 12)) <= dayWindows.annual) return "annual";
-  return "irregular";
+      hint.months.some((month, i) => Number(month) === (Number(hint.months.at(i - 1)) % 12) + 1))
+  ) {
+    if (
+      established === "quarterly" &&
+      matches("quarterly", nextMonth(previous, stepMonths.quarterly))
+    )
+      return "quarterly";
+    if ((!quarterly || established === "monthly") && matches("monthly", nextMonth(previous)))
+      return "monthly";
+  }
+  return quarterly ? "quarterly" : "irregular";
 }
 
 function onGrid(day: number, phase: number) {
@@ -121,7 +131,7 @@ export function inferCadence(members: readonly Observation[]) {
     if (!previous) continue;
     const gap = current.day - previous.day;
     gaps.push(gap);
-    const binName = bin(previous, gap);
+    const binName = bin(previous, gap, cadences[i - 1] ?? "irregular");
     histogram.set(binName, (histogram.get(binName) ?? 0) + 1);
     if (binName === "biweekly") {
       for (let phase = 0; phase < 14; phase++) {
@@ -175,23 +185,22 @@ export function forecast(cadence: Cadence, last: Observation, prior: Observation
       return { due, end: last.day + Math.floor((3 * period) / 2) + 1 + (due - next) };
     }
     case "monthly":
-      period = anniversary(last, 1) - last.day;
-      break;
     case "quarterly":
-      period = anniversary(last, 3) - last.day;
-      break;
-    case "annual":
-      period = anniversary(last, 12) - last.day;
-      break;
-    case "irregular":
+    case "annual": {
+      const step = stepMonths[cadence];
+      const due = anniversary(last, nextMonth(last, step));
+      period = anniversary(last, step) - last.day;
+      return { due, end: due + Math.floor(period / 2) + 1 };
+    }
+    case "irregular": {
       if (!last.cadenceHint) return;
-      period = anniversary(last, nextMonth(last)) - last.day;
-      break;
+      const due = anniversary(last, nextMonth(last));
+      period = due - last.day;
+      return { due, end: due + Math.floor(period / 2) + 1 };
+    }
     default: {
       const unhandled: never = cadence;
       return unhandled;
     }
   }
-  const due = last.cadenceHint ? anniversary(last, nextMonth(last)) : last.day + period;
-  return { due, end: due + Math.floor(period / 2) + 1 };
 }
