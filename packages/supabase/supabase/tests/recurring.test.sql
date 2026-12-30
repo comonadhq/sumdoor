@@ -72,6 +72,10 @@ select throws_ok($$update recurring_series set match_rule=match_rule || '{"amoun
   '23514',null,'the amount range is ordered');
 select throws_ok($$update recurring_series set primary_account_id=(select payer from people where n=2) where id=(select series from people where n=1)$$,
   '23503',null,'a series cannot use a foreign payer');
+select throws_ok($$update recurring_series set last_seen=null where id in (select series from people)$$,
+  '23514',null,'a series with members needs a last payment date');
+select throws_ok($$update recurring_series set member_transaction_ids='{}' where id in (select series from people)$$,
+  '23514',null,'a series without members cannot retain a last payment date');
 select throws_ok($$update recurring_series set member_transaction_ids=array[(select txn from people where n=2)] where id=(select series from people where n=1)$$,
   '23503',null,'a series cannot use foreign members');
 select throws_ok($$insert into recurring_events(space_id,series_id,kind,at,payload)

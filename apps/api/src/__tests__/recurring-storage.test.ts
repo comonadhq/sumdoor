@@ -514,22 +514,27 @@ test("[control:B20-REGISTRY] the invoice payment and new series have audit regis
 
 test("[control:B20-MEMBERS] projection removes hidden and repeated IDs without changing history", () => {
   const original = ["old", "winner", "removed", "next", "old"];
+  const winner = { id: "winner", effectiveDate: "2026-02-01" };
   const canonical = new Map([
-    ["old", "winner"],
-    ["winner", "winner"],
-    ["next", "next"],
+    ["old", winner],
+    ["winner", winner],
+    ["next", { id: "next", effectiveDate: "2026-01-01" }],
   ]);
   const active = members(original, canonical);
-  expect(active).toEqual(["winner", "next"]);
-  expect(members(active, canonical)).toEqual(active);
+  expect(active).toEqual({ memberTransactionIds: ["winner", "next"], lastSeen: "2026-02-01" });
+  expect(members(active.memberTransactionIds, canonical)).toEqual(active);
   expect(original).toEqual(["old", "winner", "removed", "next", "old"]);
-  expect(members(original, new Map())).toEqual([]);
+  expect(members(original, new Map())).toEqual({ memberTransactionIds: [], lastSeen: null });
 });
 
 test("[control:B20-REPLAY] an older detection cannot shorten history or replace a newer payment", () =>
   store.withRolledBackTransaction(async (db) => {
     const { candidate, target, second, replacement, first, next } = await fixture(db);
     const earlier = candidate(target);
+    await db
+      .update(transactions)
+      .set({ bookedDate: "2026-03-01" })
+      .where(eq(transactions.id, replacement));
     const id = await recordSeries(db, spaceId, earlier);
     if (!id) throw new Error("Missing Recurring series");
     const newer: Series = {
@@ -550,4 +555,94 @@ test("[control:B20-REPLAY] an older detection cannot shorten history or replace 
       expectedMinor: 510,
       lastSeen: "2026-03-01",
     });
+  }));
+
+test("Import Undo admits a backdated replacement and rejects stale detections", () =>
+  store.withRolledBackTransaction(async (db) => {
+    const { candidate, target, first, next, survivor, replacement } = await fixture(db);
+    await db
+      .update(transactions)
+      .set({ bookedDate: "2026-03-01", amountMinor: -510 })
+      .where(eq(transactions.id, survivor));
+    await db
+      .update(transactions)
+      .set({ bookedDate: "2026-03-02", authorizedDate: "2026-02-28" })
+      .where(eq(transactions.id, replacement));
+    const early = candidate(target);
+    const march: Series = {
+      ...early,
+      status: "mature",
+      memberIds: [first, next, survivor],
+      expectedMinor: 510n,
+      lastSeen: "2026-03-01",
+      nextExpected: "2026-04-01",
+    };
+    const id = await recordSeries(db, spaceId, march);
+    if (!id) throw new Error("Missing March series");
+    const read = async () => {
+      const [row] = await db.select().from(recurringSeries).where(eq(recurringSeries.id, id));
+      return row;
+    };
+    const importBatchId = uuid();
+    await db
+      .update(transactions)
+      .set({ removedAt: "2026-03-03" })
+      .where(eq(transactions.id, survivor));
+    await deliver(db, "import.undone", { importBatchId, softDeletedIds: [survivor] });
+    const undone = await read();
+    const february = {
+      ...march,
+      memberIds: [first, next, replacement],
+      lastSeen: "2026-02-28",
+      nextExpected: "2026-03-28",
+      expectedMinor: 500n,
+    };
+    expect(await recordSeries(db, spaceId, february)).toBe(id);
+    const updated = await read();
+    expect({ undone, updated }).toMatchObject({
+      undone: { memberTransactionIds: [first, next], lastSeen: "2026-02-01" },
+      updated: {
+        memberTransactionIds: february.memberIds,
+        lastSeen: "2026-02-28",
+        expectedMinor: 500,
+        nextExpected: "2026-03-28",
+      },
+    });
+    for (const stale of [early, march]) {
+      expect(await recordSeries(db, spaceId, stale)).toBe(id);
+      expect(await read()).toEqual(updated);
+    }
+    await db.update(transactions).set({ removedAt: null }).where(eq(transactions.id, survivor));
+    await deliver(db, "import.restored", { importBatchId, restoredIds: [survivor] });
+    expect(await read()).toMatchObject({
+      memberTransactionIds: [first, next, survivor, replacement],
+      lastSeen: "2026-03-01",
+    });
+  }));
+
+test("an empty series has no last payment date until its members return", () =>
+  store.withRolledBackTransaction(async (db) => {
+    const { candidate, target, first, next } = await fixture(db);
+    const id = await recordSeries(db, spaceId, candidate(target));
+    if (!id) throw new Error("Missing series");
+    const read = () =>
+      db
+        .select({ lastSeen: recurringSeries.lastSeen })
+        .from(recurringSeries)
+        .where(eq(recurringSeries.id, id));
+    const importBatchId = uuid();
+    await db
+      .update(transactions)
+      .set({ removedAt: "2026-03-03" })
+      .where(inArray(transactions.id, [first, next]));
+    await deliver(db, "import.undone", { importBatchId, softDeletedIds: [first, next] });
+    expect(await read()).toEqual([{ lastSeen: null }]);
+    await db
+      .update(transactions)
+      .set({ removedAt: null })
+      .where(inArray(transactions.id, [first, next]));
+    expect(await recordSeries(db, spaceId, candidate(target))).toBe(id);
+    expect(await read()).toEqual([{ lastSeen: "2026-02-01" }]);
+    await deliver(db, "import.restored", { importBatchId, restoredIds: [first, next] });
+    expect(await read()).toEqual([{ lastSeen: "2026-02-01" }]);
   }));

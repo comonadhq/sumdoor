@@ -1,10 +1,10 @@
 ---- MODULE Storage ----
 EXTENDS Naturals, FiniteSets
 
-VARIABLES latest, stored, refused, proposed, merchant, remembered, original, canonical, active, memory,
+VARIABLES visibleDays, stored, refused, proposed, merchant, remembered, original, canonical, active, memory,
           invoice, paid, link, confirmed, structural, signal, foreign
 
-history == <<original, canonical, active, memory, latest, stored>>
+history == <<original, canonical, active, memory, visibleDays, stored>>
 decisions == <<refused, proposed, merchant, remembered>>
 settlement == <<invoice, paid, link>>
 classification == <<confirmed, structural, signal>>
@@ -17,10 +17,11 @@ Winners == {"old", "winner"}
 ForeignRow == <<"old", "paid", {1}>>
 RekeyOwner(rowSpace, name) == IF rowSpace = 1 /\ name = "old" THEN "winner" ELSE name
 Resolve(id) == IF id = 0 THEN {} ELSE {id}
+LastSeen(days) == IF days = {} THEN 0 ELSE CHOOSE d \in days : \A other \in days : d >= other
 Classify(c, k) == IF k THEN "transfer" ELSE IF c THEN "essential_regular" ELSE "uncategorised"
 
 Init ==
-  /\ latest = 1 /\ stored = 1
+  /\ visibleDays = {1} /\ stored = 1
   /\ original = 1
   /\ canonical = 1
   /\ active = {1}
@@ -58,11 +59,13 @@ Recheck ==
   /\ canonical' \in {0, original, 2, 3}
   /\ active' = Resolve(canonical')
   /\ memory' = Resolve(canonical')
-  /\ UNCHANGED <<original, decisions, settlement, classification, foreign, latest, stored>>
+  /\ visibleDays' \in SUBSET (1..3)
+  /\ stored' = LastSeen(visibleDays')
+  /\ UNCHANGED <<original, decisions, settlement, classification, foreign>>
 
 Record ==
-  /\ \E day \in {1,2} :
-       /\ latest' = IF day > latest THEN day ELSE latest
+  /\ \E day \in 1..3 :
+       /\ visibleDays' = visibleDays \cup {day}
        /\ stored' = IF day >= stored THEN day ELSE stored
   /\ UNCHANGED <<original, canonical, active, memory, decisions, settlement, classification, foreign>>
 
@@ -107,6 +110,7 @@ TypeOK ==
   /\ remembered \in Winners
   /\ original = 1
   /\ canonical \in 0..3
+  /\ visibleDays \subseteq 1..3 /\ stored \in 0..3
   /\ active \subseteq 1..3 /\ memory \subseteq 1..3
   /\ invoice \in {"absent", "paid", "expected"}
   /\ paid \in BOOLEAN /\ link \in BOOLEAN
@@ -115,7 +119,7 @@ TypeOK ==
 Isolation == foreign = ForeignRow
 Target == refused \cap proposed = {} /\ 2 \notin refused
 TwoRules == Cardinality(DOMAIN merchant) = 2 /\ merchant["phone"] = "winner" /\ merchant["rent"] = remembered
-Current == active = Resolve(canonical) /\ memory = active /\ stored = latest
+Current == active = Resolve(canonical) /\ memory = active /\ stored = LastSeen(visibleDays)
 PaidStaysPaid == (paid <=> invoice = "paid") /\ (link => paid)
 ConfirmedOnly == (signal = "essential_regular" <=> (confirmed /\ ~structural)) /\ (structural <=> signal = "transfer")
 ====

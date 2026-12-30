@@ -61,7 +61,7 @@ create table public.recurring_series (
   expected_tolerance_pct integer not null check (expected_tolerance_pct between 0 and 100),
   amount_agnostic boolean not null default false,
   next_expected date,
-  last_seen date not null,
+  last_seen date check ((last_seen is null) = (cardinality(member_transaction_ids) = 0)),
   status text not null check (status in ('early_detection','mature','tombstoned','muted')),
   user_confirmed boolean not null default false,
   importance text not null default 'other' check (importance in ('essential','subscription','income','transfer','other')),
@@ -114,7 +114,7 @@ comment on column public.recurring_series.membership_tolerance_pct is 'the perce
 comment on column public.recurring_series.expected_tolerance_pct is 'the learned percentage variation of expected payments';
 comment on column public.recurring_series.amount_agnostic is 'whether membership ignores amount variation';
 comment on column public.recurring_series.next_expected is 'the next expected date on the timeline';
-comment on column public.recurring_series.last_seen is 'the date of the last observed payment';
+comment on column public.recurring_series.last_seen is 'the latest effective date among current members, absent when none remain';
 comment on column public.recurring_series.status is 'the lifecycle state for admission';
 comment on column public.recurring_series.user_confirmed is 'whether the User confirmed the series for admission and classification';
 comment on column public.recurring_series.importance is 'the classification signal for confirmed members';

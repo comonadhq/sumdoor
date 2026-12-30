@@ -8,7 +8,7 @@ import { minorUnitsFromDriver as minor } from "@sumdoor/db/types";
 import type { Series, SeriesEvent } from "@sumdoor/recurring";
 import { and, arrayOverlaps, eq, isNull, or, sql } from "drizzle-orm";
 
-import { canonicalRecurringMembers } from "../ledger/read-contracts";
+import { canonicalRecurringMembers, type RecurringMember } from "../ledger/read-contracts";
 import { withRecurringWrite } from "./write";
 
 function evidence(spaceId: string, proposal: Series) {
@@ -32,17 +32,26 @@ function evidence(spaceId: string, proposal: Series) {
   };
 }
 
-export function members(ids: readonly string[], canonical: ReadonlyMap<string, string>) {
-  return [...new Set(ids.flatMap((id) => canonical.get(id) ?? []))];
+export function members(ids: readonly string[], canonical: ReadonlyMap<string, RecurringMember>) {
+  const active = new Set<string>();
+  let lastSeen: string | null = null;
+  for (const id of ids) {
+    const member = canonical.get(id);
+    if (!member) continue;
+    active.add(member.id);
+    if (lastSeen === null || member.effectiveDate > lastSeen) lastSeen = member.effectiveDate;
+  }
+  return { memberTransactionIds: [...active], lastSeen };
 }
 
 export async function dismissSeries(db: Db, spaceId: string, proposal: Series) {
   const row = evidence(spaceId, proposal);
   await withRecurringWrite(db, spaceId, async (write) => {
     const current = await canonicalRecurringMembers(write, spaceId, row.evidenceIds);
+    const { memberTransactionIds } = members(row.evidenceIds, current);
     await write
       .insert(refusals)
-      .values({ ...row, memberTransactionIds: members(row.evidenceIds, current) })
+      .values({ ...row, memberTransactionIds })
       .onConflictDoNothing({
         target: [
           refusals.spaceId,
@@ -107,9 +116,9 @@ export async function recordSeries(db: Db, spaceId: string, proposal: Series) {
   const row = evidence(spaceId, proposal);
   return withRecurringWrite(db, spaceId, async (write) => {
     const canonical = await canonicalRecurringMembers(write, spaceId, row.evidenceIds);
-    const memberTransactionIds = members(row.evidenceIds, canonical);
+    const { memberTransactionIds, lastSeen } = members(row.evidenceIds, canonical);
     const [first] = row.evidenceIds;
-    if (!first || memberTransactionIds.length < 2) return null;
+    if (!first || lastSeen === null || memberTransactionIds.length < 2) return null;
     const [previous] = await write
       .select()
       .from(series)
@@ -126,6 +135,7 @@ export async function recordSeries(db: Db, spaceId: string, proposal: Series) {
       .limit(1)
       .for("update");
     if (await isDismissed(write, row, memberTransactionIds, previous !== undefined)) return null;
+    if (canonical.size !== row.evidenceIds.length) return previous?.id ?? null;
     const evidenceIds = previous
       ? [
           ...new Set([
@@ -139,7 +149,7 @@ export async function recordSeries(db: Db, spaceId: string, proposal: Series) {
       memberTransactionIds,
       primaryAccountId: proposal.primaryAccountId,
       cadence: proposal.cadence,
-      lastSeen: proposal.lastSeen,
+      lastSeen,
       nextExpected: proposal.nextExpected,
       expectedMinor: minor(proposal.expectedMinor),
       expectedTolerancePct: proposal.expectedTolerancePct,
@@ -154,12 +164,12 @@ export async function recordSeries(db: Db, spaceId: string, proposal: Series) {
         ...timeline,
         amountClusterId,
         nameKey: proposal.identity.kind === "name" ? proposal.identity.nameKey : null,
-        dayRule: { day: Number(proposal.lastSeen.slice(-2)) },
+        dayRule: { day: Number(lastSeen.slice(-2)) },
         membershipTolerancePct: proposal.membershipTolerancePct,
       })
       .onConflictDoUpdate({
         target: [series.spaceId, series.amountClusterId],
-        setWhere: sql`(excluded.last_seen, cardinality(excluded.member_transaction_ids))
+        setWhere: sql`${series.lastSeen} is null or (excluded.last_seen, cardinality(excluded.member_transaction_ids))
           >= (${series.lastSeen}, cardinality(${series.memberTransactionIds}))`,
         set: {
           ...timeline,
@@ -196,7 +206,12 @@ export async function recordSeries(db: Db, spaceId: string, proposal: Series) {
 export async function recheckHistory(db: Db, spaceId: string) {
   for (const table of [series, refusals]) {
     const rows = await db
-      .select({ id: table.id, original: table.evidenceIds, active: table.memberTransactionIds })
+      .select({
+        id: table.id,
+        original: table.evidenceIds,
+        active: table.memberTransactionIds,
+        lastSeen: table === series ? series.lastSeen : sql<null>`null`,
+      })
       .from(table)
       .where(eq(table.spaceId, spaceId))
       .orderBy(table.id)
@@ -207,11 +222,16 @@ export async function recheckHistory(db: Db, spaceId: string) {
       rows.flatMap((r) => r.original),
     );
     for (const row of rows) {
-      const ids = members(row.original, canonical);
-      if (ids.length === row.active.length && ids.every((id, i) => id === row.active[i])) continue;
+      const { memberTransactionIds: ids, lastSeen } = members(row.original, canonical);
+      if (
+        (table !== series || row.lastSeen === lastSeen) &&
+        ids.length === row.active.length &&
+        ids.every((id, i) => id === row.active[i])
+      )
+        continue;
       await db
         .update(table)
-        .set({ memberTransactionIds: ids })
+        .set({ memberTransactionIds: ids, ...(table === series ? { lastSeen } : {}) })
         .where(and(eq(table.spaceId, spaceId), eq(table.id, row.id)));
     }
   }

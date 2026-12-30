@@ -49,7 +49,7 @@ export const recurringSeries = pgTable("recurring_series", {
     .notNull()
     .default(sql`false`),
   nextExpected: date("next_expected"),
-  lastSeen: date("last_seen").notNull(),
+  lastSeen: date("last_seen"),
   status: text("status", { enum: SERIES_STATUSES }).notNull(),
   userConfirmed: boolean("user_confirmed")
     .notNull()

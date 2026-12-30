@@ -45,7 +45,17 @@
       "modelRefs": ["TypeOK", "Current"]
     },
     {
+      "path": "apps/api/src/services/enrichment/__tests__/rules.test.ts",
+      "obligation": "B20-FLOW",
+      "modelRefs": ["TypeOK", "ConfirmedOnly"]
+    },
+    {
       "path": "apps/api/src/services/enrichment/enrich.ts",
+      "obligation": "B20-FLOW",
+      "modelRefs": ["TypeOK", "ConfirmedOnly"]
+    },
+    {
+      "path": "apps/api/src/services/enrichment/rules.ts",
       "obligation": "B20-FLOW",
       "modelRefs": ["TypeOK", "ConfirmedOnly"]
     },
@@ -76,6 +86,11 @@
     },
     {
       "path": "apps/api/src/services/ledger/refunds.ts",
+      "obligation": "B20-FLOW",
+      "modelRefs": ["TypeOK", "ConfirmedOnly"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/rule-changes.ts",
       "obligation": "B20-FLOW",
       "modelRefs": ["TypeOK", "ConfirmedOnly"]
     },
@@ -234,6 +249,11 @@
     },
     {
       "path": "packages/categories/src/index.ts",
+      "obligation": "B20-FLOW",
+      "modelRefs": ["TypeOK", "ConfirmedOnly"]
+    },
+    {
+      "path": "packages/categories/src/rules.ts",
       "obligation": "B20-FLOW",
       "modelRefs": ["TypeOK", "ConfirmedOnly"]
     },
@@ -448,7 +468,7 @@
       }
     ],
     "composites": [],
-    "equality": "The same original IDs and canonical map give the same ordered set of visible members.",
+    "equality": "The same original IDs and canonical map give the same ordered set of visible members and the same last payment date.",
     "laws": [
       {
         "law": "id-left",
@@ -595,7 +615,7 @@
     "dependencies": [],
     "bounds": [
       "One active Space and one protected Space, two Merchant rules, two targets and two payers.",
-      "Two detection dates can arrive in either order. One original Transaction can disappear, return or move twice. One invoice can have a link or a manual payment.",
+      "Three payment dates can arrive in any order. Undo and restore can leave any subset visible. One original Transaction can disappear, return or move twice. One invoice can have a link or a manual payment.",
       "One confirmed classification competes with one structural Kind."
     ],
     "fairness": [],
@@ -623,6 +643,7 @@
   },
   "limits": [
     "The model uses a single invoice key. SQL and API tests check multiple pages, null amounts and file groups.",
-    "The model treats a canonical read as one step. Integration tests cover the recursive read and actual role grants."
+    "The model treats a canonical read as one step. Integration tests cover the recursive read and actual role grants.",
+    "The model tracks payment dates separately from one canonical ID. Integration tests check effective dates, duplicate IDs and replay order."
   ]
 }

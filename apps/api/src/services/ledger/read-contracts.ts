@@ -910,24 +910,27 @@ export type InboxWriters = Pick<
   "linkInboxAttachment" | "unlinkInboxAttachment"
 >;
 
+const recurringMember = z.object({ original: z.guid(), id: z.guid(), effectiveDate: z.iso.date() });
+export type RecurringMember = Omit<z.output<typeof recurringMember>, "original">;
+
 export async function canonicalRecurringMembers(db: Db, spaceId: string, ids: readonly string[]) {
-  if (!ids.length) return new Map<string, string>();
+  const members = new Map<string, RecurringMember>();
+  if (!ids.length) return members;
   const result = await db.execute(sql`
-    with recursive history(original, id, successor, eligible) as (
-      select id, id, coalesce(merged_into_id,superseded_by_id),
+    with recursive history(original, id, successor, effective_date, eligible) as (
+      select id, id, coalesce(merged_into_id,superseded_by_id), effective_date,
              removed_at is null and status='posted' and not synthetic
       from public.transactions where space_id=${spaceId} and id = any(${sql.param(ids)}::uuid[])
       union
-      select h.original, t.id, coalesce(t.merged_into_id,t.superseded_by_id),
+      select h.original, t.id, coalesce(t.merged_into_id,t.superseded_by_id), t.effective_date,
              t.removed_at is null and t.status='posted' and not t.synthetic
       from history h join public.transactions t on t.space_id=${spaceId} and t.id=h.successor
     )
-    select original, id from history where successor is null and eligible
+    select original, id, effective_date::text as "effectiveDate" from history where successor is null and eligible
   `);
-  return new Map(
-    result.map((row) => {
-      const { original, id } = z.object({ original: z.guid(), id: z.guid() }).parse(row);
-      return [original, id];
-    }),
-  );
+  for (const row of result) {
+    const { original, ...member } = recurringMember.parse(row);
+    members.set(original, member);
+  }
+  return members;
 }

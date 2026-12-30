@@ -1594,7 +1594,7 @@ export type Database = {
           flow_type_override: string | null
           id: string
           importance: string
-          last_seen: string
+          last_seen: string | null
           match_rule: Json
           member_transaction_ids: string[]
           membership_tolerance_pct: number
@@ -1623,7 +1623,7 @@ export type Database = {
           flow_type_override?: string | null
           id?: string
           importance?: string
-          last_seen: string
+          last_seen?: string | null
           match_rule: Json
           member_transaction_ids: string[]
           membership_tolerance_pct?: number
@@ -1652,7 +1652,7 @@ export type Database = {
           flow_type_override?: string | null
           id?: string
           importance?: string
-          last_seen?: string
+          last_seen?: string | null
           match_rule?: Json
           member_transaction_ids?: string[]
           membership_tolerance_pct?: number
