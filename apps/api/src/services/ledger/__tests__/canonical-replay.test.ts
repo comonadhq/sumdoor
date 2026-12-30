@@ -4,14 +4,18 @@ import { getTransactionById } from "@sumdoor/db/queries/transactions";
 import { transactions as t, transactionSplits } from "@sumdoor/db/schema";
 import { eq } from "drizzle-orm";
 
+import { openDatabase } from "../../../__tests__/harness";
 import { eligibleForSaltEdgeDuplicate } from "../duplicates";
 import { applyPending } from "../pending";
+import { mergeReceipt } from "./confirmed-merge";
 import { openRecomputeStores } from "./recompute-commits";
 import { insertInBase, type MintedAccount } from "./recompute-fixture";
 import { mintAccount } from "./snapshot-fixture";
 
 const stores = openRecomputeStores(3);
 const db = stores.owner;
+const api = openDatabase();
+afterAll(() => api.$client.end());
 afterAll(() => stores.close());
 
 function replay({ spaceId, accountId }: MintedAccount, providerTxnId: string, amountMinor: number) {
@@ -63,11 +67,15 @@ test("[control:B21-FORWARD] a modification follows supersession and merge withou
   });
 });
 
-function remove({ spaceId, accountId }: MintedAccount, providerTxnId: string) {
+function remove(
+  { spaceId, accountId }: MintedAccount,
+  providerTxnId: string,
+  provider: "plaid" | "saltedge" = "plaid",
+) {
   return applyPending(stores.jobContext(crypto.randomUUID()), {
     spaceId,
     accountId,
-    provider: "plaid",
+    provider,
     source: { origin: "live" },
     kind: "remove",
     providerTxnId,
@@ -200,5 +208,38 @@ test("[control:B21-PATH-REFUSAL] cycles and a hop outside the Account reject bot
     const accountId = await mintAccount(db, space.spaceId, "EUR");
     const elsewhere = await insertInBase(db, { ...space, accountId }, { providerTxnId: "hold" });
     await refuse(elsewhere, "Canonical target unavailable");
+  });
+});
+
+test("[control:B21-FLAG-PAIR] the Salt Edge flag requires the committed direction of the owner's merge", async () => {
+  await stores.withCommittedSpace("EUR", "EUR", async (space) => {
+    const { spaceId, userId } = space;
+    const canonicalId = await insertInBase(db, space, {
+      providerTxnId: "first",
+      rawDescription: "Station",
+    });
+    const loserId = await insertInBase(db, space, {
+      providerTxnId: "second",
+      rawDescription: "Station",
+    });
+    const decision = { kind: "confirmed", ownerId: userId, actorId: userId, tier: 4 } as const;
+    const saltEdge = async (id: string) => {
+      const row = await stored(id);
+      if (!row) throw new Error("Missing Salt Edge fixture");
+      return { ...row, provider: "saltedge" } as const;
+    };
+    expect(
+      eligibleForSaltEdgeDuplicate(decision, await saltEdge(canonicalId), await saltEdge(loserId)),
+    ).toBe(false);
+    await mergeReceipt(api, db, { spaceId, user: { id: userId } }, loserId, canonicalId);
+    const survivor = await saltEdge(canonicalId);
+    const merged = await saltEdge(loserId);
+    expect(eligibleForSaltEdgeDuplicate(decision, survivor, merged)).toBe(true);
+    expect(eligibleForSaltEdgeDuplicate(decision, merged, survivor)).toBe(false);
+    expect(eligibleForSaltEdgeDuplicate(decision, survivor, { ...merged, synthetic: true })).toBe(
+      false,
+    );
+    await remove(space, "second", "saltedge");
+    expect(eligibleForSaltEdgeDuplicate(decision, await saltEdge(canonicalId), merged)).toBe(false);
   });
 });
