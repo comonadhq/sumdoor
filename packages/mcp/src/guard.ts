@@ -156,3 +156,20 @@ export function guardToolRegistration(
   );
   return true;
 }
+
+export function isReadTool(tool: McpDescriptor): boolean {
+  return (
+    tool.annotations.readOnlyHint &&
+    !tool.annotations.destructiveHint &&
+    !tool.confirm &&
+    tool.scope.endsWith(".read")
+  );
+}
+
+export function visibleReads(descriptors: readonly McpDescriptor[], principal: McpPrincipal) {
+  return new Map(
+    filterDescriptors(descriptors, principal)
+      .filter(isReadTool)
+      .map((read) => [read.name, read]),
+  );
+}

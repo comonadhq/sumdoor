@@ -96,14 +96,14 @@ test("[control:B18-HIDDEN] a missing read Scope or disabled get hides discovery 
     await doors.mintKey(owner, ["merchants.read"], ["merchants_get"]),
   ]) {
     expect(await doors.resource(bearer, "resources/templates/list")).toMatchObject({
-      result: { resourceTemplates: [] },
+      error: { code: -32601 },
     });
     expect(await doors.resource(bearer, "resources/list")).toMatchObject({
-      result: { resources: [] },
+      error: { code: -32601 },
     });
-    expect(await doors.resource(bearer, "resources/read", uri)).toMatchObject({
-      error: { code: -32602, data: { uri } },
-    });
+    const denied = await doors.rpc(bearer, { method: "resources/read", params: { uri } });
+    expect(denied.status).toBe(403);
+    expect(await denied.json()).toMatchObject({ requiredScope: "merchants.read" });
   }
   const noSearch = await doors.mintKey(owner, ["merchants.read"], ["merchants_search"]);
   expect(await doors.resource(noSearch, "resources/list")).toMatchObject({

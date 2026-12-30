@@ -1,0 +1,64 @@
+{
+  "version": 1,
+  "specs": [
+    "formal/b25-s7-mcp-resources-prompts/contract.md"
+  ],
+  "tests": [
+    "packages/mcp/conformance.test.ts",
+    "apps/api/src/mcp/catalogue.test.ts",
+    "apps/api/src/mcp/merchant-resource.test.ts",
+    "apps/api/src/mcp/report-doors.test.ts",
+    "apps/api/src/mcp/sankey-limits.test.ts"
+  ],
+  "links": [
+    {
+      "criterion": "S7-READ",
+      "controls": [
+        "S7-UPSTREAM",
+        "S7-FUTURE",
+        "S7-ARGS",
+        "S6-DOORS",
+        "S6-PROMPT"
+      ]
+    },
+    {
+      "criterion": "S7-VIEW",
+      "controls": [
+        "S7-LIST",
+        "B18-HIDDEN",
+        "S6-PERSONAS"
+      ]
+    },
+    {
+      "criterion": "S7-CALL",
+      "controls": [
+        "S7-DENY",
+        "S7-ARGS",
+        "S6-PREFLIGHT",
+        "S6-INVALID"
+      ]
+    },
+    {
+      "criterion": "S7-DATA",
+      "controls": [
+        "S7-SPACE",
+        "B18-RESOURCE",
+        "S6-WIRE",
+        "S6-ZONE",
+        "S6-GAPS",
+        "S6-FOLD",
+        "S6-CATEGORIES",
+        "S6-SUMMARY"
+      ]
+    },
+    {
+      "criterion": "S7-WIRE",
+      "controls": [
+        "MCP-conformance",
+        "S7-UPSTREAM",
+        "S7-DENY"
+      ]
+    }
+  ],
+  "exemptions": []
+}
