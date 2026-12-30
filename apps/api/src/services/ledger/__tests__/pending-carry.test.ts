@@ -17,6 +17,7 @@ import {
   transfers,
 } from "@sumdoor/db/schema";
 import { orderedIds } from "@sumdoor/ledger/candidates";
+import { planSupersession } from "@sumdoor/matching";
 import { and, eq, isNull, sql } from "drizzle-orm";
 
 import { openDatabase, userPrincipal } from "../../../__tests__/harness";
@@ -24,6 +25,8 @@ import { rlsContextStatement } from "../../../api/roles";
 import { dispatchConsumers } from "../../emission";
 import { match } from "../../inbox/match";
 import { createRecordedTransaction } from "../../jobs/context";
+import { applyCanonicalEdits, lockState, mergeRow } from "../duplicate-merge";
+import { dismissDuplicate } from "../duplicates";
 import { applyPending } from "../pending";
 import { reviewCards } from "../review";
 import { canonicalMove, linkPair, moveCanonical } from "../transfers";
@@ -160,6 +163,84 @@ async function bakery(space: MintedAccount) {
   });
   return { from, to };
 }
+
+async function dismissedTie(space: MintedAccount) {
+  const { one, two, to } = await cafeTie(space);
+  expect((await link(space, "plaid")).moved).toEqual([]);
+  const [aId, bId] = orderedIds(one, to);
+  const [candidate] = await db
+    .select()
+    .from(duplicateCandidates)
+    .where(and(eq(duplicateCandidates.aId, aId), eq(duplicateCandidates.bId, bId)));
+  if (!candidate) throw new Error("Missing tie");
+  expect(
+    await asOwner(space)((write) => dismissDuplicate(write, space.spaceId, candidate.id)),
+  ).toMatchObject({ ok: true, result: { candidateId: candidate.id, aId, bId } });
+  return { one, two, to, decision: { id: candidate.id, aId, bId, status: "dismissed" } };
+}
+
+test.each(["available", "removed", "claimed"] as const)(
+  "[control:B21-DISMISSED] replay skips the dismissed pair when the other pending row is %s",
+  async (other) => {
+    await stores.withCommittedSpace("EUR", "EUR", async (space) => {
+      const { one, two, to, decision } = await dismissedTie(space);
+      const independent = await bakery(space);
+      if (other === "removed")
+        await db.update(tx).set({ removedAt: "2026-11-01T00:00:00Z" }).where(eq(tx.id, two));
+      const successor =
+        other === "claimed"
+          ? await insertInBase(db, space, {
+              ...after,
+              providerTxnId: "final2",
+              pendingProviderId: "second",
+            })
+          : other === "removed"
+            ? null
+            : to;
+      const result = await link(space, "plaid");
+      expect(result.moved.sort()).toEqual(
+        successor ? [independent.to, successor].sort() : [independent.to],
+      );
+      expect(result.review).toEqual([]);
+      expect(await getTransactionById(db, space.spaceId, one)).toMatchObject({
+        status: "pending",
+        supersededById: null,
+      });
+      expect(await getTransactionById(db, space.spaceId, independent.to)).toMatchObject({
+        notes: before.notes,
+      });
+      expect(await db.select().from(tx).where(eq(tx.id, two))).toMatchObject([
+        { supersededById: successor },
+      ]);
+      expect(
+        await db.select().from(duplicateCandidates).where(eq(duplicateCandidates.id, decision.id)),
+      ).toMatchObject([decision]);
+      expect((await link(space, "plaid")).moved).toEqual([]);
+    });
+  },
+);
+
+test("[control:B21-SELF] a canonical move retains a dismissal against the survivor", async () => {
+  await stores.withCommittedSpace("EUR", "EUR", async (space) => {
+    const { one, to, decision } = await dismissedTie(space);
+    await asOwner(space)(async (write) => {
+      const batch = await lockState(write, space.spaceId, [one, to]);
+      const pending = batch?.state.rows.find((row) => row.id === one);
+      const posted = batch?.state.rows.find((row) => row.id === to);
+      if (!batch || !pending || !posted) throw new Error("Missing pair");
+      const { state, locked } = batch;
+      const plan = planSupersession(mergeRow(state, pending), mergeRow(state, posted));
+      if (plan.kind === "refusal") throw new Error(plan.reason);
+      await applyCanonicalEdits(write, space.spaceId, state, plan, locked, "supersession");
+    });
+    expect(await db.select().from(tx).where(eq(tx.id, one))).toMatchObject([
+      { supersededById: to },
+    ]);
+    expect(
+      await db.select().from(duplicateCandidates).where(eq(duplicateCandidates.id, decision.id)),
+    ).toMatchObject([decision]);
+  });
+});
 
 async function linkOutflow(space: MintedAccount, outflowId: string, feeTxnIds: string[] = []) {
   const { spaceId } = space;

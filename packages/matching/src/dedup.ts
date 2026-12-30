@@ -348,13 +348,18 @@ function byId(a: DuplicateRow, b: DuplicateRow) {
 
 /** Assign a set of pending and posted rows with unique IDs. Only links with unchanged amounts
  * and no competing match of the same rank can carry edits without review. */
-export function assignPendingLinks(rows: readonly DuplicateRow[], rules: DuplicateRules) {
+export function assignPendingLinks(
+  rows: readonly DuplicateRow[],
+  rules: DuplicateRules,
+  dismissed?: ReadonlySet<string>,
+) {
   const pending = rows.filter((row) => row.status === "pending").sort(byId);
   const claimed = new Set(rows.flatMap((row) => row.supersededById ?? []));
   const posted = rows.filter((row) => row.status === "posted" && !claimed.has(row.id)).sort(byId);
   const matches: Ranked[] = [];
   for (const a of pending) {
     for (const b of posted) {
+      if (dismissed?.has(pairKey(a.id, b.id))) continue;
       const result = scoreDuplicateCandidate(a, b, rules);
       if (result.kind === "identity")
         matches.push({

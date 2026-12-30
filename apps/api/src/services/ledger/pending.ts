@@ -10,6 +10,7 @@ import {
 } from "@sumdoor/db/queries/transactions";
 import { transactions as t } from "@sumdoor/db/schema";
 import { snapshotKey } from "@sumdoor/ledger/balances";
+import { pairKey } from "@sumdoor/ledger/candidates";
 import { fingerprint } from "@sumdoor/ledger/fingerprint";
 import { assignPendingLinks, pendingTie, planSupersession } from "@sumdoor/matching";
 import type { NoticeSource } from "@sumdoor/notifications/policy";
@@ -182,7 +183,12 @@ async function linkRows(db: Db, input: Input, batch: Batch, result: Result) {
           (provider === "saltedge" && (row.status === "pending" || row.providerBankRef))),
     )
     .map((row) => ({ ...row, provider, description: row.rawDescription }));
-  const { links, review } = assignPendingLinks(candidates, duplicateRules);
+  const dismissed = new Set(
+    batch.state.decisions
+      .filter((decision) => decision.status === "dismissed")
+      .map(({ aId, bId }) => pairKey(aId, bId)),
+  );
+  const { links, review } = assignPendingLinks(candidates, duplicateRules, dismissed);
   const events: DomainEvent[] = [];
   const ties = review.filter((row) => row.reason === "tie");
   if (ties.length) {

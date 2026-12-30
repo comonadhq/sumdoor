@@ -535,6 +535,7 @@ function dismissalMoves(
   for (const row of decisions) {
     if (row.status !== "dismissed" || (row.aId !== loserId && row.bId !== loserId)) continue;
     const peer = row.aId === loserId ? row.bId : row.aId;
+    if (peer === canonicalId) continue;
     const [aId, bId] = orderedIds(canonicalId, peer);
     const existing = decisions.find((other) => other.aId === aId && other.bId === bId);
     moves.push({ id: row.id, peer, aId, bId, existing });
