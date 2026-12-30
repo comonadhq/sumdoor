@@ -217,10 +217,7 @@ export async function nextBills(
 function outstanding(slot: NextBill | undefined, date: string) {
   if (!slot) return false;
   const { series, stored } = slot;
-  if (date === series.nextExpected) {
-    if (stored.size === 0) return true;
-    if (stored.size > 1) return false;
-  }
+  if (date === series.nextExpected && stored.size === 0) return true;
   const bill = stored.get(date);
   return bill !== undefined && isOpenBill(bill);
 }

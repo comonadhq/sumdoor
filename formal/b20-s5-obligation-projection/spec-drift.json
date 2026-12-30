@@ -175,7 +175,8 @@
         "B20-SHIFTED-RESTORE",
         "B20-DRIFT",
         "B20-DRIFT-GAP",
-        "B20-DRIFT-DB"
+        "B20-DRIFT-DB",
+        "B20-EXACT-REMINDER"
       ]
     },
     {

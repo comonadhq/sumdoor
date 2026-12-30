@@ -30,6 +30,7 @@ import { undoActivity } from "../services/notifications/undo";
 import { detectSeries } from "../services/recurring/detection";
 import { backfillInvoices } from "../services/recurring/invoices";
 import {
+  currentOccurrence,
   expectedBills,
   outstandingEssential,
   recurringProjection,
@@ -4365,5 +4366,42 @@ test.each([
         committed: committedPayment,
       });
       expect(await read(after, "2026-10-31")).toEqual({ ...whole, from: after });
+    }),
+);
+
+test.each(["expected", "paid"] as const)(
+  "[control:B20-EXACT-REMINDER] the %s October 10 bill keeps its own status beside a skip",
+  (status) =>
+    withProjection(async (db, spaceId) => {
+      const rent = await unpaidRent(db, spaceId, "suggest", throughSeptember, "2026-09-11");
+      expect(rent.series.nextExpected).toBe(octoberPayment);
+      await storeRent(db, rent, "2026-10-08", "skipped");
+      const id = await storeRent(db, rent, octoberPayment, status, 55_000);
+      const events = await reminderEvents(db, spaceId, "2026-10-07");
+      const bills = await expectedBills(db, spaceId, { dueDate: octoberPayment });
+      const current = await currentOccurrence(db, spaceId, id);
+      const outstanding = await outstandingEssential(db, spaceId, rent.series.id, octoberPayment);
+      const open = status === "expected";
+      expect({ events, bills, current, outstanding }).toMatchObject({
+        events: open
+          ? [
+              {
+                event: "bill.due_soon",
+                payload: {
+                  occurrenceId: id,
+                  dueDate: octoberPayment,
+                  expected: { currency: "EUR", amountMinor: 55_000 },
+                },
+              },
+            ]
+          : [],
+        bills: open ? [{ id, overrideAmountMinor: 55_000 }] : [],
+        current: open ? { id, status: "expected", overrideAmountMinor: 55_000 } : null,
+        outstanding: open,
+      });
+      expect(await recurringProjection(db, spaceId, { ...range, to: "2026-10-31" })).toMatchObject({
+        rows: [{ status: "skipped" }, { occurrenceId: id, status, amountMinor: 55_000 }],
+        committed: open ? [{ currency: "EUR", amountMinor: 55_000 }] : [],
+      });
     }),
 );
