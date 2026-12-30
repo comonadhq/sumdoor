@@ -3,6 +3,7 @@ import { join } from "node:path";
 
 import { eq } from "drizzle-orm";
 
+import { replayPending } from "../../../../apps/api/src/services/ledger/pending";
 import { createAccount } from "../../src/queries/accounts";
 import {
   createAttachment,
@@ -210,6 +211,51 @@ describe("I14_no_resurrection", () => {
       "tags.ts: transactionTags",
       "transfers.ts: rejectedTransfers",
       "valuations.ts: valuations",
+    ]);
+  });
+});
+
+test("I14_no_resurrection [control:S10-STORED] a resync through a merged ID keeps both stored predecessors intact", async () => {
+  await helper.withRolledBackRole({ role: "sumdoor_service" }, async (tx) => {
+    const { spaceId } = personas.owner;
+    const { accountId, winner, loser } = await insertDuplicates(tx);
+    const pending = crypto.randomUUID();
+    await tx.insert(transactions).values({
+      id: pending,
+      spaceId,
+      accountId,
+      providerTxnId: "held",
+      currency: "GBP",
+      amountMinor: -1250,
+      bookedDate: "2026-05-03",
+      status: "pending",
+      supersededById: loser,
+    });
+    await tx.update(transactions).set({ mergedIntoId: winner }).where(eq(transactions.id, loser));
+    await tx
+      .update(transactions)
+      .set({ notes: "Ticket", lockedFields: ["notes"] })
+      .where(eq(transactions.id, winner));
+    const predecessors = () => Promise.all([storedRow(tx, pending), storedRow(tx, loser)]);
+    const original = await predecessors();
+    const change = {
+      spaceId,
+      accountId,
+      provider: "plaid",
+      source: { origin: "relink" },
+      kind: "modify",
+      amountMinor: -1251,
+    } as const;
+    await replayPending(tx, { ...change, providerTxnId: "prov-loser" });
+    expect((await replayPending(tx, { ...change, providerTxnId: "held" })).events).toEqual([]);
+    expect(await predecessors()).toEqual(original);
+    expect(await getTransactionById(tx, spaceId, pending)).toBeNull();
+    expect(await getTransactionById(tx, spaceId, loser)).toBeNull();
+    expect((await listTransactions(tx, spaceId, { filters: { accountId } })).items).toMatchObject([
+      { id: winner, amountMinor: -1251, notes: "Ticket" },
+    ]);
+    expect(await storedRow(tx, winner)).toMatchObject([
+      { providerTxnId: "prov-winner", lockedFields: ["notes"] },
     ]);
   });
 });

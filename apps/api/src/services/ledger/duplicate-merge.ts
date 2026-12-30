@@ -26,7 +26,7 @@ import {
   TRANSACTION_KINDS,
   TRANSACTION_MERCHANT_SOURCES,
 } from "@sumdoor/db/vocabularies";
-import { calendarDay, orderedIds } from "@sumdoor/ledger/candidates";
+import { calendarDay } from "@sumdoor/ledger/candidates";
 import { mergeConflicts, mergeFields, type MergeRow, planMerge } from "@sumdoor/matching";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -38,6 +38,7 @@ import { mergedMerchantWinners } from "../notifications/read-contracts";
 import { confirmedMemberships } from "../recurring/read-contracts";
 import { UNDO_STALE } from "./accounts";
 import { derivedFlow, refundKind } from "./classification";
+import { decide, dismissalMoves } from "./duplicate-decisions";
 import { previewSnapshot } from "./fx";
 import {
   creditsAfter,
@@ -311,21 +312,6 @@ export async function previewMerge(db: Db, spaceId: string, { candidateId, choic
 }
 type Preview = Extract<Awaited<ReturnType<typeof preview>>, { ok: true }>["result"];
 
-async function decide(
-  db: Db,
-  spaceId: string,
-  candidate: Candidate,
-  status: Candidate["status"],
-  evidence: unknown = candidate.evidence,
-) {
-  const [saved] = await db
-    .update(d)
-    .set({ status, evidence })
-    .where(and(eq(d.spaceId, spaceId), eq(d.id, candidate.id), eq(d.status, candidate.status)))
-    .returning({ id: d.id });
-  if (!saved) throw new Error("Duplicate decision changed");
-}
-
 export const dismissDuplicate = withRefundRefusal(dismissCandidate);
 
 async function dismissCandidate(db: Db, spaceId: string, candidateId: string) {
@@ -530,40 +516,6 @@ export const mergeSelection = withRefundRefusal(
   },
 );
 
-function dismissalMoves(
-  decisions: Candidate[],
-  { canonicalId, loserId }: Pick<Preview, "canonicalId" | "loserId">,
-) {
-  const moves = [];
-  for (const row of decisions) {
-    if (row.status !== "dismissed" || (row.aId !== loserId && row.bId !== loserId)) continue;
-    const peer = row.aId === loserId ? row.bId : row.aId;
-    if (peer === canonicalId) continue;
-    const [aId, bId] = orderedIds(canonicalId, peer);
-    const existing = decisions.find((other) => other.aId === aId && other.bId === bId);
-    moves.push({ id: row.id, peer, aId, bId, existing });
-  }
-  return moves;
-}
-
-async function followDismissals(
-  db: Db,
-  spaceId: string,
-  decisions: Candidate[],
-  plan: Pick<Preview, "canonicalId" | "loserId">,
-) {
-  for (const { id, aId, bId, existing } of dismissalMoves(decisions, plan)) {
-    if (existing) {
-      if (existing.status === "open") await decide(db, spaceId, existing, "dismissed");
-    } else {
-      await db
-        .update(d)
-        .set({ aId, bId })
-        .where(and(eq(d.spaceId, spaceId), eq(d.id, id), eq(d.status, "dismissed")));
-    }
-  }
-}
-
 export async function applyCanonicalEdits(
   db: Db,
   spaceId: string,
@@ -610,6 +562,7 @@ export async function applyCanonicalEdits(
     change,
     locked,
     moveLedgerAttachments,
+    state.decisions,
   );
   const prior = state.rows.filter(
     (row) =>
@@ -625,9 +578,6 @@ export async function applyCanonicalEdits(
       credits.map((row) => row.id),
       { locked },
     );
-  await withLedgerWrite(db, spaceId, (write) =>
-    followDismissals(write, spaceId, state.decisions, plan),
-  );
   return moved;
 }
 
@@ -642,13 +592,7 @@ async function applyPlan(
   const before = original.parse({
     ...state,
     decisions: state.decisions.filter((row) => row.status !== "merged"),
-    suggestions: state.suggestions
-      .filter(
-        (row) =>
-          row.status === "open" &&
-          (loserValues.transferId !== null || row.aId === loserId || row.bId === loserId),
-      )
-      .map((row) => row.id),
+    suggestions: state.suggestions.filter((row) => row.status === "open").map((row) => row.id),
     attachments: movedLinks.attachments,
   });
   const moved = await applyCanonicalEdits(db, spaceId, state, plan, locked, "merge");

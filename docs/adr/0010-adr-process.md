@@ -1094,6 +1094,11 @@ They use structural equality and introduce no custom composition, functor, or mo
 > The typed witness in `apps/api/src/services/ledger/__tests__/canonical-replay.test.ts` compares both directions after a confirmed merge.
 > Equal inputs give the same answer. The function defines no custom composition, functor or monad.
 
+> **Landed:** B21/S10 (#735) checks replay and Reconciliation under §D4.
+> `assignOverlaps` maps scored pairs to links. The witness in `packages/ledger/relink-merge.test.ts` checks ties, repeats and reverse order.
+> `formal/b21-s10-replay-reconciliation/Replay.tla` and `formal/b21-s10-replay-reconciliation/Replay.cfg` check both replay orders and the first mark.
+> `formal/b21-s10-replay-reconciliation/spec-drift.json` links the contract to the tests. The negative control reopens a refused pair.
+
 > **Landed:** B23/S3 (#788) applies §D4 to the Net worth chart and table on Accounts and Home.
 > `datedSeries` maps each day in the report to a plot point. A gap keeps its date and has no amount.
 > `Render` in `formal/b23-s3-accounts-home-net-worth/Display.tla` models two dates in one authorised report.
