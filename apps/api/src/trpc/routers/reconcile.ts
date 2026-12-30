@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { afterMutation } from "../../api/after-mutation";
 import { doorError } from "../../api/errors";
-import { holdsScope } from "../../api/scope";
+import { holdsScope, requireScope } from "../../api/scope";
 import {
   RECONCILIATION,
   reconciliationStatus,
@@ -11,8 +11,13 @@ import {
 } from "../../services/ledger/reconcile";
 import { router, spaceProcedure } from "../init";
 
+const balanceProcedure = spaceProcedure.use(({ ctx, next }) => {
+  requireScope(ctx.principal, "accounts.read");
+  return next();
+});
+
 export const reconcileRouter = router({
-  start: spaceProcedure
+  start: balanceProcedure
     .meta({
       rest: {
         method: "POST",
@@ -23,7 +28,7 @@ export const reconcileRouter = router({
         tool: "reconcile_start",
         title: "Compare a statement with the Ledger",
         description:
-          "Supply the closing balance in Account minor units. Enter debt as positive. Agreement marks covered Transactions. Reuse the input to retry or supply a fresh requestId for a new check. An optional statement ID requires inbox.read.",
+          "Supply the closing balance in Account minor units. Enter debt as positive. Agreement marks covered Transactions. Reuse the input to retry or supply a fresh requestId for a new check. Requires transactions.write and accounts.read. An optional statement ID requires inbox.read.",
         readOnlyHint: false,
         destructiveHint: false,
         idempotentHint: true,
@@ -52,7 +57,7 @@ export const reconcileRouter = router({
       );
       return result;
     }),
-  status: spaceProcedure
+  status: balanceProcedure
     .meta({
       rest: {
         method: "GET",
@@ -63,7 +68,7 @@ export const reconcileRouter = router({
         tool: "reconcile_status",
         title: "Read a statement comparison",
         description:
-          "Read the stored balances, signed difference or reason the comparison was unavailable. The statement ID requires inbox.read.",
+          "Read the stored balances, signed difference or reason the comparison was unavailable. Requires transactions.read and accounts.read. The statement ID requires inbox.read.",
         readOnlyHint: true,
         destructiveHint: false,
         idempotentHint: true,

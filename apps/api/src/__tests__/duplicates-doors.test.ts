@@ -41,9 +41,13 @@ for (const door of DOORS) {
     const other = await doors.mintPerson("outside", home);
     try {
       const { spaceId } = owner;
-      const scopes = ["transactions.read", "transactions.write", "inbox.read"];
+      const scopes = ["transactions.read", "transactions.write", "accounts.read", "inbox.read"];
       const bearer = await doors.mintKey(owner, scopes);
-      const reader = await doors.mintKey(owner, ["transactions.read", "inbox.read"]);
+      const reader = await doors.mintKey(owner, [
+        "transactions.read",
+        "accounts.read",
+        "inbox.read",
+      ]);
       const foreign = await doors.mintKey(other, scopes);
       const accountId = await mintAccount(db, spaceId, "EUR");
       const inboxItemId = crypto.randomUUID();
@@ -112,7 +116,7 @@ for (const door of DOORS) {
       expect(
         refusalOf(await doors.call(door, { ...read, input: { id: crypto.randomUUID() } })),
       ).toEqual({ code: "FORBIDDEN" });
-      const limited = await doors.mintKey(owner, ["transactions.read"]);
+      const limited = await doors.mintKey(owner, ["transactions.read", "accounts.read"]);
       expect(dataOf(await doors.call(door, { ...read, bearer: limited }))).toMatchObject({
         id,
         inboxItemId: null,
@@ -509,8 +513,8 @@ for (const door of DOORS)
 test("[control:S9-SCOPE] discovery and execution require the same Scopes on an empty or unavailable result", async () => {
   const owner = await doors.mintPerson("scope", home);
   try {
-    const reader = await doors.mintKey(owner, ["transactions.read"]);
-    const writer = await doors.mintKey(owner, ["transactions.write"]);
+    const reader = await doors.mintKey(owner, ["transactions.read", "accounts.read"]);
+    const writer = await doors.mintKey(owner, ["transactions.write", "accounts.read"]);
     const disabled = await doors.mintKey(owner, ["transactions.read"], ["duplicates_summary"]);
     const listed = async (bearer: string) => {
       const response = await doors.rpc(bearer, { method: "tools/list" });
@@ -614,6 +618,46 @@ test("[control:S9-SCOPE] discovery and execution require the same Scopes on an e
     await owner.user.drop();
   }
 }, 20000);
+
+for (const door of DOORS) {
+  test(`[control:S9-BALANCE] ${door} needs accounts.read to compare a statement or read the comparison`, async () => {
+    const owner = await doors.mintPerson("balance", home);
+    const { spaceId } = owner;
+    try {
+      const accountId = await mintAccount(db, spaceId, "EUR");
+      await sql`update accounts set current_minor=700, history_complete_from='2026-10-01' where id=${accountId}`;
+      const input = { accountId, currency: "EUR", statementDate, statementBalanceMinor: 1 };
+      const start = { procedure: "reconcile.start", input };
+      const withoutAccounts = await doors.mintKey(owner, [
+        "transactions.read",
+        "transactions.write",
+      ]);
+      const refusal = { code: "SCOPE_REQUIRED", requiredScope: "accounts.read" };
+      expect(refusalOf(await doors.call(door, { ...start, bearer: withoutAccounts }))).toEqual(
+        refusal,
+      );
+      expect(await reconciliationCounts(spaceId)).toEqual({ rowCount: 0, auditCount: 0 });
+
+      const writer = await doors.mintKey(owner, ["transactions.write", "accounts.read"]);
+      const result = dataOf(await doors.call(door, { ...start, bearer: writer }));
+      expect(result).toMatchObject({
+        status: "mismatch",
+        ledgerBalanceMinor: 700,
+        differenceMinor: -699,
+      });
+      const read = { procedure: "reconcile.status", input: guid.parse(result) };
+      for (const id of [read.input.id, crypto.randomUUID()])
+        expect(
+          refusalOf(await doors.call(door, { ...read, input: { id }, bearer: withoutAccounts })),
+        ).toEqual(refusal);
+      const reader = await doors.mintKey(owner, ["transactions.read", "accounts.read"]);
+      expect(dataOf(await doors.call(door, { ...read, bearer: reader }))).toEqual(result);
+      expect(await reconciliationCounts(spaceId)).toEqual({ rowCount: 1, auditCount: 1 });
+    } finally {
+      await owner.user.drop();
+    }
+  }, 20000);
+}
 
 test("[control:S10-RETRY] only a fresh request repeats the agreement and audit, without replacing a mark", async () => {
   const owner = await doors.mintPerson("agreement", home);
