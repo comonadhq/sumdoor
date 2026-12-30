@@ -124,19 +124,27 @@ test("[control:B21-PREVIEW] four Doors return the same statement evidence withou
 test("[control:B21-CONFIRM] a committed load uses the current evidence and sends no history notice", async () => {
   const oldId = crypto.randomUUID();
   const changedId = crypto.randomUUID();
+  const amountId = crypto.randomUUID();
   await db`insert into transactions (id,space_id,account_id,currency,amount_minor,status,booked_date,raw_description)
   values (${oldId},${owner.spaceId},${accountId},'EUR',-300,'posted','2026-10-21','AB'),
-         (${changedId},${owner.spaceId},${accountId},'EUR',-400,'posted','2026-10-20','AB')`;
-  const { id, preview } = await create(["2026-10-21,AB,-3.00,EUR", "2026-10-22,AB,-4.00,EUR"]);
+         (${changedId},${owner.spaceId},${accountId},'EUR',-400,'posted','2026-10-20','AB'),
+         (${amountId},${owner.spaceId},${accountId},'EUR',-500,'posted','2026-10-17','CD')`;
+  const { id, preview } = await create([
+    "2026-10-21,AB,-3.00,EUR",
+    "2026-10-22,AB,-4.00,EUR",
+    "2026-10-18,CD,-5.00,EUR",
+  ]);
   expect(preview).toMatchObject({
     data: {
       overlaps: [
         { line: 2, transactionId: oldId, tier: 4, score: 1 },
         { line: 3, transactionId: changedId, tier: 4, score: 1 },
+        { line: 4, transactionId: amountId, tier: 4, score: 1 },
       ],
     },
   });
   await db`update transactions set raw_description='AB X' where id=${changedId}`;
+  await db`update transactions set amount_minor=-501 where id=${amountId}`;
   const reply = await doors.call("cli", {
     procedure: "imports.confirm",
     bearer: owner.jwt,
