@@ -135,7 +135,7 @@ test.each([125n, 75n])("[control:I8-AMOUNT] a move to %s stays within 25 percent
   expect(detect({ asOf, history })).toMatchObject([{ memberIds: ["a", "b"] }]);
 });
 
-test("[control:I8-AMOUNT] split at one minor unit over 25 percent before computing gaps", () => {
+test("[control:I8-SPLIT] split at one minor unit over 25 percent before computing gaps", () => {
   const large = 10000000000000000n;
   const history = [
     payment("a", "2026-04-01", -large),
@@ -174,13 +174,13 @@ test.each([
   expect(detect({ history: dated("2026-01-01", date), asOf: date })).toMatchObject([{ cadence }]);
 });
 
-test("[control:I8-GAPS] a majority tolerates one missed week and a tie stays irregular", () => {
+test("[control:I8-MAJORITY] a majority tolerates one missed week and a tie stays irregular", () => {
   const history = dated("2026-04-01", "2026-04-08", "2026-04-22", "2026-04-29");
   expect(detect({ asOf, history })).toMatchObject([{ cadence: "weekly", gaps: [7, 14, 7] }]);
   expect(detect({ asOf, history: history.slice(0, 3) })).toMatchObject([{ cadence: "irregular" }]);
 });
 
-test("[control:I8-GAPS] two calendar slots differ from a fortnight across short months", () => {
+test("[control:I8-CALENDAR] two calendar slots differ from a fortnight across short months", () => {
   const input = { asOf: "2024-03-31" };
   const history = dated(
     "2024-01-15",
@@ -260,4 +260,26 @@ test("[control:I8-HINT] hints can only corroborate the observed cadence and targ
   expect(detect({ ...later, decisions: new Map([[first.key, "muted"]]) })).toMatchObject([
     { status: "muted", memberIds: ["a", "b", "c"] },
   ]);
+});
+
+test("[control:I8-TIE] equal dates sort by ID and a lone short gap does not imply two monthly slots", () => {
+  const tied = [payment("b", "2026-03-31"), payment("a", "2026-03-31"), payment("c", "2026-04-30")];
+  expect(detect({ asOf, history: tied })).toMatchObject([
+    { memberIds: ["a", "b", "c"], gaps: [0, 30], cadence: "irregular" },
+  ]);
+  expect(detect({ asOf, history: dated("2026-03-01", "2026-03-02", "2026-04-01") })).toMatchObject([
+    { cadence: "irregular" },
+  ]);
+});
+
+test("[control:I8-CLOSEST] overlapping price windows choose the nearest payment, then the oldest cluster", () => {
+  const history = [
+    payment("a", "2026-02-01", -100n),
+    payment("b", "2026-02-01", -140n),
+    payment("c", "2026-03-01", -120n),
+    payment("d", "2026-03-01", -135n),
+  ];
+  const result = detect({ asOf, history });
+  expect(result).toMatchObject([{ memberIds: ["a", "c"] }, { memberIds: ["b", "d"] }]);
+  expect(detect({ asOf, history: [...history].reverse() })).toEqual(result);
 });

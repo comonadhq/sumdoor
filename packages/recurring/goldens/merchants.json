@@ -1,0 +1,115 @@
+[
+  {
+    "id": "M01",
+    "asOf": "2026-09-30",
+    "streams": [
+      {
+        "id": "p1",
+        "subject": "m1",
+        "amountMinor": "-800",
+        "dates": [
+          "2025-10-15",
+          "2025-11-15",
+          "2025-12-15",
+          "2026-01-15",
+          "2026-02-15",
+          "2026-03-15",
+          "2026-04-15",
+          "2026-05-15",
+          "2026-06-15",
+          "2026-07-15",
+          "2026-08-15",
+          "2026-09-15"
+        ],
+        "changePayer": false
+      },
+      {
+        "id": "p2",
+        "subject": "m1",
+        "amountMinor": "-2400",
+        "dates": [
+          "2025-10-15",
+          "2025-11-15",
+          "2025-12-15",
+          "2026-01-15",
+          "2026-02-15",
+          "2026-03-15",
+          "2026-04-15",
+          "2026-05-15",
+          "2026-06-15",
+          "2026-07-15",
+          "2026-08-15",
+          "2026-09-15"
+        ],
+        "changePayer": false
+      }
+    ],
+    "hints": [],
+    "expected": [
+      {
+        "subject": "m1",
+        "cadence": "monthly",
+        "status": "mature",
+        "count": 12,
+        "payer": "a1",
+        "corroborated": false
+      },
+      {
+        "subject": "m1",
+        "cadence": "monthly",
+        "status": "mature",
+        "count": 12,
+        "payer": "a1",
+        "corroborated": false
+      }
+    ]
+  },
+  {
+    "id": "M02",
+    "asOf": "2026-09-30",
+    "streams": [
+      {
+        "id": "p1",
+        "subject": "m2",
+        "amountMinor": "-600",
+        "dates": ["2025-10-15", "2025-11-15", "2025-12-15"],
+        "changePayer": false
+      }
+    ],
+    "hints": [],
+    "expected": [
+      {
+        "subject": "m2",
+        "cadence": "monthly",
+        "status": "tombstoned",
+        "count": 3,
+        "payer": "a1",
+        "corroborated": false
+      }
+    ]
+  },
+  {
+    "id": "M03",
+    "asOf": "2026-09-30",
+    "streams": [
+      {
+        "id": "p1",
+        "subject": "m3",
+        "amountMinor": "-10000",
+        "dates": ["2025-09-30", "2026-09-30"],
+        "changePayer": false
+      }
+    ],
+    "hints": [],
+    "expected": [
+      {
+        "subject": "m3",
+        "cadence": "annual",
+        "status": "mature",
+        "count": 2,
+        "payer": "a1",
+        "corroborated": false
+      }
+    ]
+  }
+]

@@ -47,7 +47,8 @@ export function inferCadence(members: readonly Observation[]): {
     const cadence = bin(previous, gap);
     histogram.set(cadence, (histogram.get(cadence) ?? 0) + 1);
     const otherMonth = members[i - 2];
-    if (gap <= 0 || (otherMonth && current.day !== anniversary(otherMonth, 1))) alternating = false;
+    if (cadence !== "biweekly" || (otherMonth && current.day !== anniversary(otherMonth, 1)))
+      alternating = false;
   }
   if (alternating && gaps.some((gap) => gap !== 14)) return { gaps, cadence: "semi_monthly" };
   for (const [cadence, count] of histogram) {
