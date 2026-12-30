@@ -913,6 +913,20 @@ export type InboxWriters = Pick<
 const recurringMember = z.object({ original: z.guid(), id: z.guid(), effectiveDate: z.iso.date() });
 export type RecurringMember = Omit<z.output<typeof recurringMember>, "original">;
 
+export async function recurringEvidenceIds(db: Db, spaceId: string, transactionId: string) {
+  const rows = await db.execute(sql`
+    with recursive evidence(id) as (
+      select id from public.transactions where space_id = ${spaceId} and id = ${transactionId}
+      union
+      select t.id from public.transactions t join evidence e
+        on t.merged_into_id = e.id or t.superseded_by_id = e.id
+      where t.space_id = ${spaceId}
+    )
+    select id from evidence
+  `);
+  return rows.map(({ id }) => recurringMember.shape.original.parse(id));
+}
+
 export async function canonicalRecurringMembers(db: Db, spaceId: string, ids: readonly string[]) {
   const members = new Map<string, RecurringMember>();
   if (!ids.length) return members;

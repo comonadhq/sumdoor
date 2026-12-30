@@ -8,7 +8,11 @@ import { minorUnitsFromDriver as minor } from "@sumdoor/db/types";
 import type { Series, SeriesEvent } from "@sumdoor/recurring";
 import { and, arrayOverlaps, eq, isNull, or, sql } from "drizzle-orm";
 
-import { canonicalRecurringMembers, type RecurringMember } from "../ledger/read-contracts";
+import {
+  canonicalRecurringMembers,
+  recurringEvidenceIds,
+  type RecurringMember,
+} from "../ledger/read-contracts";
 import { withRecurringWrite } from "./write";
 
 function evidence(spaceId: string, proposal: Series) {
@@ -228,7 +232,11 @@ export async function recordSeries(db: Db, spaceId: string, proposal: Series) {
   });
 }
 
-export async function recheckHistory(db: Db, spaceId: string) {
+export async function recheckHistory(db: Db, spaceId: string, transactionId?: string) {
+  const affected = transactionId
+    ? await recurringEvidenceIds(db, spaceId, transactionId)
+    : undefined;
+  if (affected?.length === 0) return;
   for (const table of [series, refusals]) {
     const rows = await db
       .select({
@@ -238,7 +246,9 @@ export async function recheckHistory(db: Db, spaceId: string) {
         lastSeen: table === series ? series.lastSeen : sql<null>`null`,
       })
       .from(table)
-      .where(eq(table.spaceId, spaceId))
+      .where(
+        and(eq(table.spaceId, spaceId), affected && arrayOverlaps(table.evidenceIds, affected)),
+      )
       .orderBy(table.id)
       .for("update");
     const canonical = await canonicalRecurringMembers(

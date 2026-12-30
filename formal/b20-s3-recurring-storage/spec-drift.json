@@ -28,6 +28,8 @@
       "criterion": "B20-CURRENT",
       "controls": [
         "B20-HISTORY",
+        "B20-ELIGIBILITY",
+        "B20-RESTORE",
         "B20-MEMBERS",
         "B20-REPLAY",
         "B20-LIFECYCLE",

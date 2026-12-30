@@ -3,6 +3,7 @@ import { afterAll, expect, test } from "bun:test";
 import type { Db } from "@sumdoor/db/queries/db";
 import {
   accounts,
+  activities,
   attachments,
   billOccurrences,
   inboxItems,
@@ -14,7 +15,7 @@ import {
 } from "@sumdoor/db/schema";
 import { openOwnerTestDb } from "@sumdoor/db/test/owner";
 import { detect, type HistoryRow, type Series } from "@sumdoor/recurring";
-import { eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 
 import "../services/emission";
 import { proposals } from "../services/enrichment/enrich";
@@ -29,6 +30,8 @@ import {
   recurringMerchantSpaces,
 } from "../services/recurring/read-contracts";
 import { dismissSeries, members, recordSeries } from "../services/recurring/series";
+import { dataOf, openFourDoors } from "./four-doors";
+import { openDatabase } from "./harness";
 
 const store = await openOwnerTestDb();
 afterAll(() => store.close());
@@ -59,7 +62,7 @@ async function deliver(db: Db, name: string, payload: DomainEvent["payload"], sp
   );
 }
 
-async function fixture(db: Db) {
+async function fixture(db: Db, fixtureSpaceId = spaceId) {
   const payer = uuid(),
     second = uuid(),
     target = uuid(),
@@ -67,7 +70,7 @@ async function fixture(db: Db) {
   await db.insert(accounts).values(
     [payer, second, target, another].map((id) => ({
       id,
-      spaceId,
+      spaceId: fixtureSpaceId,
       name: id,
       kind: "checking" as const,
       classification: "asset" as const,
@@ -80,9 +83,10 @@ async function fixture(db: Db) {
     replacement = uuid();
   await db.insert(transactions).values(
     [first, next, survivor, replacement].map((id, i) => ({
-      spaceId,
+      spaceId: fixtureSpaceId,
       id,
       accountId: payer,
+      manual: true,
       amountMinor: -500,
       currency: "EUR",
       status: "posted" as const,
@@ -92,7 +96,7 @@ async function fixture(db: Db) {
   function candidate(targetAccountId: string, accountId = payer): Series {
     return {
       key: first,
-      spaceId,
+      spaceId: fixtureSpaceId,
       direction: "outflow",
       currency: "EUR",
       primaryAccountId: accountId,
@@ -162,6 +166,134 @@ test("[control:B20-REFUSAL] a new payer preserves one decision and a different t
     });
     expect(await confirmedMembership(db, other.spaceId, first)).toBeNull();
     await expect(recordSeries(db, other.spaceId, declined)).rejects.toThrow();
+  }));
+
+test.each(["delete", "exclude"])(
+  "[control:B20-ELIGIBILITY] transactions.%s and restore refresh the series and dismissal",
+  async (operation) => {
+    const database = openDatabase();
+    const doors = await openFourDoors(database);
+    const person = await doors.mintPerson("recurring", { homeCountry: "IE", baseCurrency: "EUR" });
+    try {
+      const { spaceId, jwt: bearer } = person;
+      const db = store.db;
+      const { first, next, target, candidate } = await fixture(db, spaceId);
+      const row = candidate(target);
+      const id = await recordSeries(db, spaceId, row);
+      if (!id) throw new Error("Missing Recurring series");
+      await dismissSeries(db, spaceId, row);
+      const read = async () => {
+        const [series] = await db
+          .select({
+            ids: recurringSeries.memberTransactionIds,
+            lastSeen: recurringSeries.lastSeen,
+            evidence: recurringSeries.evidenceIds,
+            version: sql<string>`xmin::text`,
+          })
+          .from(recurringSeries)
+          .where(eq(recurringSeries.id, id));
+        const [refusal] = await db
+          .select({
+            ids: recurringRejections.memberTransactionIds,
+            version: sql<string>`xmin::text`,
+          })
+          .from(recurringRejections)
+          .where(eq(recurringRejections.targetAccountId, target));
+        return { series, refusal };
+      };
+      const before = await read();
+      dataOf(
+        await doors.call("trpc", {
+          bearer,
+          procedure: "transactions.update",
+          input: { id: first, notes: "Rent" },
+        }),
+      );
+      expect(await read()).toEqual(before);
+
+      const remove = async (transactionId: string) => {
+        const ids = [transactionId];
+        const request =
+          operation === "delete"
+            ? { procedure: "transactions.delete", input: { ids } }
+            : { procedure: "transactions.exclude", input: { ids, excluded: true } };
+        expect(dataOf(await doors.confirmed("trpc", { bearer, ...request }))).toMatchObject({
+          count: 1,
+        });
+      };
+      await remove(next);
+      const one = await read();
+      await remove(first);
+      const empty = await read();
+      if (operation === "delete") {
+        const [activity] = await db
+          .select({ id: activities.id })
+          .from(activities)
+          .where(
+            and(
+              eq(activities.spaceId, spaceId),
+              eq(activities.type, "transaction_updated"),
+              sql`${activities.payload}->>'transactionId' = ${next}`,
+            ),
+          );
+        if (!activity) throw new Error("Missing removal Activity");
+        dataOf(
+          await doors.confirmed("trpc", {
+            bearer,
+            procedure: "activities.undo",
+            input: { id: activity.id },
+          }),
+        );
+      } else {
+        dataOf(
+          await doors.call("trpc", {
+            bearer,
+            procedure: "transactions.exclude",
+            input: { ids: [next], excluded: false },
+          }),
+        );
+      }
+      const restored = await read();
+      expect([one, empty, restored].map(({ series }) => series?.lastSeen)).toEqual([
+        "2026-01-01",
+        null,
+        "2026-02-01",
+      ]);
+      for (const [actual, ids] of [
+        [one, [first]],
+        [empty, []],
+        [restored, [next]],
+      ] as const) {
+        expect(actual.series?.evidence).toEqual([first, next]);
+        expect(actual.series?.ids).toEqual([...ids]);
+        expect(actual.refusal?.ids).toEqual([...ids]);
+      }
+    } finally {
+      await person.user.drop();
+      await doors.close();
+      await database.$client.end();
+    }
+  },
+);
+
+test("[control:B20-RESTORE] restoring a canonical payment finds the original evidence after a merge", () =>
+  store.withRolledBackTransaction(async (db) => {
+    const { first, next, survivor, target, candidate } = await fixture(db);
+    const id = await recordSeries(db, spaceId, candidate(target));
+    if (!id) throw new Error("Missing Recurring series");
+    await db.update(transactions).set({ mergedIntoId: survivor }).where(eq(transactions.id, first));
+    await deliver(db, "duplicate.merged", { loserId: first, canonicalId: survivor });
+    for (const status of ["excluded", "posted"] as const) {
+      await db.update(transactions).set({ status }).where(eq(transactions.id, survivor));
+      await deliver(db, "transaction.updated", {
+        transactionId: survivor,
+        diff: [{ field: "status", old: status === "posted" ? "excluded" : "posted", new: status }],
+        lockedFields: [],
+      });
+      const [row] = await db.select().from(recurringSeries).where(eq(recurringSeries.id, id));
+      expect(row?.evidenceIds).toEqual([first, next]);
+      expect(row?.memberTransactionIds).toEqual(status === "posted" ? [survivor, next] : [next]);
+    }
   }));
 
 test("[control:B20-HISTORY] supersession, merge, import removal, restore and Undo use current evidence", () =>

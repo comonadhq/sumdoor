@@ -34,6 +34,10 @@ const change = z.discriminatedUnion("event", [
   z.object({ event: z.literal("duplicate.merged"), payload: pair }),
   z.object({ event: z.literal("transaction.canonical_moved"), payload: pair }),
   z.object({
+    event: z.literal("transaction.updated"),
+    payload: z.object({ transactionId: guid, diff: z.array(z.object({ field: z.string() })) }),
+  }),
+  z.object({
     event: z.literal("import.undone"),
     payload: z.object({ importBatchId: guid, softDeletedIds: z.array(guid) }),
   }),
@@ -50,6 +54,11 @@ for (const schema of change.options) {
     event: schema.shape.event.value,
     async run({ envelope: { spaceId }, event }, runtime) {
       const input = change.parse(event);
+      if (
+        input.event === "transaction.updated" &&
+        !input.payload.diff.some(({ field }) => field === "status" || field === "removed_at")
+      )
+        return;
       await runtime.transact((db) =>
         withRecurringWrite(db, spaceId, async (write) => {
           switch (input.event) {
@@ -65,6 +74,8 @@ for (const schema of change.options) {
               );
             case "merchant.merged":
               return rekeyMerchant(write, spaceId, input.payload.loserId, input.payload.winnerId);
+            case "transaction.updated":
+              return recheckHistory(write, spaceId, input.payload.transactionId);
             case "duplicate.merged":
             case "transaction.canonical_moved":
               await recheckInvoiceLinks(write, spaceId, [
