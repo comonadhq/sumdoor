@@ -978,7 +978,13 @@ const shortfall = {
 };
 const committedPayment = [{ currency: "EUR", amountMinor: 50_000 }];
 
-async function confirmInvoice(db: Db, spaceId: string, transactionId: string) {
+async function confirmInvoice(
+  db: Db,
+  spaceId: string,
+  transactionId: string,
+  dueDate = rentDates.posted,
+  currency: string | null = "EUR",
+) {
   const inboxItemId = uuid();
   const path = spaceId + "/inbox/" + inboxItemId;
   await db.insert(inboxItems).values({
@@ -987,9 +993,9 @@ async function confirmInvoice(db: Db, spaceId: string, transactionId: string) {
     source: "upload",
     type: "invoice",
     status: "pending",
-    dueDate: rentDates.posted,
-    amountMinor: 50_000,
-    currency: "EUR",
+    dueDate,
+    amountMinor: currency === null ? null : 50_000,
+    currency,
     filePaths: [path],
   });
   await db
@@ -3142,5 +3148,45 @@ test.each(["mature", "muted"] as const)(
           ? { status: "paid", transactionId }
           : { status: "overdue", transactionId: null },
       );
+    }),
+);
+
+test.each([
+  { from: "2026-09-01", to: "2026-09-30", currency: null },
+  { from: "2026-10-01", to: "2026-10-31", currency: null },
+  { from: "2026-09-01", to: "2026-09-30", currency: "USD" },
+])(
+  "[control:B20-INVOICE-CURRENCY-DB] coverage for a future invoice payment from $from (%#)",
+  ({ from, to, currency }) =>
+    withProjection(async (db, spaceId, userId) => {
+      const asOf = "2026-09-01";
+      const dueDate = "2026-09-15";
+      const post = await checking(db, spaceId);
+      const { accountId, transactionId } = await post("Invoice", dueDate, -50_000);
+      const inboxItemId = await confirmInvoice(db, spaceId, transactionId, dueDate, currency);
+      await db.insert(accountBalancesDaily).values({
+        spaceId,
+        accountId,
+        date: asOf,
+        balanceMinor: 80_000,
+        currency: "EUR",
+        source: "derived",
+      });
+      await db.execute(rlsContextStatement(userPrincipal(userId, spaceId)));
+      const result = await recurringProjection(db, spaceId, { asOf, from, to });
+      if (from === asOf)
+        expect(result.rows).toMatchObject([
+          {
+            inboxItemId,
+            status: "expected",
+            transactionId: null,
+            payingAccountId: accountId,
+            currency,
+          },
+        ]);
+      else expect(result.rows).toEqual([]);
+      if (currency === null)
+        expect(result.coverage).toEqual({ state: "partial", reasons: ["unknown_amount"] });
+      else expect(result.coverage.reasons).toContain("currency_mismatch");
     }),
 );

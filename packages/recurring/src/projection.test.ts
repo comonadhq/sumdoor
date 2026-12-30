@@ -1029,3 +1029,36 @@ test.each([
     expect(month.income).toEqual([]);
   },
 );
+
+test.each([
+  { from: "2026-09-01", to: "2026-09-30", invoice: unknownInvoice, reason: "unknown_amount" },
+  { from: "2026-10-01", to: "2026-10-31", invoice: unknownInvoice, reason: "unknown_amount" },
+  {
+    from: "2026-09-01",
+    to: "2026-09-30",
+    invoice: { ...intervening, currency: "USD" },
+    reason: "currency_mismatch",
+  },
+])(
+  "[control:B20-INVOICE-CURRENCY] reopening a future payment gives only $reason from $from",
+  ({ from, to, invoice, reason }) => {
+    const result = projectBills({
+      spaceId,
+      from,
+      to,
+      asOf: "2026-09-01",
+      accounts: [payer],
+      series: [],
+      occurrences: [
+        {
+          ...invoice,
+          status: "paid",
+          transactionId: "payment",
+          paymentDate: "2026-09-15",
+          paymentAccountId: payer.accountId,
+        },
+      ],
+    });
+    expect(result.coverage).toEqual({ state: "partial", reasons: [reason] });
+  },
+);

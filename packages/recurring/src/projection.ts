@@ -370,7 +370,7 @@ export function projectBills(input: ProjectionInput) {
       if (amountMinor === null || currency === null) reasons.add("unknown_amount");
       if (currency && input.missingRates?.has(currency)) reasons.add("missing_rate");
       if (cashMinor !== null && !account) reasons.add(payingAccountId ? "no_balance" : "no_payer");
-      if (account && !sameCurrency) reasons.add("currency_mismatch");
+      if (account && currency !== null && !sameCurrency) reasons.add("currency_mismatch");
       if (account?.cashCoverage && account.balanceMinor === null) reasons.add("no_balance");
     }
     if (

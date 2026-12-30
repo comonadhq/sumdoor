@@ -77,6 +77,8 @@
         "B20-INTERVENING-CASH",
         "B20-INTERVENING-INCOME",
         "B20-INTERVENING-DB",
+        "B20-INVOICE-CURRENCY",
+        "B20-INVOICE-CURRENCY-DB",
         "B20-GAPS",
         "B20-RATES",
         "B20-CARD",
