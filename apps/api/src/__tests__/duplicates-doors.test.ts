@@ -1,7 +1,9 @@
 import { afterAll, beforeAll, expect, setSystemTime, test } from "bun:test";
 
 import { duplicateCandidates, inboxItems, transferSuggestions } from "@sumdoor/db/schema";
+import { inRole } from "@sumdoor/db/test/roles";
 import { orderedIds } from "@sumdoor/ledger/candidates";
+import { sql as drizzleSql } from "drizzle-orm";
 import { z } from "zod";
 
 import { CONFIRM_TOKEN_TTL_MS } from "../api/confirm";
@@ -9,7 +11,7 @@ import { openRecomputeStores } from "../services/ledger/__tests__/recompute-comm
 import { insertInBase } from "../services/ledger/__tests__/recompute-fixture";
 import { mintAccount } from "../services/ledger/__tests__/snapshot-fixture";
 import { dataOf, DOORS, type FourDoors, openFourDoors, refusalOf } from "./four-doors";
-import { openDatabase } from "./harness";
+import { ADMIN_ID, openDatabase } from "./harness";
 
 const api = openDatabase();
 const stores = openRecomputeStores(1);
@@ -106,6 +108,11 @@ for (const door of DOORS) {
       expect(
         refusalOf(await doors.call(door, { ...read, input: { id: crypto.randomUUID() } })),
       ).toEqual({ code: "FORBIDDEN" });
+      const limited = await doors.mintKey(owner, ["transactions.read"]);
+      expect(dataOf(await doors.call(door, { ...read, bearer: limited }))).toMatchObject({
+        id,
+        inboxItemId: null,
+      });
       const recorded = await audits();
       expect(recorded).toHaveLength(1);
       expect(recorded).toMatchObject([
@@ -302,3 +309,112 @@ for (const door of DOORS)
       await other.user.drop();
     }
   }, 30000);
+
+test("[control:S9-SCOPE] discovery and execution require the same Scopes on an empty or unavailable result", async () => {
+  const owner = await doors.mintPerson("scope", home);
+  try {
+    const reader = await doors.mintKey(owner, ["transactions.read"]);
+    const writer = await doors.mintKey(owner, ["transactions.write"]);
+    const disabled = await doors.mintKey(owner, ["transactions.read"], ["duplicates_summary"]);
+    const listed = async (bearer: string) => {
+      const response = await doors.rpc(bearer, { method: "tools/list" });
+      const { result } = z
+        .object({ result: z.object({ tools: z.array(z.object({ name: z.string() })) }) })
+        .parse(await response.json());
+      return result.tools
+        .map((t) => t.name)
+        .filter((name) => /^(duplicates|reconcile)_/.test(name))
+        .sort();
+    };
+    expect(await listed(reader)).toEqual([
+      "duplicates_find",
+      "duplicates_summary",
+      "reconcile_status",
+    ]);
+    expect(await listed(writer)).toEqual([
+      "duplicates_dismiss",
+      "duplicates_merge",
+      "reconcile_start",
+    ]);
+    expect(await listed(disabled)).toEqual(["duplicates_find", "reconcile_status"]);
+    expect(
+      (
+        await doors.rpc(disabled, {
+          method: "tools/call",
+          params: { name: "duplicates_summary", arguments: {} },
+        })
+      ).status,
+    ).toBe(403);
+    const accountId = await mintAccount(db, owner.spaceId, "EUR");
+    const input = { accountId, statementDate, statementBalanceMinor: 0, currency: "EUR" };
+    const start = { procedure: "reconcile.start", input };
+    for (const call of [start, { procedure: "duplicates.summary", input: {} }]) {
+      expect(refusalOf(await doors.call("rest", { ...call, bearer: "" })).code).toBe(
+        "UNAUTHORIZED",
+      );
+    }
+    expect(
+      refusalOf(
+        await doors.call("rest", {
+          ...start,
+          input: { ...input, inboxItemId: crypto.randomUUID() },
+          bearer: writer,
+        }),
+      ),
+    ).toEqual({ code: "SCOPE_REQUIRED", requiredScope: "inbox.read" });
+    const flags = [
+      "--json",
+      "reconcile",
+      "start",
+      "--account-id",
+      accountId,
+      "--currency",
+      "EUR",
+      "--statement-date",
+      statementDate,
+      "--statement-balance-minor",
+      "0",
+    ];
+    const started = await doors.cli(writer, flags);
+    expect(started.exitCode).toBe(0);
+    const result = JSON.parse(started.stdout);
+    const { id } = guid.parse(result);
+    expect(result).toMatchObject({
+      status: "not_available",
+      reason: "no_balance",
+      differenceMinor: null,
+      ledgerBalanceMinor: null,
+    });
+    const read = { procedure: "reconcile.status", input: { id } };
+    expect(dataOf(await doors.call("mcp", { ...read, bearer: reader }))).toEqual(result);
+    expect(refusalOf(await doors.call("mcp", { ...read, bearer: writer })).code).toBe(
+      "SCOPE_REQUIRED",
+    );
+    const admin = await db.transaction((tx) =>
+      inRole(tx, { role: "authenticated", userId: ADMIN_ID, aal: "aal2" }, (role) =>
+        role.execute(drizzleSql`select id from reconciliations where id=${id}`),
+      ),
+    );
+    expect(admin).toHaveLength(0);
+    await sql`update accounts set current_minor=100,history_complete_from='2026-10-01' where id=${accountId}`;
+    expect(dataOf(await doors.call("rest", { ...start, bearer: writer }))).toEqual(result);
+    const fresh = dataOf(
+      await doors.call("rest", {
+        ...start,
+        bearer: writer,
+        input: { ...input, requestId: crypto.randomUUID() },
+      }),
+    );
+    expect(fresh).toMatchObject({
+      status: "mismatch",
+      differenceMinor: -100,
+      ledgerBalanceMinor: 100,
+    });
+    for (const via of DOORS)
+      expect(
+        dataOf(await doors.call(via, { ...read, input: guid.parse(fresh), bearer: reader })),
+      ).toEqual(fresh);
+  } finally {
+    await owner.user.drop();
+  }
+}, 20000);
