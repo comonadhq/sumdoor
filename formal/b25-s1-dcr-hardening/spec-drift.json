@@ -10,7 +10,7 @@
     { "criterion": "DCR-INPUT", "controls": ["OA-dcr", "DCR-metadata", "DCR-list"] },
     { "criterion": "DCR-RATE", "controls": ["DCR-window"] },
     { "criterion": "DCR-URI", "controls": ["DCR-callback", "DCR-redirect", "OA-allowlist", "OA-pkce", "OA-preset"] },
-    { "criterion": "DCR-AGE", "controls": ["DCR-consent", "DCR-tokens", "DCR-static", "DCR-revoke", "OA-onboard"] }
+    { "criterion": "DCR-AGE", "controls": ["DCR-consent", "DCR-tokens", "DCR-static", "DCR-replay", "DCR-revoke", "OA-onboard"] }
   ],
   "exemptions": []
 }

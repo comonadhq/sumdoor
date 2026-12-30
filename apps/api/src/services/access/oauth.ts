@@ -76,6 +76,7 @@ const CODE_ROW = z.object({
   resource: z.string().nullable(),
   used_at: z.unknown().nullable(),
   expired: z.boolean(),
+  registration_active: z.boolean(),
 });
 
 const REFRESH_ROW = z.object({
@@ -87,6 +88,7 @@ const REFRESH_ROW = z.object({
   resource: z.string().nullable(),
   revoked_at: z.unknown().nullable(),
   refresh_expired: z.boolean(),
+  registration_active: z.boolean(),
 });
 
 export const REVOKED_GRANT_ROW = z.object({
@@ -814,9 +816,10 @@ export async function exchangeAuthorizationCode(
 
       const [row] =
         await service.execute(sql`select code_hash, client_id, user_id, space_id, g.scopes,
-        code_challenge, redirect_uri, resource, used_at, (expires_at <= now()) as expired
+        code_challenge, redirect_uri, resource, used_at, (expires_at <= now()) as expired,
+        ${activeRegistration(nowMs)} as registration_active
       from private.oauth_codes g join private.oauth_clients c using (client_id)
-      where code_hash = ${codeHash} and ${activeRegistration(nowMs)}
+      where code_hash = ${codeHash}
       for update of g`);
       if (row === undefined) {
         return { ok: false, revokedHashes: NO_REVOKED };
@@ -828,6 +831,7 @@ export async function exchangeAuthorizationCode(
       }
       if (
         found.expired ||
+        !found.registration_active ||
         found.client_id !== clientId ||
         found.redirect_uri !== redirectUri ||
         !verifyPkceS256(verifier, found.code_challenge)
@@ -929,9 +933,10 @@ export async function exchangeRefreshToken(
 
       const [row] =
         await service.execute(sql`select token_hash, client_id, user_id, space_id, g.scopes,
-          resource, revoked_at, (refresh_expires_at <= now()) as refresh_expired
+          resource, revoked_at, (refresh_expires_at <= now()) as refresh_expired,
+          ${activeRegistration(nowMs)} as registration_active
         from private.oauth_tokens g join private.oauth_clients c using (client_id)
-        where refresh_token_hash = ${refreshHash} and ${activeRegistration(nowMs)}
+        where refresh_token_hash = ${refreshHash}
         for update of g`);
       if (row === undefined) {
         return { ok: false, error: "invalid_grant", revokedHashes: NO_REVOKED };
@@ -949,7 +954,7 @@ export async function exchangeRefreshToken(
           revokedHashes: [found.token_hash, ...revoked.revokedHashes],
         };
       }
-      if (found.refresh_expired) {
+      if (found.refresh_expired || !found.registration_active) {
         return { ok: false, error: "invalid_grant", revokedHashes: NO_REVOKED };
       }
       if (requestedScopes !== null && !isSubsetOfGranted(requestedScopes, found.scopes)) {

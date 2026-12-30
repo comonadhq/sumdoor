@@ -5,15 +5,19 @@ import { Hono } from "hono";
 import { requestId } from "hono/request-id";
 import { z } from "zod";
 
+import { buildRegistry } from "../api/registry";
 import { createPrincipalResolver, jwksFrom } from "../api/resolve-principal";
 import { createApp } from "../app";
 import type { AuthVariables } from "../rest/middleware/auth";
+import { restRouter } from "../rest/router";
+import { mcpRouter } from "../rest/routers/mcp";
 import { oauthRouter } from "../rest/routers/oauth";
 import { appRouter } from "../trpc/routers/_app";
 import { computeS256Challenge } from "../utils/pkce";
 import { asServiceRole, openDatabase, OWNER_ID, serveJwks, type TestJwks } from "./harness";
 
 const database = openDatabase();
+const doors = buildRegistry(appRouter);
 
 const REGISTERED = z.object({
   client_id: z.string(),
@@ -35,18 +39,20 @@ function timedRouter(now: () => number) {
     database,
     jwks: jwksFrom({ SUPABASE_URL: jwks.supabaseUrl }),
   });
-  return new Hono<{ Variables: AuthVariables }>().use(requestId()).route(
-    "/",
-    oauthRouter({
-      database,
-      resolve,
-      evict,
-      now,
-      env: {},
-      serverUrl: "https://api.sumdoor.com",
-      appUrl: "https://app.sumdoor.com",
-    }),
-  );
+  const deps = {
+    database,
+    resolve,
+    router: appRouter,
+    doors,
+    env: {},
+    serverUrl: "https://api.sumdoor.com",
+    appUrl: "https://app.sumdoor.com",
+  };
+  return new Hono<{ Variables: AuthVariables }>()
+    .use(requestId())
+    .route("/", oauthRouter({ ...deps, evict, now }))
+    .route("/", restRouter(deps))
+    .route("/", mcpRouter(deps));
 }
 
 beforeAll(async () => {
@@ -261,6 +267,21 @@ async function registration(callback = CALLBACK) {
     setTime(ms: number) {
       time = ms;
     },
+    async accessStatus(token: string) {
+      const authorization = `Bearer ${token}`;
+      const profile = await app.request("/v1/profile", { headers: { authorization } });
+      const mcp = await app.request("/mcp", {
+        method: "POST",
+        headers: {
+          authorization,
+          "content-type": "application/json",
+          accept: "application/json, text/event-stream",
+          "mcp-protocol-version": "2025-11-25",
+        },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list", params: {} }),
+      });
+      return { profile: profile.status, mcp: mcp.status };
+    },
     preview: (redirect_uri = callback) =>
       app.request(`/oauth/authorize?${new URLSearchParams({ ...params, redirect_uri })}`),
     consent: (redirect_uri = callback) =>
@@ -305,9 +326,11 @@ async function codeFrom(response: Response, callback = CALLBACK): Promise<string
   return z.string().min(1).parse(new URL(redirectUrl).searchParams.get("code"));
 }
 
-async function refreshFrom(response: Response): Promise<string> {
+async function tokensFrom(response: Response) {
   expect(response.status).toBe(200);
-  return z.object({ refresh_token: z.string() }).parse(await response.json()).refresh_token;
+  return z
+    .object({ access_token: z.string(), refresh_token: z.string() })
+    .parse(await response.json());
 }
 
 const PLATFORM = "https://chatgpt.com/connector_platform_oauth_redirect";
@@ -372,8 +395,8 @@ describe("DCR registration lifetime", () => {
     const client = await registration();
     client.setTime(EXPIRES_AT - 1);
     const first = await codeFrom(await client.consent());
-    const refresh = await refreshFrom(await client.exchange(first));
-    const rotated = await refreshFrom(await client.refresh(refresh));
+    const initial = await tokensFrom(await client.exchange(first));
+    const rotated = await tokensFrom(await client.refresh(initial.refresh_token));
     const unused = await codeFrom(await client.consent());
     const before = await grantState(client.clientId);
     expect(before).toEqual({ grants: 1, codes: 2, unused: 1, tokens: 2, active: 1 });
@@ -384,7 +407,7 @@ describe("DCR registration lifetime", () => {
       error: "invalid_grant",
       error_description: "authorization code is invalid, expired, or already used",
     });
-    const rotation = await client.refresh(rotated);
+    const rotation = await client.refresh(rotated.refresh_token);
     expect(rotation.status).toBe(400);
     expect(await rotation.json()).toEqual({
       error: "invalid_grant",
@@ -393,11 +416,43 @@ describe("DCR registration lifetime", () => {
     expect(await grantState(client.clientId)).toEqual(before);
   });
 
+  test.each(["code replay", "refresh reuse"])(
+    "%s after registration expiry revokes the live grant [control:DCR-replay]",
+    async (scenario) => {
+      const client = await registration();
+      client.setTime(EXPIRES_AT - 1);
+      const code = await codeFrom(await client.consent());
+      const first = await tokensFrom(await client.exchange(code));
+      const live =
+        scenario === "code replay"
+          ? first
+          : await tokensFrom(await client.refresh(first.refresh_token));
+
+      client.setTime(EXPIRES_AT + 1000);
+      expect(await client.accessStatus(live.access_token)).toEqual({ profile: 200, mcp: 200 });
+      const replay =
+        scenario === "code replay"
+          ? await client.exchange(code)
+          : await client.refresh(first.refresh_token);
+      expect(replay.status).toBe(400);
+      expect(await replay.json()).toMatchObject({ error: "invalid_grant" });
+      expect(await client.accessStatus(live.access_token)).toEqual({ profile: 401, mcp: 401 });
+      expect(await grantState(client.clientId)).toMatchObject({ active: 0 });
+      const events = await asServiceRole(
+        database,
+        sql`select type, band from public.activities
+          where dedup_key = ${`${client.clientId}:oauth.token_revoked`}`,
+      );
+      expect(events).toHaveLength(1);
+      expect(events[0]).toEqual({ type: "oauth_token_revoked", band: "audit" });
+    },
+  );
+
   test("an expired client ID cannot act but the token holder can revoke [control:DCR-revoke]", async () => {
     const client = await registration();
     client.setTime(EXPIRES_AT - 1);
     const code = await codeFrom(await client.consent());
-    const refresh = await refreshFrom(await client.exchange(code));
+    const { refresh_token: refresh } = await tokensFrom(await client.exchange(code));
     client.setTime(EXPIRES_AT + 1);
     const refused = await client.revoke(refresh);
     expect(refused.status).toBe(200);
@@ -417,7 +472,7 @@ describe("DCR registration lifetime", () => {
     client.setTime(EXPIRES_AT + 1);
     expect((await client.preview()).status).toBe(200);
     const code = await codeFrom(await client.consent());
-    const refresh = await refreshFrom(await client.exchange(code));
+    const { refresh_token: refresh } = await tokensFrom(await client.exchange(code));
     expect((await client.refresh(refresh)).status).toBe(200);
     expect(await grantState(client.clientId)).toEqual({
       grants: 1,
