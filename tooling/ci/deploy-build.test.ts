@@ -37,41 +37,90 @@ const SHA = "0123456789abcdef0123456789abcdef01234567";
 const temp = mkdtempSync(join(tmpdir(), "deploy-build-"));
 afterAll(() => rmSync(temp, { recursive: true, force: true }));
 
-// Each case gives the state that `docker inspect` reports and the body of /health.
+interface Case {
+  readonly build?: number;
+  readonly state?: string;
+  readonly answer?: { readonly status: number; readonly body: string };
+}
+
+const answer = (status: number, sha: string) => ({
+  status,
+  body: JSON.stringify({ service: "api", status: "ok", sha }),
+});
+const CASES = {
+  healthy: { answer: answer(200, SHA) },
+  old: { answer: answer(200, "old") },
+  unavailable: { answer: answer(503, SHA) },
+  crash: { state: "exited 1" },
+  silent: {},
+  "no-build": { build: 17 },
+} satisfies Readonly<Record<string, Case>>;
+type CaseName = keyof typeof CASES;
+
+const SERVER = `
+  const { STATE, CASE } = process.env;
+  const { status, body } = JSON.parse(CASE).answer;
+  const server = Bun.serve({
+    port: 0,
+    hostname: "127.0.0.1",
+    fetch: ({ url }) =>
+      new URL(url).pathname === "/health"
+        ? new Response(body, { status })
+        : new Response("", { status: 404 }),
+  });
+  await Bun.write(STATE + "/port", String(server.port));
+`;
 const STAND_IN = `#!${process.execPath}
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 const [command, ...args] = process.argv.slice(2);
-const { STATE, CASE } = process.env;
+const { STATE } = process.env;
+const { build = 0, state = "running 0", answer } = JSON.parse(process.env.CASE);
 appendFileSync(STATE + "/calls", JSON.stringify([command, ...args]) + "\\n");
-const pid = STATE + "/pid";
-if (command === "build" && CASE === "no-build") process.exit(17);
-if (command === "run") {
-  const body = CASE === "old" ? { service: "api", status: "ok", sha: "old" } : { service: "api", status: "ok", sha: "${SHA}" };
-  if (CASE === "healthy" || CASE === "old") {
-    const server = "const s = Bun.serve({ port: 0, hostname: '127.0.0.1', fetch: (r) => new URL(r.url).pathname === '/health' ? Response.json(" + JSON.stringify(body) + ") : new Response('', { status: 404 }) }); await Bun.write(" + JSON.stringify(STATE + "/port") + ", String(s.port));";
-    const child = Bun.spawn([process.execPath, "-e", server], { stdio: ["ignore", "ignore", "ignore"] });
-    child.unref();
-    writeFileSync(pid, String(child.pid));
-  }
-  console.log("container-1");
+switch (command) {
+  case "build":
+    process.exit(build);
+  case "run":
+    if (answer !== undefined) {
+      const server = Bun.spawn([process.execPath, "-e", ${JSON.stringify(SERVER)}], {
+        stdio: ["ignore", "ignore", "ignore"],
+      });
+      server.unref();
+      writeFileSync(STATE + "/pid", String(server.pid));
+    }
+    console.log("container-1");
+    break;
+  case "inspect":
+    console.log(state);
+    break;
+  case "port":
+    try {
+      console.log("127.0.0.1:" + readFileSync(STATE + "/port", "utf8"));
+    } catch {
+      process.exit(1);
+    }
+    break;
+  case "logs":
+    console.log("error: Cannot find package 'zod'");
+    break;
+  case "rm":
+    if (answer !== undefined) process.kill(Number(readFileSync(STATE + "/pid", "utf8")));
 }
-if (command === "inspect") console.log(CASE === "crash" ? "exited 1" : "running 0");
-if (command === "port") {
-  try { console.log("127.0.0.1:" + readFileSync(STATE + "/port", "utf8")); } catch { process.exit(1); }
-}
-if (command === "logs") console.log("error: Cannot find package 'zod'");
-if (command === "rm") try { process.kill(Number(readFileSync(pid, "utf8"))); } catch {}
 `;
 
 type Edit = (text: string) => string;
 const unchanged: Edit = (text) => text;
 
-function dockerCase(name: string, editFly = unchanged) {
+function dockerCase(name: CaseName, editFly = unchanged) {
   const state = mkdtempSync(join(temp, "case-"));
   writeFileSync(join(state, "docker"), STAND_IN, { mode: 0o755 });
   for (const file of [PRODUCTION, FLY]) cpSync(join(ROOT, file), join(state, file));
   writeFileSync(join(state, FLY), editFly(fly));
-  return { state, env: { PATH: `${state}:${process.env.PATH}`, STATE: state, CASE: name } };
+  const env = {
+    PATH: `${state}:${process.env.PATH}`,
+    STATE: state,
+    CASE: JSON.stringify(CASES[name]),
+  };
+  return { state, env };
 }
 
 function runCommand(target: string, root: string, env: Readonly<Record<string, string>>) {
@@ -84,7 +133,7 @@ function runCommand(target: string, root: string, env: Readonly<Record<string, s
   return { status, errors, stderr, last: stdout.trimEnd().split("\n").at(-1) };
 }
 
-async function start(name: string, editFly?: Edit) {
+async function start(name: CaseName, editFly?: Edit) {
   const { state, env } = dockerCase(name, editFly);
   const failure = await checkApiImage({ root: state, sha: SHA, env }).catch((error: unknown) =>
     String(error),
@@ -190,9 +239,13 @@ describe("[control:DEPLOY-BUILD-START] the API image must start and answer /heal
     ["crash", "the API image exited with code 1 at its start"],
     [
       "old",
-      `/health answered {"service":"api","status":"ok","sha":"old"}, not the build of ${SHA}`,
+      `/health answered 200 {"service":"api","status":"ok","sha":"old"}, but must answer 200 with the commit ${SHA}`,
     ],
-  ])("fails on the %s case and removes the container", async (name, message) => {
+    [
+      "unavailable",
+      `/health answered 503 {"service":"api","status":"ok","sha":"${SHA}"}, but must answer 200 with the commit ${SHA}`,
+    ],
+  ] as const)("fails on the %s case and removes the container", async (name, message) => {
     const { failure, calls } = await start(name);
     expect(failure).toBe(message);
     expect(calls.slice(-2)).toEqual([
@@ -245,7 +298,7 @@ describe("the api command of deploy-build", () => {
   test.each([
     ["crash", "the API image exited with code 1 at its start"],
     ["no-build", "docker build exited with code 17"],
-  ])("exits 1 and names the failure of the %s case", (name, message) => {
+  ] as const)("exits 1 and names the failure of the %s case", (name, message) => {
     const { state, env } = dockerCase(name);
     const { status, errors, last } = runCommand("api", state, env);
     expect({ status, errors }).toEqual({ status: 1, errors: [message] });

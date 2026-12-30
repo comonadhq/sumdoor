@@ -190,11 +190,12 @@ function capture(command: string, args: readonly string[], env: Env): string | u
   return status === 0 ? stdout.trim() : undefined;
 }
 
-async function healthOf(address: string | undefined, path: string): Promise<unknown> {
+async function healthOf(address: string | undefined, path: string) {
   if (address === undefined) return undefined;
   try {
     const answer = await fetch(`http://${address}${path}`, { signal: AbortSignal.timeout(5000) });
-    return await answer.json();
+    const body: unknown = await answer.json();
+    return { status: answer.status, body };
   } catch {
     return undefined;
   }
@@ -250,9 +251,11 @@ export async function checkApiImage(input: ApiImageInput): Promise<string | unde
       }
       const address = capture("docker", ["port", container, `${port}/tcp`], env);
       const health = await healthOf(address, path);
-      if (healthy.safeParse(health).data?.sha === sha) return undefined;
       if (health !== undefined) {
-        return `${path} answered ${JSON.stringify(health)}, not the build of ${sha}`;
+        const { status, body } = health;
+        if (status === 200 && healthy.safeParse(body).data?.sha === sha) return undefined;
+        const seen = `${path} answered ${status} ${JSON.stringify(body)}`;
+        return `${seen}, but must answer 200 with the commit ${sha}`;
       }
       await Bun.sleep(200);
     }
