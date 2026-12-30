@@ -3190,3 +3190,59 @@ test.each([
       else expect(result.coverage.reasons).toContain("currency_mismatch");
     }),
 );
+
+test.each([
+  { mode: "suggest", date: "2026-09-16", settles: true },
+  { mode: "auto", date: "2026-09-16", settles: true },
+  { mode: "off", date: "2026-09-12", settles: true },
+  { mode: "off", date: "2026-09-16", settles: false },
+] as const)(
+  "[control:B20-EARLIER] a late payment on $date follows the evidence under $mode",
+  ({ mode, date, settles }) =>
+    withProjection(async (db, spaceId) => {
+      const { series, post, pay, stored } = await unpaidRent(db, spaceId, mode, [
+        "2026-05-10",
+        ...monthlyHistory,
+      ]);
+      expect(series).toMatchObject({
+        nextExpected: rentDates.posted,
+        matchRule: { day_window: 4 },
+      });
+      await db
+        .update(recurringSeries)
+        .set({ userConfirmed: true })
+        .where(eq(recurringSeries.id, series.id));
+      const octoberId = await pay();
+      const [open] = await stored();
+      expect(open).toMatchObject({
+        expectedDate: rentDates.posted,
+        status: "overdue",
+        transactionId: null,
+      });
+      const { transactionId } = await post("Rent", date, -50_000);
+      const run = () => detectSeries(db, spaceId, afterOctober.asOf, { transactionId });
+      const events = await run();
+      const [current] = await db
+        .select()
+        .from(recurringSeries)
+        .where(eq(recurringSeries.id, series.id));
+      expect(current?.memberTransactionIds.includes(transactionId)).toBe(settles);
+      expect(events.filter((e) => e.event === "bill.paid")).toMatchObject(
+        settles ? [{ payload: { occurrenceId: open?.id, transactionId } }] : [],
+      );
+      expect(await run()).toEqual([]);
+      expect(await stored()).toMatchObject([
+        {
+          id: open?.id,
+          status: settles ? "late" : "overdue",
+          transactionId: settles ? transactionId : null,
+        },
+        { expectedDate: octoberPayment, status: "paid", transactionId: octoberId },
+      ]);
+      const projected = await recurringProjection(db, spaceId, afterOctober);
+      expect(projected.overdue).toHaveLength(settles ? 0 : 1);
+      expect(projected.committed).toEqual([
+        { currency: "EUR", amountMinor: settles ? 50_000 : 100_000 },
+      ]);
+    }),
+);

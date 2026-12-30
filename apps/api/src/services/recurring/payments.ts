@@ -253,7 +253,7 @@ export async function settleSeries(
           dates.map(({ date }) => date),
           earlier,
           previous.dayWindow,
-          "candidate",
+          evidence,
         ),
       );
     }

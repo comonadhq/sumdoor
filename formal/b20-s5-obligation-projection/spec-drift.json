@@ -100,6 +100,7 @@
         "B20-CLAIM-SERIES",
         "B20-RELINK",
         "B20-RELINK-UNMATCH",
+        "B20-EARLIER",
         "B20-CLAIM-REMOVAL",
         "B20-MATCH",
         "B20-FALLBACK",

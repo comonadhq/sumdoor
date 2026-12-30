@@ -43,7 +43,7 @@ Advance ==
 Settle ==
   /\ owner /\ status \in Open
   /\ sources' = sources \cup {"history"} /\ count' = 1
-  /\ status' = "paid" /\ committed' = TRUE
+  /\ status' \in Paid /\ committed' = TRUE
   /\ UNCHANGED <<amount, notices, calendar>>
 
 Mature ==
