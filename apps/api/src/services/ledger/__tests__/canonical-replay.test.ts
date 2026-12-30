@@ -1,13 +1,18 @@
 import { afterAll, expect, test } from "bun:test";
 
+import { createImportBatch } from "@sumdoor/db/queries/import-batches";
 import { getTransactionById, listTransactions } from "@sumdoor/db/queries/transactions";
 import {
+  attachments,
   duplicateCandidates,
+  inboxItems,
   rejectedTransfers,
   transactions as t,
   transactionSplits,
+  transfers,
 } from "@sumdoor/db/schema";
-import { orderedIds } from "@sumdoor/ledger/candidates";
+import { assignOverlaps, orderedIds } from "@sumdoor/ledger/candidates";
+import { scoreDuplicateCandidate } from "@sumdoor/matching";
 import { eq, sql } from "drizzle-orm";
 
 import { openDatabase, userPrincipal } from "../../../__tests__/harness";
@@ -15,15 +20,18 @@ import { rlsContextStatement } from "../../../api/roles";
 import {
   confirmMerge,
   detectDuplicates,
+  duplicateRules,
   eligibleForSaltEdgeDuplicate,
   previewMerge,
 } from "../duplicates";
 import { applyPending } from "../pending";
+import { reportRows } from "../read-contracts";
 import { openSuggestions } from "../transfer-reads";
-import { detectTransfers, moveCanonical } from "../transfers";
+import { detectTransfers, linkPair, moveCanonical } from "../transfers";
 import { mergeReceipt } from "./confirmed-merge";
 import { openRecomputeStores } from "./recompute-commits";
 import { insertInBase, type MintedAccount } from "./recompute-fixture";
+import { confirmedSeries } from "./series-fixture";
 import { mintAccount } from "./snapshot-fixture";
 
 const stores = openRecomputeStores(3);
@@ -510,3 +518,163 @@ for (const change of ["merge", "supersession", "relink"] as const) {
     },
   );
 }
+
+test.each(["merge first", "supersede first"])(
+  "I14_no_resurrection [control:S10-ORDER] I18_csv_overlap_links and I20_merge_precedence preserve one history (%s)",
+  async (order) => {
+    await stores.withCommittedSpace("EUR", "EUR", async (space) => {
+      const { spaceId, accountId, userId, currency } = space;
+      const batch = await createImportBatch(db, spaceId, {
+        accountId,
+        source: "csv",
+        fileSha256: "8".repeat(64),
+        signage: "outflow_negative",
+        status: "completed",
+      });
+      if (!batch) throw new Error("Missing Import");
+      const pending = await insertInBase(db, space, {
+        providerTxnId: "pending",
+        status: "pending",
+        rawDescription: "PENDING - Rail",
+        notes: "Ticket",
+        lockedFields: ["notes"],
+      });
+      const posted = await insertInBase(db, space, {
+        providerTxnId: "posted",
+        pendingProviderId: "pending",
+        rawDescription: "Rail",
+      });
+      const csv = await insertInBase(db, space, {
+        importBatchId: batch.id,
+        bookedDate: "2026-10-27",
+        rawDescription: " RAIL ",
+        reconciledAt: "2026-10-30T11:00:00Z",
+      });
+      const imported = await stored(csv);
+      const bank = await stored(posted);
+      if (!imported || !bank) throw new Error("Missing overlap");
+      const match = scoreDuplicateCandidate(
+        { ...imported, provider: "csv", description: imported.rawDescription },
+        { ...bank, provider: "plaid", description: bank.rawDescription },
+        duplicateRules,
+      );
+      if (match.kind !== "proposal" || match.tier !== 4) throw new Error("Missing fingerprint");
+      const links = assignOverlaps("csv", [
+        { loserId: csv, canonicalId: posted, tier: match.tier, evidence: match.evidence },
+      ]);
+      expect(links).toEqual([{ loserId: csv, canonicalId: posted }]);
+      const seriesId = await confirmedSeries(db, spaceId, accountId, csv);
+      await db.update(t).set({ recurringSeriesId: seriesId }).where(eq(t.id, csv));
+      const inboxItemId = crypto.randomUUID();
+      const path = spaceId + "/inbox/" + inboxItemId + ".pdf";
+      const attachmentId = crypto.randomUUID();
+      await db.insert(inboxItems).values({
+        id: inboxItemId,
+        spaceId,
+        source: "upload",
+        type: "receipt",
+        status: "matched",
+        filePaths: [path],
+      });
+      await db.insert(attachments).values({
+        id: attachmentId,
+        spaceId,
+        transactionId: pending,
+        inboxItemId,
+        path,
+        kind: "receipt",
+      });
+      const splitId = crypto.randomUUID();
+      await db
+        .insert(transactionSplits)
+        .values({ id: splitId, spaceId, currency, transactionId: csv, amountMinor: -1000 });
+      const credit = await insertInBase(
+        db,
+        { ...space, accountId: await mintAccount(db, spaceId, currency) },
+        { amountMinor: 1000 },
+      );
+      await db.transaction((tx) => linkPair(tx, spaceId, { outflowId: pending, inflowId: credit }));
+      const transferId = (await stored(pending))?.transferId;
+      if (!transferId) throw new Error("Missing Transfer");
+      const merge = async () => {
+        for (const { loserId, canonicalId } of links) {
+          const change = await mergeReceipt(
+            api,
+            db,
+            { spaceId, user: { id: userId } },
+            loserId,
+            canonicalId,
+          );
+          expect(await change.deliver()).toEqual([]);
+        }
+      };
+      const supersede = () =>
+        applyPending(stores.jobContext(crypto.randomUUID()), {
+          spaceId,
+          accountId,
+          provider: "plaid",
+          kind: "link",
+          source: { origin: "live" },
+        });
+      if (order === "merge first") await merge();
+      expect((await supersede()).moved).toEqual([posted]);
+      if (order === "supersede first") await merge();
+
+      const snapshot = async () => {
+        const visible = await visibleTo(space, space);
+        const detail = await getTransactionById(db, spaceId, posted);
+        const pair = await db.select().from(transfers).where(eq(transfers.spaceId, spaceId));
+        const reports = [];
+        for (const basis of ["cash", "accrual"] as const) {
+          const report = await reportRows(db, spaceId, {
+            basis,
+            from: "2026-10-01",
+            to: "2026-10-31",
+          });
+          if (report.state !== "ready" && report.state !== "partial")
+            throw new Error("Missing report");
+          expect(report.data.rows.map((row) => row.id).sort()).toEqual([posted, credit].sort());
+          expect(report.data.rows.find((row) => row.id === posted)).toMatchObject({
+            amountMinor: -1000,
+            spendOrIncome: false,
+            splits: [{ id: splitId, amountMinor: -1000 }],
+          });
+          reports.push(report);
+        }
+        return {
+          visible,
+          detail,
+          pair,
+          reports,
+          csv: await stored(csv),
+          pending: await stored(pending),
+        };
+      };
+      const first = await snapshot();
+      expect(first).toMatchObject({
+        visible: [{ id: posted, amountMinor: -1000 }],
+        detail: {
+          notes: "Ticket",
+          providerTxnId: "posted",
+          transferId,
+          recurringSeriesId: seriesId,
+          reconciledAt: imported.reconciledAt,
+          attachments: [{ id: attachmentId, inboxItemId, path }],
+          splits: [{ id: splitId }],
+        },
+        pair: [{ id: transferId, outflowTxnId: posted, inflowTxnId: credit }],
+        csv: { mergedIntoId: posted, supersededById: null, removedAt: null },
+        pending: { supersededById: posted, mergedIntoId: null, removedAt: null },
+      });
+      expect((await supersede()).moved).toEqual([]);
+      await replay(space, "pending", -1000);
+      for (const transactionId of [pending, csv, posted]) {
+        await stores.jobs.transaction(async (tx) => {
+          expect(await detectDuplicates(tx, spaceId, { transactionId })).toEqual([]);
+          expect((await detectTransfers(tx, spaceId, { transactionId })).events).toEqual([]);
+        });
+      }
+      expect(await snapshot()).toEqual(first);
+    });
+  },
+);
