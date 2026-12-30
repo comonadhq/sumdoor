@@ -53,7 +53,10 @@
         "B20-UNPAID-INCOME",
         "B20-SLOTS",
         "B20-SLOTS-MONTHLY",
-        "B20-SLOTS-EXTRA"
+        "B20-SLOTS-EXTRA",
+        "B20-FUTURE-DECISION",
+        "B20-EXTRA-STORED",
+        "B20-EARLY-STORED"
       ]
     },
     {
@@ -87,7 +90,8 @@
         "B20-CARD",
         "B20-CARD-GAP",
         "B20-PAYDAY",
-        "B20-RESTORED-SHORTFALL"
+        "B20-RESTORED-SHORTFALL",
+        "B20-STORED-PROJECTION"
       ]
     },
     {

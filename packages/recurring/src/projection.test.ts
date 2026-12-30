@@ -1144,3 +1144,22 @@ test("[control:B20-SLOTS-EXTRA] a separate September 22 bill leaves September 10
     "2026-09-22",
   ]);
 });
+
+test.each(["series", "loan_payment"] as const)(
+  "[control:B20-STORED-PROJECTION] the %s override replaces a shifted date only for its own series",
+  (source) => {
+    const series = { ...monthly(), nextExpected: "2026-04-15", day: 15, dayWindow: 4 };
+    const other = { ...series, id: "other", targetAccountId: "second" };
+    const stored = { ...bill, source, seriesId: source === "series" ? series.id : null };
+    const result = projectBills({
+      ...range,
+      accounts: [payer],
+      series: [series, other],
+      occurrences: [stored],
+    });
+    expect(result.rows).toMatchObject([
+      { occurrenceId: bill.id, dueDate: "2026-04-10", amountMinor: 501n },
+      { seriesId: other.id, dueDate: "2026-04-15", amountMinor: 500n },
+    ]);
+  },
+);

@@ -291,7 +291,6 @@ export async function recurringProjection(
             eq(bills.spaceId, spaceId),
             lte(bills.expectedDate, to),
             or(
-              isNull(bills.seriesId),
               inArray(bills.seriesId, seriesIds),
               inArray(
                 bills.targetAccountId,
@@ -299,14 +298,17 @@ export async function recurringProjection(
                   s.targetAccountId ? [s.targetAccountId] : [],
                 ),
               ),
-            ),
-            or(
-              sql`${bills.expectedDate} >= ${earliest}`,
-              inArray(bills.status, ["expected", "overdue", "missed"]),
               and(
-                isNotNull(bills.transactionId),
-                inArray(bills.status, ["paid", "paid_different", "late"]),
-                notInArray(bills.transactionId, postedPaymentIdsThrough(db, spaceId, asOf)),
+                isNull(bills.seriesId),
+                or(
+                  sql`${bills.expectedDate} >= ${earliest}`,
+                  inArray(bills.status, ["expected", "overdue", "missed"]),
+                  and(
+                    isNotNull(bills.transactionId),
+                    inArray(bills.status, ["paid", "paid_different", "late"]),
+                    notInArray(bills.transactionId, postedPaymentIdsThrough(db, spaceId, asOf)),
+                  ),
+                ),
               ),
             ),
           ),

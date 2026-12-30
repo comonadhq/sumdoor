@@ -1,11 +1,14 @@
 import type { Db } from "@sumdoor/db/queries/db";
 import { billOccurrences as bills, recurringSeries } from "@sumdoor/db/schema";
 import { minorUnitsFromDriver } from "@sumdoor/db/types";
+import { calendarDay } from "@sumdoor/ledger/candidates";
 import { matchingKey } from "@sumdoor/merchants";
 import {
   amountMargin,
   dueDates,
   type HistoryRow,
+  isOpenBill,
+  isSlotOccupied,
   matchDates,
   nextAfterMembers,
   nextDueDate,
@@ -13,7 +16,7 @@ import {
   paymentStatus,
   seriesSchedule,
 } from "@sumdoor/recurring";
-import { and, eq, inArray, isNotNull, isNull, lt, ne, or, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 
 import type { DomainEvent } from "../emission";
 import { canonicalRecurringMembers, type postedPayment } from "../ledger/read-contracts";
@@ -41,7 +44,7 @@ async function lockOtherOwners(db: Db, bill: Bill, transactionId: string) {
     .for("update");
 }
 
-function openStatus(expectedDate: string, asOf: string) {
+function openStatus(expectedDate: string, asOf: string): "expected" | "overdue" {
   return expectedDate < asOf ? "overdue" : "expected";
 }
 
@@ -196,23 +199,35 @@ function paymentIdentity({
   );
 }
 
-function matchOpenPayments(
+function matchSeriesPayments(
   series: ReturnType<typeof calendarSeries>,
-  openDates: readonly string[],
   storedDates: readonly string[],
   payments: readonly Payment[],
+  dayWindow: number,
   evidence: "member" | "candidate",
 ) {
-  const first = openDates[0];
-  if (!first || !payments.length) return [];
+  const first = payments[0];
+  if (!first) return [];
   const latest = payments.reduce(
     (last, { effectiveDate }) => (effectiveDate > last ? effectiveDate : last),
-    first,
+    first.effectiveDate,
   );
-  const open = new Set(openDates);
-  const schedule = seriesSchedule(series, storedDates, latest);
-  return matchDates(schedule, payments, series.dayWindow, evidence).filter(({ dueDate }) =>
-    open.has(dueDate),
+  return matchDates(seriesSchedule(series, storedDates, latest), payments, dayWindow, evidence);
+}
+
+function materializeUnpaid(
+  series: ReturnType<typeof calendarSeries>,
+  storedDates: readonly string[],
+  matches: ReturnType<typeof matchDates>,
+  through: string,
+) {
+  const storedDays = storedDates.map(calendarDay);
+  const matched = new Set(matches.map(({ dueDate }) => dueDate));
+  return [...dueDates(series, through)].filter(
+    (date) =>
+      date < through &&
+      !matched.has(date) &&
+      !isSlotOccupied(storedDays, calendarDay(date), series.cadence, series.dayWindow),
   );
 }
 
@@ -241,52 +256,28 @@ export async function settleSeries(
       ? [{ id: member, amountMinor: row.amountMinor, effectiveDate, currency: row.currency }]
       : [];
   });
-  const newer = lastSeen ? payments.filter((p) => p.effectiveDate > lastSeen) : payments;
-  const matches = paymentDates(previous, newer, dayWindow, evidence);
-  if (previous.direction === "inflow") return { events: [], matches };
-  const matchedIds = new Set(matches.map(({ payment }) => payment.id));
-  const earlier = eligibleAsOf
-    ? payments.filter(
-        (p) =>
-          !matchedIds.has(p.id) &&
-          ((lastSeen && p.effectiveDate <= lastSeen) ||
-            (previous.nextExpected && p.effectiveDate < previous.nextExpected)),
-      )
-    : [];
-  if (!matches.length && !earlier.length) return { events: [], matches };
+  const newer = (payment: Payment) => !lastSeen || payment.effectiveDate > lastSeen;
+  if (previous.direction === "inflow")
+    return {
+      events: [],
+      matches: paymentDates(previous, payments.filter(newer), dayWindow, evidence),
+    };
+  const eligible = eligibleAsOf === undefined ? payments.filter(newer) : payments;
+  if (!eligible.length) return { events: [], matches: [] };
   return withRecurringWrite(db, spaceId, async (write) => {
+    const stored = await write
+      .select()
+      .from(bills)
+      .where(
+        and(eq(bills.spaceId, spaceId), ne(bills.source, "invoice"), paymentIdentity(previous)),
+      )
+      .orderBy(bills.expectedDate, bills.id)
+      .for("update");
+    const byDate = new Map(stored.map((bill) => [bill.expectedDate, bill]));
+    const storedDates = [...byDate.keys()];
+    const matches = matchSeriesPayments(previous, storedDates, eligible, dayWindow, evidence);
     const events: DomainEvent[] = [];
     const settled = [];
-    const identity = and(
-      eq(bills.spaceId, spaceId),
-      ne(bills.source, "invoice"),
-      paymentIdentity(previous),
-    );
-    const open = and(
-      identity,
-      inArray(bills.status, ["expected", "overdue", "missed"]),
-      isNull(bills.transactionId),
-    );
-    if (earlier.length && previous.nextExpected) {
-      const dates = await write
-        .select({ date: bills.expectedDate })
-        .from(bills)
-        .where(and(open, lt(bills.expectedDate, previous.nextExpected)))
-        .orderBy(bills.expectedDate);
-      const [firstOpen] = dates;
-      if (firstOpen) {
-        const stored = await write.select({ date: bills.expectedDate }).from(bills).where(identity);
-        matches.unshift(
-          ...matchOpenPayments(
-            previous,
-            dates.map(({ date }) => date),
-            stored.map(({ date }) => date),
-            earlier,
-            evidence,
-          ),
-        );
-      }
-    }
     const occurrence = {
       spaceId,
       source: "series" as const,
@@ -297,16 +288,18 @@ export async function settleSeries(
       cadence: targetAccountId ? cadence : null,
     };
     for (const { dueDate, payment } of matches) {
-      await write
-        .insert(bills)
-        .values({ ...occurrence, expectedDate: dueDate })
-        .onConflictDoNothing();
-      const [bill] = await write
-        .select()
-        .from(bills)
-        .where(and(open, eq(bills.expectedDate, dueDate)))
-        .for("update");
-      if (!bill) continue;
+      let bill = byDate.get(dueDate);
+      if (bill) {
+        if (!isOpenBill(bill)) continue;
+      } else {
+        if (!newer(payment) || !previous.nextExpected || dueDate < previous.nextExpected) continue;
+        [bill] = await write
+          .insert(bills)
+          .values({ ...occurrence, expectedDate: dueDate })
+          .onConflictDoNothing()
+          .returning();
+        if (!bill) continue;
+      }
       const event = await settlePayment(write, bill, payment, previous.expectedTolerancePct);
       if (event) {
         events.push(event);
@@ -315,16 +308,13 @@ export async function settleSeries(
     }
     const last = (evidence === "candidate" ? settled : matches).at(-1);
     if (eligibleAsOf && last && previous.nextExpected && previous.nextExpected < last.dueDate) {
-      const matched = new Set(matches.map(({ dueDate }) => dueDate));
-      const unpaid: (typeof bills.$inferInsert)[] = [];
-      for (const expectedDate of dueDates(previous, last.dueDate)) {
-        if (!matched.has(expectedDate))
-          unpaid.push({
-            ...occurrence,
-            expectedDate,
-            status: openStatus(expectedDate, eligibleAsOf),
-          });
-      }
+      const unpaid = materializeUnpaid(previous, storedDates, matches, last.dueDate).map(
+        (expectedDate) => ({
+          ...occurrence,
+          expectedDate,
+          status: openStatus(expectedDate, eligibleAsOf),
+        }),
+      );
       if (unpaid.length) await write.insert(bills).values(unpaid).onConflictDoNothing();
     }
     return { events, matches: settled };
@@ -545,11 +535,12 @@ export async function reconcileSeriesPayments(
         ? [{ ...payment, amountMinor: payment.amountMinor }]
         : [];
     });
-    const matches = matchOpenPayments(
-      calendarSeries(previous),
-      open.map((bill) => bill.expectedDate),
+    const series = calendarSeries(previous);
+    const matches = matchSeriesPayments(
+      series,
       storedDates.get(previous.id) ?? [],
       restored,
+      series.dayWindow,
       "member",
     );
     for (const { dueDate, payment } of matches) {

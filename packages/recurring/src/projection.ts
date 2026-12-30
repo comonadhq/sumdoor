@@ -2,7 +2,7 @@ import type { SeriesSignal } from "@sumdoor/categories";
 import { calendarDay } from "@sumdoor/ledger/candidates";
 
 import { dueDates } from "./cadence";
-import { matchDates, type Payment, paymentStatus } from "./payments";
+import { isSlotOccupied, matchDates, type Payment, paymentStatus } from "./payments";
 import type { Cadence, HistoryRow, Series } from "./types";
 
 type Importance = SeriesSignal["importance"];
@@ -25,6 +25,7 @@ export interface CalendarSeries extends Pick<
   importance: Importance;
   targetAccountId: string | null;
   day: number;
+  dayWindow?: number;
   cadenceHint?: HistoryRow["cadenceHint"];
 }
 
@@ -106,15 +107,22 @@ export interface ProjectionInput {
   unavailable?: boolean;
 }
 
-function isOpen({ status, transactionId }: Pick<Bill, "status" | "transactionId">) {
+export function isOpenBill({ status, transactionId }: Pick<Bill, "status" | "transactionId">) {
   return (
     transactionId === null && (status === "expected" || status === "overdue" || status === "missed")
   );
 }
 
-export function openOccurrences<
-  T extends Pick<Bill, "seriesId" | "targetAccountId" | "cadence" | "status" | "transactionId">,
->(rows: readonly T[]) {
+type SeriesOccurrence = Pick<
+  Bill,
+  "seriesId" | "targetAccountId" | "cadence" | "status" | "transactionId"
+>;
+
+export function openOccurrences<T extends SeriesOccurrence>(rows: readonly T[]) {
+  return occurrencesBySeries(rows.filter(isOpenBill));
+}
+
+function occurrencesBySeries<T extends SeriesOccurrence>(rows: readonly T[]) {
   const bySeries = new Map<string, T[]>();
   const byTarget = new Map<string, T[]>();
   function add(index: Map<string, T[]>, id: string, row: T) {
@@ -123,7 +131,6 @@ export function openOccurrences<
     else index.set(id, [row]);
   }
   for (const row of rows) {
-    if (!isOpen(row)) continue;
     if (row.seriesId) add(bySeries, row.seriesId, row);
     if (row.targetAccountId) add(byTarget, row.targetAccountId, row);
   }
@@ -172,6 +179,7 @@ function orderedBills(input: ProjectionInput) {
   const bills = new Map<string, Bill>();
   const byId = new Map(input.series.filter((s) => s.spaceId === spaceId).map((s) => [s.id, s]));
   const byTarget = new Map<string, CalendarSeries | null>();
+  const stored = occurrencesBySeries(input.occurrences.filter((row) => row.spaceId === spaceId));
   for (const series of [...byId.values()].sort((a, b) => a.id.localeCompare(b.id))) {
     const {
       id,
@@ -187,7 +195,18 @@ function orderedBills(input: ProjectionInput) {
       const target = targetKey(targetAccountId, cadence, currency);
       byTarget.set(target, byTarget.has(target) ? null : series);
     }
+    const storedDates = new Set(
+      stored(series)
+        .filter((row) => row.seriesId === id || (!row.seriesId && row.currency === currency))
+        .map((row) => row.expectedDate),
+    );
+    const storedDays = [...storedDates].map(calendarDay);
     for (const dueDate of dueDates(series, to)) {
+      if (
+        !storedDates.has(dueDate) &&
+        isSlotOccupied(storedDays, calendarDay(dueDate), cadence, series.dayWindow ?? 0)
+      )
+        continue;
       const bill = {
         ...blank,
         ...(series.name !== undefined && { name: series.name }),
@@ -288,7 +307,7 @@ function orderedBills(input: ProjectionInput) {
       "candidate",
     )) {
       const bill = byDate.get(dueDate);
-      if (!bill || !isOpen(bill) || linked.has(payment.id)) continue;
+      if (!bill || !isOpenBill(bill) || linked.has(payment.id)) continue;
       bill.seriesId = seriesId;
       bill.transactionId = payment.id;
       bill.status = paymentStatus(
@@ -358,7 +377,7 @@ export function projectBills(input: ProjectionInput) {
     const { payingAccountId, currency, amountMinor, dueDate, direction, importance } = bill;
     const status =
       bill.status === "expected" && dueDate < asOf ? ("overdue" as const) : bill.status;
-    const outstanding = isOpen(bill) && (direction === "outflow" || dueDate >= asOf);
+    const outstanding = isOpenBill(bill) && (direction === "outflow" || dueDate >= asOf);
     const cashMinor = outstanding ? movement(bill) : null;
     const committedMinor =
       cashMinor !== null && direction === "outflow" && importance !== "transfer"

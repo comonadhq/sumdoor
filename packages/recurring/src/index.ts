@@ -13,6 +13,7 @@ export type {
   SeriesStatus,
 } from "./types";
 export {
+  isOpenBill,
   openOccurrences,
   projectBills,
   type CalendarSeries,
