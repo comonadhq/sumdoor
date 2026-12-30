@@ -392,23 +392,52 @@ function applyBatch(db: Db, input: Input, batch: Batch, result: Result) {
   }
 }
 
+async function lockProviderChain(
+  db: Db,
+  input: Extract<Input, { providerTxnId: string }>,
+  initial: string[],
+) {
+  const ids = new Set(initial);
+  const options = input.kind === "modify" ? { nextAmountMinor: input.amountMinor } : {};
+  const expanded = new Error("Canonical chain expanded");
+  for (;;) {
+    try {
+      return await db.transaction(async (write) => {
+        const batch = await lockState(write, input.spaceId, [...ids].sort(), options);
+        if (!batch) throw new Error("Transaction unavailable");
+        const incomplete = batch.state.rows.some((row) => {
+          const next = row.mergedIntoId ?? row.supersededById;
+          return next !== null && !ids.has(next);
+        });
+        if (!incomplete) return batch;
+        const previousSize = ids.size;
+        for (const id of await providerChainIds(write, input)) ids.add(id);
+        if (ids.size === previousSize) throw new Error("Canonical target unavailable");
+        throw expanded;
+      });
+    } catch (error) {
+      if (error !== expanded) throw error;
+    }
+  }
+}
+
 export async function replayPending(db: Db, input: Input) {
   const { spaceId, accountId } = input;
   const result: Result = { moved: [], missingRateIds: [], review: [] };
   await holdSpaceBaseCurrency(db, spaceId);
-  if (!(await lockAccount(db, spaceId, accountId))) throw new Error("Account unavailable");
+  const strength = "providerTxnId" in input ? "no key update" : "update";
+  if (!(await lockAccount(db, spaceId, accountId, strength)))
+    throw new Error("Account unavailable");
   const ids =
     "providerTxnId" in input ? await providerChainIds(db, input) : await candidateIds(db, input);
   if (!ids.length) {
     if (input.kind === "reset") await currentPendingSet(db, input);
     return { result, events: [] };
   }
-  const batch = await lockState(
-    db,
-    spaceId,
-    ids,
-    input.kind === "modify" ? { nextAmountMinor: input.amountMinor } : {},
-  );
+  const batch =
+    "providerTxnId" in input
+      ? await lockProviderChain(db, input, ids)
+      : await lockState(db, spaceId, ids);
   if (!batch) throw new Error("Transaction unavailable");
   const events = await applyBatch(db, input, batch, result);
   return { result, events: events.map((event) => ({ ...event, undo: null })) };

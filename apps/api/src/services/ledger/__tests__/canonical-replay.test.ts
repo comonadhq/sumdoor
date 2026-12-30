@@ -1,12 +1,13 @@
 import { afterAll, expect, test } from "bun:test";
 
 import { getTransactionById, listTransactions } from "@sumdoor/db/queries/transactions";
-import { transactions as t, transactionSplits } from "@sumdoor/db/schema";
-import { eq } from "drizzle-orm";
+import { duplicateCandidates, transactions as t, transactionSplits } from "@sumdoor/db/schema";
+import { orderedIds } from "@sumdoor/ledger/candidates";
+import { eq, sql } from "drizzle-orm";
 
 import { openDatabase, userPrincipal } from "../../../__tests__/harness";
 import { rlsContextStatement } from "../../../api/roles";
-import { eligibleForSaltEdgeDuplicate } from "../duplicates";
+import { confirmMerge, eligibleForSaltEdgeDuplicate, previewMerge } from "../duplicates";
 import { applyPending } from "../pending";
 import { mergeReceipt } from "./confirmed-merge";
 import { openRecomputeStores } from "./recompute-commits";
@@ -319,3 +320,86 @@ test("Salt Edge forwards a modification through a User-excluded predecessor", as
     expect(await stored(old)).toEqual(before);
   });
 });
+
+test.each(["modify", "remove"] as const)(
+  "concurrent confirmation redirects a waiting %s to the survivor",
+  async (kind) => {
+    await stores.withCommittedSpace("EUR", "EUR", async (space) => {
+      const { spaceId, userId } = space;
+      const [aId, bId] = orderedIds(crypto.randomUUID(), crypto.randomUUID());
+      const row = { rawDescription: "Station" };
+      await insertInBase(db, space, { ...row, id: bId, providerTxnId: "conc-old" });
+      await insertInBase(db, space, { ...row, id: aId, providerTxnId: "conc-surv" });
+      const candidateId = crypto.randomUUID();
+      await db.insert(duplicateCandidates).values({
+        id: candidateId,
+        spaceId,
+        aId,
+        bId,
+        tier: 4,
+        score: 1,
+        evidence: { sameAmount: true },
+      });
+      const { waiting, blocked } = await api.transaction(async (write) => {
+        await write.execute(rlsContextStatement(userPrincipal(userId, spaceId)));
+        const input = { candidateId, choice: aId };
+        const preview = await previewMerge(write, spaceId, input);
+        if (!preview.ok) throw new Error("Missing preview");
+        await write.select({ id: t.id }).from(t).where(eq(t.id, bId)).for("update");
+        const writer = Promise.withResolvers<number>();
+        const context = stores.jobContext(crypto.randomUUID(), {
+          transact: (work) =>
+            stores.jobs.transaction(async (job) => {
+              const [backend] = await job.execute(sql`select pg_backend_pid() as pid`);
+              writer.resolve(Number(backend?.pid));
+              return work(job);
+            }),
+        });
+        const waiting = applyPending(context, {
+          spaceId,
+          accountId: space.accountId,
+          source: { origin: "live" },
+          provider: "plaid",
+          providerTxnId: "conc-old",
+          ...(kind === "modify"
+            ? { kind, amountMinor: -1888 }
+            : { kind, removedAt: "2026-10-31T14:00:00Z" }),
+        });
+        const pid = await writer.promise;
+        const deadline = Date.now() + 3000;
+        for (;;) {
+          const [wait] = await write.execute(
+            sql`select pg_backend_pid() = any(pg_blocking_pids(${pid}::int)) as blocked`,
+          );
+          if (wait?.blocked || Date.now() > deadline) {
+            const merge = await confirmMerge(
+              write,
+              spaceId,
+              { ...input, effect: preview.result.effect },
+              {
+                requestId: crypto.randomUUID(),
+                triggerAfterCommit: () => {},
+              },
+            );
+            if (!merge.ok) throw new Error("Merge refused");
+            return { waiting, blocked: wait?.blocked };
+          }
+          await Bun.sleep(5);
+        }
+      });
+      await waiting;
+      expect(blocked).toBe(true);
+      expect(await stored(bId)).toMatchObject({
+        mergedIntoId: aId,
+        amountMinor: -1000,
+        removedAt: null,
+      });
+      if (kind === "modify")
+        expect(await stored(aId)).toMatchObject({ amountMinor: -1888, baseAmountMinor: -1888 });
+      else
+        expect(Date.parse((await stored(aId))?.removedAt ?? "")).toBe(
+          Date.parse("2026-10-31T14:00:00Z"),
+        );
+    });
+  },
+);

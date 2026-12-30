@@ -263,11 +263,12 @@ export async function getAccountSpaceId(db: Db, accountId: string): Promise<stri
   return row?.spaceId ?? null;
 }
 
-/** Reads one Account under a lock that also holds back a concurrent insert of a row that names it. */
+/** Locks one Account. The default also blocks inserts that reference the Account. */
 export async function lockAccount(
   tx: Db,
   spaceId: string,
   accountId: string,
+  strength: "update" | "no key update" = "update",
 ): Promise<AccountRow | null> {
   const validSpaceId = assertUuid(spaceId, "invalid_space_id", "spaceId");
   const validAccountId = assertUuid(accountId, "invalid_account_id", "accountId");
@@ -275,7 +276,7 @@ export async function lockAccount(
     .select()
     .from(accounts)
     .where(combineAnd([eq(accounts.spaceId, validSpaceId), eq(accounts.id, validAccountId)]))
-    .for("update")
+    .for(strength)
     .limit(1);
   return row ?? null;
 }
