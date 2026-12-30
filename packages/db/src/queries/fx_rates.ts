@@ -27,3 +27,22 @@ export async function fxRatesOn(
     quoteRate: fxRateFromDriver(row.quote_rate),
   };
 }
+
+export async function fxRatesForDates(
+  db: Db,
+  quote: string,
+  requests: readonly { readonly currency: string; readonly date: string }[],
+) {
+  const rows = await db.execute(sql`
+    select requested.currency, requested.date::text as date, r.rate_date::text as rate_date,
+           r.base_rate::text as base_rate, r.quote_rate::text as quote_rate
+    from jsonb_to_recordset(${JSON.stringify(requests)}::jsonb) as requested(currency text, date date)
+    cross join lateral util.fx_rates_on(requested.date, requested.currency::bpchar, ${quote}::bpchar) r`);
+  return rows.map((row) => ({
+    currency: String(row.currency),
+    date: String(row.date),
+    rateDate: String(row.rate_date),
+    baseRate: fxRateFromDriver(row.base_rate),
+    quoteRate: fxRateFromDriver(row.quote_rate),
+  }));
+}

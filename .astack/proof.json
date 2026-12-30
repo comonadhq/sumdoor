@@ -1,437 +1,285 @@
 {
   "version": 1,
-  "change": "B20/S3 Series, invoices and dismissals survive replay and Merchant merges",
-  "base": "13bdbe5f54144e332ae528ccf349336055b09354",
+  "change": "B23/S2 The report shows dated balances and coverage by Wrapper",
+  "base": "1c5bc0f3b3096cc60c1f4f006ced7946435ce23c",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "B20-CURRENT",
+      "obligation": "S2-FIGURES",
       "modelRefs": [
         "TypeOK",
-        "Isolation",
-        "Target",
-        "TwoRules",
-        "Current",
-        "PaidStaysPaid",
-        "ConfirmedOnly"
+        "NoInventedBalance",
+        "CompleteComparison",
+        "GroupTotals",
+        "PreviousBase",
+        "ScopeBound"
       ]
     },
     {
-      "path": ".github/workflows/production.yml",
-      "obligation": "B20-CURRENT",
-      "modelRefs": ["TypeOK", "Current"]
+      "path": "apps/api/src/__snapshots__/openapi.json",
+      "obligation": "S2-DOORS",
+      "modelRefs": ["TypeOK", "ScopeBound", "NoInventedBalance"]
     },
     {
-      "path": "apps/api/package.json",
-      "obligation": "B20-CURRENT",
-      "modelRefs": ["TypeOK", "Current"]
-    },
-    {
-      "path": "apps/api/src/__tests__/recurring-storage.test.ts",
-      "obligation": "B20-CURRENT",
+      "path": "apps/api/src/__tests__/net-worth-door.test.ts",
+      "obligation": "S2-ACCESS",
       "modelRefs": [
         "TypeOK",
-        "Isolation",
-        "Target",
-        "TwoRules",
-        "Current",
-        "PaidStaysPaid",
-        "ConfirmedOnly"
+        "NoInventedBalance",
+        "CompleteComparison",
+        "GroupTotals",
+        "PreviousBase",
+        "ScopeBound"
       ]
     },
     {
-      "path": "apps/api/src/services/emission.ts",
-      "obligation": "B20-CURRENT",
-      "modelRefs": ["TypeOK", "Current"]
+      "path": "apps/api/src/mcp/tools.snapshot.json",
+      "obligation": "S2-DOORS",
+      "modelRefs": ["TypeOK", "ScopeBound", "NoInventedBalance"]
     },
     {
-      "path": "apps/api/src/services/enrichment/__tests__/rules.test.ts",
-      "obligation": "B20-FLOW",
-      "modelRefs": ["TypeOK", "ConfirmedOnly"]
+      "path": "apps/api/src/services/fx/read-contracts.ts",
+      "obligation": "S2-CURRENCY",
+      "modelRefs": ["PreviousBase", "NoInventedBalance"]
     },
     {
-      "path": "apps/api/src/services/enrichment/enrich.ts",
-      "obligation": "B20-FLOW",
-      "modelRefs": ["TypeOK", "ConfirmedOnly"]
+      "path": "apps/api/src/services/insights/__tests__/net-worth.test.ts",
+      "obligation": "S2-FIGURES",
+      "modelRefs": [
+        "TypeOK",
+        "NoInventedBalance",
+        "CompleteComparison",
+        "GroupTotals",
+        "PreviousBase",
+        "ScopeBound"
+      ]
     },
     {
-      "path": "apps/api/src/services/enrichment/rules.ts",
-      "obligation": "B20-FLOW",
-      "modelRefs": ["TypeOK", "ConfirmedOnly"]
-    },
-    {
-      "path": "apps/api/src/services/inbox/read-contracts.ts",
-      "obligation": "B20-PAID",
-      "modelRefs": ["TypeOK", "Isolation", "PaidStaysPaid"]
-    },
-    {
-      "path": "apps/api/src/services/insights/__tests__/rollup.test.ts",
-      "obligation": "B20-CURRENT",
-      "modelRefs": ["Current", "Isolation"]
-    },
-    {
-      "path": "apps/api/src/services/ledger/__tests__/pending-carry.test.ts",
-      "obligation": "B20-CURRENT",
-      "modelRefs": ["TypeOK", "Isolation", "Current"]
-    },
-    {
-      "path": "apps/api/src/services/ledger/classification.ts",
-      "obligation": "B20-FLOW",
-      "modelRefs": ["TypeOK", "ConfirmedOnly"]
-    },
-    {
-      "path": "apps/api/src/services/ledger/duplicate-merge.ts",
-      "obligation": "B20-FLOW",
-      "modelRefs": ["TypeOK", "ConfirmedOnly"]
+      "path": "apps/api/src/services/insights/net-worth.ts",
+      "obligation": "S2-FIGURES",
+      "modelRefs": [
+        "TypeOK",
+        "NoInventedBalance",
+        "CompleteComparison",
+        "GroupTotals",
+        "PreviousBase",
+        "ScopeBound"
+      ]
     },
     {
       "path": "apps/api/src/services/ledger/read-contracts.ts",
-      "obligation": "B20-CURRENT",
-      "modelRefs": ["TypeOK", "Current"]
+      "obligation": "S2-GAPS",
+      "modelRefs": ["NoInventedBalance", "CompleteComparison"]
     },
     {
-      "path": "apps/api/src/services/ledger/refunds.ts",
-      "obligation": "B20-FLOW",
-      "modelRefs": ["TypeOK", "ConfirmedOnly"]
+      "path": "apps/api/src/services/platform/read-contracts.ts",
+      "obligation": "S2-FIGURES",
+      "modelRefs": ["GroupTotals"]
     },
     {
-      "path": "apps/api/src/services/ledger/rule-changes.ts",
-      "obligation": "B20-FLOW",
-      "modelRefs": ["TypeOK", "ConfirmedOnly"]
-    },
-    {
-      "path": "apps/api/src/services/ledger/rule-projection.ts",
-      "obligation": "B20-FLOW",
-      "modelRefs": ["TypeOK", "ConfirmedOnly"]
-    },
-    {
-      "path": "apps/api/src/services/ledger/transactions.ts",
-      "obligation": "B20-FLOW",
-      "modelRefs": ["TypeOK", "ConfirmedOnly"]
-    },
-    {
-      "path": "apps/api/src/services/ledger/transfers.ts",
-      "obligation": "B20-FLOW",
-      "modelRefs": ["TypeOK", "ConfirmedOnly"]
-    },
-    {
-      "path": "apps/api/src/services/platform/merchants.ts",
-      "obligation": "B20-RULES",
-      "modelRefs": ["Isolation", "TwoRules"]
-    },
-    {
-      "path": "apps/api/src/services/recurring/events.ts",
-      "obligation": "B20-CURRENT",
+      "path": "apps/api/src/trpc/routers/reports.ts",
+      "obligation": "S2-DOORS",
       "modelRefs": [
         "TypeOK",
-        "Isolation",
-        "Target",
-        "TwoRules",
-        "Current",
-        "PaidStaysPaid",
-        "ConfirmedOnly"
+        "NoInventedBalance",
+        "CompleteComparison",
+        "GroupTotals",
+        "PreviousBase",
+        "ScopeBound"
       ]
-    },
-    {
-      "path": "apps/api/src/services/recurring/invoices.ts",
-      "obligation": "B20-PAID",
-      "modelRefs": ["TypeOK", "Isolation", "PaidStaysPaid"]
-    },
-    {
-      "path": "apps/api/src/services/recurring/read-contracts.ts",
-      "obligation": "B20-CURRENT",
-      "modelRefs": ["TypeOK", "Current"]
-    },
-    {
-      "path": "apps/api/src/services/recurring/series.ts",
-      "obligation": "B20-TARGET",
-      "modelRefs": ["TypeOK", "Current", "Target", "TwoRules"]
-    },
-    {
-      "path": "apps/api/src/services/recurring/write.ts",
-      "obligation": "B20-SPACE",
-      "modelRefs": ["TypeOK", "Isolation"]
-    },
-    {
-      "path": "bun.lock",
-      "obligation": "B20-CURRENT",
-      "modelRefs": ["TypeOK", "Current"]
-    },
-    {
-      "path": "docs/PRIVACY.md",
-      "obligation": "B20-SPACE",
-      "modelRefs": ["TypeOK", "Isolation"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "B20-CURRENT",
-      "modelRefs": ["TypeOK", "Current"]
-    },
-    {
-      "path": "docs/product/blocks/B20.md",
-      "obligation": "B20-CURRENT",
+      "obligation": "S2-FIGURES",
       "modelRefs": [
         "TypeOK",
-        "Isolation",
-        "Target",
-        "TwoRules",
-        "Current",
-        "PaidStaysPaid",
-        "ConfirmedOnly"
+        "NoInventedBalance",
+        "CompleteComparison",
+        "GroupTotals",
+        "PreviousBase",
+        "ScopeBound"
       ]
     },
     {
-      "path": "docs/product/domain/events.md",
-      "obligation": "B20-CURRENT",
-      "modelRefs": ["TypeOK", "Current"]
+      "path": "docs/adr/0012-multi-market-base-currency-effective-date-seeds.md",
+      "obligation": "S2-CURRENCY",
+      "modelRefs": ["GroupTotals", "PreviousBase"]
     },
     {
-      "path": "docs/product/pending/alex-b20-s3-recurring-storage.md",
-      "obligation": "B20-CURRENT",
-      "modelRefs": ["TypeOK", "Current"]
-    },
-    {
-      "path": "formal/b20-s3-recurring-storage/Storage.cfg",
-      "obligation": "B20-CURRENT",
+      "path": "docs/product/blocks/B23.md",
+      "obligation": "S2-FIGURES",
       "modelRefs": [
         "TypeOK",
-        "Isolation",
-        "Target",
-        "TwoRules",
-        "Current",
-        "PaidStaysPaid",
-        "ConfirmedOnly"
+        "NoInventedBalance",
+        "CompleteComparison",
+        "GroupTotals",
+        "PreviousBase",
+        "ScopeBound"
       ]
     },
     {
-      "path": "formal/b20-s3-recurring-storage/Storage.tla",
-      "obligation": "B20-CURRENT",
+      "path": "docs/product/pending/alex-b23-s2-net-worth-history.md",
+      "obligation": "S2-FIGURES",
       "modelRefs": [
         "TypeOK",
-        "Isolation",
-        "Target",
-        "TwoRules",
-        "Current",
-        "PaidStaysPaid",
-        "ConfirmedOnly"
+        "NoInventedBalance",
+        "CompleteComparison",
+        "GroupTotals",
+        "PreviousBase",
+        "ScopeBound"
       ]
     },
     {
-      "path": "formal/b20-s3-recurring-storage/contract.md",
-      "obligation": "B20-CURRENT",
+      "path": "formal/b23-s2-net-worth-history/History.cfg",
+      "obligation": "S2-FIGURES",
       "modelRefs": [
         "TypeOK",
-        "Isolation",
-        "Target",
-        "TwoRules",
-        "Current",
-        "PaidStaysPaid",
-        "ConfirmedOnly"
+        "NoInventedBalance",
+        "CompleteComparison",
+        "GroupTotals",
+        "PreviousBase",
+        "ScopeBound"
       ]
     },
     {
-      "path": "formal/b20-s3-recurring-storage/spec-drift.json",
-      "obligation": "B20-CURRENT",
+      "path": "formal/b23-s2-net-worth-history/History.tla",
+      "obligation": "S2-FIGURES",
       "modelRefs": [
         "TypeOK",
-        "Isolation",
-        "Target",
-        "TwoRules",
-        "Current",
-        "PaidStaysPaid",
-        "ConfirmedOnly"
+        "NoInventedBalance",
+        "CompleteComparison",
+        "GroupTotals",
+        "PreviousBase",
+        "ScopeBound"
       ]
     },
     {
-      "path": "packages/categories/src/flow-type.test.ts",
-      "obligation": "B20-FLOW",
-      "modelRefs": ["TypeOK", "ConfirmedOnly"]
+      "path": "formal/b23-s2-net-worth-history/contract.md",
+      "obligation": "S2-FIGURES",
+      "modelRefs": [
+        "TypeOK",
+        "NoInventedBalance",
+        "CompleteComparison",
+        "GroupTotals",
+        "PreviousBase",
+        "ScopeBound"
+      ]
     },
     {
-      "path": "packages/categories/src/flow-type.ts",
-      "obligation": "B20-FLOW",
-      "modelRefs": ["TypeOK", "ConfirmedOnly"]
+      "path": "formal/b23-s2-net-worth-history/spec-drift.json",
+      "obligation": "S2-GAPS",
+      "modelRefs": [
+        "TypeOK",
+        "NoInventedBalance",
+        "CompleteComparison",
+        "GroupTotals",
+        "PreviousBase",
+        "ScopeBound"
+      ]
     },
     {
-      "path": "packages/categories/src/index.ts",
-      "obligation": "B20-FLOW",
-      "modelRefs": ["TypeOK", "ConfirmedOnly"]
+      "path": "packages/cli/src/door-usage.ts",
+      "obligation": "S2-DOORS",
+      "modelRefs": ["TypeOK", "ScopeBound", "NoInventedBalance"]
     },
     {
-      "path": "packages/categories/src/rules.ts",
-      "obligation": "B20-FLOW",
-      "modelRefs": ["TypeOK", "ConfirmedOnly"]
+      "path": "packages/db/src/queries/accounts.test.ts",
+      "obligation": "S2-FIGURES",
+      "modelRefs": ["GroupTotals", "ScopeBound"]
     },
     {
-      "path": "packages/db/__tests__/invariants/I14_no_resurrection.test.ts",
-      "obligation": "B20-RULES",
-      "modelRefs": ["Isolation", "TwoRules", "Current"]
+      "path": "packages/db/src/queries/accounts.ts",
+      "obligation": "S2-FIGURES",
+      "modelRefs": ["GroupTotals", "ScopeBound"]
     },
     {
-      "path": "packages/db/src/queries/recurring.ts",
-      "obligation": "B20-PAID",
-      "modelRefs": ["TypeOK", "Isolation", "TwoRules", "Current", "PaidStaysPaid"]
+      "path": "packages/db/src/queries/balances.ts",
+      "obligation": "S2-GAPS",
+      "modelRefs": ["NoInventedBalance", "CompleteComparison"]
     },
     {
-      "path": "packages/db/src/queries/transactions.timing.test.ts",
-      "obligation": "B20-SPACE",
-      "modelRefs": ["TypeOK", "Isolation"]
+      "path": "packages/db/src/queries/fx_rates.ts",
+      "obligation": "S2-CURRENCY",
+      "modelRefs": ["PreviousBase", "NoInventedBalance"]
     },
     {
-      "path": "packages/db/src/schema/bill_occurrences.ts",
-      "obligation": "B20-PAID",
-      "modelRefs": ["TypeOK", "Isolation", "PaidStaysPaid"]
-    },
-    {
-      "path": "packages/db/src/schema/index.ts",
-      "obligation": "B20-SPACE",
-      "modelRefs": ["TypeOK", "Isolation"]
-    },
-    {
-      "path": "packages/db/src/schema/recurring_events.ts",
-      "obligation": "B20-CURRENT",
-      "modelRefs": ["TypeOK", "Current", "Isolation"]
-    },
-    {
-      "path": "packages/db/src/schema/recurring_rejections.ts",
-      "obligation": "B20-TARGET",
-      "modelRefs": ["TypeOK", "Current", "Target", "TwoRules"]
-    },
-    {
-      "path": "packages/db/src/schema/recurring_series.ts",
-      "obligation": "B20-CURRENT",
-      "modelRefs": ["Current", "Isolation", "ConfirmedOnly", "TwoRules"]
-    },
-    {
-      "path": "packages/db/src/vocabularies.test.ts",
-      "obligation": "B20-FLOW",
-      "modelRefs": ["TypeOK", "ConfirmedOnly"]
-    },
-    {
-      "path": "packages/db/src/vocabularies.ts",
-      "obligation": "B20-FLOW",
-      "modelRefs": ["TypeOK", "ConfirmedOnly"]
+      "path": "packages/db/src/schema/accounts.ts",
+      "obligation": "S2-FIGURES",
+      "modelRefs": ["GroupTotals", "ScopeBound"]
     },
     {
       "path": "packages/supabase/src/types/db.generated.ts",
-      "obligation": "B20-SPACE",
-      "modelRefs": ["TypeOK", "Isolation"]
+      "obligation": "S2-FIGURES",
+      "modelRefs": ["GroupTotals", "ScopeBound"]
     },
     {
-      "path": "packages/supabase/supabase/migrations/20261230001000_recurring_series.sql",
-      "obligation": "B20-CURRENT",
-      "modelRefs": ["Current", "Isolation", "ConfirmedOnly", "TwoRules"]
+      "path": "packages/supabase/supabase/migrations/20261230073000_accounts_wrapper.sql",
+      "obligation": "S2-FIGURES",
+      "modelRefs": ["GroupTotals", "ScopeBound"]
     },
     {
-      "path": "packages/supabase/supabase/migrations/20261230001100_recurring_events.sql",
-      "obligation": "B20-CURRENT",
-      "modelRefs": ["TypeOK", "Current", "Isolation"]
+      "path": "packages/supabase/supabase/migrations/20261230073100_net_worth_wrapper_key.sql",
+      "obligation": "S2-FIGURES",
+      "modelRefs": ["GroupTotals", "ScopeBound"]
     },
     {
-      "path": "packages/supabase/supabase/migrations/20261230001200_bill_occurrences.sql",
-      "obligation": "B20-PAID",
-      "modelRefs": ["TypeOK", "Isolation", "PaidStaysPaid"]
+      "path": "packages/supabase/supabase/schemas/17_accounts_wrapper.sql",
+      "obligation": "S2-FIGURES",
+      "modelRefs": ["GroupTotals", "ScopeBound"]
     },
     {
-      "path": "packages/supabase/supabase/migrations/20261230001300_recurring_rejections.sql",
-      "obligation": "B20-TARGET",
-      "modelRefs": ["TypeOK", "Current", "Target", "TwoRules"]
+      "path": "packages/supabase/supabase/schemas/62_net_worth_wrapper_key.sql",
+      "obligation": "S2-FIGURES",
+      "modelRefs": ["GroupTotals", "ScopeBound"]
     },
     {
-      "path": "packages/supabase/supabase/schemas/40_recurring_series.sql",
-      "obligation": "B20-CURRENT",
-      "modelRefs": ["Current", "Isolation", "ConfirmedOnly", "TwoRules"]
+      "path": "packages/supabase/supabase/tests/accounts.test.sql",
+      "obligation": "S2-FIGURES",
+      "modelRefs": ["GroupTotals", "ScopeBound"]
     },
     {
-      "path": "packages/supabase/supabase/schemas/41_recurring_events.sql",
-      "obligation": "B20-CURRENT",
-      "modelRefs": ["TypeOK", "Current", "Isolation"]
-    },
-    {
-      "path": "packages/supabase/supabase/schemas/42_bill_occurrences.sql",
-      "obligation": "B20-PAID",
-      "modelRefs": ["TypeOK", "Isolation", "PaidStaysPaid"]
-    },
-    {
-      "path": "packages/supabase/supabase/schemas/43_recurring_rejections.sql",
-      "obligation": "B20-TARGET",
-      "modelRefs": ["TypeOK", "Current", "Target", "TwoRules"]
-    },
-    {
-      "path": "packages/supabase/supabase/seed/lanes/a.sql",
-      "obligation": "B20-SPACE",
-      "modelRefs": ["TypeOK", "Isolation"]
-    },
-    {
-      "path": "packages/supabase/supabase/tests/personas_private.test.sql",
-      "obligation": "B20-SPACE",
-      "modelRefs": ["TypeOK", "Isolation"]
-    },
-    {
-      "path": "packages/supabase/supabase/tests/recurring.test.sql",
-      "obligation": "B20-SPACE",
-      "modelRefs": ["TypeOK", "Isolation"]
-    },
-    {
-      "path": "packages/supabase/supabase/tests/roles.test.sql",
-      "obligation": "B20-SPACE",
-      "modelRefs": ["TypeOK", "Isolation"]
-    },
-    {
-      "path": "packages/supabase/supabase/tests/space_fk_cascade.test.sql",
-      "obligation": "B20-SPACE",
-      "modelRefs": ["TypeOK", "Isolation"]
+      "path": "packages/supabase/supabase/tests/accounts_wrapper.test.sql",
+      "obligation": "S2-FIGURES",
+      "modelRefs": ["GroupTotals", "ScopeBound"]
     },
     {
       "path": "tooling/boundaries.test.ts",
-      "obligation": "B20-SPACE",
-      "modelRefs": ["TypeOK", "Isolation"]
+      "obligation": "S2-ACCESS",
+      "modelRefs": ["ScopeBound"]
     }
   ],
   "domain": {
-    "context": "Recurring and calendar",
+    "context": "Insights and reports",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "apps/api/src/services/recurring/series.ts",
-      "symbol": "recordSeries"
+      "path": "apps/api/src/services/insights/net-worth.ts",
+      "symbol": "netWorthOf"
     },
-    "terms": [
-      "Space",
-      "Transaction",
-      "Account",
-      "Merchant",
-      "Recurring series",
-      "Bill occurrence",
-      "Inbox item"
-    ],
+    "terms": ["Account", "Wrapper", "Daily balance", "Base currency", "Net worth", "Scope"],
     "invariants": [
       {
         "name": "TypeOK",
         "modelRef": "TypeOK"
       },
       {
-        "name": "Isolation",
-        "modelRef": "Isolation"
+        "name": "NoInventedBalance",
+        "modelRef": "NoInventedBalance"
       },
       {
-        "name": "Target",
-        "modelRef": "Target"
+        "name": "CompleteComparison",
+        "modelRef": "CompleteComparison"
       },
       {
-        "name": "TwoRules",
-        "modelRef": "TwoRules"
+        "name": "GroupTotals",
+        "modelRef": "GroupTotals"
       },
       {
-        "name": "Current",
-        "modelRef": "Current"
+        "name": "PreviousBase",
+        "modelRef": "PreviousBase"
       },
       {
-        "name": "PaidStaysPaid",
-        "modelRef": "PaidStaysPaid"
-      },
-      {
-        "name": "ConfirmedOnly",
-        "modelRef": "ConfirmedOnly"
+        "name": "ScopeBound",
+        "modelRef": "ScopeBound"
       }
     ],
     "adrs": [
@@ -441,8 +289,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b20-s3-recurring-storage/spec-drift.json",
-      "criteria": ["B20-SPACE", "B20-TARGET", "B20-CURRENT", "B20-RULES", "B20-PAID", "B20-FLOW"]
+      "matrix": "formal/b23-s2-net-worth-history/spec-drift.json",
+      "criteria": ["S2-FIGURES", "S2-GAPS", "S2-CURRENCY", "S2-DOORS", "S2-ACCESS"]
     }
   },
   "category": {
@@ -451,211 +299,136 @@
     },
     "objects": [
       {
-        "name": "OriginalEvidence",
+        "name": "Axis",
         "link": {
-          "path": "apps/api/src/services/recurring/series.ts",
-          "symbol": "members"
+          "path": "apps/api/src/services/insights/net-worth.ts",
+          "symbol": "Axis"
         }
       },
       {
-        "name": "CurrentMembers",
+        "name": "NetWorthRead",
         "link": {
-          "path": "apps/api/src/services/recurring/series.ts",
-          "symbol": "members"
+          "path": "apps/api/src/services/insights/net-worth.ts",
+          "symbol": "NetWorthRead"
         }
       }
     ],
     "arrows": [
       {
-        "name": "members",
+        "name": "netWorthOf",
         "link": {
-          "path": "apps/api/src/services/recurring/series.ts",
-          "symbol": "members"
+          "path": "apps/api/src/services/insights/net-worth.ts",
+          "symbol": "netWorthOf"
         },
-        "effects": [],
-        "from": "OriginalEvidence",
-        "to": "CurrentMembers"
+        "from": "Axis",
+        "to": "NetWorthRead",
+        "effects": []
       }
     ],
     "composites": [],
-    "equality": "The same original IDs and canonical map give the same ordered set of visible members and the same last payment date.",
+    "equality": "For fixed Account facts, currency and access rights, equal dates and evidence yield identical amounts, groups and coverage.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "The membership projection defines no custom composition, functor or monad."
+        "reason": "One projection defines no custom composition, functor or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "The membership projection defines no custom composition, functor or monad."
+        "reason": "One projection defines no custom composition, functor or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "The membership projection defines no custom composition, functor or monad."
+        "reason": "One projection defines no custom composition, functor or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "The membership projection defines no custom composition, functor or monad."
+        "reason": "One projection defines no custom composition, functor or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "The membership projection defines no custom composition, functor or monad."
+        "reason": "One projection defines no custom composition, functor or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "The membership projection defines no custom composition, functor or monad."
+        "reason": "One projection defines no custom composition, functor or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "The membership projection defines no custom composition, functor or monad."
+        "reason": "One projection defines no custom composition, functor or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "The membership projection defines no custom composition, functor or monad."
+        "reason": "One projection defines no custom composition, functor or monad."
       }
     ],
-    "typedWitness": "apps/api/src/__tests__/recurring-storage.test.ts"
+    "typedWitness": "apps/api/src/services/insights/__tests__/net-worth.test.ts"
   },
   "abstraction": {
-    "hides": "The storage code follows the original evidence to current members and keeps payment decisions during replay.",
+    "hides": "Insights values each Account at the dated rate and explains only comparable balances.",
     "callersKnow": [
-      "Use the current Space and transaction.",
-      "A dismissed proposal returns no series ID. Delivery and backfill use the same invoice key.",
-      "A proposal that names a replaced Transaction returns no series ID. Run detection again with the current members."
+      "Supply one Space, one Base currency and the enabled Account history for the requested dates.",
+      "Omit Account details unless the caller holds accounts.read. Keep absent balances distinct from a known 0."
     ],
-    "deletionTest": "Each caller would have to recover original IDs after Undo and check the current invoice link.",
+    "deletionTest": "Using the current balance for an absent day would turn missing history into a false comparison.",
     "alternatives": [
       {
-        "name": "Replace the original evidence",
-        "rejectedBecause": "Undo could not distinguish a former member from an independent payment on the winner."
+        "name": "Price balances from saved Transaction amounts",
+        "rejectedBecause": "A locked amount can still refer to the previous Base currency."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "apps/api/src/services/recurring/series.ts",
-          "symbol": "recordSeries"
+          "path": "apps/api/src/services/insights/net-worth.ts",
+          "symbol": "netWorthOf"
         },
-        "modelAction": "Record"
-      },
-      {
-        "concrete": {
-          "path": "apps/api/src/services/recurring/series.ts",
-          "symbol": "members"
-        },
-        "modelAction": "Recheck"
-      },
-      {
-        "concrete": {
-          "path": "apps/api/src/services/recurring/series.ts",
-          "symbol": "recheckHistory"
-        },
-        "modelAction": "Recheck"
-      },
-      {
-        "concrete": {
-          "path": "apps/api/src/services/recurring/series.ts",
-          "symbol": "recordSeries"
-        },
-        "modelAction": "Propose"
-      },
-      {
-        "concrete": {
-          "path": "apps/api/src/services/recurring/series.ts",
-          "symbol": "dismissSeries"
-        },
-        "modelAction": "Dismiss"
-      },
-      {
-        "concrete": {
-          "path": "packages/db/src/queries/recurring.ts",
-          "symbol": "upsertInvoice"
-        },
-        "modelAction": "Receive"
-      },
-      {
-        "concrete": {
-          "path": "packages/db/src/queries/recurring.ts",
-          "symbol": "upsertInvoice"
-        },
-        "modelAction": "Match"
-      },
-      {
-        "concrete": {
-          "path": "packages/db/src/queries/recurring.ts",
-          "symbol": "upsertInvoice"
-        },
-        "modelAction": "Unmatch"
-      },
-      {
-        "concrete": {
-          "path": "packages/db/src/queries/recurring.ts",
-          "symbol": "rekeyMerchant"
-        },
-        "modelAction": "Rekey"
-      },
-      {
-        "concrete": {
-          "path": "apps/api/src/services/recurring/read-contracts.ts",
-          "symbol": "confirmedMemberships"
-        },
-        "modelAction": "ClassifyMember"
-      },
-      {
-        "concrete": {
-          "path": "packages/categories/src/flow-type.ts",
-          "symbol": "deriveFlowType"
-        },
-        "modelAction": "ClassifyMember"
+        "modelAction": "Observe"
       }
     ],
     "omitted": [
-      "Database tests check grants, references, erasure and retention. API tests exercise the complete Ledger chain and invoice pages."
+      "Tests check database grants, date selection, the four Doors and the change across days."
     ]
   },
   "model": {
-    "module": "formal/b20-s3-recurring-storage/Storage.tla",
-    "config": "formal/b20-s3-recurring-storage/Storage.cfg",
+    "module": "formal/b23-s2-net-worth-history/History.tla",
+    "config": "formal/b23-s2-net-worth-history/History.cfg",
     "dependencies": [],
     "bounds": [
-      "One active Space and one protected Space, two Merchant streams with the same name, two targets and two payers. Payment 4 is separate from the dismissed stream.",
-      "Three payment dates can arrive in any order. On the same evidence, detection can advance from early detection to maturity and then to a tombstone. Undo and restore can leave any subset visible. One original Transaction can disappear, return or move twice. One invoice can have a link or a manual payment.",
-      "One confirmed classification competes with one structural Kind."
+      "An asset with three balances and a debt with one balance. Each has five possible evidence states.",
+      "Two Wrapper choices, two visibility choices and three switch states."
     ],
     "fairness": [],
     "invariants": [
       "TypeOK",
-      "Isolation",
-      "Target",
-      "TwoRules",
-      "Current",
-      "PaidStaysPaid",
-      "ConfirmedOnly"
+      "NoInventedBalance",
+      "CompleteComparison",
+      "GroupTotals",
+      "PreviousBase",
+      "ScopeBound"
     ],
     "properties": []
   },
   "negative": {
-    "file": "formal/b20-s3-recurring-storage/Storage.tla",
-    "action": "Receive",
-    "original": "  /\\ invoice' = IF paid \\/ link THEN \"paid\" ELSE \"expected\"",
-    "replacement": "  /\\ invoice' = IF link THEN \"paid\" ELSE \"expected\"",
-    "defect": "An invoice replay forgets a payment without a link.",
+    "file": "formal/b23-s2-net-worth-history/History.tla",
+    "action": "Observe",
+    "original": "ids |-> IF disclose THEN Covered ELSE {}",
+    "replacement": "ids |-> Covered",
+    "defect": "The report leaks Account ids to a caller without accounts.read.",
     "expect": {
       "kind": "invariant",
-      "name": "PaidStaysPaid"
+      "name": "ScopeBound"
     }
   },
   "limits": [
-    "The model uses a single invoice key. SQL and API tests check multiple pages, null amounts and file groups.",
-    "The model treats a canonical read as one step. Integration tests cover the recursive read and actual role grants.",
-    "The model tracks payment dates separately from one canonical ID. Integration tests check effective dates, duplicate IDs and replay order.",
-    "The model checks dismissal within a matching Space, direction and currency. API tests exercise target and Merchant keys, fallback names, locked assignments and merged ID arrays."
+    "The model checks one date and one Space. It assumes valid references and uses two integer rates.",
+    "The tests check SQL isolation, decimal FX, clamping, daily flows and truncation on the MCP Door."
   ]
 }

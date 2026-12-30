@@ -14,9 +14,9 @@ select columns_are(
     'id', 'space_id', 'connection_id', 'wallet_id', 'provider_account_id', 'persistent_account_id',
     'mask', 'name', 'kind', 'classification', 'currency', 'current_minor', 'available_minor',
     'credit_limit_minor', 'cost_basis_method', 'enabled', 'manual', 'opened_at',
-    'sync_from_date', 'history_complete_from'
+    'sync_from_date', 'history_complete_from', 'wrapper_code'
   ],
-  'accounts has the exact 20 columns of its contract (wrapper_code, balance_type, closed_at, flows_factor, iban, sort_code and timestamps omitted)'
+  'accounts has the exact 21 columns of its contract (balance_type, closed_at, flows_factor, iban, sort_code and timestamps omitted)'
 );
 select col_is_pk('public', 'accounts', array['id'], 'accounts primary key is (id)');
 select ok(
@@ -48,7 +48,8 @@ select results_eq(
     ('manual', 'true for an Account the User keeps by hand; a sync never reads it'),
     ('opened_at', 'when the Account was opened; for a manual Account it can set history_complete_from'),
     ('sync_from_date', 'the per-Account cutover date a Connection syncs from, so the first sync never doubles imported history (I18)'),
-    ('history_complete_from', 'the earliest date for which balances and Transactions are complete; earlier periods are not available, never 0')
+    ('history_complete_from', 'the earliest date for which balances and Transactions are complete; earlier periods are not available, never 0'),
+    ('wrapper_code', 'The Wrapper the User confirmed for grouping net worth and determining how gains are taxed.')
   $$,
   'accounts: every column comment matches its contract purpose word for word'
 );

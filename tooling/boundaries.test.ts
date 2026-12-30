@@ -3842,7 +3842,7 @@ export const run = (audit: Audit) => runFxDaily(audit);`,
     ]);
   });
 
-  test("[control:B08-S4-INSIGHTS-CONTRACTS] services/insights reads Ledger, Enrichment and Access through their read contracts only, and no context reads its service", () => {
+  test("[control:B08-S4-INSIGHTS-CONTRACTS] Insights reads Access, Ledger, FX, Enrichment and Platform through their published contracts", () => {
     expect(
       crossContextReport(SERVICES_DIR).crossings.filter((crossing) =>
         crossing.startsWith("insights/"),
@@ -3854,7 +3854,9 @@ export const run = (audit: Audit) => runFxDaily(audit);`,
       "insights/jobs/rollup.ts -> ledger/read-contracts",
       "insights/monthly.ts -> ledger/read-contracts",
       "insights/net-worth.ts -> access/read-contracts",
+      "insights/net-worth.ts -> fx/read-contracts",
       "insights/net-worth.ts -> ledger/read-contracts",
+      "insights/net-worth.ts -> platform/read-contracts",
       "insights/reports.ts -> access/read-contracts",
       "insights/reports.ts -> enrichment/read-contracts",
       "insights/reports.ts -> fx/read-contracts",
@@ -3863,6 +3865,8 @@ export const run = (audit: Audit) => runFxDaily(audit);`,
     const source = readFileSync(join(SERVICES_DIR, "insights/net-worth.ts"), "utf8");
     const planted = plantFiles("sumdoor-boundary-insights-", {
       "insights/net-worth.ts": source
+        .replace("../fx/read-contracts", "../fx/rate-read")
+        .replace("../platform/read-contracts", "../platform/audit")
         .replace("../ledger/read-contracts", "../ledger/accounts")
         .replace("../access/read-contracts", "../access/profile"),
       "insights/rate.ts": `export { lookupRate } from "../fx/rate-read";`,
@@ -3878,7 +3882,9 @@ export { defaultActivityRegistry } from "../notifications/registry";`,
       breach("insights/audit.ts", "Insights", "../notifications/registry", "Notifications & Audit"),
       breach("insights/audit.ts", "Insights", "../platform/audit", "Platform"),
       breach("insights/net-worth.ts", "Insights", "../access/profile", "Access"),
+      breach("insights/net-worth.ts", "Insights", "../fx/rate-read", "Ledger"),
       breach("insights/net-worth.ts", "Insights", "../ledger/accounts", "Ledger"),
+      breach("insights/net-worth.ts", "Insights", "../platform/audit", "Platform"),
       breach("insights/rate.ts", "Insights", "../fx/rate-read", "Ledger"),
       breach("ledger/report.ts", "Ledger", "../insights/net-worth", "Insights"),
     ]);

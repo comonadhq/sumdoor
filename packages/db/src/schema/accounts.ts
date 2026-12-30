@@ -39,4 +39,5 @@ export const accounts = pgTable("accounts", {
   openedAt: date("opened_at"),
   syncFromDate: date("sync_from_date"),
   historyCompleteFrom: date("history_complete_from"),
+  wrapperCode: text("wrapper_code"),
 });

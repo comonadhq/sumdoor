@@ -1,12 +1,13 @@
 import type { Db } from "@sumdoor/db/queries/db";
 import {
   accountKindLabels as accountKindLabelsTable,
+  accountWrappers,
   countries,
   countryProfiles,
   merchants,
 } from "@sumdoor/db/schema";
 import type { AccountKind } from "@sumdoor/db/vocabularies";
-import { ACCOUNT_KINDS } from "@sumdoor/db/vocabularies";
+import { ACCOUNT_KINDS, WRAPPER_LIQUIDITIES } from "@sumdoor/db/vocabularies";
 import { DEDUP_TRGM_MIN, type MerchantAlias } from "@sumdoor/merchants";
 import { and, asc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -51,6 +52,38 @@ export async function accountKindLabels(
     .where(eq(accountKindLabelsTable.countryCode, countryCode))
     .orderBy(asc(accountKindLabelsTable.kind));
   return KIND_LABELS.parse(rows);
+}
+
+const WRAPPER = z.object({
+  code: z.string(),
+  countryCode: z.string(),
+  kind: z.enum(ACCOUNT_KINDS),
+  labels: z.record(z.string(), z.string()),
+  availableFrom: z.iso.date().nullable(),
+  availableTo: z.iso.date().nullable(),
+  netWorthGroup: z.string(),
+  liquidity: z.enum(WRAPPER_LIQUIDITIES),
+});
+
+export type AccountWrapper = z.output<typeof WRAPPER>;
+
+export async function wrapperCatalogue(db: Db): Promise<readonly AccountWrapper[]> {
+  const { code, countryCode, kind, labels, availableFrom, availableTo, netWorthGroup, liquidity } =
+    accountWrappers;
+  const rows = await db
+    .select({
+      code,
+      countryCode,
+      kind,
+      labels,
+      availableFrom,
+      availableTo,
+      netWorthGroup,
+      liquidity,
+    })
+    .from(accountWrappers)
+    .orderBy(asc(code));
+  return z.array(WRAPPER).parse(rows);
 }
 
 export async function isCountry(db: Db, code: string): Promise<boolean> {
