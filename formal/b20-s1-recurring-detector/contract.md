@@ -1,6 +1,6 @@
 # Recurring payments from history
 
-- [criterion:I8-INPUT] Use the Effective date through the supplied date. Count each posted canonical Transaction ID once in its Space. Skip synthetic and hidden rows. Count only the debit of a Transfer.
+- [criterion:I8-INPUT] Use the Effective date through the supplied date. Count each posted canonical Transaction ID once in its Space. Skip synthetic and hidden rows. Count only the debit of a Transfer between distinct Accounts.
 - [criterion:I8-IDENTITY] Keep currency, direction and Merchant, name key or target Account separate. A change of payer keeps the target. Compare the nearest last amount in minor units. Keep a move of 25%. Split a larger move before counting gaps.
 - [criterion:I8-TIME] Use a strict majority of gaps. Two payments suffice for an early series or a mature annual series. Other series mature at three. Only a delay beyond 1.5 periods ends an active series.
 

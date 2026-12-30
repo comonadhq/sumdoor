@@ -21,6 +21,7 @@ function subject(row: HistoryRow): Identity | undefined {
     case "credit":
       return;
     case "debit":
+      if (row.targetAccountId.trim() === row.accountId.trim()) return;
       if (row.targetAccountId && row.amountMinor !== null && row.amountMinor < 0n)
         return { kind: "target", targetAccountId: row.targetAccountId };
       return;

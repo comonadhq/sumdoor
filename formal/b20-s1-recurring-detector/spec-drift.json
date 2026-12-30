@@ -16,7 +16,8 @@
       "controls": [
         "I8-EVIDENCE",
         "I8-REPLAY",
-        "I8-TARGET"
+        "I8-TARGET",
+        "I8-SELF"
       ]
     },
     {

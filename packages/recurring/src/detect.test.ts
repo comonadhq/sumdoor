@@ -130,6 +130,17 @@ test("[control:I8-TARGET] a Transfer contributes only its debit and follows its 
   expect(detect({ asOf, history: [...history, ...history].reverse() })).toEqual(result);
 });
 
+test.each([
+  ["a1", "a1"],
+  [" a1", "a1 "],
+])(
+  "[control:I8-SELF] a debit from %s to the same Account %s gives no series",
+  (accountId, target) => {
+    const history = monthly.map((row) => debit({ ...row, accountId }, target));
+    expect(detect({ asOf, history })).toEqual([]);
+  },
+);
+
 test.each([125n, 75n])("[control:I8-AMOUNT] a move to %s stays within 25 percent", (amount) => {
   const history = [payment("a", "2026-04-01"), payment("b", "2026-04-08", -amount)];
   expect(detect({ asOf, history })).toMatchObject([{ memberIds: ["a", "b"] }]);
