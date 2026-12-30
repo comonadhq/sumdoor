@@ -1062,6 +1062,13 @@ They use structural equality and introduce no custom composition, functor, or mo
 > `Inspect` in `formal/b25-s9-developers-docs/Inventory.tla` models this check with `formal/b25-s9-developers-docs/Inventory.cfg`.
 > `formal/b25-s9-developers-docs/spec-drift.json` links the criteria to the tests in `apps/docs/src/lib/inventory.test.ts` and the browser checks.
 
+> **Note 2026-12-30, B23/S1, Net worth (#778, DS-385)**
+> `decomposeNetWorth` in `packages/ledger/src/net-worth.ts` maps Daily balances to four signed changes or a gap.
+> `Observe` in `formal/b23-s1-net-worth-decomposition/NetWorth.tla` models the two daily changes.
+> `formal/b23-s1-net-worth-decomposition/NetWorth.cfg` selects the I7 and I10 invariants.
+> The model subtracts the FX change in the negative control. This must violate `SignedChange`.
+> `formal/b23-s1-net-worth-decomposition/spec-drift.json` links `formal/b23-s1-net-worth-decomposition/contract.md` to `packages/ledger/src/net-worth.test.ts`.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
