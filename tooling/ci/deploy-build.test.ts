@@ -45,6 +45,7 @@ interface Reading {
 
 interface Case extends Reading {
   readonly build?: number;
+  readonly run?: number;
   readonly afterAnswer?: Reading;
 }
 
@@ -63,6 +64,7 @@ const CASES = {
   "late-crash": { answer: answer(200, SHA), afterAnswer: { state: "exited 1" } },
   "late-fault": { answer: answer(200, SHA), afterAnswer: { answer: answer(500, SHA) } },
   "no-build": { build: 17 },
+  "no-run": { run: 125 },
 } satisfies Readonly<Record<string, Case>>;
 type CaseName = keyof typeof CASES;
 
@@ -86,13 +88,14 @@ const STAND_IN = `#!${process.execPath}
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 const [command, ...args] = process.argv.slice(2);
 const { STATE } = process.env;
-const { build = 0, answer, afterAnswer, ...first } = JSON.parse(process.env.CASE);
+const { build = 0, run = 0, answer, afterAnswer, ...first } = JSON.parse(process.env.CASE);
 const { state = "running 0" } = existsSync(STATE + "/answered") ? { ...first, ...afterAnswer } : first;
 appendFileSync(STATE + "/calls", JSON.stringify([command, ...args]) + "\\n");
 switch (command) {
   case "build":
     process.exit(build);
   case "run":
+    if (run !== 0) process.exit(run);
     if (answer !== undefined) {
       const server = Bun.spawn([process.execPath, "-e", ${JSON.stringify(SERVER)}], {
         stdio: ["ignore", "ignore", "ignore"],
@@ -204,6 +207,40 @@ describe("[control:DEPLOY-BUILD-SOURCE] the PR build takes its commands from the
   ])("refuses a Trigger deploy with %j changed to %j", (from, to, named) => {
     expect(() => parseTriggerDeploy(production.replaceAll(from, to))).toThrow(named);
   });
+
+  test("refuses a Trigger deploy from a second directory", () => {
+    const step = "      - name: deploy Trigger.dev staging then prod\n";
+    const other =
+      "        working-directory: apps/api\n        run: bunx trigger.dev@4.8.10 deploy --env prod\n";
+    expect(production).toContain(step);
+    expect(() =>
+      parseTriggerDeploy(production.replace(step, `      - name: other\n${other}${step}`)),
+    ).toThrow("deploy-trigger must use one directory");
+  });
+
+  test.each([
+    ["deploy", '[deploy]\nrelease_command = "false"'],
+    ["experimental", '[experimental]\nentrypoint = ["false"]'],
+    ["mounts", '[mounts]\nsource = "data"\ndestination = "/app"'],
+    ["services", "[[services]]\ninternal_port = 3503"],
+    ["checks", '[checks.other]\ntype = "tcp"\nport = 3503'],
+    ["machine_checks", '[[http_service.machine_checks]]\ncommand = ["false"]'],
+  ])("refuses a [%s] table in fly.toml before the build", async (key, table) => {
+    const { failure, calls } = await start("healthy", (text) => `${text}\n${table}\n`);
+    expect(failure).toContain(`Unrecognized key: "${key}"`);
+    expect(calls).toEqual([]);
+  });
+
+  test.each([
+    ["build", "build-target"],
+    ["processes", "worker"],
+  ])("refuses another key in the [%s] table of fly.toml", async (table, key) => {
+    const { failure, calls } = await start("healthy", (text) =>
+      text.replace(`[${table}]`, `[${table}]\n  ${key} = "slim"`),
+    );
+    expect(failure).toContain(`${table}: Unrecognized key: "${key}"`);
+    expect(calls).toEqual([]);
+  });
 });
 
 describe("[control:DEPLOY-BUILD-START] the API image must start and answer /health", () => {
@@ -278,17 +315,20 @@ describe("[control:DEPLOY-BUILD-START] the API image must start and answer /heal
     ]);
   });
 
-  test.each([
-    ["deploy", '[deploy]\nrelease_command = "false"'],
-    ["experimental", '[experimental]\nentrypoint = ["false"]'],
-    ["mounts", '[mounts]\nsource = "data"\ndestination = "/app"'],
-    ["services", "[[services]]\ninternal_port = 3503"],
-    ["checks", '[checks.other]\ntype = "tcp"\nport = 3503'],
-    ["machine_checks", '[[http_service.machine_checks]]\ncommand = ["false"]'],
-  ])("refuses a [%s] table in fly.toml before the build", async (key, table) => {
-    const { failure, calls } = await start("healthy", (text) => `${text}\n${table}\n`);
-    expect(failure).toContain(`Unrecognized key: "${key}"`);
-    expect(calls).toEqual([]);
+  test("starts the process and reads the health path that fly.toml names", async () => {
+    const { failure, calls } = await start("healthy", (text) =>
+      text
+        .replace('web = "bun apps/api/src/index.ts"', 'web = "bun other.ts --port 1"')
+        .replace('path = "/health"', 'path = "/ready"'),
+    );
+    expect(calls[1]).toEqual(expect.arrayContaining(["bun", "other.ts", "--port", "1"]));
+    expect(failure).toStartWith("/ready answered 404 ");
+  });
+
+  test("fails when docker cannot start the image", async () => {
+    const { failure, calls } = await start("no-run");
+    expect(failure).toBe("docker could not start the API image");
+    expect(calls).toHaveLength(2);
   });
 
   test("fails with no answer in the check interval of fly.toml", async () => {
