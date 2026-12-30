@@ -192,3 +192,13 @@ export async function reviewReceipts(db: Db, spaceId: string) {
   }
   return cards;
 }
+
+export async function hasStatement(db: Db, spaceId: string, id: string) {
+  const [statement] = await db
+    .select({ id: inboxItems.id })
+    .from(inboxItems)
+    .where(
+      and(eq(inboxItems.spaceId, spaceId), eq(inboxItems.id, id), eq(inboxItems.type, "statement")),
+    );
+  return statement !== undefined;
+}
