@@ -33,7 +33,9 @@
         "B20-LOCKED",
         "B20-MERGE",
         "B20-IMPORT-SLOT",
-        "B20-RESTORED-DATE"
+        "B20-RESTORED-DATE",
+        "B20-RESTORED-SALARY",
+        "B20-RESTORED-RENT"
       ]
     },
     {
@@ -45,7 +47,8 @@
         "B20-RATES",
         "B20-CARD",
         "B20-CARD-GAP",
-        "B20-PAYDAY"
+        "B20-PAYDAY",
+        "B20-RESTORED-SHORTFALL"
       ]
     },
     {

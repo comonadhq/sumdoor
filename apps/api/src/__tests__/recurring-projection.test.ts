@@ -1143,22 +1143,87 @@ test("[control:B20-SCHEDULE-LINK-MANUAL] a payment outside series evidence reope
     ).toMatchObject([{ status: "overdue", transactionId: null }]);
   }));
 
-test.each([
-  {
-    prior: ["07-31", "08-31", "09-30"],
-    posted: "2026-11-01",
-    due: "2026-10-31",
-    next: "2026-11-30",
-    asOf: "2026-11-02",
-  },
-  {
-    prior: ["07-01", "08-01", "09-01"],
-    posted: "2026-09-30",
-    due: "2026-10-01",
-    next: "2026-11-01",
-    asOf: "2026-10-20",
-  },
-])(
+const earlyPayment = {
+  prior: ["07-01", "08-01", "09-01"],
+  posted: "2026-09-30",
+  due: "2026-10-01",
+  next: "2026-11-01",
+  asOf: "2026-10-20",
+};
+const latePayment = {
+  prior: ["07-31", "08-31", "09-30"],
+  posted: "2026-11-01",
+  due: "2026-10-31",
+  next: "2026-11-30",
+  asOf: "2026-11-02",
+};
+
+async function importPayment(
+  db: Db,
+  spaceId: string,
+  accountId: string,
+  posted: string,
+  displayName: string,
+  amountMinor: number,
+) {
+  const importBatchId = uuid();
+  const transactionId = uuid();
+  await db.insert(importBatches).values({
+    id: importBatchId,
+    spaceId,
+    accountId,
+    source: "csv",
+    fileSha256: "a".repeat(64),
+    signage: "outflow_negative",
+    rowCount: 1,
+    status: "completed",
+  });
+  await db.insert(transactions).values({
+    id: transactionId,
+    spaceId,
+    accountId,
+    importBatchId,
+    displayName,
+    bookedDate: posted,
+    currency: "EUR",
+    amountMinor,
+    status: "posted",
+  });
+
+  return { importBatchId, transactionId, posted };
+}
+
+async function undoAndRestoreImport(
+  db: Db,
+  spaceId: string,
+  { importBatchId, transactionId, posted }: Awaited<ReturnType<typeof importPayment>>,
+) {
+  return withPinnedDay(posted, async () => {
+    await db
+      .update(transactions)
+      .set({ removedAt: posted })
+      .where(eq(transactions.id, transactionId));
+    await deliverHistory(db, spaceId, "import.undone", {
+      importBatchId,
+      softDeletedIds: [transactionId],
+    });
+    const undone = await db
+      .select()
+      .from(recurringSeries)
+      .where(eq(recurringSeries.spaceId, spaceId));
+    await db
+      .update(transactions)
+      .set({ removedAt: null })
+      .where(eq(transactions.id, transactionId));
+    await deliverHistory(db, spaceId, "import.restored", {
+      importBatchId,
+      restoredIds: [transactionId],
+    });
+    return undone;
+  });
+}
+
+test.each([latePayment, earlyPayment])(
   "[control:B20-RESTORED-DATE] restoring $posted keeps the next payment after $due",
   ({ prior, posted, due, next, asOf }) =>
     withProjection(async (db, spaceId) => {
@@ -1168,29 +1233,8 @@ test.each([
       const { accountId } = await post("Rent", "2026-" + first, -50_000);
       for (const date of rest) await post("Rent", "2026-" + date, -50_000);
       await detectSeries(db, spaceId, posted);
-      const importBatchId = uuid();
-      const transactionId = uuid();
-      await db.insert(importBatches).values({
-        id: importBatchId,
-        spaceId,
-        accountId,
-        source: "csv",
-        fileSha256: "a".repeat(64),
-        signage: "outflow_negative",
-        rowCount: 1,
-        status: "completed",
-      });
-      await db.insert(transactions).values({
-        id: transactionId,
-        spaceId,
-        accountId,
-        importBatchId,
-        displayName: "Rent",
-        bookedDate: posted,
-        currency: "EUR",
-        amountMinor: -50_000,
-        status: "posted",
-      });
+      const payment = await importPayment(db, spaceId, accountId, posted, "Rent", -50_000);
+      const { transactionId, importBatchId } = payment;
       expect(
         (await detectSeries(db, spaceId, posted, { importBatchId })).filter(
           (e) => e.event === "bill.paid",
@@ -1198,25 +1242,9 @@ test.each([
       ).toMatchObject([{ payload: { transactionId } }]);
       const read = () =>
         db.select().from(recurringSeries).where(eq(recurringSeries.spaceId, spaceId));
-      await withPinnedDay(posted, async () => {
-        await db
-          .update(transactions)
-          .set({ removedAt: posted })
-          .where(eq(transactions.id, transactionId));
-        await deliverHistory(db, spaceId, "import.undone", {
-          importBatchId,
-          softDeletedIds: [transactionId],
-        });
-        expect(await read()).toMatchObject([{ nextExpected: due }]);
-        await db
-          .update(transactions)
-          .set({ removedAt: null })
-          .where(eq(transactions.id, transactionId));
-        await deliverHistory(db, spaceId, "import.restored", {
-          importBatchId,
-          restoredIds: [transactionId],
-        });
-      });
+      expect(await undoAndRestoreImport(db, spaceId, payment)).toMatchObject([
+        { nextExpected: due },
+      ]);
       const restored = await read();
       await detectSeries(db, spaceId, asOf, "daily");
       const result = await recurringProjection(db, spaceId, {
@@ -1234,6 +1262,129 @@ test.each([
       ).toMatchObject([
         { expectedDate: due, transactionId, status: posted > due ? "late" : "paid" },
       ]);
+    }),
+);
+
+async function restoreSalary(
+  db: Db,
+  spaceId: string,
+  { prior, posted, due, next }: typeof earlyPayment,
+  mode: "auto" | "off",
+) {
+  const post = await checking(db, spaceId);
+  const [first, ...rest] = prior;
+  if (!first) throw new Error("Missing first salary");
+  const { accountId } = await post("Salary", "2026-" + first, 100_000);
+  for (const date of rest) await post("Salary", "2026-" + date, 100_000);
+  if (mode === "off") {
+    for (const month of ["07", "08", "09"]) await post("Rent", "2026-" + month + "-02", -150_000);
+  }
+  await detectSeries(db, spaceId, "2026-09-30");
+  const confirmed = await db
+    .update(recurringSeries)
+    .set({ userConfirmed: true })
+    .where(eq(recurringSeries.spaceId, spaceId))
+    .returning();
+  const salary = confirmed.find((row) => row.direction === "inflow");
+  if (!salary) throw new Error("Missing salary");
+  await setRecurringDetection(db, spaceId, mode);
+  const payment = await importPayment(db, spaceId, accountId, posted, "Salary", 100_000);
+  await detectSeries(db, spaceId, posted, { importBatchId: payment.importBatchId });
+  const read = () => db.select().from(recurringSeries).where(eq(recurringSeries.id, salary.id));
+  expect(await read()).toMatchObject([{ lastSeen: posted, nextExpected: next }]);
+  const undone = await undoAndRestoreImport(db, spaceId, payment);
+  expect(undone.find((row) => row.id === salary.id)).toMatchObject({ nextExpected: due });
+  expect(
+    await db.select().from(billOccurrences).where(eq(billOccurrences.spaceId, spaceId)),
+  ).toEqual([]);
+  return { accountId, read };
+}
+
+test("[control:B20-RESTORED-SHORTFALL] restoring early salary without a stored bill keeps the October rent shortfall with detection off", () =>
+  withProjection(async (db, spaceId) => {
+    const { accountId, read } = await restoreSalary(db, spaceId, earlyPayment, "off");
+    const asOf = "2026-10-01";
+    await db.insert(accountBalancesDaily).values({
+      spaceId,
+      accountId,
+      date: asOf,
+      balanceMinor: 100_000,
+      currency: "EUR",
+      source: "derived",
+    });
+    const { rows, income } = await recurringProjection(db, spaceId, {
+      asOf,
+      from: asOf,
+      to: "2026-10-02",
+    });
+    expect({ salary: await read(), rows, income }).toMatchObject({
+      salary: [{ lastSeen: "2026-09-30", nextExpected: "2026-11-01" }],
+      rows: [{ dueDate: "2026-10-02", projectedBalanceMinor: -50_000, mayNotBeCovered: true }],
+      income: [],
+    });
+  }));
+
+async function checkNovember(
+  db: Db,
+  spaceId: string,
+  { asOf, posted, next }: typeof earlyPayment,
+  cashMinor: number,
+) {
+  const { lastSeen, nextExpected, status } = recurringSeries;
+  const read = () =>
+    db
+      .select({ lastSeen, nextExpected, status })
+      .from(recurringSeries)
+      .where(eq(recurringSeries.spaceId, spaceId));
+  const restored = await read();
+  const { rows } = await recurringProjection(db, spaceId, {
+    asOf,
+    from: "2026-11-01",
+    to: "2026-11-30",
+  });
+  await detectSeries(db, spaceId, asOf, "daily");
+  expect({ restored, rows, daily: await read() }).toMatchObject({
+    restored: [{ lastSeen: posted, nextExpected: next }],
+    rows: [{ dueDate: next, cashMinor }],
+    daily: [{ status: "mature", nextExpected: next }],
+  });
+}
+
+test.each([earlyPayment, latePayment])(
+  "[control:B20-RESTORED-SALARY] restoring salary on $posted without a stored bill keeps $next due",
+  (payment) =>
+    withProjection(async (db, spaceId) => {
+      await restoreSalary(db, spaceId, payment, "auto");
+      await checkNovember(db, spaceId, payment, 100_000);
+    }),
+);
+
+test.each([latePayment, earlyPayment])(
+  "[control:B20-RESTORED-RENT] reinstating rent on $posted without a stored bill keeps $next due",
+  (payment) =>
+    withProjection(async (db, spaceId) => {
+      const { prior, posted, due, next } = payment;
+      const post = await checking(db, spaceId);
+      for (const date of prior) await post("Rent", "2026-" + date, -150_000);
+      const { transactionId } = await post("Rent", posted, -150_000);
+      await detectSeries(db, spaceId, posted, "history");
+      const read = () =>
+        db.select().from(recurringSeries).where(eq(recurringSeries.spaceId, spaceId));
+      expect(await read()).toMatchObject([{ lastSeen: posted, nextExpected: next }]);
+      await withPinnedDay(posted, async () => {
+        for (const status of ["excluded", "posted"] as const) {
+          await db.update(transactions).set({ status }).where(eq(transactions.id, transactionId));
+          await deliverHistory(db, spaceId, "transaction.updated", {
+            transactionId,
+            diff: [{ field: "status" }],
+          });
+          if (status === "excluded") expect(await read()).toMatchObject([{ nextExpected: due }]);
+        }
+      });
+      expect(
+        await db.select().from(billOccurrences).where(eq(billOccurrences.spaceId, spaceId)),
+      ).toEqual([]);
+      await checkNovember(db, spaceId, payment, -150_000);
     }),
 );
 

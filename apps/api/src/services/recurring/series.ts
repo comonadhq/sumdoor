@@ -6,7 +6,7 @@ import {
   recurringSeries as series,
 } from "@sumdoor/db/schema";
 import { minorUnitsFromDriver as minor } from "@sumdoor/db/types";
-import { nextDueDate, type Series, type SeriesEvent } from "@sumdoor/recurring";
+import { nextAfterMembers, nextDueDate, type Series, type SeriesEvent } from "@sumdoor/recurring";
 import { and, arrayOverlaps, eq, isNull, or, sql } from "drizzle-orm";
 
 import { today } from "../../api/today";
@@ -42,15 +42,13 @@ function evidence(spaceId: string, proposal: Series) {
 }
 
 export function members(ids: readonly string[], canonical: ReadonlyMap<string, RecurringMember>) {
-  const active = new Set<string>();
-  let lastSeen: string | null = null;
+  const active = new Map<string, string>();
   for (const id of ids) {
     const member = canonical.get(id);
-    if (!member) continue;
-    active.add(member.id);
-    if (lastSeen === null || member.effectiveDate > lastSeen) lastSeen = member.effectiveDate;
+    if (member) active.set(member.id, member.effectiveDate);
   }
-  return { memberTransactionIds: [...active], lastSeen };
+  const dates = [...active.values()].sort();
+  return { memberTransactionIds: [...active.keys()], dates, lastSeen: dates.at(-1) ?? null };
 }
 
 export async function dismissSeries(db: Db, spaceId: string, proposal: Series) {
@@ -301,12 +299,16 @@ export async function recheckHistory(db: Db, spaceId: string, transactionId?: st
     canonical,
     affected,
   );
-  for (const { previous, memberTransactionIds, lastSeen } of changes) {
-    const nextExpected =
-      lastSeen && lastSeen !== previous.lastSeen
-        ? (reopened.get(previous.id) ??
-          nextDueDate(calendarSeries(previous), lastDue.get(previous.id) ?? lastSeen))
-        : previous.nextExpected;
+  for (const { previous, memberTransactionIds, dates, lastSeen } of changes) {
+    let nextExpected = previous.nextExpected;
+    if (lastSeen && lastSeen !== previous.lastSeen) {
+      const due = lastDue.get(previous.id);
+      nextExpected =
+        reopened.get(previous.id) ??
+        (due === undefined && dates.length > 0
+          ? nextAfterMembers(calendarSeries(previous), dates)
+          : nextDueDate(calendarSeries(previous), due ?? lastSeen));
+    }
     await db
       .update(series)
       .set({ memberTransactionIds, lastSeen, nextExpected })

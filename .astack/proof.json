@@ -54,6 +54,7 @@
         "OneDebit",
         "Remaining",
         "OneEvent",
+        "KeepAnchors",
         "PaidAtMaturity",
         "CanonicalPayment"
       ]
@@ -567,6 +568,13 @@
       },
       {
         "concrete": {
+          "path": "apps/api/src/services/recurring/series.ts",
+          "symbol": "recheckHistory"
+        },
+        "modelAction": "Advance"
+      },
+      {
+        "concrete": {
           "path": "packages/recurring/src/projection.ts",
           "symbol": "orderedBills"
         },
@@ -652,6 +660,7 @@
   "limits": [
     "A bounded safety check cannot establish eventual delivery or database availability.",
     "The model checks one key at a time. Tests cover distinct targets, independent invoices and series, currency separation, detection settings and SQL roles.",
-    "Tests check the exact date window, Account changes, price variation and the effect of posted income on the next bill."
+    "Tests check the exact date window, Account changes, price variation and the effect of posted income on the next bill.",
+    "Tests check the dates of surviving Transactions after import restore and status changes when no Bill occurrence records the due date."
   ]
 }

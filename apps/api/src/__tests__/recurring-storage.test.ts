@@ -909,10 +909,18 @@ test("[control:B20-MEMBERS] projection removes hidden and repeated IDs without c
     ["next", { id: "next", effectiveDate: "2026-01-01" }],
   ]);
   const active = members(original, canonical);
-  expect(active).toEqual({ memberTransactionIds: ["winner", "next"], lastSeen: "2026-02-01" });
+  expect(active).toEqual({
+    memberTransactionIds: ["winner", "next"],
+    dates: ["2026-01-01", "2026-02-01"],
+    lastSeen: "2026-02-01",
+  });
   expect(members(active.memberTransactionIds, canonical)).toEqual(active);
   expect(original).toEqual(["old", "winner", "removed", "next", "old"]);
-  expect(members(original, new Map())).toEqual({ memberTransactionIds: [], lastSeen: null });
+  expect(members(original, new Map())).toEqual({
+    memberTransactionIds: [],
+    dates: [],
+    lastSeen: null,
+  });
 });
 
 async function monthlyDetection(db: Db, survivorDate: string) {
