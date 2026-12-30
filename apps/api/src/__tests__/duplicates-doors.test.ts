@@ -633,9 +633,16 @@ for (const door of DOORS) {
         "transactions.write",
       ]);
       const refusal = { code: "SCOPE_REQUIRED", requiredScope: "accounts.read" };
-      expect(refusalOf(await doors.call(door, { ...start, bearer: withoutAccounts }))).toEqual(
-        refusal,
-      );
+      for (const id of [accountId, crypto.randomUUID(), "malformed"])
+        expect(
+          refusalOf(
+            await doors.call(door, {
+              ...start,
+              input: { ...input, accountId: id },
+              bearer: withoutAccounts,
+            }),
+          ),
+        ).toEqual(refusal);
       expect(await reconciliationCounts(spaceId)).toEqual({ rowCount: 0, auditCount: 0 });
 
       const writer = await doors.mintKey(owner, ["transactions.write", "accounts.read"]);
