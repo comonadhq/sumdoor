@@ -1,369 +1,195 @@
 {
   "version": 1,
-  "change": "B16b/S3 Notification centre v1",
-  "base": "1a0f0669a40becdbf4550715cd5b24bd840c593a",
+  "change": "S0 CI noise: a gate measures the repository and not the runner",
+  "base": "92c0dddded2e404fde4cdd144c9dc7f0fed7b332",
   "scope": [
     {
+      "path": ".astack/actions/proof/action.yml",
+      "obligation": "NOISE-BASE",
+      "modelRefs": ["MainMoveIgnored", "ScopeHoleFails", "Prove"]
+    },
+    {
       "path": ".astack/proof.json",
-      "obligation": "CENTRE-SCOPE",
-      "modelRefs": ["RowScope", "AllOrNone", "Once", "Preferences", "PrivateView", "Completion"]
+      "obligation": "NOISE-WORK",
+      "modelRefs": [
+        "OnlyStepsFail",
+        "SlowStepFails",
+        "SlowRunWarns",
+        "KeptReservations",
+        "StackPortsFree",
+        "SecondStackRefused",
+        "MainMoveIgnored",
+        "ScopeHoleFails"
+      ]
     },
     {
-      "path": "apps/api/src/__snapshots__/openapi.json",
-      "obligation": "CENTRE-SCOPE",
-      "modelRefs": ["RowScope", "AllOrNone", "Once", "Preferences", "PrivateView", "Completion"]
+      "path": ".github/actions/change-proof/action.yml",
+      "obligation": "NOISE-BASE",
+      "modelRefs": ["MainMoveIgnored", "ScopeHoleFails", "Prove"]
     },
     {
-      "path": "apps/api/src/mcp/filter.test.ts",
-      "obligation": "CENTRE-SCOPE",
-      "modelRefs": ["RowScope", "AllOrNone", "Once", "Preferences", "PrivateView", "Completion"]
-    },
-    {
-      "path": "apps/api/src/mcp/tools.snapshot.json",
-      "obligation": "CENTRE-SCOPE",
-      "modelRefs": ["RowScope", "AllOrNone", "Once", "Preferences", "PrivateView", "Completion"]
-    },
-    {
-      "path": "apps/api/src/services/access/read-contracts.ts",
-      "obligation": "CENTRE-SETTINGS",
-      "modelRefs": ["Preferences"]
-    },
-    {
-      "path": "apps/api/src/services/ledger/read-contracts.ts",
-      "obligation": "CENTRE-SCOPE",
-      "modelRefs": ["RowScope"]
-    },
-    {
-      "path": "apps/api/src/services/notifications/__tests__/centre.test.ts",
-      "obligation": "CENTRE-READ",
-      "modelRefs": ["RowScope", "AllOrNone", "Once", "Preferences", "PrivateView", "Completion"]
-    },
-    {
-      "path": "apps/api/src/services/notifications/centre.ts",
-      "obligation": "CENTRE-SCOPE",
-      "modelRefs": ["RowScope", "AllOrNone", "Once", "Preferences", "PrivateView", "Completion"]
-    },
-    {
-      "path": "apps/api/src/services/notifications/events.ts",
-      "obligation": "CENTRE-READ",
-      "modelRefs": ["RowScope", "AllOrNone", "Once", "Preferences", "PrivateView", "Completion"]
-    },
-    {
-      "path": "apps/api/src/services/notifications/read-contracts.ts",
-      "obligation": "CENTRE-SCOPE",
-      "modelRefs": ["RowScope", "AllOrNone", "Once", "Preferences", "PrivateView", "Completion"]
-    },
-    {
-      "path": "apps/api/src/services/notifications/settings.ts",
-      "obligation": "CENTRE-SETTINGS",
-      "modelRefs": ["Preferences"]
-    },
-    {
-      "path": "apps/api/src/trpc/routers/notifications.ts",
-      "obligation": "CENTRE-SCOPE",
-      "modelRefs": ["RowScope", "AllOrNone", "Once", "Preferences", "PrivateView", "Completion"]
-    },
-    {
-      "path": "apps/dashboard/e2e/notifications.spec.ts",
-      "obligation": "CENTRE-LIVE",
-      "modelRefs": ["RowScope", "AllOrNone", "Once", "Preferences", "PrivateView", "Completion"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/home--state-notifications__dark__1440.png",
-      "obligation": "CENTRE-LIVE",
-      "modelRefs": ["PrivateView", "Completion"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/home--state-notifications__dark__390.png",
-      "obligation": "CENTRE-LIVE",
-      "modelRefs": ["PrivateView", "Completion"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/home--state-notifications__light__1440.png",
-      "obligation": "CENTRE-LIVE",
-      "modelRefs": ["PrivateView", "Completion"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/home--state-notifications__light__390.png",
-      "obligation": "CENTRE-LIVE",
-      "modelRefs": ["PrivateView", "Completion"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/notifications--state-empty__dark__1440.png",
-      "obligation": "CENTRE-LIVE",
-      "modelRefs": ["PrivateView", "Completion"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/notifications--state-empty__dark__390.png",
-      "obligation": "CENTRE-LIVE",
-      "modelRefs": ["PrivateView", "Completion"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/notifications--state-empty__light__1440.png",
-      "obligation": "CENTRE-LIVE",
-      "modelRefs": ["PrivateView", "Completion"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/notifications--state-empty__light__390.png",
-      "obligation": "CENTRE-LIVE",
-      "modelRefs": ["PrivateView", "Completion"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/notifications__dark__1440.png",
-      "obligation": "CENTRE-LIVE",
-      "modelRefs": ["PrivateView", "Completion"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/notifications__dark__390.png",
-      "obligation": "CENTRE-LIVE",
-      "modelRefs": ["PrivateView", "Completion"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/notifications__light__1440.png",
-      "obligation": "CENTRE-LIVE",
-      "modelRefs": ["PrivateView", "Completion"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/notifications__light__390.png",
-      "obligation": "CENTRE-LIVE",
-      "modelRefs": ["PrivateView", "Completion"]
-    },
-    {
-      "path": "apps/dashboard/src/app/[locale]/(app)/(sidebar)/layout.tsx",
-      "obligation": "CENTRE-LIVE",
-      "modelRefs": ["RowScope", "AllOrNone", "Once", "Preferences", "PrivateView", "Completion"]
-    },
-    {
-      "path": "apps/dashboard/src/app/[locale]/(app)/(sidebar)/notifications/page.tsx",
-      "obligation": "CENTRE-LIVE",
-      "modelRefs": ["RowScope", "AllOrNone", "Once", "Preferences", "PrivateView", "Completion"]
-    },
-    {
-      "path": "apps/dashboard/src/components/notification-center/index.tsx",
-      "obligation": "CENTRE-LIVE",
-      "modelRefs": ["RowScope", "AllOrNone", "Once", "Preferences", "PrivateView", "Completion"]
-    },
-    {
-      "path": "apps/dashboard/src/components/notification-center/notices.test.ts",
-      "obligation": "CENTRE-LIVE",
-      "modelRefs": ["RowScope", "AllOrNone", "Once", "Preferences", "PrivateView", "Completion"]
-    },
-    {
-      "path": "apps/dashboard/src/components/notification-center/notices.ts",
-      "obligation": "CENTRE-LIVE",
-      "modelRefs": ["RowScope", "AllOrNone", "Once", "Preferences", "PrivateView", "Completion"]
-    },
-    {
-      "path": "apps/dashboard/src/lib/search-params/notifications.ts",
-      "obligation": "CENTRE-LIVE",
-      "modelRefs": ["RowScope", "AllOrNone", "Once", "Preferences", "PrivateView", "Completion"]
-    },
-    {
-      "path": "apps/docs/src/lib/inventory.test.ts",
-      "obligation": "CENTRE-SCOPE",
-      "modelRefs": ["RowScope", "AllOrNone", "Once", "Preferences", "PrivateView", "Completion"]
+      "path": ".github/actions/setup-supabase/action.yml",
+      "obligation": "NOISE-PORT",
+      "modelRefs": ["KeptReservations", "StackPortsFree", "SecondStackRefused", "Reserve", "Start"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "CENTRE-SCOPE",
-      "modelRefs": ["RowScope", "AllOrNone", "Once", "Preferences", "PrivateView", "Completion"]
+      "obligation": "NOISE-WORK",
+      "modelRefs": [
+        "OnlyStepsFail",
+        "SlowStepFails",
+        "SlowRunWarns",
+        "KeptReservations",
+        "StackPortsFree",
+        "SecondStackRefused",
+        "MainMoveIgnored",
+        "ScopeHoleFails"
+      ]
     },
     {
-      "path": "docs/adr/0019-notifications-are-a-matrix-as-data-over-an-outbox-service-mail-sent-only-by-the-api.md",
-      "obligation": "CENTRE-SCOPE",
-      "modelRefs": ["RowScope", "AllOrNone", "Once", "Preferences", "PrivateView", "Completion"]
+      "path": "docs/adr/0027-*.md",
+      "obligation": "NOISE-BASE",
+      "modelRefs": ["MainMoveIgnored", "ScopeHoleFails", "Prove"]
     },
     {
-      "path": "docs/product/blocks/B16b.md",
-      "obligation": "CENTRE-SCOPE",
-      "modelRefs": ["RowScope", "AllOrNone", "Once", "Preferences", "PrivateView", "Completion"]
+      "path": "docs/product/decision-log.md",
+      "obligation": "NOISE-LIMIT",
+      "modelRefs": ["OnlyStepsFail", "SlowStepFails", "SlowRunWarns", "Judge"]
     },
     {
-      "path": "docs/product/domain/events.md",
-      "obligation": "CENTRE-READ",
-      "modelRefs": ["RowScope", "AllOrNone", "Once", "Preferences", "PrivateView", "Completion"]
+      "path": "formal/ci-budgets/*",
+      "obligation": "NOISE-LEVEL",
+      "modelRefs": ["OnlyStepsFail", "SlowStepFails", "SlowRunWarns", "Judge"]
     },
     {
-      "path": "docs/product/pending/alex-b16b-s3-notification-centre.md",
-      "obligation": "CENTRE-SCOPE",
-      "modelRefs": ["RowScope", "AllOrNone", "Once", "Preferences", "PrivateView", "Completion"]
+      "path": "formal/ci-pin/contract.md",
+      "obligation": "NOISE-BASE",
+      "modelRefs": ["MainMoveIgnored", "ScopeHoleFails", "Prove"]
     },
     {
-      "path": "formal/b16b-s3-notification-centre/Centre.cfg",
-      "obligation": "CENTRE-SCOPE",
-      "modelRefs": ["RowScope", "AllOrNone", "Once", "Preferences", "PrivateView", "Completion"]
+      "path": "formal/review-loop/*",
+      "obligation": "NOISE-BASE",
+      "modelRefs": ["MainMoveIgnored", "ScopeHoleFails", "Prove"]
     },
     {
-      "path": "formal/b16b-s3-notification-centre/Centre.tla",
-      "obligation": "CENTRE-SCOPE",
-      "modelRefs": ["RowScope", "AllOrNone", "Once", "Preferences", "PrivateView", "Completion"]
+      "path": "formal/s0-ci-noise/*",
+      "obligation": "NOISE-WORK",
+      "modelRefs": [
+        "OnlyStepsFail",
+        "SlowStepFails",
+        "SlowRunWarns",
+        "KeptReservations",
+        "StackPortsFree",
+        "SecondStackRefused",
+        "MainMoveIgnored",
+        "ScopeHoleFails"
+      ]
     },
     {
-      "path": "formal/b16b-s3-notification-centre/contract.md",
-      "obligation": "CENTRE-SCOPE",
-      "modelRefs": ["RowScope", "AllOrNone", "Once", "Preferences", "PrivateView", "Completion"]
+      "path": "formal/s0-ci-shard-scaling/*",
+      "obligation": "NOISE-LIMIT",
+      "modelRefs": ["OnlyStepsFail", "SlowStepFails", "SlowRunWarns", "Judge"]
     },
     {
-      "path": "formal/b16b-s3-notification-centre/spec-drift.json",
-      "obligation": "CENTRE-SCOPE",
-      "modelRefs": ["RowScope", "AllOrNone", "Once", "Preferences", "PrivateView", "Completion"]
+      "path": "tooling/ci/budgets.json",
+      "obligation": "NOISE-STEP",
+      "modelRefs": ["OnlyStepsFail", "SlowStepFails", "SlowRunWarns", "Judge"]
     },
     {
-      "path": "packages/cli/src/__snapshots__/commands.json",
-      "obligation": "CENTRE-READ",
-      "modelRefs": ["RowScope", "AllOrNone", "Once", "Preferences", "PrivateView", "Completion"]
+      "path": "tooling/ci/check-budgets.test.ts",
+      "obligation": "NOISE-SETUP",
+      "modelRefs": ["OnlyStepsFail", "SlowStepFails", "SlowRunWarns", "Judge"]
     },
     {
-      "path": "packages/cli/src/cli.test.ts",
-      "obligation": "CENTRE-READ",
-      "modelRefs": ["RowScope", "AllOrNone", "Once", "Preferences", "PrivateView", "Completion"]
+      "path": "tooling/ci/check-budgets.ts",
+      "obligation": "NOISE-LEVEL",
+      "modelRefs": ["OnlyStepsFail", "SlowStepFails", "SlowRunWarns", "Judge"]
     },
     {
-      "path": "packages/cli/src/commands.ts",
-      "obligation": "CENTRE-READ",
-      "modelRefs": ["RowScope", "AllOrNone", "Once", "Preferences", "PrivateView", "Completion"]
+      "path": "tooling/ci/fixtures/green-budget-runs.csv",
+      "obligation": "NOISE-LIMIT",
+      "modelRefs": ["OnlyStepsFail", "SlowStepFails", "SlowRunWarns", "Judge"]
     },
     {
-      "path": "packages/cli/src/door-usage.ts",
-      "obligation": "CENTRE-READ",
-      "modelRefs": ["RowScope", "AllOrNone", "Once", "Preferences", "PrivateView", "Completion"]
+      "path": "tooling/ci/fixtures/red-budget-runs.json",
+      "obligation": "NOISE-REPLAY",
+      "modelRefs": ["OnlyStepsFail", "SlowStepFails", "SlowRunWarns", "Judge"]
     },
     {
-      "path": "packages/db/src/queries/space-notification-settings.ts",
-      "obligation": "CENTRE-SETTINGS",
-      "modelRefs": ["Preferences"]
+      "path": "tooling/ci/fixtures/step-budget-runs.csv",
+      "obligation": "NOISE-LIMIT",
+      "modelRefs": ["OnlyStepsFail", "SlowStepFails", "SlowRunWarns", "Judge"]
     },
     {
-      "path": "packages/db/src/vocabularies.test.ts",
-      "obligation": "CENTRE-READ",
-      "modelRefs": ["AllOrNone", "Once"]
+      "path": "tooling/ci/stack-ports.test.ts",
+      "obligation": "NOISE-PORT",
+      "modelRefs": ["KeptReservations", "StackPortsFree", "SecondStackRefused", "Reserve", "Start"]
     },
     {
-      "path": "packages/db/src/vocabularies.ts",
-      "obligation": "CENTRE-READ",
-      "modelRefs": ["AllOrNone", "Once"]
+      "path": "tooling/ci/stack-ports.ts",
+      "obligation": "NOISE-PORT",
+      "modelRefs": ["KeptReservations", "StackPortsFree", "SecondStackRefused", "Reserve", "Start"]
     },
     {
-      "path": "packages/i18n/messages/en-GB/notifications.json",
-      "obligation": "CENTRE-LIVE",
-      "modelRefs": ["PrivateView", "Completion"]
+      "path": "tooling/proof-scope.test.ts",
+      "obligation": "NOISE-BASE",
+      "modelRefs": ["MainMoveIgnored", "ScopeHoleFails", "Prove"]
     },
     {
-      "path": "packages/i18n/messages/en-GB/shell.json",
-      "obligation": "CENTRE-LIVE",
-      "modelRefs": ["PrivateView", "Completion"]
+      "path": "tooling/proof-scope.ts",
+      "obligation": "NOISE-BASE",
+      "modelRefs": ["MainMoveIgnored", "ScopeHoleFails", "Prove"]
     },
     {
-      "path": "packages/i18n/src/namespaces.ts",
-      "obligation": "CENTRE-LIVE",
-      "modelRefs": ["PrivateView", "Completion"]
-    },
-    {
-      "path": "packages/notifications/src/policy.test.ts",
-      "obligation": "CENTRE-SETTINGS",
-      "modelRefs": ["Preferences"]
-    },
-    {
-      "path": "packages/notifications/src/policy.ts",
-      "obligation": "CENTRE-SETTINGS",
-      "modelRefs": ["Preferences"]
-    },
-    {
-      "path": "packages/supabase/supabase/seed/lanes/b.sql",
-      "obligation": "CENTRE-LIVE",
-      "modelRefs": ["RowScope", "AllOrNone", "Once", "Preferences", "PrivateView", "Completion"]
-    },
-    {
-      "path": "tooling/boundaries.test.ts",
-      "obligation": "CENTRE-SETTINGS",
-      "modelRefs": ["RowScope", "AllOrNone", "Once", "Preferences", "PrivateView", "Completion"]
-    },
-    {
-      "path": "tooling/parity/report.md",
-      "obligation": "CENTRE-SCOPE",
-      "modelRefs": ["RowScope", "AllOrNone", "Once", "Preferences", "PrivateView", "Completion"]
+      "path": "tooling/supabase-config.test.ts",
+      "obligation": "NOISE-PORT",
+      "modelRefs": ["KeptReservations", "StackPortsFree", "SecondStackRefused", "Reserve", "Start"]
     }
   ],
-  "abstraction": {
-    "hides": "Each Activity retains its own Scope check inside a group. A read request validates its whole selection before any status change.",
-    "callersKnow": [
-      "The principal supplies the Space and Scopes.",
-      "A null value resets a setting. The bell counts unread notices."
-    ],
-    "deletionTest": "A Scope check on the first notice alone can disclose a second notice in the same group.",
-    "alternatives": [
-      {
-        "name": "Group before projection",
-        "rejectedBecause": "The first row cannot authorize detail on another row."
-      },
-      {
-        "name": "Replace the settings object",
-        "rejectedBecause": "A concurrent update can lose a sibling setting."
-      }
-    ],
-    "relation": [
-      {
-        "concrete": {
-          "path": "apps/api/src/services/notifications/centre.ts",
-          "symbol": "listNotices"
-        },
-        "modelAction": "List"
-      },
-      {
-        "concrete": {
-          "path": "apps/api/src/services/notifications/centre.ts",
-          "symbol": "markRead"
-        },
-        "modelAction": "Mark"
-      },
-      {
-        "concrete": {
-          "path": "apps/api/src/services/notifications/settings.ts",
-          "symbol": "updateSettings"
-        },
-        "modelAction": "Patch"
-      },
-      {
-        "concrete": {
-          "path": "packages/db/src/queries/space-notification-settings.ts",
-          "symbol": "patchNotificationSettings"
-        },
-        "modelAction": "Patch"
-      }
-    ],
-    "omitted": [
-      "Tests exercise database locks, the private channel and the four Door transports.",
-      "The model assumes successful audit delivery after commit."
-    ]
-  },
   "domain": {
-    "context": "Notifications and audit",
+    "context": "Programme gates",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "apps/api/src/services/notifications/centre.ts",
-      "symbol": "markRead"
+      "path": "tooling/ci/check-budgets.ts",
+      "symbol": "evaluateRunBudgets"
     },
-    "terms": ["Space", "Activity", "Scope", "Door", "Notification setting", "Notification matrix"],
+    "terms": ["Gate run"],
     "invariants": [
       {
-        "name": "RowScope",
-        "modelRef": "RowScope"
+        "name": "TypeOK",
+        "modelRef": "TypeOK"
       },
       {
-        "name": "AllOrNone",
-        "modelRef": "AllOrNone"
+        "name": "OnlyStepsFail",
+        "modelRef": "OnlyStepsFail"
       },
       {
-        "name": "Once",
-        "modelRef": "Once"
+        "name": "SlowStepFails",
+        "modelRef": "SlowStepFails"
       },
       {
-        "name": "Preferences",
-        "modelRef": "Preferences"
+        "name": "SlowRunWarns",
+        "modelRef": "SlowRunWarns"
       },
       {
-        "name": "PrivateView",
-        "modelRef": "PrivateView"
+        "name": "KeptReservations",
+        "modelRef": "KeptReservations"
+      },
+      {
+        "name": "StackPortsFree",
+        "modelRef": "StackPortsFree"
+      },
+      {
+        "name": "SecondStackRefused",
+        "modelRef": "SecondStackRefused"
+      },
+      {
+        "name": "MainMoveIgnored",
+        "modelRef": "MainMoveIgnored"
+      },
+      {
+        "name": "ScopeHoleFails",
+        "modelRef": "ScopeHoleFails"
       }
     ],
     "adrs": [
@@ -373,8 +199,17 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b16b-s3-notification-centre/spec-drift.json",
-      "criteria": ["CENTRE-SCOPE", "CENTRE-READ", "CENTRE-SETTINGS", "CENTRE-LIVE"]
+      "matrix": "formal/s0-ci-noise/spec-drift.json",
+      "criteria": [
+        "NOISE-WORK",
+        "NOISE-SETUP",
+        "NOISE-STEP",
+        "NOISE-LEVEL",
+        "NOISE-LIMIT",
+        "NOISE-REPLAY",
+        "NOISE-PORT",
+        "NOISE-BASE"
+      ]
     }
   },
   "category": {
@@ -383,103 +218,188 @@
     },
     "objects": [
       {
-        "name": "NoticeGroups",
+        "name": "BudgetEvaluationInput",
         "link": {
-          "path": "apps/dashboard/src/components/notification-center/notices.ts",
-          "symbol": "visibleGroups"
+          "path": "tooling/ci/check-budgets.ts",
+          "symbol": "BudgetEvaluationInput"
         }
       },
       {
-        "name": "VisibleGroups",
+        "name": "BudgetEvaluationVerdict",
         "link": {
-          "path": "apps/dashboard/src/components/notification-center/notices.ts",
-          "symbol": "visibleGroups"
+          "path": "tooling/ci/check-budgets.ts",
+          "symbol": "BudgetEvaluationVerdict"
         }
       }
     ],
     "arrows": [
       {
-        "name": "visibleGroups",
-        "from": "NoticeGroups",
-        "to": "VisibleGroups",
+        "name": "evaluateRunBudgets",
+        "from": "BudgetEvaluationInput",
+        "to": "BudgetEvaluationVerdict",
         "link": {
-          "path": "apps/dashboard/src/components/notification-center/notices.ts",
-          "symbol": "visibleGroups"
+          "path": "tooling/ci/check-budgets.ts",
+          "symbol": "evaluateRunBudgets"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "For a fixed view, filtering again keeps the same groups, notices and order.",
+    "equality": "Structural equality covers the verdict, the ordered violations and the ordered warnings.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "The view selects rows and defines no custom composition, functor or monad."
+        "reason": "The budget check defines no custom composition, functor or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "The view selects rows and defines no custom composition, functor or monad."
+        "reason": "The budget check defines no custom composition, functor or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "The view selects rows and defines no custom composition, functor or monad."
+        "reason": "The budget check defines no custom composition, functor or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "The view selects rows and defines no custom composition, functor or monad."
+        "reason": "The budget check defines no custom composition, functor or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "The view selects rows and defines no custom composition, functor or monad."
+        "reason": "The budget check defines no custom composition, functor or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "The view selects rows and defines no custom composition, functor or monad."
+        "reason": "The budget check defines no custom composition, functor or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "The view selects rows and defines no custom composition, functor or monad."
+        "reason": "The budget check defines no custom composition, functor or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "The view selects rows and defines no custom composition, functor or monad."
+        "reason": "The budget check defines no custom composition, functor or monad."
       }
     ],
-    "typedWitness": "apps/dashboard/src/components/notification-center/notices.test.ts"
+    "typedWitness": "tooling/ci/check-budgets.test.ts"
+  },
+  "abstraction": {
+    "hides": "The checker splits each job into setup and work by the step names that the runner records.",
+    "callersKnow": [
+      "Only a step over its hard limit, or a run with no budgeted job, fails. A slow step, job, critical path or setup gives a warning.",
+      "An unknown step, and a job with no recorded step, count as work. A Post step takes the class of its main step.",
+      "A budgeted step with no usable time in a completed job gives a warning, and nothing checks its hard limit.",
+      "No wall limit is lower than the limit of static or build, because each run does both jobs in full.",
+      "The kernel gives no outgoing connection a port of the local stack. A second stack on such a port still stops the start.",
+      "The proof reads its diff from the base of the event. The base in the record must be an ancestor of it."
+    ],
+    "deletionTest": "Without the split, a slow checkout looks like slow work. Without the hard step limits, no slow test fails a run.",
+    "alternatives": [
+      {
+        "name": "Raise the job and wall limits again",
+        "rejectedBecause": "The static limit failed run 52724951796 with no defect, and the review found a wall limit that one slow build exceeds. The owner decided on 2026-12-30 that these limits only warn."
+      },
+      {
+        "name": "Rerun a red run",
+        "rejectedBecause": "The same tree gets another answer, and nobody reads the first one."
+      },
+      {
+        "name": "Retry the start on a bind error",
+        "rejectedBecause": "A retry hides a real second stack."
+      },
+      {
+        "name": "Move the stack below the ephemeral range",
+        "rejectedBecause": "Over 20 files name the port."
+      },
+      {
+        "name": "Rewrite the base in the record after each merge",
+        "rejectedBecause": "Each merge to main makes every open record stale again."
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "tooling/ci/check-budgets.ts",
+          "symbol": "evaluateRunBudgets"
+        },
+        "modelAction": "Judge"
+      },
+      {
+        "concrete": {
+          "path": "tooling/ci/check-budgets.ts",
+          "symbol": "splitJobTime"
+        },
+        "modelAction": "Judge"
+      },
+      {
+        "concrete": {
+          "path": "tooling/ci/stack-ports.ts",
+          "symbol": "verifyStackPorts"
+        },
+        "modelAction": "Reserve"
+      },
+      {
+        "concrete": {
+          "path": "tooling/proof-scope.ts",
+          "symbol": "baseRef"
+        },
+        "modelAction": "Prove"
+      }
+    ],
+    "omitted": [
+      "The model gives setup, the plan job, one budgeted step and other work small integers. Tests use the recorded durations.",
+      "The model has one job after plan and one budgeted step. A run with no budgeted job is in the tests and in formal/ci-budgets. A step with no usable time is only in the tests.",
+      "The model has one stack port, one port that was reserved before and one free port.",
+      "The model takes the paths that main changed and a path outside the scope rows as two Booleans."
+    ]
   },
   "model": {
-    "module": "formal/b16b-s3-notification-centre/Centre.tla",
-    "config": "formal/b16b-s3-notification-centre/Centre.cfg",
+    "module": "formal/s0-ci-noise/CiNoise.tla",
+    "config": "formal/s0-ci-noise/CiNoise.cfg",
     "dependencies": [],
     "bounds": [
-      "Two notices in one group, one foreign ID and one audit ID.",
-      "Four Scope sets and four selections. One retry, one sibling write and a locked or editable patch."
+      "Setup and the plan job take 0 to 2 units, the budgeted step and other work 0 to 3.",
+      "One outgoing connection and at most one second stack.",
+      "One record, one move of main and one path outside the scope rows."
     ],
-    "fairness": ["Weak fairness of Next completes each finite sequence."],
-    "invariants": ["RowScope", "AllOrNone", "Once", "Preferences", "PrivateView"],
-    "properties": ["Completion"]
+    "fairness": [],
+    "invariants": [
+      "TypeOK",
+      "OnlyStepsFail",
+      "SlowStepFails",
+      "SlowRunWarns",
+      "KeptReservations",
+      "StackPortsFree",
+      "SecondStackRefused",
+      "MainMoveIgnored",
+      "ScopeHoleFails"
+    ],
+    "properties": []
   },
   "negative": {
-    "file": "formal/b16b-s3-notification-centre/Centre.tla",
-    "action": "List",
-    "original": "detail' = {r \\in rows' : entity(r) \\in scopes}",
-    "replacement": "detail' = rows'",
-    "defect": "The list exposes every detail in the group without checking the Scope of each notice.",
+    "file": "formal/s0-ci-noise/CiNoise.tla",
+    "action": "Judge",
+    "original": "IF step > StepLimit",
+    "replacement": "IF step > StepLimit \\/ (step <= StepLevel /\\ step + other > JobLevel)",
+    "defect": "A job over its level fails the run while its budgeted step is within its level, as in run 52724951796.",
     "expect": {
       "kind": "invariant",
-      "name": "RowScope"
+      "name": "OnlyStepsFail"
     }
   },
   "limits": [
-    "The model checks a fixed pair of notices. Door tests also cover ungrouped notices.",
-    "The model assumes delivery succeeds. Playwright checks actual Broadcast isolation and refresh."
+    "The migration replay in setup-supabase counts as setup, so a slow migration only warns.",
+    "The sample of the jobs holds green runs only. The step sample holds the 251 finished runs of 35 hours.",
+    "The plan and build jobs have no budgeted step, so slow work there gives a warning and no failure.",
+    "The repository does not hold the setup times behind the warning levels.",
+    "The logs of the four port failures do not name the holder of the port.",
+    "No Linux kernel ran the reservation before the first hosted run. The tests run the script of the step with a stand-in for sysctl."
   ]
 }
