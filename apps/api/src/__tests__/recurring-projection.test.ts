@@ -4405,3 +4405,48 @@ test.each(["expected", "paid"] as const)(
       });
     }),
 );
+
+test("[control:B20-RESERVED-DB] September rent stays overdue beside an October skip in both ranges", () =>
+  withProjection(async (db, spaceId) => {
+    const rent = await unpaidRent(db, spaceId, "suggest", [
+      "2026-06-30",
+      "2026-07-30",
+      "2026-08-30",
+    ]);
+    const { transactionId } = await rent.post("Rent", september.to, -50_000);
+    await rent.post("Rent", "2026-10-30", -50_000);
+    await detectSeries(db, spaceId, "2026-11-01", "history");
+    const [series] = await db
+      .select()
+      .from(recurringSeries)
+      .where(eq(recurringSeries.id, rent.series.id));
+    expect(series?.memberTransactionIds).toContain(transactionId);
+    expect(series?.matchRule).toMatchObject({ day_window: 4 });
+    const occurrenceId = await storeRent(db, rent, "2026-09-27", "overdue");
+    await rentBalance(db, rent, september.to, 80_000);
+    const read = (to: string) =>
+      recurringProjection(db, spaceId, { ...september, asOf: september.to, to });
+    expect((await read(september.to)).rows).toMatchObject([
+      { occurrenceId, transactionId, status: "late" },
+    ]);
+    const skip = await storeRent(db, rent, "2026-10-01", "skipped");
+    const before = await rent.stored();
+    const overdue = {
+      occurrenceId,
+      dueDate: "2026-09-27",
+      status: "overdue",
+      transactionId: null,
+      committedMinor: 50_000,
+    };
+    expect(await read("2026-10-31")).toMatchObject({
+      rows: [overdue, { occurrenceId: skip, status: "skipped" }],
+      committed: committedPayment,
+    });
+    expect(await read(september.to)).toMatchObject({
+      rows: [overdue],
+      overdue: [],
+      committed: committedPayment,
+      coverage: { state: "ready", reasons: [] },
+    });
+    expect(await rent.stored()).toEqual(before);
+  }));

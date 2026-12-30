@@ -1415,3 +1415,42 @@ for (const source of ["loan_payment", "card_due"] as const) {
     },
   );
 }
+
+test.each(["skipped", "expected"] as const)(
+  "[control:B20-RESERVED] an October bill marked %s keeps September overdue across the range cutoff",
+  (status) => {
+    const overdue = {
+      ...septemberBill,
+      expectedDate: "2026-09-27",
+      targetAccountId: null,
+      cadence: null,
+      status: "overdue" as const,
+    };
+    const future = { ...overdue, id: "oct", expectedDate: "2026-10-01", status };
+    const read = (to: string) =>
+      projectBills({
+        ...backfilled(null, september.to),
+        asOf: september.to,
+        to,
+        series: [{ ...nextPayment, targetAccountId: null, dayWindow: 4 }],
+        occurrences: [overdue, future],
+      });
+    const bill = {
+      dueDate: "2026-09-27",
+      status: "overdue",
+      transactionId: null,
+      committedMinor: 50_000n,
+    };
+    const committed = [{ currency: "EUR", amountMinor: 50_000n }];
+    expect(read(october.to)).toMatchObject({
+      rows: [bill, { dueDate: "2026-10-01", status: status === "skipped" ? "skipped" : "paid" }],
+      committed,
+    });
+    expect(read(september.to)).toMatchObject({
+      rows: [bill],
+      overdue: [],
+      committed,
+      coverage: { state: "ready", reasons: [] },
+    });
+  },
+);
