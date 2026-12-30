@@ -1,206 +1,244 @@
 {
   "version": 1,
-  "change": "B21/S8 A pending reset and later changes preserve canonical identity",
-  "base": "6bbd6e94daecf566b00aa1a19a1a0e659b5494b6",
+  "change": "B21/S9 All four Doors agree on review counts and Reconciliation status",
+  "base": "a2aaddb3d0b265a7c242504b5b61f63c74c773c1",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "B21-PATH",
-      "modelRefs": [
-        "Window",
-        "Isolation",
-        "Canonical",
-        "LocksAndSum",
-        "Once",
-        "OwnerOnly",
-        "Completion"
-      ]
+      "obligation": "S9-ACCESS",
+      "modelRefs": ["Projection", "Isolation", "Coverage", "Agreement", "Once", "Completion"]
     },
     {
-      "path": "apps/api/src/services/ledger/__tests__/canonical-replay.test.ts",
-      "obligation": "B21-PATH",
-      "modelRefs": [
-        "Window",
-        "Isolation",
-        "Canonical",
-        "LocksAndSum",
-        "Once",
-        "OwnerOnly",
-        "Completion"
-      ]
+      "path": "apps/api/src/__snapshots__/openapi.json",
+      "obligation": "S9-ACCESS",
+      "modelRefs": ["Projection", "Isolation", "Coverage", "Agreement", "Once", "Completion"]
     },
     {
-      "path": "apps/api/src/services/ledger/__tests__/pending-carry.test.ts",
-      "obligation": "B21-WINDOW",
-      "modelRefs": ["Window", "Once"]
+      "path": "apps/api/src/__tests__/duplicates-doors.test.ts",
+      "obligation": "S9-ACCESS",
+      "modelRefs": ["Projection", "Isolation", "Coverage", "Agreement", "Once", "Completion"]
     },
     {
-      "path": "apps/api/src/services/ledger/duplicates.ts",
-      "obligation": "B21-FLAG-WRITE",
-      "modelRefs": ["OwnerOnly"]
+      "path": "apps/api/src/mcp/filter.test.ts",
+      "obligation": "S9-ACCESS",
+      "modelRefs": ["Projection", "Isolation", "Coverage", "Agreement", "Once", "Completion"]
     },
     {
-      "path": "apps/api/src/services/ledger/pending.ts",
-      "obligation": "B21-MONEY",
-      "modelRefs": ["Window", "Isolation", "Canonical", "LocksAndSum", "Once", "Completion"]
+      "path": "apps/api/src/mcp/tools.snapshot.json",
+      "obligation": "S9-ACCESS",
+      "modelRefs": ["Projection", "Isolation", "Coverage", "Agreement", "Once", "Completion"]
     },
     {
-      "path": "apps/api/src/services/ledger/transfers.ts",
-      "obligation": "B21-MONEY",
-      "modelRefs": ["Window", "Isolation", "LocksAndSum", "Once"]
+      "path": "apps/api/src/services/inbox/read-contracts.ts",
+      "obligation": "S9-ACCESS",
+      "modelRefs": ["Isolation", "Once", "Completion"]
     },
     {
-      "path": "apps/api/src/services/ledger/upsert.ts",
-      "obligation": "B21-PATH",
-      "modelRefs": ["Isolation", "Canonical", "Completion"]
+      "path": "apps/api/src/services/ledger/__tests__/reconciliation.test.ts",
+      "obligation": "S9-STATEMENT",
+      "modelRefs": ["Projection", "Isolation", "Coverage", "Agreement", "Once", "Completion"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/events.ts",
+      "obligation": "S9-ACCESS",
+      "modelRefs": ["Isolation", "Once", "Completion"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/reconcile.ts",
+      "obligation": "S9-STATEMENT",
+      "modelRefs": ["Coverage", "Agreement", "Once", "Completion"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/review.ts",
+      "obligation": "S9-REVIEW",
+      "modelRefs": ["Projection", "Completion"]
+    },
+    {
+      "path": "apps/api/src/trpc/routers/_app.ts",
+      "obligation": "S9-ACCESS",
+      "modelRefs": ["Isolation", "Once", "Completion"]
+    },
+    {
+      "path": "apps/api/src/trpc/routers/duplicates.ts",
+      "obligation": "S9-REVIEW",
+      "modelRefs": ["Projection", "Completion"]
+    },
+    {
+      "path": "apps/api/src/trpc/routers/reconcile.ts",
+      "obligation": "S9-ACCESS",
+      "modelRefs": ["Isolation", "Once", "Completion"]
+    },
+    {
+      "path": "apps/docs/src/lib/inventory.test.ts",
+      "obligation": "S9-ACCESS",
+      "modelRefs": ["Projection", "Isolation", "Coverage", "Agreement", "Once", "Completion"]
+    },
+    {
+      "path": "docs/PRIVACY.md",
+      "obligation": "S9-STATEMENT",
+      "modelRefs": ["Coverage", "Agreement", "Once", "Completion"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "B21-PATH",
-      "modelRefs": [
-        "Window",
-        "Isolation",
-        "Canonical",
-        "LocksAndSum",
-        "Once",
-        "OwnerOnly",
-        "Completion"
-      ]
+      "obligation": "S9-ACCESS",
+      "modelRefs": ["Projection", "Isolation", "Coverage", "Agreement", "Once", "Completion"]
     },
     {
       "path": "docs/adr/0014-transaction-identity-relink-dedup-pending-merge.md",
-      "obligation": "B21-PATH",
-      "modelRefs": [
-        "Window",
-        "Isolation",
-        "Canonical",
-        "LocksAndSum",
-        "Once",
-        "OwnerOnly",
-        "Completion"
-      ]
+      "obligation": "S9-ACCESS",
+      "modelRefs": ["Isolation", "Once", "Completion"]
+    },
+    {
+      "path": "docs/adr/0015-transfers-pair-table-kinds-windows-derived-fx-spread.md",
+      "obligation": "S9-STATEMENT",
+      "modelRefs": ["Coverage", "Agreement", "Once", "Completion"]
     },
     {
       "path": "docs/product/blocks/B21.md",
-      "obligation": "B21-PATH",
-      "modelRefs": [
-        "Window",
-        "Isolation",
-        "Canonical",
-        "LocksAndSum",
-        "Once",
-        "OwnerOnly",
-        "Completion"
-      ]
+      "obligation": "S9-ACCESS",
+      "modelRefs": ["Projection", "Isolation", "Coverage", "Agreement", "Once", "Completion"]
     },
     {
-      "path": "docs/product/pending/alex-b21-s8-canonical-replay.md",
-      "obligation": "B21-PATH",
-      "modelRefs": [
-        "Window",
-        "Isolation",
-        "Canonical",
-        "LocksAndSum",
-        "Once",
-        "OwnerOnly",
-        "Completion"
-      ]
+      "path": "docs/product/domain/events.md",
+      "obligation": "S9-ACCESS",
+      "modelRefs": ["Isolation", "Once", "Completion"]
     },
     {
-      "path": "formal/b21-s8-canonical-replay/CanonicalReplay.cfg",
-      "obligation": "B21-PATH",
-      "modelRefs": [
-        "Window",
-        "Isolation",
-        "Canonical",
-        "LocksAndSum",
-        "Once",
-        "OwnerOnly",
-        "Completion"
-      ]
+      "path": "docs/product/pending/alex-b21-s9-reconciliation-doors.md",
+      "obligation": "S9-ACCESS",
+      "modelRefs": ["Projection", "Isolation", "Coverage", "Agreement", "Once", "Completion"]
     },
     {
-      "path": "formal/b21-s8-canonical-replay/CanonicalReplay.tla",
-      "obligation": "B21-PATH",
-      "modelRefs": [
-        "Window",
-        "Isolation",
-        "Canonical",
-        "LocksAndSum",
-        "Once",
-        "OwnerOnly",
-        "Completion"
-      ]
+      "path": "formal/b21-s9-reconciliation-doors/Reconciliation.cfg",
+      "obligation": "S9-ACCESS",
+      "modelRefs": ["Projection", "Isolation", "Coverage", "Agreement", "Once", "Completion"]
     },
     {
-      "path": "formal/b21-s8-canonical-replay/contract.md",
-      "obligation": "B21-PATH",
-      "modelRefs": [
-        "Window",
-        "Isolation",
-        "Canonical",
-        "LocksAndSum",
-        "Once",
-        "OwnerOnly",
-        "Completion"
-      ]
+      "path": "formal/b21-s9-reconciliation-doors/Reconciliation.tla",
+      "obligation": "S9-ACCESS",
+      "modelRefs": ["Projection", "Isolation", "Coverage", "Agreement", "Once", "Completion"]
     },
     {
-      "path": "formal/b21-s8-canonical-replay/spec-drift.json",
-      "obligation": "B21-PATH",
-      "modelRefs": [
-        "Window",
-        "Isolation",
-        "Canonical",
-        "LocksAndSum",
-        "Once",
-        "OwnerOnly",
-        "Completion"
-      ]
+      "path": "formal/b21-s9-reconciliation-doors/contract.md",
+      "obligation": "S9-ACCESS",
+      "modelRefs": ["Projection", "Isolation", "Coverage", "Agreement", "Once", "Completion"]
     },
     {
-      "path": "packages/db/__tests__/invariants/I4_provider_identity.test.ts",
-      "obligation": "B21-PATH",
-      "modelRefs": ["Window", "Isolation", "Canonical", "Once"]
+      "path": "formal/b21-s9-reconciliation-doors/spec-drift.json",
+      "obligation": "S9-ACCESS",
+      "modelRefs": ["Projection", "Isolation", "Coverage", "Agreement", "Once", "Completion"]
     },
     {
-      "path": "packages/db/src/queries/accounts.ts",
-      "obligation": "B21-PATH",
-      "modelRefs": ["Isolation", "Canonical", "Completion"]
+      "path": "packages/cli/src/__snapshots__/commands.json",
+      "obligation": "S9-ACCESS",
+      "modelRefs": ["Projection", "Isolation", "Coverage", "Agreement", "Once", "Completion"]
+    },
+    {
+      "path": "packages/cli/src/commands.ts",
+      "obligation": "S9-ACCESS",
+      "modelRefs": ["Projection", "Isolation", "Coverage", "Agreement", "Once", "Completion"]
+    },
+    {
+      "path": "packages/cli/src/door-usage.ts",
+      "obligation": "S9-ACCESS",
+      "modelRefs": ["Projection", "Isolation", "Coverage", "Agreement", "Once", "Completion"]
+    },
+    {
+      "path": "packages/db/src/queries/reconciliations.ts",
+      "obligation": "S9-STATEMENT",
+      "modelRefs": ["Coverage", "Agreement", "Once", "Completion"]
+    },
+    {
+      "path": "packages/db/src/schema/index.ts",
+      "obligation": "S9-ACCESS",
+      "modelRefs": ["Isolation", "Once", "Completion"]
+    },
+    {
+      "path": "packages/db/src/schema/reconciliations.ts",
+      "obligation": "S9-STATEMENT",
+      "modelRefs": ["Coverage", "Agreement", "Once", "Completion"]
+    },
+    {
+      "path": "packages/db/src/vocabularies.test.ts",
+      "obligation": "S9-ACCESS",
+      "modelRefs": ["Isolation", "Once", "Completion"]
+    },
+    {
+      "path": "packages/db/src/vocabularies.ts",
+      "obligation": "S9-ACCESS",
+      "modelRefs": ["Isolation", "Once", "Completion"]
+    },
+    {
+      "path": "packages/supabase/src/types/db.generated.ts",
+      "obligation": "S9-ACCESS",
+      "modelRefs": ["Isolation", "Once", "Completion"]
+    },
+    {
+      "path": "packages/supabase/supabase/migrations/20261230092000_reconciliations.sql",
+      "obligation": "S9-STATEMENT",
+      "modelRefs": ["Coverage", "Agreement", "Once", "Completion"]
+    },
+    {
+      "path": "packages/supabase/supabase/schemas/46_reconciliations.sql",
+      "obligation": "S9-STATEMENT",
+      "modelRefs": ["Coverage", "Agreement", "Once", "Completion"]
+    },
+    {
+      "path": "packages/supabase/supabase/tests/reconciliations.test.sql",
+      "obligation": "S9-STATEMENT",
+      "modelRefs": ["Coverage", "Agreement", "Once", "Completion"]
+    },
+    {
+      "path": "packages/supabase/supabase/tests/space_fk_cascade.test.sql",
+      "obligation": "S9-ACCESS",
+      "modelRefs": ["Isolation", "Once", "Completion"]
+    },
+    {
+      "path": "tooling/boundaries.test.ts",
+      "obligation": "S9-ACCESS",
+      "modelRefs": ["Isolation", "Once", "Completion"]
+    },
+    {
+      "path": "tooling/parity/report.md",
+      "obligation": "S9-ACCESS",
+      "modelRefs": ["Projection", "Isolation", "Coverage", "Agreement", "Once", "Completion"]
     }
   ],
   "domain": {
     "context": "Ledger — accounts, transactions, transfers, FX",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "apps/api/src/services/ledger/pending.ts",
-      "symbol": "applyPending"
+      "path": "apps/api/src/services/ledger/reconcile.ts",
+      "symbol": "startReconciliation"
     },
-    "terms": ["Transaction", "Account", "Space", "Split", "Provider", "Duplicate candidate"],
+    "terms": [
+      "Space",
+      "Account",
+      "Transaction",
+      "Reconciliation",
+      "Duplicate candidate",
+      "Transfer"
+    ],
     "invariants": [
       {
-        "name": "Window",
-        "modelRef": "Window"
+        "name": "Projection",
+        "modelRef": "Projection"
       },
       {
         "name": "Isolation",
         "modelRef": "Isolation"
       },
       {
-        "name": "Canonical",
-        "modelRef": "Canonical"
+        "name": "Coverage",
+        "modelRef": "Coverage"
       },
       {
-        "name": "LocksAndSum",
-        "modelRef": "LocksAndSum"
+        "name": "Agreement",
+        "modelRef": "Agreement"
       },
       {
         "name": "Once",
         "modelRef": "Once"
-      },
-      {
-        "name": "OwnerOnly",
-        "modelRef": "OwnerOnly"
       }
     ],
     "adrs": [
@@ -210,8 +248,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b21-s8-canonical-replay/spec-drift.json",
-      "criteria": ["B21-WINDOW", "B21-PATH", "B21-MONEY", "B21-FLAG-WRITE"]
+      "matrix": "formal/b21-s9-reconciliation-doors/spec-drift.json",
+      "criteria": ["S9-REVIEW", "S9-STATEMENT", "S9-ACCESS"]
     }
   },
   "category": {
@@ -220,34 +258,34 @@
     },
     "objects": [
       {
-        "name": "MergeDecision",
+        "name": "ReviewCards",
         "link": {
-          "path": "apps/api/src/services/ledger/duplicates.ts",
-          "symbol": "eligibleForSaltEdgeDuplicate"
+          "path": "apps/api/src/services/ledger/review.ts",
+          "symbol": "reviewSummary"
         }
       },
       {
-        "name": "Eligibility",
+        "name": "ReviewCounts",
         "link": {
-          "path": "apps/api/src/services/ledger/duplicates.ts",
-          "symbol": "eligibleForSaltEdgeDuplicate"
+          "path": "apps/api/src/services/ledger/review.ts",
+          "symbol": "reviewSummary"
         }
       }
     ],
     "arrows": [
       {
-        "name": "eligibleForSaltEdgeDuplicate",
-        "from": "MergeDecision",
-        "to": "Eligibility",
+        "name": "reviewSummary",
+        "from": "ReviewCards",
+        "to": "ReviewCounts",
         "link": {
-          "path": "apps/api/src/services/ledger/duplicates.ts",
-          "symbol": "eligibleForSaltEdgeDuplicate"
+          "path": "apps/api/src/services/ledger/review.ts",
+          "symbol": "reviewSummary"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "The same decision and ordered pair always give the same eligibility result.",
+    "equality": "Equal sets of card identities, kinds and times yield the same counts and oldest time in either order.",
     "laws": [
       {
         "law": "id-left",
@@ -290,103 +328,109 @@
         "reason": "This projection defines no custom composition, functor or monad."
       }
     ],
-    "typedWitness": "apps/api/src/services/ledger/__tests__/canonical-replay.test.ts"
+    "typedWitness": "apps/api/src/services/ledger/__tests__/reconciliation.test.ts"
   },
   "abstraction": {
-    "hides": "The Account lock protects replay. A walk checks both links against the locked rows before a write.",
+    "hides": "The Account lock serialises comparison and retry. The stored result and the first marks commit together.",
     "callersKnow": [
-      "Supply the Space, Account and Provider.",
-      "A reset takes the local IDs in the current set and a calendar date.",
-      "A change uses a stable Provider ID. A missing ID cannot create a Transaction."
+      "The principal supplies the Space.",
+      "A statement specifies a closing date and a signed balance in the Account currency. Debt is positive.",
+      "Reuse the request for a retry. Change requestId for a fresh comparison."
     ],
-    "deletionTest": "A lookup of visible Transactions alone loses changes addressed to a merge loser.",
+    "deletionTest": "Counting just the visible page drops older receipts and understates the number of open cards.",
     "alternatives": [
       {
-        "name": "Use temporary pending IDs",
-        "rejectedBecause": "A new Salt Edge fetch can change them."
+        "name": "Count the visible page",
+        "rejectedBecause": "A change of offset or Scope would change the figures."
       },
       {
-        "name": "Delete missing rows",
-        "rejectedBecause": "A late payment would lose the edits and links."
+        "name": "Use a cached derived balance",
+        "rejectedBecause": "A synthetic mirror can change a reported figure and an earlier roll can precede a merge."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "apps/api/src/services/ledger/pending.ts",
-          "symbol": "resetPending"
+          "path": "apps/api/src/services/ledger/review.ts",
+          "symbol": "reviewSummary"
         },
-        "modelAction": "Reset"
+        "modelAction": "Project"
       },
       {
         "concrete": {
-          "path": "apps/api/src/services/ledger/upsert.ts",
-          "symbol": "providerChainIds"
+          "path": "apps/api/src/services/ledger/review.ts",
+          "symbol": "findReview"
         },
-        "modelAction": "Follow"
+        "modelAction": "Project"
       },
       {
         "concrete": {
-          "path": "apps/api/src/services/ledger/upsert.ts",
-          "symbol": "canonicalRow"
+          "path": "apps/api/src/services/ledger/reconcile.ts",
+          "symbol": "startReconciliation"
         },
-        "modelAction": "Reject"
+        "modelAction": "Refuse"
       },
       {
         "concrete": {
-          "path": "apps/api/src/services/ledger/pending.ts",
-          "symbol": "applyChange"
+          "path": "apps/api/src/services/ledger/reconcile.ts",
+          "symbol": "compareStatement"
         },
-        "modelAction": "Apply"
+        "modelAction": "Compare"
       },
       {
         "concrete": {
-          "path": "apps/api/src/services/ledger/pending.ts",
-          "symbol": "applyPending"
+          "path": "packages/db/src/queries/reconciliations.ts",
+          "symbol": "saveReconciliation"
         },
-        "modelAction": "Apply"
+        "modelAction": "Compare"
       },
       {
         "concrete": {
-          "path": "apps/api/src/services/ledger/duplicates.ts",
-          "symbol": "eligibleForSaltEdgeDuplicate"
+          "path": "apps/api/src/trpc/routers/reconcile.ts",
+          "symbol": "reconcileRouter"
         },
-        "modelAction": "CheckFlag"
+        "modelAction": "Audit"
+      },
+      {
+        "concrete": {
+          "path": "packages/db/src/queries/reconciliations.ts",
+          "symbol": "reconciliationBy"
+        },
+        "modelAction": "Retry"
       }
     ],
     "omitted": [
-      "Tests cover held Transfer legs and fees, locked kinds and synthetic mirrors during removal.",
-      "The tests cover role grants, refund classification, FX values and concurrent row locks.",
-      "The flag model assumes distinct posted rows in the recorded merge direction."
+      "The model uses one card per kind and one page size. Tests compare the live Inbox and Transfer reads.",
+      "Tests cover the PostgreSQL grants, concurrent requests, the Confirm token and each protocol."
     ]
   },
   "model": {
-    "module": "formal/b21-s8-canonical-replay/CanonicalReplay.tla",
-    "config": "formal/b21-s8-canonical-replay/CanonicalReplay.cfg",
+    "module": "formal/b21-s9-reconciliation-doors/Reconciliation.tla",
+    "config": "formal/b21-s9-reconciliation-doors/Reconciliation.cfg",
     "dependencies": [],
     "bounds": [
-      "The reset checks days 1, 2, 7, 8 and 9 with and without an edit.",
-      "Seven paths cover three starting rows, a cycle, a foreign target, a crossed Account and an unstable ID. Each path takes five attempts.",
-      "The flag check covers eight decisions and sixteen ordered Provider pairs."
+      "Every subset of six kinds with two views and seven offsets at page size one.",
+      "Four access cases, four coverage cases, two Account classes and three statement amounts.",
+      "One debit, one mirror, one hidden predecessor, one later row and one retry."
     ],
-    "fairness": ["Weak fairness of Next completes each finite case."],
-    "invariants": ["Window", "Isolation", "Canonical", "LocksAndSum", "Once", "OwnerOnly"],
+    "fairness": ["Weak fairness of Next completes each finite check."],
+    "invariants": ["Projection", "Isolation", "Coverage", "Agreement", "Once"],
     "properties": ["Completion"]
   },
   "negative": {
-    "file": "formal/b21-s8-canonical-replay/CanonicalReplay.tla",
-    "action": "Reset",
-    "original": "day' > 7",
-    "replacement": "day' >= 7",
-    "defect": "A missing pending Transaction expires one day early.",
+    "file": "formal/b21-s9-reconciliation-doors/Reconciliation.tla",
+    "action": "Compare",
+    "original": "IF outcome' = \"agreed\" THEN covered",
+    "replacement": "IF outcome' # \"not_available\" THEN covered",
+    "defect": "A mismatch marks the purchase as reconciled.",
     "expect": {
       "kind": "invariant",
-      "name": "Window"
+      "name": "Agreement"
     }
   },
   "limits": [
-    "The model checks at most three rows per path. The recursive query has no fixed depth.",
-    "The model abstracts a modification to an amount change. Tests check the exact minor units and the dependent credits.",
-    "B16 and B17 own live Provider calls in W5."
+    "The model assumes successful audit delivery after commit.",
+    "Reverse balance arithmetic, tie dates, FX spread and SQL locks have implementation tests.",
+    "Recurring supplies no live suggestions until B20 publishes its read."
   ]
 }
