@@ -118,7 +118,7 @@ export function useMerge() {
       else show({ kind: "merge", pair, choice, plan: parsed, token: response.confirmToken });
     });
   }
-  function reverse(id: string) {
+  function previewUndo(id: string) {
     if (busy) return;
     fail(false);
     start(async () => {
@@ -160,7 +160,7 @@ export function useMerge() {
     failed,
     lastMerge,
     preview,
-    reverse,
+    previewUndo,
     confirm,
     cancel: () => show(null),
   };

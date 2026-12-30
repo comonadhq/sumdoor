@@ -148,6 +148,7 @@ export const TRANSACTION_PLACES: readonly TransactionPlaceRow[] = [
     after: "tags",
     component: TransferBulk,
   },
+  /* lane: B */
   {
     id: REVIEW_VIEW,
     block: "B21",
@@ -156,7 +157,6 @@ export const TRANSACTION_PLACES: readonly TransactionPlaceRow[] = [
     component: ReviewQueue,
     titleKey: "ledger.review.title",
   },
-  /* lane: B */
   /* lane: C */
   { id: "merchant_logo", block: "B18", place: "name_cell", after: "logo", component: MerchantLogo },
   {

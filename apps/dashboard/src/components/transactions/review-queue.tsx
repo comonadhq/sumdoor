@@ -260,7 +260,7 @@ function useCardKeys(items: ReviewCard[], action: Actions) {
         return;
       if (e.key === "u" && action.lastMerge) {
         e.preventDefault();
-        action.reverse(action.lastMerge);
+        action.previewUndo(action.lastMerge);
         return;
       }
       if (!items.length) return;
@@ -283,6 +283,36 @@ function useCardKeys(items: ReviewCard[], action: Actions) {
     return () => window.removeEventListener("keydown", onKey);
   }, [action, index, items]);
   return { index, list, select };
+}
+
+function DecisionStatus({ action }: { action: Actions }) {
+  const t = useTranslations("ledger.review");
+  const { lastMerge, failed, busy, previewUndo } = action;
+  return (
+    <>
+      {failed && (
+        <p role="alert" className="text-destructive">
+          {t("actionFailed")}
+        </p>
+      )}
+      {lastMerge && (
+        <div
+          role="status"
+          className="flex items-center justify-between gap-2 rounded-md border border-border p-3"
+        >
+          {t("merged")}
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={busy}
+            onClick={() => previewUndo(lastMerge)}
+          >
+            {t("undo")}
+          </Button>
+        </div>
+      )}
+    </>
+  );
 }
 
 export function ReviewQueue() {
@@ -321,29 +351,7 @@ export function ReviewQueue() {
       </div>
       {!complete && <p role="status">{t("partial")}</p>}
       {reconnect && <p>{t("reconnect", reconnect)}</p>}
-      {action.failed && (
-        <p role="alert" className="text-destructive">
-          {t("actionFailed")}
-        </p>
-      )}
-      {action.lastMerge && (
-        <div
-          role="status"
-          className="flex items-center justify-between gap-2 rounded-md border border-border p-3"
-        >
-          {t("merged")}
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={action.busy}
-            onClick={() => {
-              if (action.lastMerge) action.reverse(action.lastMerge);
-            }}
-          >
-            {t("undo")}
-          </Button>
-        </div>
-      )}
+      <DecisionStatus action={action} />
       {complete && !summary.total && (
         <div className="space-y-1 rounded-md border border-border p-6 text-center">
           <h3 className="font-medium">{t("empty")}</h3>
