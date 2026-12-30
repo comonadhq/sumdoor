@@ -385,6 +385,7 @@ export const LANE_B_ACTIVITY_TYPES = [
   "duplicate_found",
   "duplicate_merged",
   "duplicate_dismissed",
+  "reconciliation_started",
   "transaction_canonical_moved",
   "transaction_needs_review",
 ] as const;
