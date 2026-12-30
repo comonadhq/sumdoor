@@ -510,7 +510,7 @@ for (const door of DOORS)
     }
   }, 30000);
 
-test("[control:S9-SCOPE] discovery and execution require the same Scopes on an empty or unavailable result", async () => {
+test("[control:S9-SCOPE] discovery follows the declared Scope and execution refuses each missing Scope", async () => {
   const owner = await doors.mintPerson("scope", home);
   try {
     const reader = await doors.mintKey(owner, ["transactions.read", "accounts.read"]);
