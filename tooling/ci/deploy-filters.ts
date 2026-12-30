@@ -94,7 +94,6 @@ export function verifyDeployPipeline(input: DeployPipelineInput): DeployPipeline
 
 export type DeployFilters = DeployPipelineInput["filters"];
 
-/** The job of check.yml that runs the production build of each deploy. */
 export const DEPLOY_CHECKS = {
   trigger: "deploy-build",
   api: "deploy-build",
@@ -145,7 +144,6 @@ export function parseDeployFilters(productionYaml: string): DeployFilters {
   };
 }
 
-/** The builds that the changed paths need. An unknown diff needs each build. */
 export function selectDeployBuilds(
   filters: DeployFilters,
   changed: readonly string[] | undefined,

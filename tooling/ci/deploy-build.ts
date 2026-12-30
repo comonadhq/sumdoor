@@ -167,7 +167,6 @@ type TriggerIndex = z.infer<typeof triggerIndex>;
 
 export const parseTriggerIndex = (raw: unknown): TriggerIndex => triggerIndex.parse(raw);
 
-/** The schedules whose timezone is not UTC or in the list of Node, from the index that the CLI builds. */
 export function judgeTriggerIndex({ tasks, zones }: TriggerIndex): readonly string[] {
   if (tasks.length === 0) return ["the Trigger index holds no task"];
   // Source: the schedule check of Trigger.dev, read on 2026-12-30: UTC and the list of Node.
@@ -260,7 +259,6 @@ async function probeContainer(input: ProbeInput): Promise<Probe> {
   return failed(`${seen}, but must answer 200 with the commit ${sha}`);
 }
 
-/** Builds the image of deploy-api, starts it as Fly does and gives the failure, if any. */
 export async function checkApiImage(input: ApiImageInput): Promise<string | undefined> {
   const { root, sha, env } = input;
   const deploy = parseApiDeploy(readFileSync(join(root, PRODUCTION), "utf8"));
