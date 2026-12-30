@@ -24,6 +24,9 @@ import { snapshotBalancesTask } from "./ledger/snapshot-balances";
 import { snapshotBalancesDailyTask } from "./ledger/snapshot-balances-daily";
 import { notificationDeliverTask } from "./notifications/deliver";
 import { notificationDispatchTask } from "./notifications/dispatch";
+import { detectRecurringTask } from "./recurring/detect";
+import { remindTask } from "./recurring/remind";
+import { remindSpaceTask } from "./recurring/remind-space";
 
 test("[control:FX-570-TRIGGER] Trigger registers one fx.daily slot alongside the shared db limit", async () => {
   const register = spyOn(resourceCatalog, "registerTaskMetadata");
@@ -49,6 +52,10 @@ test("each registered task id has one Trigger task that carries it (ADR 0005 D1)
     detectTransfersTask,
     applyTask,
     rollupTask,
+    detectRecurringTask,
+    remindTask,
+    remindSpaceTask,
+
     importCsvTask,
     detectDuplicatesTask,
     notificationDispatchTask,
@@ -80,6 +87,31 @@ test("duplicate detection uses the shared database queue", async () => {
       }),
     );
   } finally {
+    register.mockRestore();
+  }
+});
+
+test("[control:B20-QUEUE] the hourly fan-out and both workers share the database limit", async () => {
+  const register = spyOn(resourceCatalog, "registerTaskMetadata");
+  const schedule = spyOn(resourceCatalog, "updateTaskMetadata");
+  try {
+    for (const file of ["detect", "remind", "remind-space"]) {
+      await import(`./recurring/${file}.ts?registration`);
+      expect(register).toHaveBeenCalledWith(
+        expect.objectContaining({
+          id: `recurring.${file.replace("-", "_")}`,
+          concurrency: expect.objectContaining({ limits: ["db"] }),
+        }),
+      );
+    }
+    expect(schedule).toHaveBeenCalledWith(
+      "recurring.remind",
+      expect.objectContaining({
+        schedule: expect.objectContaining({ cron: "0 * * * *", timezone: "UTC" }),
+      }),
+    );
+  } finally {
+    schedule.mockRestore();
     register.mockRestore();
   }
 });

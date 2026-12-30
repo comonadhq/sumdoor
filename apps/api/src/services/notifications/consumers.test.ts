@@ -54,17 +54,10 @@ test.each([
     field: "syncRunId",
     key: "sync-1",
     digest: "58821f76733f638e5751a687baaa63eb439b9aa5fe90279bd32cf1ac90e41b8b",
-    expected: [
-      "ledger.enrich",
-      "ledger.detect_transfers",
-      "ledger.detect_duplicates",
-      "inbox.match",
-      "analytics.rollup",
-      "broadcast",
-    ],
+    expected: steps,
   },
 ])(
-  "$source waits for each registered transaction.posted task in D4 order",
+  "[control:B20-POSTED] $source waits for each registered transaction.posted task in D4 order",
   async ({ field, key, digest, expected }) => {
     const payload = { [field]: key };
     for (const id of [...expected].reverse()) {
@@ -72,6 +65,7 @@ test.each([
         id === "ledger.enrich" ||
         id === "ledger.detect_transfers" ||
         id === "ledger.detect_duplicates" ||
+        id === "recurring.detect" ||
         id === "inbox.match" ||
         id === "analytics.rollup"
       )
@@ -119,6 +113,7 @@ test.each([
             id === "ledger.enrich" ||
             id === "ledger.detect_transfers" ||
             id === "ledger.detect_duplicates" ||
+            id === "recurring.detect" ||
             id === "inbox.match" ||
             id === "analytics.rollup"
               ? { spaceId: envelope.spaceId, ...payload }
@@ -174,6 +169,7 @@ test("a failed child stops its chain before broadcast and the next event still r
     "ledger.enrich",
     "ledger.detect_transfers",
     "ledger.detect_duplicates",
+    "recurring.detect",
     "inbox.match",
     "analytics.rollup",
     "broadcast",

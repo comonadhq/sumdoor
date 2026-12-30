@@ -46,6 +46,7 @@ export type ActivitySpec<ActivityType extends string = string> =
       readonly type: ActivityType;
       readonly band: "notify";
       readonly priority: NotifyPriority;
+      readonly when?: (payload: DomainEvent["payload"]) => boolean;
     }
   | {
       readonly type: ActivityType;

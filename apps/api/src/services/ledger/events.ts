@@ -6,12 +6,11 @@ import {
 } from "@sumdoor/db/vocabularies";
 import { createServerTranslator, SOURCE_LOCALE } from "@sumdoor/i18n";
 import { jobCurrencyCode } from "@sumdoor/jobs";
-import { z } from "zod";
 
 import {
-  type ConsumerInput,
   defineUndo,
   type EventRegistration,
+  postedSource,
   registerActivityConsumer,
   registerActivityEvents,
 } from "../notifications/events";
@@ -257,25 +256,6 @@ export const LEDGER_LANE_C_EVENT_REGISTRATIONS = [
 ] as const satisfies readonly EventRegistration<LaneCActivityType>[];
 
 registerActivityEvents(LANE_C_ACTIVITY_TYPES, LEDGER_LANE_C_EVENT_REGISTRATIONS);
-
-function postedSource({ envelope: { spaceId }, event: { payload } }: ConsumerInput) {
-  const { transactionId, importBatchId, syncRunId, postedIds } = payload;
-  if (
-    [transactionId, importBatchId, syncRunId].filter((id) => id !== undefined).length > 1 ||
-    payload.to !== undefined
-  )
-    throw new Error("Ambiguous posted Transaction source");
-  if (importBatchId !== undefined)
-    return { spaceId, importBatchId: z.string().parse(importBatchId) };
-  if (syncRunId !== undefined) return { spaceId, syncRunId: z.string().parse(syncRunId) };
-  return {
-    spaceId,
-    transactionId:
-      transactionId === undefined
-        ? z.tuple([z.string()]).parse(postedIds)[0]
-        : z.string().parse(transactionId),
-  };
-}
 
 for (const id of ["ledger.detect_transfers", "ledger.detect_duplicates"])
   registerActivityConsumer({

@@ -29,7 +29,7 @@ import {
   invoiceFiles,
   recurringMerchantSpaces,
 } from "../services/recurring/read-contracts";
-import { dismissSeries, members, recordSeries } from "../services/recurring/series";
+import { dismissSeries, members, recordSeries, saveSeries } from "../services/recurring/series";
 import { dataOf, openFourDoors } from "./four-doors";
 import { openDatabase } from "./harness";
 
@@ -893,38 +893,68 @@ test("[control:B20-MEMBERS] projection removes hidden and repeated IDs without c
   expect(members(original, new Map())).toEqual({ memberTransactionIds: [], lastSeen: null });
 });
 
+async function monthlyDetection(db: Db, survivorDate: string) {
+  const { payer, target, first, next, survivor } = await fixture(db);
+  await db
+    .update(transactions)
+    .set({ bookedDate: survivorDate })
+    .where(eq(transactions.id, survivor));
+  const history: HistoryRow[] = [
+    { id: survivor, bookedDate: survivorDate },
+    { id: first, bookedDate: "2026-01-01" },
+    { id: next, bookedDate: "2026-02-01" },
+  ].map((payment) => ({
+    ...payment,
+    spaceId,
+    accountId: payer,
+    currency: "EUR",
+    amountMinor: -500n,
+    authorizedDate: null,
+    merchantId: null,
+    nameKey: null,
+    status: "posted",
+    synthetic: false,
+    leg: "debit",
+    targetAccountId: target,
+  }));
+  function detection(asOf: string) {
+    const [series] = detect({ history, asOf });
+    if (!series) throw new Error("Missing detection");
+    return series;
+  }
+  return { target, detection };
+}
+
+test("a mute takes precedence over a stale proposal with a late payment", () =>
+  store.withRolledBackTransaction(async (db) => {
+    const { detection } = await monthlyDetection(db, "2026-04-01");
+    const id = await recordSeries(db, spaceId, detection("2026-02-01"));
+    if (!id) throw new Error("Missing Recurring series");
+    const proposal = detection("2026-04-01");
+    expect(proposal.events.map((e) => e.kind)).toEqual([
+      "missed",
+      "tombstoned",
+      "resumed",
+      "matured",
+    ]);
+    await db.update(recurringSeries).set({ status: "muted" }).where(eq(recurringSeries.id, id));
+    const result = await saveSeries(db, spaceId, proposal);
+    const stored = await db
+      .select({ kind: recurringEvents.kind })
+      .from(recurringEvents)
+      .where(eq(recurringEvents.seriesId, id));
+    expect({
+      status: result?.change?.saved.status,
+      transitions: result?.change?.transitions.map((e) => e.kind),
+      stored: stored.map((e) => e.kind),
+    }).toEqual({ status: "muted", transitions: ["matured"], stored: ["matured"] });
+  }));
+
 test.each(["missed", "tombstoned"])(
   "[control:B20-LIFECYCLE] only new evidence can resume a %s payment",
   (stage) =>
     store.withRolledBackTransaction(async (db) => {
-      const { payer, target, first, next, survivor } = await fixture(db);
-      await db
-        .update(transactions)
-        .set({ bookedDate: "2025-12-01" })
-        .where(eq(transactions.id, survivor));
-      const history: HistoryRow[] = [
-        { id: survivor, bookedDate: "2025-12-01" },
-        { id: first, bookedDate: "2026-01-01" },
-        { id: next, bookedDate: "2026-02-01" },
-      ].map((payment) => ({
-        ...payment,
-        spaceId,
-        accountId: payer,
-        currency: "EUR",
-        amountMinor: -500n,
-        authorizedDate: null,
-        merchantId: null,
-        nameKey: null,
-        status: "posted",
-        synthetic: false,
-        leg: "debit",
-        targetAccountId: target,
-      }));
-      function detection(asOf: string) {
-        const [series] = detect({ history, asOf });
-        if (!series) throw new Error("Missing detection");
-        return series;
-      }
+      const { target, detection } = await monthlyDetection(db, "2025-12-01");
       const mature = detection("2026-03-01");
       const missed = detection("2026-03-10");
       const early: Series = { ...mature, status: "early_detection", events: [] };

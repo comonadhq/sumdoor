@@ -405,3 +405,26 @@ test("[control:B21-IDS] detection takes one posted source and no statement conte
     expect(schema.safeParse({ spaceId, ...extra }).success).toBe(false);
   }
 });
+
+test("[control:B20-IDS] detection accepts one source and reminder workers receive only a Space ID", () => {
+  const spaceId = crypto.randomUUID();
+  const transactionId = crypto.randomUUID();
+  const run = TASK_PAYLOADS["recurring.detect"];
+  for (const source of [
+    { transactionId },
+    { importBatchId: transactionId },
+    { syncRunId: transactionId },
+  ]) {
+    const input = { spaceId, ...source };
+    expect(run.parse(input)).toEqual(input);
+    expect(run.safeParse({ ...input, amountMinor: 1 }).success).toBe(false);
+  }
+  expect(run.safeParse({ spaceId }).success).toBe(false);
+  expect(run.safeParse({ spaceId, transactionId, syncRunId: transactionId }).success).toBe(false);
+  const reminder = TASK_PAYLOADS["recurring.remind_space"];
+  expect(reminder.parse({ spaceId })).toEqual({ spaceId });
+  expect(reminder.safeParse({ spaceId, dueDate: "2026-10-28" }).success).toBe(false);
+  expect(TASK_PAYLOADS["recurring.remind"].parse({ timestamp: new Date("2026-10-25") })).toEqual(
+    {},
+  );
+});
