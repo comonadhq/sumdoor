@@ -55,6 +55,8 @@ test("[control:I8-PURE] the detector imports only local rules and pure helpers",
     ...new Bun.Glob("**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}").scanSync(import.meta.dir),
   ].filter((file) => !file.match(/\.test\.[mc]?[jt]sx?$/));
   expect(files).toContain("detect.ts");
+  expect(violations('import type { CadenceHint } from "@sumdoor/categories";')).toEqual([]);
+  expect(violations('import "@sumdoor/categories";')).toEqual(["@sumdoor/categories"]);
   for (const file of files)
     expect(violations(readFileSync(join(import.meta.dir, file), "utf8")), file).toEqual([]);
   expect(

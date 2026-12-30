@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 
+import { amountMargin } from "./amounts";
 import { detect, type HistoryRow, type MigrationHint, type SeriesEvent } from "./index";
 
 function payment(id: string, bookedDate: string, amountMinor = -100n): HistoryRow {
@@ -701,4 +702,35 @@ test("[control:I8-LATE] a late payment can resume before a tombstone", () => {
     "missed",
     "resumed",
   ]);
+});
+
+test("[control:I8-SEEDS] round the variable and fixed margins in minor units before membership", () => {
+  const base = 10000000000000000n;
+  for (const variableAmount of [true, false]) {
+    const history = weekly
+      .slice(0, 2)
+      .map((row) => ({ ...row, amountMinor: base, variableAmount }));
+    const [series] = detect({ asOf: "2026-04-23", history });
+    if (!series) throw new Error("missing income");
+    const pct = series.expectedTolerancePct;
+    const margin = variableAmount ? 4000000000000000n : 200000000000000n;
+    expect(amountMargin(base, pct)).toBe(margin);
+    expect(amountMargin(base - 1n, pct)).toBe(margin - 1n);
+    expect(amountMargin(base + 1n, pct)).toBe(margin);
+  }
+});
+
+test("[control:I8-ORDER] conflicting repeated IDs have a stable Category and name", () => {
+  const duplicate = weekly.map(
+    (row) =>
+      ({
+        ...row,
+        amountAgnostic: true,
+        nameKey: "changed",
+        variableAmount: true,
+        cadenceHint: { every: "month", count: 10, starts: "04" },
+      }) satisfies HistoryRow,
+  );
+  const history = [...weekly, ...duplicate];
+  expect(detect({ asOf, history })).toEqual(detect({ asOf, history: [...history].reverse() }));
 });

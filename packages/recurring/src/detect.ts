@@ -1,7 +1,7 @@
 import { calendarDay } from "@sumdoor/ledger/candidates";
 import { matchingKey } from "@sumdoor/merchants";
 
-import { membershipTolerancePct, tolerancePct } from "./amounts";
+import { amountMargin, membershipTolerancePct, tolerancePct } from "./amounts";
 import { dateAt, dayWindows, forecast, inferCadence } from "./cadence";
 import type {
   Cadence,
@@ -145,7 +145,7 @@ function clusterAmounts(rows: Evidence[]) {
     for (const cluster of group) {
       const delta = magnitude(row.amount - cluster.last.amount);
       if (
-        delta * 100n <= cluster.last.amount * BigInt(membershipTolerancePct) &&
+        delta <= amountMargin(cluster.last.amount, membershipTolerancePct) &&
         (distance === undefined || delta < distance)
       ) {
         closest = cluster;
@@ -166,7 +166,7 @@ function clusterAmounts(rows: Evidence[]) {
 }
 
 function matchRule(last: Evidence, cadence: Cadence): MatchRule {
-  const margin = (last.amount * BigInt(membershipTolerancePct)) / 100n;
+  const margin = amountMargin(last.amount, membershipTolerancePct);
   const limits = {
     amountMinMinor: last.amount - margin,
     amountMaxMinor: last.amount + margin,
@@ -197,7 +197,7 @@ function changes(
   const { id: transactionId, date: at } = row;
   if (
     !row.amountAgnostic &&
-    magnitude(row.amount - previous.amount) * 100n > previous.amount * BigInt(expectedTolerancePct)
+    magnitude(row.amount - previous.amount) > amountMargin(previous.amount, expectedTolerancePct)
   ) {
     events.push({
       kind: "amount_changed",
