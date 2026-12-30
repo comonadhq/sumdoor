@@ -9,6 +9,11 @@
       "modelRefs": ["TypeOK", "PublicOnly", "ExactPairs", "Complete"]
     },
     {
+      "path": ".github/workflows/production.yml",
+      "obligation": "S9-INPUTS",
+      "modelRefs": ["ExactPairs", "Complete"]
+    },
+    {
       "path": "NOTICE.md",
       "obligation": "S9-REFERENCE",
       "modelRefs": ["PublicOnly", "ExactPairs", "Complete"]
@@ -110,7 +115,7 @@
     },
     {
       "path": "apps/docs/e2e/reference.spec.ts",
-      "obligation": "S9-REFERENCE",
+      "obligation": "S9-PRESENTATION",
       "modelRefs": ["PublicOnly", "ExactPairs", "Complete"]
     },
     {
@@ -130,12 +135,12 @@
     },
     {
       "path": "apps/docs/src/app/developers/rest/reference.css",
-      "obligation": "S9-REFERENCE",
+      "obligation": "S9-PRESENTATION",
       "modelRefs": ["PublicOnly", "ExactPairs", "Complete"]
     },
     {
       "path": "apps/docs/src/app/developers/rest/scalar.tsx",
-      "obligation": "S9-REFERENCE",
+      "obligation": "S9-PRESENTATION",
       "modelRefs": ["PublicOnly", "ExactPairs", "Complete"]
     },
     {
@@ -172,6 +177,11 @@
       "path": "apps/docs/tsconfig.json",
       "obligation": "S9-REFERENCE",
       "modelRefs": ["PublicOnly", "ExactPairs", "Complete"]
+    },
+    {
+      "path": "apps/docs/turbo.json",
+      "obligation": "S9-INPUTS",
+      "modelRefs": ["ExactPairs", "Complete"]
     },
     {
       "path": "bun.lock",
@@ -222,6 +232,11 @@
       "path": "formal/b25-s9-developers-docs/spec-drift.json",
       "obligation": "S9-PAIRS",
       "modelRefs": ["TypeOK", "PublicOnly", "ExactPairs", "Complete"]
+    },
+    {
+      "path": "tooling/ci/deploy-filters.test.ts",
+      "obligation": "S9-INPUTS",
+      "modelRefs": ["ExactPairs", "Complete"]
     }
   ],
   "domain": {
@@ -258,7 +273,7 @@
     ],
     "controls": {
       "matrix": "formal/b25-s9-developers-docs/spec-drift.json",
-      "criteria": ["S9-PAIRS", "S9-ACCESS", "S9-REFERENCE"]
+      "criteria": ["S9-PAIRS", "S9-ACCESS", "S9-REFERENCE", "S9-PRESENTATION", "S9-INPUTS"]
     }
   },
   "category": {
@@ -362,7 +377,7 @@
       }
     ],
     "omitted": [
-      "Unit tests check the fields that determine validity. Browser tests check search, deep links, accessibility and the displayed metadata."
+      "Unit tests check the fields that determine validity. Browser tests check search, deep links, theme changes, accessibility and the displayed metadata. Deployment tests cover cache inputs and the production filter."
     ]
   },
   "model": {

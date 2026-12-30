@@ -192,3 +192,39 @@ for (const theme of ["light", "dark"] as const) {
     });
   }
 }
+
+test("@lane:c [control:S9-THEME] the embedded reference follows the docs theme", async ({
+  page,
+}) => {
+  const errors = await watchErrors(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+  const toggle = page.getByRole("button", { name: "Toggle Theme", exact: true });
+  const frame = page.frameLocator('iframe[title="Sumdoor REST reference"]');
+  async function expectTheme(theme: "light" | "dark") {
+    await expect(page.locator("html")).toHaveClass(new RegExp(theme));
+    await expect(frame.getByRole("heading", { name: "Sumdoor API" })).toBeVisible();
+    await expect(frame.locator("body")).toHaveClass(new RegExp(theme + "-mode"));
+    await expect(frame.locator("body")).not.toHaveClass(
+      theme === "dark" ? /light-mode/ : /dark-mode/,
+    );
+  }
+
+  await page.goto(origin + "/developers");
+  await expectTheme("light");
+  await toggle.click();
+  await expectTheme("dark");
+  await checkPage(page);
+  await toggle.click();
+  await expectTheme("light");
+  await checkPage(page);
+  await toggle.click();
+  await expectTheme("dark");
+  await page.reload();
+  await expectTheme("dark");
+  await page.goto(origin + "/developers/rest");
+  await expect(page.locator("body")).toHaveClass(/light-mode/);
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect(page.locator("body")).toHaveClass(/dark-mode/);
+  expect(errors).toEqual([]);
+});

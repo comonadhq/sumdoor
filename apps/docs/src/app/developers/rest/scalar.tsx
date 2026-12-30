@@ -3,11 +3,33 @@
 import "@scalar/api-reference-react/style.css";
 import "./reference.css";
 import dynamic from "next/dynamic";
+import { useSyncExternalStore } from "react";
 
 const Reference = dynamic(
   () => import("@scalar/api-reference-react").then((module) => module.ApiReferenceReact),
   { ssr: false },
 );
+
+function parentTheme() {
+  const html = window.frameElement?.ownerDocument.documentElement;
+  if (!html) return undefined;
+  return html.classList.contains("dark") ? "dark" : "light";
+}
+
+function observeParentTheme(onChange: () => void) {
+  const html = window.frameElement?.ownerDocument.documentElement;
+  if (!html) return () => {};
+  const observer = new MutationObserver(onChange);
+  observer.observe(html, { attributes: true, attributeFilter: ["class"] });
+  const onHide = (event: PageTransitionEvent) => {
+    if (!event.persisted) observer.disconnect();
+  };
+  window.addEventListener("pagehide", onHide);
+  return () => {
+    window.removeEventListener("pagehide", onHide);
+    observer.disconnect();
+  };
+}
 
 // Scalar mounts operations as they scroll into view. Untagged operations have no parent tag heading.
 function labelOperations(root: HTMLDivElement | null) {
@@ -36,11 +58,14 @@ function labelOperations(root: HTMLDivElement | null) {
 }
 
 export function Scalar({ content }: { readonly content: string }) {
+  const theme = useSyncExternalStore(observeParentTheme, parentTheme, () => undefined);
   return (
     <div ref={labelOperations} className="rest-reference">
       <Reference
+        key={theme}
         configuration={{
           content,
+          forceDarkModeState: theme,
           slug: "v1",
           layout: "classic",
           showSidebar: false,
