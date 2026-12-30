@@ -22,6 +22,7 @@ export * from "./merchants";
 export * from "./notification_deliveries";
 export * from "./notification_settings";
 export * from "./private";
+export * from "./reconciliations";
 export * from "./recurring_events";
 export * from "./recurring_rejections";
 export * from "./recurring_series";

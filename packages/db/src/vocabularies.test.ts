@@ -33,6 +33,7 @@ import type {
   platformAuditInPrivate,
   providerCredentialsInPrivate,
   providerWebhooksInPrivate,
+  reconciliations,
   recurringEvents,
   recurringRejections,
   recurringSeries,
@@ -149,6 +150,8 @@ import {
   type PlatformCapability,
   type PROVIDER_WEBHOOK_SENDERS,
   type ProviderWebhookSender,
+  type RECONCILIATION_REASONS,
+  type RECONCILIATION_STATUSES,
   type SERIES_CADENCES,
   type SERIES_DIRECTIONS,
   type SERIES_EVENT_KINDS,
@@ -1060,6 +1063,19 @@ type Static = [
   Held<Equal<typeof DUPLICATE_PROPOSAL_TIERS, readonly [3, 4, 5]>>,
   Held<Equal<typeof DUPLICATE_CANDIDATE_STATUSES, readonly ["open", "merged", "dismissed"]>>,
   Held<Equal<(typeof duplicateCandidates.$inferSelect)["status"], DuplicateCandidateStatus>>,
+  Held<Equal<typeof RECONCILIATION_STATUSES, readonly ["agreed", "mismatch", "not_available"]>>,
+  Held<
+    Equal<typeof RECONCILIATION_REASONS, readonly ["history_shallow", "no_balance", "needs_review"]>
+  >,
+  Held<
+    Equal<(typeof reconciliations.$inferSelect)["status"], (typeof RECONCILIATION_STATUSES)[number]>
+  >,
+  Held<
+    Equal<
+      (typeof reconciliations.$inferSelect)["reason"],
+      (typeof RECONCILIATION_REASONS)[number] | null
+    >
+  >,
   Held<Equal<typeof TRANSFER_STATUSES, readonly ["auto", "confirmed"]>>,
   Held<Equal<TransferStatus, "auto" | "confirmed">>,
   Held<Equal<typeof TRANSFER_SUGGESTION_STATUSES, readonly ["open", "accepted", "rejected"]>>,
@@ -1116,9 +1132,9 @@ type Widened = [Equal<string, Plans>, Equal<readonly string[], typeof SPACE_PLAN
 describe("[control:B07-VOCABULARIES] vocabularies.ts as types", () => {
   test("the compiler holds every tuple, union and derived vocabulary column: one column line per registered column", () => {
     // Both constants are typed by the lists above, so each also fails to compile if a list changes.
-    const held: Static["length"] = 193;
+    const held: Static["length"] = 197;
     const widened: Widened = [false, false];
-    expect([held, widened]).toEqual([193, [false, false]]);
+    expect([held, widened]).toEqual([197, [false, false]]);
     expect([...VOCABULARY_COLUMNS.keys()].sort()).toEqual([
       "private.oauth_clients.registration_kind",
       "private.oauth_codes.code_challenge_method",
@@ -1174,6 +1190,8 @@ describe("[control:B07-VOCABULARIES] vocabularies.ts as types", () => {
       "public.notification_deliveries.reason",
       "public.notification_deliveries.status",
       "public.notification_settings.channel",
+      "public.reconciliations.reason",
+      "public.reconciliations.status",
       "public.recurring_events.kind",
       "public.recurring_rejections.direction",
       "public.recurring_series.cadence",

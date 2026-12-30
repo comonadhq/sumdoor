@@ -397,6 +397,15 @@ export const DUPLICATE_CANDIDATE_STATUSES = vocabulary(
 );
 export type DuplicateCandidateStatus = (typeof DUPLICATE_CANDIDATE_STATUSES)[number];
 
+export const RECONCILIATION_STATUSES = vocabulary(
+  ["agreed", "mismatch", "not_available"],
+  "public.reconciliations.status",
+);
+export const RECONCILIATION_REASONS = vocabulary(
+  ["history_shallow", "no_balance", "needs_review"],
+  "public.reconciliations.reason",
+);
+
 /** Outflow Flow type defaults a Category may carry (ADR 0013 D3). */
 export const CATEGORY_FLOW_TYPE_DEFAULTS = vocabulary(
   ["essential_regular", "discretionary_irregular", "fees_interest", "loan_principal"],
