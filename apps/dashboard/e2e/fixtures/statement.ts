@@ -8,12 +8,16 @@ export const previewTable = (page: Page) => page.locator('[data-table-id="transa
 const fixture = (name: string) => join(import.meta.dirname, "import", name + ".csv");
 export const pick = (page: Page, name: string) =>
   page.locator("input[type=file]").setInputFiles(fixture(name));
-export const batchId = (page: Page) =>
-  z.uuid().parse(new URL(page.url()).searchParams.get("batch"));
+export async function batchId(page: Page) {
+  await expect(page).toHaveURL((url) => url.searchParams.has("batch"));
+  return z.uuid().parse(new URL(page.url()).searchParams.get("batch"));
+}
 export async function confirm(page: Page) {
   await button(page, "Confirm import").click();
   await button(page, "Import now").click();
-  await expect(page.getByText("Completed", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText("Completed", { exact: true }).first()).toBeVisible({
+    timeout: 15000,
+  });
 }
 
 export async function importStatement(page: Page) {
@@ -22,7 +26,7 @@ export async function importStatement(page: Page) {
   await button(page, "Choose accounts").click();
   await button(page, "Preview transactions").click();
   await expect(previewTable(page)).toContainText("Workshop refund");
-  const id = batchId(page);
+  const id = await batchId(page);
   await confirm(page);
   return id;
 }

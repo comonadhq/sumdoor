@@ -112,4 +112,10 @@ export async function detectDuplicates(
   });
 }
 
-export { previewMerge, confirmMerge, dismissDuplicate } from "./duplicate-merge";
+export {
+  previewMerge,
+  confirmMerge,
+  dismissDuplicate,
+  mergeSelection,
+  dismissSelection,
+} from "./duplicate-merge";

@@ -1,5 +1,6 @@
 import { isDeepStrictEqual } from "node:util";
 
+import { REFUND_WINDOW_DAYS } from "@sumdoor/categories";
 import { getAccountById } from "@sumdoor/db/queries/accounts";
 import type { Db } from "@sumdoor/db/queries/db";
 import {
@@ -25,7 +26,7 @@ import {
   TRANSACTION_KINDS,
   TRANSACTION_MERCHANT_SOURCES,
 } from "@sumdoor/db/vocabularies";
-import { orderedIds } from "@sumdoor/ledger/candidates";
+import { calendarDay, orderedIds } from "@sumdoor/ledger/candidates";
 import { mergeConflicts, mergeFields, type MergeRow, planMerge } from "@sumdoor/matching";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -33,6 +34,7 @@ import { z } from "zod";
 import { databaseRefusalOf } from "../../api/sqlstate";
 import { categoriesByIds } from "../enrichment/read-contracts";
 import { CREATION_DIGEST, creationDigest } from "../notifications/events";
+import { mergedMerchantWinners } from "../notifications/read-contracts";
 import { confirmedMemberships } from "../recurring/read-contracts";
 import { UNDO_STALE } from "./accounts";
 import { derivedFlow, refundKind } from "./classification";
@@ -47,6 +49,7 @@ import {
   withRefundRefusal,
 } from "./refund-history";
 import { classifyTransactions, refreshPurchaseCredits } from "./refunds";
+import { reviewVersion } from "./review";
 import { triggerSnapshot, type WriteHooks } from "./snapshot-trigger";
 import { canonicalMove, isProviderFee, moveCanonical, refreshOutflowRate } from "./transfers";
 import { moveLedgerAttachments, withLedgerWrite } from "./write-contracts";
@@ -131,13 +134,12 @@ type Candidate = MergeState["decisions"][number];
 const legIds = (p: MergeState["pairs"][number]) => [p.outflowTxnId, p.inflowTxnId, ...p.feeTxnIds];
 const transaction = (spaceId: string, id: string) => and(eq(t.spaceId, spaceId), eq(t.id, id));
 
-async function lockPair(
+async function lockState(
   db: Db,
   spaceId: string,
-  candidate: Candidate,
+  ids: string[],
   previous: z.output<typeof original>["rows"] = [],
 ) {
-  const ids = [candidate.aId, candidate.bId];
   await holdSpaceBaseCurrency(db, spaceId);
   const pairs = await linkedTransfers(db, spaceId, ids);
   const rows = await purchaseInputs(db, spaceId, ids);
@@ -161,7 +163,18 @@ async function lockPair(
     locked,
     state.pairs.flatMap(legIds).map((id) => ({ id })),
   );
-  const current = state.decisions.find((row) => row.id === candidate.id);
+  return { state, locked };
+}
+
+async function lockPair(
+  db: Db,
+  spaceId: string,
+  candidate: Candidate,
+  previous: z.output<typeof original>["rows"] = [],
+) {
+  const pair = await lockState(db, spaceId, [candidate.aId, candidate.bId], previous);
+  if (!pair) return null;
+  const current = pair.state.decisions.find((row) => row.id === candidate.id);
   if (
     !current ||
     current.status !== candidate.status ||
@@ -169,7 +182,7 @@ async function lockPair(
     current.bId !== candidate.bId
   )
     return null;
-  return { state, locked, candidate: current };
+  return { ...pair, candidate: current };
 }
 
 function mergeRow(state: MergeState, row: MergeState["rows"][number]): MergeRow {
@@ -312,7 +325,11 @@ async function dismissCandidate(db: Db, spaceId: string, candidateId: string) {
   await withLedgerWrite(db, spaceId, (write) =>
     decide(write, spaceId, pair.candidate, "dismissed"),
   );
-  const result = { candidateId, aId: candidate.aId, bId: candidate.bId };
+  return dismissal(pair.candidate);
+}
+
+function dismissal({ id: candidateId, aId, bId }: Candidate) {
+  const result = { candidateId, aId, bId };
   const event: DomainEvent = {
     event: "duplicate.dismissed",
     keyParts: [candidateId],
@@ -322,23 +339,203 @@ async function dismissCandidate(db: Db, spaceId: string, candidateId: string) {
   return { ok: true, result, events: [event] } as const;
 }
 
-async function followDismissals(
-  db: Db,
-  spaceId: string,
-  decisions: Candidate[],
-  { canonicalId, loserId }: Preview,
-) {
+type Selection = { candidateId: string; version: string };
+
+function pairState(all: MergeState, { aId, bId }: Candidate): MergeState {
+  const includes = (id: string) => id === aId || id === bId;
+  const linked = (row: { transactionId: string }) => includes(row.transactionId);
+  const touches = (row: { aId: string; bId: string }) => includes(row.aId) || includes(row.bId);
+  return {
+    rows: all.rows.filter(({ id }) => includes(id)),
+    pairs: all.pairs.filter((pair) => legIds(pair).some(includes)),
+    splits: all.splits.filter(linked),
+    tags: all.tags.filter(linked),
+    documents: all.documents.filter(linked),
+    decisions: all.decisions.filter(touches),
+    rejections: all.rejections.filter(touches),
+    suggestions: all.suggestions.filter(touches),
+  };
+}
+
+async function lockSelection<T extends Selection>(db: Db, spaceId: string, selection: T[]) {
+  const ids = selection.map(({ candidateId }) => candidateId);
+  if (!ids.length || new Set(ids).size !== ids.length) return conflict;
+  const selected = and(eq(d.spaceId, spaceId), inArray(d.id, ids), eq(d.status, "open"));
+  const targets = await db.select({ a: d.aId, b: d.bId }).from(d).where(selected);
+  if (targets.length !== ids.length) return missing;
+  const rows = targets.flatMap(({ a, b }) => [a, b]);
+  if (new Set(rows).size !== rows.length) return conflict;
+  const all = await lockState(db, spaceId, rows);
+  if (!all) return conflict;
+  const pairs = [];
+  const seen = new Set<string>();
+  for (const input of selection) {
+    const candidate = all.state.decisions.find(({ id }) => id === input.candidateId);
+    if (!candidate || candidate.status !== "open") return conflict;
+    const state = pairState(all.state, candidate);
+    const [a, b] = state.rows;
+    if (
+      !a ||
+      !b ||
+      seen.has(a.id) ||
+      seen.has(b.id) ||
+      state.rows.some(
+        (row) =>
+          row.status !== "posted" ||
+          row.synthetic ||
+          row.splitsStale ||
+          row.mergedIntoId ||
+          row.removedAt ||
+          row.supersededById,
+      ) ||
+      reviewVersion(candidate, a.version, b.version) !== input.version
+    )
+      return conflict;
+    seen.add(a.id);
+    seen.add(b.id);
+    pairs.push({ input, candidate, state });
+  }
+  return { ok: true, pairs, transactionIds: seen, locked: all.locked } as const;
+}
+
+export const dismissSelection = withRefundRefusal(
+  async (db: Db, spaceId: string, selection: Selection[]) => {
+    const checked = await lockSelection(db, spaceId, selection);
+    if (!checked.ok) return checked;
+    await withLedgerWrite(db, spaceId, async (write) => {
+      for (const { candidate } of checked.pairs)
+        await decide(write, spaceId, candidate, "dismissed");
+    });
+    return {
+      ok: true,
+      changes: checked.pairs.map(({ candidate }) => dismissal(candidate)),
+    } as const;
+  },
+);
+
+type MergePlan = { state: MergeState; result: Preview };
+
+async function sharesRefundInputs(db: Db, spaceId: string, plans: MergePlan[]) {
+  if (plans.length < 2) return false;
+  const purchases = [];
+  const selectedCredits = [];
+  for (const {
+    state,
+    result: { canonicalId, survivingFields },
+  } of plans) {
+    const keep = state.rows.find(({ id }) => id === canonicalId);
+    const effectiveDate = survivingFields.authorizedDate ?? survivingFields.bookedDate;
+    if (!keep || !effectiveDate || keep.amountMinor === null) return true;
+    const projected = {
+      ...keep,
+      merchantId: survivingFields.merchantId,
+      effectiveDate,
+      kind: survivingFields.kind,
+    };
+    if (keep.amountMinor < 0) purchases.push([...state.rows, projected]);
+    if (keep.amountMinor > 0) selectedCredits.push(...state.rows, projected);
+  }
+  const sources = purchases.flat();
+  const merchants = sources.flatMap((row) => row.merchantId ?? []);
+  if (!merchants.length) return false;
+  const credits = [...(await creditsAfter(db, spaceId, sources, "classify")), ...selectedCredits];
+  const winners = await mergedMerchantWinners(db, spaceId, merchants, "equivalents");
+  const resolve = (id: string) => winners.get(id) ?? id;
+  const touched = new Set(selectedCredits.map(({ id }) => id));
+  for (const rows of purchases) {
+    const ids = new Set(rows.flatMap((row) => (row.merchantId ? [resolve(row.merchantId)] : [])));
+    const days = rows.map((row) => calendarDay(row.effectiveDate));
+    const from = Math.min(...days);
+    const to = Math.max(...days) + REFUND_WINDOW_DAYS;
+    for (const credit of credits) {
+      if (!credit.merchantId || !ids.has(resolve(credit.merchantId))) continue;
+      if (credit.kind !== "standard" && credit.kind !== "refund") continue;
+      const day = calendarDay(credit.effectiveDate);
+      if (day < from || day > to) continue;
+      if (touched.has(credit.id)) return true;
+      touched.add(credit.id);
+    }
+  }
+  return false;
+}
+
+export const mergeSelection = withRefundRefusal(
+  async (
+    db: Db,
+    spaceId: string,
+    selection: (Selection & Input)[],
+    confirm: (effect: string, revision: string) => void,
+    hooks: WriteHooks,
+  ) => {
+    const checked = await lockSelection(db, spaceId, selection);
+    if (!checked.ok) return checked;
+    for (const links of ["pairs", "rejections", "suggestions"] as const) {
+      const ids = checked.pairs.flatMap(({ state }) => state[links].map(({ id }) => id));
+      if (new Set(ids).size !== ids.length) return conflict;
+    }
+    const plans: MergePlan[] = [];
+    for (const { input, candidate, state } of checked.pairs) {
+      const plan = await preview(db, spaceId, state, candidate, input.choice);
+      if (!plan.ok) return plan;
+      const { loserId } = plan.result;
+      if (
+        state.decisions.some(
+          (row) =>
+            row.id !== candidate.id &&
+            row.status === "open" &&
+            (row.aId === loserId || row.bId === loserId),
+        ) ||
+        dismissalMoves(state.decisions, plan.result).some(
+          ({ peer, existing }) => checked.transactionIds.has(peer) || existing?.status === "open",
+        )
+      )
+        return conflict;
+      plans.push({ state, result: plan.result });
+    }
+    if (await sharesRefundInputs(db, spaceId, plans)) return conflict;
+    const effects = [];
+    const decisions = [];
+    for (const {
+      result: { effect, ...decision },
+    } of plans) {
+      effects.push(effect);
+      decisions.push(decision);
+    }
+    confirm(JSON.stringify({ decisions }), creationDigest({ effects }));
+    const changes = await db.transaction(async (write) => {
+      const applied = [];
+      for (const { state, result } of plans) {
+        const events = await applyPlan(write, spaceId, state, result, checked.locked);
+        applied.push({ result, events });
+      }
+      return applied;
+    });
+    await triggerSnapshot(db, spaceId, hooks);
+    return { ok: true, changes } as const;
+  },
+);
+
+function dismissalMoves(decisions: Candidate[], { canonicalId, loserId }: Preview) {
+  const moves = [];
   for (const row of decisions) {
     if (row.status !== "dismissed" || (row.aId !== loserId && row.bId !== loserId)) continue;
-    const [aId, bId] = orderedIds(canonicalId, row.aId === loserId ? row.bId : row.aId);
+    const peer = row.aId === loserId ? row.bId : row.aId;
+    const [aId, bId] = orderedIds(canonicalId, peer);
     const existing = decisions.find((other) => other.aId === aId && other.bId === bId);
+    moves.push({ id: row.id, peer, aId, bId, existing });
+  }
+  return moves;
+}
+
+async function followDismissals(db: Db, spaceId: string, decisions: Candidate[], plan: Preview) {
+  for (const { id, aId, bId, existing } of dismissalMoves(decisions, plan)) {
     if (existing) {
       if (existing.status === "open") await decide(db, spaceId, existing, "dismissed");
     } else {
       await db
         .update(d)
         .set({ aId, bId })
-        .where(and(eq(d.spaceId, spaceId), eq(d.id, row.id), eq(d.status, "dismissed")));
+        .where(and(eq(d.spaceId, spaceId), eq(d.id, id), eq(d.status, "dismissed")));
     }
   }
 }

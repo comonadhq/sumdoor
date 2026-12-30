@@ -6,6 +6,12 @@ import { serverClient } from "../../trpc/server";
 
 const request = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("merge"), candidateId: z.guid(), choice: z.guid() }),
+  z.strictObject({
+    kind: z.literal("selection"),
+    selection: z
+      .array(z.strictObject({ candidateId: z.guid(), choice: z.guid(), version: z.hash("sha256") }))
+      .min(1),
+  }),
   z.strictObject({ kind: z.literal("undo"), id: z.guid() }),
 ]);
 const challenge = z.object({
@@ -24,6 +30,8 @@ export async function reviewChallenge(raw: z.input<typeof request>) {
         candidateId: input.candidateId,
         choice: input.choice,
       });
+    else if (input.kind === "selection")
+      await serverClient.duplicates.merge.mutate({ selection: input.selection });
     else await serverClient.activities.undo.mutate({ id: input.id });
   } catch (error) {
     return challenge.safeParse(error).data?.data ?? null;
