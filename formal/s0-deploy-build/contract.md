@@ -17,7 +17,7 @@ The job `deploy-build` of `check.yml` runs both builds and deploys nothing. The 
 - [criterion:DEPLOY-BUILD-PLAN] The `plan` job gives the builds of a run. A run with no known diff builds both.
 - [criterion:DEPLOY-BUILD-CHECK] The required job `check` passes a skipped `deploy-build` only when the plan selected no build. A job that failed or was cancelled stops the run. `update-timings` still runs on `main` after a skipped `deploy-build`. The workflow test refuses a `continue-on-error` that is not `false` in any job. It refuses the job with no `timeout-minutes`, with another key, step, checkout, shell or environment, and each other text of the expressions that carry the plan to `deploy-build` and `check`.
 - [criterion:DEPLOY-BUILD-COVER] Each deploy job of `production.yml` names the job of `check.yml` that runs its build.
-- [criterion:DEPLOY-BUILD-BUDGET] `deploy-build` has a work limit of 120 seconds, twice an estimate and not a sample maximum. A job over it gives one warning and never fails the run (DS-408). The job has no budgeted step, so it has no hard limit, and no wall limit covers it. Only two times stop a slow job: the start limit and `timeout-minutes`.
+- [criterion:DEPLOY-BUILD-BUDGET] `deploy-build` has a work limit of 140 seconds, twice an estimate and not a sample maximum. A job over it gives one warning and never fails the run (DS-408). The job has no budgeted step, so it has no hard limit, and no wall limit covers it. Only two times stop a slow job: the start limit and `timeout-minutes`.
 
 ## Values
 
@@ -45,4 +45,4 @@ The negative control builds nothing when the diff is unknown. It must violate `U
 - The runner gives the container more processor time than a `shared-cpu-1x` machine, and the check copies neither `size` nor `[http_service.concurrency]`. It only refuses an unknown key there.
 - The image starts with no Fly secret, so a start defect that depends on the value of a secret stays hidden.
 - `turbo prune` also reads the `package.json` of each workspace that the API does not import. The `api` filter leaves these files out, because the pruned output does not hold them and a changed dependency there also changes `bun.lock`.
-- The work limit is an estimate from production logs and not a sample of hosted runs. A slower job gives a warning until its `timeout-minutes`, 10 minutes.
+- The work limit is an estimate from two hosted runs, 63 and 69 seconds, and not a sample. A slower job gives a warning until its `timeout-minutes`, 10 minutes.

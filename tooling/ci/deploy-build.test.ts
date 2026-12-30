@@ -799,20 +799,20 @@ test("[control:DEPLOY-BUILD-BUDGET] deploy-build only warns over its work limit,
         }),
       ],
     });
-  const within = deployBuild(120);
+  const within = deployBuild(140);
   expect(within.kind).toBe("pass");
   expect(within.warnings).toEqual([]);
   expect(within.effectiveWallSeconds).toBe(45);
   expect(formatSummaryMarkdown(within, "affected")).toContain(
-    "| `deploy-build` | 140.0 s | 20.0 s | 120.0 s | 120 s | pass |",
+    "| `deploy-build` | 160.0 s | 20.0 s | 140.0 s | 140 s | pass |",
   );
-  for (const seconds of [121, 580]) {
+  for (const seconds of [141, 580]) {
     const over = deployBuild(seconds);
     expect(over.kind).toBe("pass");
-    expect(over.warnings).toEqual([`job deploy-build worked ${seconds}.0s, exceeding 120s budget`]);
+    expect(over.warnings).toEqual([`job deploy-build worked ${seconds}.0s, exceeding 140s budget`]);
     expect(over.effectiveWallSeconds).toBe(45);
     expect(formatSummaryMarkdown(over, "affected")).toContain(
-      `| \`deploy-build\` | ${seconds + 20}.0 s | 20.0 s | ${seconds}.0 s | 120 s | WARN |`,
+      `| \`deploy-build\` | ${seconds + 20}.0 s | 20.0 s | ${seconds}.0 s | 140 s | WARN |`,
     );
   }
   expect(Object.keys(budgets.steps).filter((key) => key.startsWith("deploy-build/"))).toEqual([]);

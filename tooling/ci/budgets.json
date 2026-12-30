@@ -83,12 +83,12 @@
     "unit": 80,
     "db-test": 110,
     "db-integrity": 40,
-    "deploy-build": 120
+    "deploy-build": 140
   },
   "estimates": {
     "deploy-build": {
-      "seconds": 60,
-      "basis": "The work limit is twice this estimate, because no hosted run gave a sample when it was set. In 11 green production runs to 2026-12-30, the image took at most 32 seconds with no layer cache and the Trigger bundle at most 10. The estimate adds 18 seconds for the base image, the task index and the start. Replace it with a sample."
+      "seconds": 70,
+      "basis": "The work limit is twice this estimate, because two hosted runs are too few for a sample. The job worked 63 seconds in run 52752366840 and 69 in run 52769300862. The second run reads the health path again after 10 seconds, as each later run does. Replace the estimate with a sample."
     }
   },
   "steps": {
