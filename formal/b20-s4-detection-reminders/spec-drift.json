@@ -42,6 +42,7 @@
         "B20-LOCAL",
         "B20-CADENCE",
         "B20-ADJUSTED",
+        "B20-MUTED",
         "B20-HISTORY-EVENTS",
         "B20-MISS"
       ]
