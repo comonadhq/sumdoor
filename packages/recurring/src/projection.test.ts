@@ -1207,3 +1207,20 @@ test.each(["skipped", "paid", "paid_different", "late"] as const)(
     });
   },
 );
+
+test.each([
+  ["weekly", ["2026-09-21", "2026-09-28"], "2026-10-06", "2026-10-05", 2],
+  ["biweekly", ["2026-09-01", "2026-09-15"], "2026-10-01", "2026-09-29", 3],
+  ["biweekly", ["2026-09-01", "2026-09-15"], "2026-10-01", "2026-09-30", 3],
+] as const)(
+  "[control:B20-SHIFTED-WEEK] %s payments match the next date %j %s on %s",
+  (cadence, stored, nextExpected, effectiveDate, dayWindow) => {
+    const series = { ...monthly(), cadence, dayWindow, nextExpected };
+    const dates = seriesSchedule(series, stored, effectiveDate);
+    expect(dates).toEqual([...stored, nextExpected]);
+    const paid = { ...payment, effectiveDate };
+    expect(matchDates(dates, [paid], dayWindow, "member")).toEqual([
+      { payment: paid, dueDate: nextExpected },
+    ]);
+  },
+);

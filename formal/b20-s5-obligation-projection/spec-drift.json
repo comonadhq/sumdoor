@@ -155,7 +155,9 @@
         "B20-CLOSED-FIRST",
         "B20-LATE-DRIFT",
         "B20-CLOSED-HISTORY",
-        "B20-CLOSED-HISTORY-DB"
+        "B20-CLOSED-HISTORY-DB",
+        "B20-SHIFTED-WEEK",
+        "B20-SHIFTED-WEEK-DB"
       ]
     },
     {

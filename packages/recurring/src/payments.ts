@@ -37,17 +37,24 @@ export function seriesSchedule(
   const schedule = new Set(storedDates);
   const storedDays = [...schedule].map(calendarDay);
   const { nextExpected, cadence, dayWindow } = series;
-  const end =
-    calendarDay(nextExpected && nextExpected > through ? nextExpected : through) + dayWindow;
-  let date = nextExpected;
+  const last = nextExpected && nextExpected > through ? nextExpected : through;
+  const day = calendarDay(last);
+  const end = dateAt({ date: last, day, cadenceHint: null }, day + dayWindow);
+  const occupiedBeforeNext =
+    nextExpected && !isSlotOccupied(storedDays, calendarDay(nextExpected), cadence, dayWindow)
+      ? [...storedDays, calendarDay(nextExpected)]
+      : storedDays;
+  let date: string | null = null;
   for (const stored of schedule) {
     if (!date || stored < date) date = stored;
   }
-  while (date && calendarDay(date) <= end) {
-    if (!isSlotOccupied(storedDays, calendarDay(date), cadence, dayWindow)) schedule.add(date);
-    const next = nextDueDate(series, date);
-    date =
-      nextExpected && date < nextExpected && (!next || next > nextExpected) ? nextExpected : next;
+  while (date && date <= end && (!nextExpected || date < nextExpected)) {
+    if (!isSlotOccupied(occupiedBeforeNext, calendarDay(date), cadence, dayWindow))
+      schedule.add(date);
+    date = nextDueDate(series, date);
+  }
+  for (const due of dueDates(series, end)) {
+    if (!isSlotOccupied(storedDays, calendarDay(due), cadence, dayWindow)) schedule.add(due);
   }
   return [...schedule].sort();
 }

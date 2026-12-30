@@ -3802,3 +3802,73 @@ test("[control:B20-CLOSED-HISTORY-DB] an unlinked October 8 payment leaves Octob
     });
     expect(await rent.stored()).toEqual(before);
   }));
+
+for (const mode of ["suggest", "auto", "off"] as const) {
+  test.each([
+    [
+      "weekly",
+      "2026-10-05",
+      ["2026-08-31", "2026-09-07", "2026-09-14"],
+      "2026-09-21",
+      "2026-09-29",
+      "2026-10-06",
+      "2026-10-12",
+      "2026-10-13",
+    ],
+    [
+      "biweekly",
+      "2026-09-29",
+      ["2026-07-21", "2026-08-04", "2026-08-18"],
+      "2026-09-01",
+      "2026-09-17",
+      "2026-10-01",
+      "2026-10-13",
+      "2026-10-15",
+    ],
+    [
+      "biweekly",
+      "2026-09-30",
+      ["2026-07-21", "2026-08-04", "2026-08-18"],
+      "2026-09-01",
+      "2026-09-17",
+      "2026-10-01",
+      "2026-10-14",
+      "2026-10-15",
+    ],
+  ] as const)(
+    `[control:B20-SHIFTED-WEEK-DB] %s payment on %s settles the shifted date under ${mode}`,
+    (cadence, date, history, first, late, due, detectedNext, confirmedNext) =>
+      withProjection(async (db, spaceId) => {
+        const rent = await unpaidRent(
+          db,
+          spaceId,
+          mode === "off" ? "suggest" : mode,
+          history,
+          first,
+        );
+        expect(rent.series.cadence).toBe(cadence);
+        await liveRent(db, rent, first);
+        expect((await liveRent(db, rent, late)).nextExpected).toBe(due);
+        if (mode === "off") await setRecurringDetection(db, spaceId, mode);
+        const paid = await liveRent(db, rent, date);
+        expect(paid.paid).toMatchObject([
+          { payload: { transactionId: paid.transactionId, seriesId: rent.series.id } },
+        ]);
+        expect(paid.nextExpected).toBe(mode === "off" ? confirmedNext : detectedNext);
+        expect((await rent.stored()).at(-1)).toMatchObject({
+          expectedDate: due,
+          transactionId: paid.transactionId,
+          status: "paid",
+        });
+        const asOf = "2026-10-07";
+        await rentBalance(db, rent, asOf, 40_000);
+        expect(await recurringProjection(db, spaceId, { from: due, to: asOf, asOf })).toMatchObject(
+          {
+            rows: [{ dueDate: due, status: "paid", cashMinor: null, mayNotBeCovered: false }],
+            overdue: [],
+            committed: [],
+          },
+        );
+      }),
+  );
+}
