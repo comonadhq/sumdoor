@@ -403,3 +403,25 @@ test.each(["modify", "remove"] as const)(
     });
   },
 );
+
+test.each([
+  ["blank Space", { spaceId: " " }, { spaceId: " " }],
+  ["blank Account", { accountId: "" }, { accountId: "" }],
+  ["blank survivor and merge target", { id: " " }, { mergedIntoId: " " }],
+  ["blank loser", {}, { id: "" }],
+  ["blank merge target", {}, { mergedIntoId: " " }],
+  ["same Transaction", {}, { id: " first " }],
+  ["same Provider ID", {}, { providerTxnId: " p1 " }],
+] as const)("Salt Edge refuses a %s", (_, first, second) => {
+  const decision = { kind: "confirmed", tier: 3, ownerId: "owner", actorId: "owner" } as const;
+  const row = {
+    spaceId: "one",
+    accountId: "cash",
+    provider: "saltedge",
+    synthetic: false,
+    status: "posted",
+  } as const;
+  const canonical = { ...row, id: "first", providerTxnId: "p1", ...first };
+  const loser = { ...row, id: "second", providerTxnId: "p2", mergedIntoId: "first", ...second };
+  expect(eligibleForSaltEdgeDuplicate(decision, canonical, loser)).toBe(false);
+});

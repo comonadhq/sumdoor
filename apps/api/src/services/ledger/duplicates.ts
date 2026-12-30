@@ -55,8 +55,7 @@ function isSaltEdgePosting(row: FlagRow) {
     row.status === "posted" &&
     !row.synthetic &&
     !row.removedAt &&
-    !row.supersededById &&
-    Boolean(row.providerTxnId?.trim())
+    !row.supersededById
   );
 }
 
@@ -65,6 +64,12 @@ export function eligibleForSaltEdgeDuplicate(
   canonical: FlagRow,
   loser: FlagRow,
 ) {
+  const canonicalId = canonical.id.trim();
+  const loserId = loser.id.trim();
+  const canonicalTxnId = canonical.providerTxnId?.trim();
+  const loserTxnId = loser.providerTxnId?.trim();
+  const spaceId = canonical.spaceId.trim();
+  const accountId = canonical.accountId.trim();
   return (
     decision.kind === "confirmed" &&
     decision.actorId === decision.ownerId &&
@@ -72,12 +77,17 @@ export function eligibleForSaltEdgeDuplicate(
     DUPLICATE_PROPOSAL_TIERS.includes(decision.tier) &&
     isSaltEdgePosting(canonical) &&
     isSaltEdgePosting(loser) &&
-    canonical.spaceId === loser.spaceId &&
-    canonical.accountId === loser.accountId &&
-    canonical.id !== loser.id &&
-    canonical.providerTxnId !== loser.providerTxnId &&
+    spaceId.length > 0 &&
+    spaceId === loser.spaceId.trim() &&
+    accountId.length > 0 &&
+    accountId === loser.accountId.trim() &&
+    canonicalId.length > 0 &&
+    loserId.length > 0 &&
+    canonicalId !== loserId &&
+    Boolean(canonicalTxnId && loserTxnId) &&
+    canonicalTxnId !== loserTxnId &&
     !canonical.mergedIntoId &&
-    loser.mergedIntoId === canonical.id
+    loser.mergedIntoId?.trim() === canonicalId
   );
 }
 
