@@ -1095,3 +1095,26 @@ export async function projectionRates(
     rate: rates.get(currency) ?? null,
   }));
 }
+
+export async function postedPayment(db: Db, spaceId: string, transactionId: string) {
+  const [row] = await db
+    .select({
+      id: transactions.id,
+      amountMinor: transactions.amountMinor,
+      currency: transactions.currency,
+      effectiveDate: transactions.effectiveDate,
+    })
+    .from(transactions)
+    .where(
+      and(
+        eq(transactions.spaceId, spaceId),
+        eq(transactions.id, transactionId),
+        visibleTransactionsWhere(),
+        eq(transactions.status, "posted"),
+        eq(transactions.synthetic, false),
+      ),
+    );
+  return row && row.amountMinor !== null && row.effectiveDate
+    ? { ...row, amountMinor: BigInt(row.amountMinor), effectiveDate: row.effectiveDate }
+    : null;
+}

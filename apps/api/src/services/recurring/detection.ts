@@ -11,7 +11,8 @@ import { recurringDetection } from "../access/read-contracts";
 import type { DomainEvent } from "../emission";
 import { categoriesByIds } from "../enrichment/read-contracts";
 import { recurringHistory } from "../ledger/read-contracts";
-import { outstandingEssential } from "./read-contracts";
+import { settleSeries } from "./payments";
+import { eligibleSeries, outstandingEssential } from "./read-contracts";
 import { saveSeries } from "./series";
 import { withRecurringWrite } from "./write";
 
@@ -181,6 +182,15 @@ export async function detectSeries(
       : undefined;
   if (typeof source === "object" && !trigger) return [];
   const schedules = await lockedSchedules(db, spaceId);
+  const eligible = new Set(
+    (
+      await db
+        .select({ id: recurringSeries.id })
+        .from(recurringSeries)
+        .where(eligibleSeries(db, spaceId, mode))
+    ).map((row) => row.id),
+  );
+  const byId = new Map(history.map((row) => [row.id, row]));
   const expectedByLastPayment = new Map<
     string,
     Pick<Series, "spaceId" | "lastSeen" | "memberIds" | "nextExpected">
@@ -214,7 +224,23 @@ export async function detectSeries(
     const hint = last ? cadenceHints.get(last) : undefined;
     const result = await saveSeries(db, spaceId, proposal, hint);
     if (!result?.change) continue;
-    const { created, saved, transitions } = result.change;
+    const { created, previous, saved, transitions } = result.change;
+    if (
+      previous &&
+      eligible.has(previous.id) &&
+      previous.direction === "outflow" &&
+      previous.nextExpected
+    ) {
+      events.push(
+        ...(await settleSeries(
+          db,
+          previous,
+          proposal.memberIds,
+          byId,
+          proposal.matchRule.dayWindow,
+        )),
+      );
+    }
     const seriesId = result.id;
     const { importance, status, userConfirmed } = saved;
     if (created) {

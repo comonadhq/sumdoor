@@ -735,11 +735,19 @@ test.each(["live", "import"] as const)(
       if (batch) return;
       const fourth = await asService(database, "read write", (db) => pair(db, 4));
       const changes = ["series.amount_changed", "series.account_changed"];
-      expect(await run("2026-04-11", { transactionId: fourth })).toEqual(changes);
+      expect(await run("2026-04-11", { transactionId: fourth })).toEqual(["bill.paid", ...changes]);
       await run("2026-04-11", { transactionId: fourth });
       const debit = debits.at(-1);
       if (!debit) throw new Error("Missing loan payment");
       expect(await run("2026-04-11", { transactionId: debit })).toEqual(changes);
+      expect(
+        await asService(database, "read only", (db) =>
+          db
+            .select({ payload: activities.payload })
+            .from(activities)
+            .where(and(eq(activities.spaceId, spaceId), eq(activities.type, "bill_paid"))),
+        ),
+      ).toMatchObject([{ payload: { transactionId: debit } }]);
       expect(await read()).toMatchObject([
         {
           targetAccountId: loan,

@@ -252,7 +252,7 @@ export async function saveSeries(db: Db, spaceId: string, proposal: Series, hint
           .onConflictDoNothing()
           .returning({ kind: recurringEvents.kind, payload: recurringEvents.payload })
       : [];
-    return { id: saved.id, change: { created: !previous, saved, transitions } };
+    return { id: saved.id, change: { created: !previous, previous, saved, transitions } };
   });
 }
 

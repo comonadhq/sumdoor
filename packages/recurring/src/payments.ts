@@ -1,0 +1,58 @@
+import { calendarDay } from "@sumdoor/ledger/candidates";
+
+import { amountMargin } from "./amounts";
+import { dateAt, dueDates } from "./cadence";
+import type { CalendarSeries } from "./projection";
+
+interface Payment {
+  id: string;
+  amountMinor: bigint;
+  effectiveDate: string;
+}
+
+export function paymentStatus(
+  {
+    expectedMinor,
+    dueDate,
+    tolerancePct,
+  }: { expectedMinor: bigint | null; dueDate: string; tolerancePct: number },
+  { amountMinor, effectiveDate }: Omit<Payment, "id">,
+) {
+  if (effectiveDate > dueDate) return "late";
+  if (expectedMinor === null) return "paid";
+  const amount = amountMinor < 0n ? -amountMinor : amountMinor;
+  const margin = amountMargin(expectedMinor, tolerancePct);
+  return amount < expectedMinor - margin || amount > expectedMinor + margin
+    ? "paid_different"
+    : "paid";
+}
+
+export function paymentDates(
+  series: CalendarSeries,
+  payments: readonly Payment[],
+  dayWindow: number,
+) {
+  const ordered = [...payments].sort(
+    (a, b) => a.effectiveDate.localeCompare(b.effectiveDate) || a.id.localeCompare(b.id),
+  );
+  const last = ordered.at(-1);
+  if (!last || !series.nextExpected) return [];
+  const day = calendarDay(last.effectiveDate);
+  const through = dateAt({ date: last.effectiveDate, day, cadenceHint: null }, day + dayWindow);
+  const dates = [...dueDates(series, through)];
+  const matches = [];
+  let i = 0;
+  for (const payment of ordered) {
+    const actual = calendarDay(payment.effectiveDate);
+    const due = dates[i];
+    if (!due || actual < calendarDay(due) - dayWindow) continue;
+    while (i + 1 < dates.length) {
+      const next = dates[i + 1];
+      if (!next || calendarDay(next) > actual + dayWindow) break;
+      i++;
+    }
+    const dueDate = dates[i++];
+    if (dueDate) matches.push({ payment, dueDate });
+  }
+  return matches;
+}

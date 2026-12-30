@@ -200,7 +200,7 @@ const rule = z.object({
   cadence_hint: z.unknown().optional(),
 });
 
-function calendarSeries(row: typeof series.$inferSelect) {
+export function calendarSeries(row: typeof series.$inferSelect) {
   const { day, cadence_hint } = rule.parse(row.dayRule);
   const hint = cadence_hint == null ? null : parseCadenceHint(cadence_hint);
   if (hint && !hint.ok) throw new Error(hint.problem);

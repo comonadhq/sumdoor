@@ -5,6 +5,7 @@ import {
   type HistoryRow,
   type MigrationHint,
   type Occurrence,
+  paymentStatus,
   projectBills,
   type ProjectionInput,
   type ScheduleRow,
@@ -282,4 +283,15 @@ test("[control:B20-DATES] month-end anchors and Category months survive the requ
     }).rows.map((r) => r.dueDate);
   expect(dates()).toEqual(["2028-01-31", "2028-02-29", "2028-03-31", "2028-04-30"]);
   expect(dates({ months: ["01", "04", "12"] })).toEqual(["2028-01-31", "2028-04-30"]);
+});
+
+test("[control:B20-TOLERANCE] compare the absolute payment with the edited amount, late takes precedence", () => {
+  const classify = (amountMinor: bigint, effectiveDate = "2026-04-10") =>
+    paymentStatus(
+      { expectedMinor: 500n, dueDate: schedule.dueDate, tolerancePct: 2 },
+      { amountMinor, effectiveDate },
+    );
+  expect(classify(-510n)).toBe("paid");
+  expect(classify(-489n)).toBe("paid_different");
+  expect(classify(-511n, "2026-04-11")).toBe("late");
 });

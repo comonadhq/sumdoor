@@ -2,6 +2,7 @@ import { rekeyMerchant } from "@sumdoor/db/queries/recurring";
 import { LANE_A_ACTIVITY_TYPES } from "@sumdoor/db/vocabularies";
 import { z } from "zod";
 
+import { ActivityConsumerFailureError, dispatchConsumers } from "../emission";
 import {
   postedSource,
   registerActivityConsumer,
@@ -110,7 +111,7 @@ for (const schema of change.options) {
         !input.payload.diff.some(({ field }) => field === "status" || field === "removed_at")
       )
         return;
-      await runtime.transact((db) =>
+      const payments = await runtime.transact((db) =>
         withRecurringWrite(db, spaceId, async (write) => {
           switch (input.event) {
             case "receipt.extracted":
@@ -128,12 +129,14 @@ for (const schema of change.options) {
             case "transaction.updated":
               return recheckHistory(write, spaceId, input.payload.transactionId);
             case "duplicate.merged":
-            case "transaction.canonical_moved":
-              await recheckInvoiceLinks(write, spaceId, [
+            case "transaction.canonical_moved": {
+              const linked = await recheckInvoiceLinks(write, spaceId, [
                 input.payload.loserId,
                 input.payload.canonicalId,
               ]);
-              return recheckHistory(write, spaceId);
+              await recheckHistory(write, spaceId);
+              return linked;
+            }
             case "import.undone":
             case "import.restored":
               return recheckHistory(write, spaceId);
@@ -144,6 +147,10 @@ for (const schema of change.options) {
           }
         }),
       );
+      for (const { envelope, events } of payments ?? []) {
+        const failures = await dispatchConsumers(envelope, events, runtime);
+        if (failures.length) throw new ActivityConsumerFailureError(failures);
+      }
     },
   });
 }
