@@ -1636,6 +1636,7 @@ const TABLE_OWNERS: ReadonlyMap<string, DatabaseOwner> = new Map([
 const QUERY_OWNERS: ReadonlyMap<string, DatabaseOwner> = new Map([
   ["queries/db", "shared"],
   ["queries/activity-undo", "Notifications & Audit"],
+  ["queries/space-notification-settings", "Notifications & Audit"],
   ["queries/accounts", "Ledger"],
   ["queries/attachments", "Ledger"],
   ["queries/inbox", "Inbox & Documents"],

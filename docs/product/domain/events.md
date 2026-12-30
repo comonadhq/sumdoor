@@ -231,6 +231,8 @@ A Category restore leaves matching Rules inactive.
 |---|---|---|---|---|---|
 | `activity.undone` | Notifications & Audit · `activities.undo` door (confirm token) · B09 | `activityId`, `type` | None. The producing context runs the inverse before commit. Its events follow commit alongside this event. | `activity_undone` (audit · 4, never undoable) | `activityId` |
 | `notification.settings_changed` | Notifications & Audit · `/email/unsubscribe` and Undo with `door = email` (B16b/S2), then the `notifications.settingsUpdate` Door (B16b/S3) | `type`, `channel`, `enabled` | Notifications → check the cell before each send | `notification_settings_changed` (audit · 4, once per changed cell) | `type` + `channel` + `correlationId` |
+| `notification.marked_read` | Notifications & Audit · `notifications.markRead` (B16b/S3) | `activityIds[]` that changed | None | `notification_marked_read` (audit · 4, no Undo) | `spaceId` + `correlationId` |
+| `notification.preferences_changed` | Notifications & Audit · `notifications.settingsUpdate` (B16b/S3) | `fields[]` without preference values | None | `notification_preferences_changed` (audit · 4, no Undo) | `spaceId` + `correlationId` |
 | `notification.delivery_stopped` | Notifications & Audit · `/webhook/resend-events` · B29 | `reason` | Notifications → owner (in-app) | `notification_delivery_stopped` (notify · 2; owner) | `spaceId` + `reason` + `day` |
 
 ## 3. Band summary

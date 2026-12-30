@@ -189,6 +189,16 @@ registerActivityEvents(LANE_A_ACTIVITY_TYPES, [
 
 registerActivityEvents(LANE_B_ACTIVITY_TYPES, [
   {
+    event: "notification.marked_read",
+    includeCorrelationIdInKey: true,
+    activities: [{ type: "notification_marked_read", band: "audit", priority: 4 }],
+  },
+  {
+    event: "notification.preferences_changed",
+    includeCorrelationIdInKey: true,
+    activities: [{ type: "notification_preferences_changed", band: "audit", priority: 4 }],
+  },
+  {
     event: "notification.settings_changed",
     includeCorrelationIdInKey: true,
     activities: [{ type: "notification_settings_changed", band: "audit", priority: 4 }],

@@ -53,6 +53,15 @@ export async function homeCountry(db: Db, spaceId: string): Promise<string | nul
   return space?.homeCountry ?? null;
 }
 
+export async function notificationLocale(db: Db, spaceId: string) {
+  const [row] = await db
+    .select({ locale: users.locale })
+    .from(users)
+    .innerJoin(spaces, eq(spaces.ownerId, users.id))
+    .where(eq(spaces.id, spaceId));
+  return row?.locale ?? null;
+}
+
 export async function timeZone(db: Db, spaceId: string): Promise<string | null> {
   const [row] = await db
     .select({ timezone: users.timezone })
