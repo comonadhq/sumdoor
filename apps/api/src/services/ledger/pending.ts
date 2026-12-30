@@ -16,12 +16,14 @@ import type { NoticeSource } from "@sumdoor/notifications/policy";
 import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
 
 import type { DomainEvent } from "../emission";
+import { categoriesByIds } from "../enrichment/read-contracts";
 import type { ExplicitJobContext } from "../jobs/context";
 import { applyCanonicalEdits, canonicalEdits, lockState, mergeRow } from "./duplicate-merge";
 import { duplicateNotices, duplicateRules } from "./duplicates";
 import { previewSnapshot } from "./fx";
-import { classifyTransactions, refreshPurchaseCredits } from "./refunds";
+import { classifyTransactions, derivedFlow, refreshPurchaseCredits } from "./refunds";
 import { balanceSnapshot } from "./snapshot-trigger";
+import { isProviderFee } from "./transfers";
 import { withLedgerWrite } from "./write-contracts";
 
 type Input = {
@@ -36,7 +38,14 @@ type Batch = NonNullable<Awaited<ReturnType<typeof lockState>>>;
 type Result = {
   moved: string[];
   missingRateIds: string[];
-  review: { transactionId: string; reason: "tie" | "splits_stale" }[];
+  review: (
+    | { transactionId: string; reason: "tie" | "splits_stale" }
+    | {
+        transactionId: string;
+        pendingId: string;
+        reason: "opposite_sign" | "incompatible_links" | "invalid_pair";
+      }
+  )[];
 };
 
 async function candidateIds(db: Db, input: Input) {
@@ -144,6 +153,15 @@ async function modifyAmount(
   return joinTransactionUpdatedEvents([...update.events, ...classified, ...credits]);
 }
 
+async function compatibleFee(db: Db, spaceId: string, projected: typeof t.$inferSelect) {
+  if (!isProviderFee(projected)) return false;
+  if (projected.lockedFields.includes("flow_type")) return true;
+  const [category] = projected.categoryId
+    ? await categoriesByIds(db, spaceId, [projected.categoryId])
+    : [];
+  return derivedFlow(projected, category?.flowTypeDefault ?? null) === "fees_interest";
+}
+
 async function linkRows(db: Db, input: Input, batch: Batch, result: Result) {
   const { spaceId, accountId, provider } = input;
   const ids = batch.state.rows.map((row) => row.id);
@@ -183,6 +201,14 @@ async function linkRows(db: Db, input: Input, batch: Batch, result: Result) {
     for (const transactionId of new Set(proposals.flatMap(({ aId, bId }) => [aId, bId])))
       result.review.push({ transactionId, reason: "tie" });
   }
+  for (const row of review) {
+    if (row.reason === "opposite_sign")
+      result.review.push({
+        transactionId: row.postedId,
+        pendingId: row.pendingId,
+        reason: row.reason,
+      });
+  }
   const changed = review.filter((row) => row.reason === "amount_changed");
   for (const { pendingId, postedId } of [...links, ...changed]) {
     const state = await mergeState(db, spaceId, [pendingId, postedId]);
@@ -190,11 +216,17 @@ async function linkRows(db: Db, input: Input, batch: Batch, result: Result) {
     const posted = state.rows.find((row) => row.id === postedId);
     if (!pending || !posted) throw new Error("Transaction unavailable");
     const plan = planSupersession(mergeRow(state, pending), mergeRow(state, posted));
-    if (plan.kind === "refusal") throw new Error(plan.reason);
+    if (plan.kind === "refusal") {
+      result.review.push({ pendingId, transactionId: postedId, reason: plan.reason });
+      continue;
+    }
     const changes = canonicalEdits.parse(plan.survivingFields);
-    const effectiveDate = changes.authorizedDate ?? posted.bookedDate;
-    if (!effectiveDate) throw new Error("Missing Effective date");
-    const fx = await previewSnapshot(db, spaceId, { ...posted, ...changes, effectiveDate });
+    const projected = { ...posted, ...changes, effectiveDate: plan.effectiveDate };
+    if (plan.survivingFields.feeOf && !(await compatibleFee(db, spaceId, projected))) {
+      result.review.push({ pendingId, transactionId: postedId, reason: "incompatible_links" });
+      continue;
+    }
+    const fx = await previewSnapshot(db, spaceId, projected);
     if (fx?.baseAmountMinor === null) {
       result.missingRateIds.push(postedId);
       continue;

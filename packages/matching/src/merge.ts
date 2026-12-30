@@ -112,8 +112,8 @@ function valid(row: MergeRow) {
     !(row.transferId && row.feeOf) &&
     row.status === "posted" &&
     !row.splitsStale &&
-    row.bookedDate !== null &&
-    Number.isFinite(calendarDay(row.bookedDate)) &&
+    (row.bookedDate !== null || row.authorizedDate !== null) &&
+    (row.bookedDate === null || Number.isFinite(calendarDay(row.bookedDate))) &&
     (row.authorizedDate === null || Number.isFinite(calendarDay(row.authorizedDate))) &&
     (row.splits.length === 0 ||
       (new Set(row.splits.map((part) => part.id)).size === row.splits.length &&
@@ -127,6 +127,8 @@ function valid(row: MergeRow) {
 
 export function planMerge(a: MergeRow, b: MergeRow, choice: string) {
   if (
+    a.bookedDate === null ||
+    b.bookedDate === null ||
     !valid(a) ||
     !valid(b) ||
     a.id === b.id ||
@@ -157,9 +159,14 @@ export function planSupersession(pending: MergeRow, posted: MergeRow) {
     return { kind: "refusal", reason: "invalid_pair" } as const;
   const plan = combineFields(posted, pending);
   if (plan.kind === "refusal") return plan;
+  const effectiveDate = plan.survivingFields.authorizedDate ?? posted.bookedDate;
+  if (!effectiveDate) return { kind: "refusal", reason: "invalid_pair" } as const;
   const splitsStale = pending.amountMinor !== posted.amountMinor;
+  if (splitsStale && (plan.survivingFields.transferId || plan.survivingFields.feeOf))
+    return { kind: "refusal", reason: "incompatible_links" } as const;
   return {
     kind: "supersession",
+    effectiveDate,
     canonicalId: posted.id,
     loserId: pending.id,
     survivingFields: {

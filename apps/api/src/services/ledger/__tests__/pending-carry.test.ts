@@ -271,6 +271,165 @@ test("[control:B21-TIE-TIP] a tie with a tip keeps both amounts and shows the di
   });
 });
 
+test.each(["transfers", "series", "kind"] as const)(
+  "[control:B21-REFUSAL] conflicting %s leave the independent pair free to carry",
+  async (conflict) => {
+    await stores.withCommittedSpace("EUR", "EUR", async (space) => {
+      const { spaceId } = space;
+      const series = () => (conflict === "series" ? crypto.randomUUID() : null);
+      const pendingId = await insertInBase(db, space, { ...before, recurringSeriesId: series() });
+      const postedId = await insertInBase(db, space, {
+        ...after,
+        recurringSeriesId: series(),
+        lockedFields: conflict === "kind" ? ["kind"] : [],
+      });
+      if (conflict !== "series") await linkOutflow(space, pendingId);
+      if (conflict === "transfers") await linkOutflow(space, postedId);
+      const read = () =>
+        db.select().from(transfers).where(eq(transfers.spaceId, spaceId)).orderBy(transfers.id);
+      const pairs = await read();
+      const valid = await bakery(space);
+      const review = [{ pendingId, transactionId: postedId, reason: "incompatible_links" }];
+      expect(await link(space)).toMatchObject({ moved: [valid.to], review });
+      expect(await link(space)).toMatchObject({ moved: [], review });
+      expect(await read()).toEqual(pairs);
+      expect(await getTransactionById(db, spaceId, pendingId)).toMatchObject({
+        status: "pending",
+        supersededById: null,
+      });
+      expect(await getTransactionById(db, spaceId, postedId)).toMatchObject({
+        status: "posted",
+        notes: null,
+      });
+      expect(await getTransactionById(db, spaceId, valid.to)).toMatchObject({
+        notes: before.notes,
+      });
+      expect(await recorded(spaceId, "transaction_canonical_moved")).toMatchObject([
+        { payload: { canonicalId: valid.to, loserId: valid.from } },
+      ]);
+    });
+  },
+);
+
+test("[control:B21-SIGN] a Plaid reference with opposite signs cannot move a Transfer", async () => {
+  await stores.withCommittedSpace("EUR", "EUR", async (space) => {
+    const { spaceId } = space;
+    const pendingId = await insertInBase(db, space, before);
+    const inflowTxnId = await linkOutflow(space, pendingId);
+    const postedId = await insertInBase(db, space, {
+      ...after,
+      pendingProviderId: before.providerTxnId,
+      amountMinor: 1000,
+    });
+    const valid = await bakery(space);
+    expect(await link(space, "plaid")).toMatchObject({
+      moved: [valid.to],
+      review: [{ pendingId, transactionId: postedId, reason: "opposite_sign" }],
+    });
+    expect(await db.select().from(transfers).where(eq(transfers.spaceId, spaceId))).toMatchObject([
+      { outflowTxnId: pendingId, inflowTxnId },
+    ]);
+    expect(await getTransactionById(db, spaceId, postedId)).toMatchObject({
+      amountMinor: 1000,
+      transferId: null,
+      splitsStale: false,
+    });
+  });
+});
+
+test("[control:B21-AUTHORIZED] a posted row can use only its authorised date for carry and FX", async () => {
+  await stores.withCommittedSpace("EUR", "EUR", async (space) => {
+    const { spaceId } = space;
+    const pendingId = await insertInBase(db, space, before);
+    const postedId = await insertInBase(db, space, { ...after, bookedDate: null });
+    expect(await link(space)).toEqual({ moved: [postedId], review: [], missingRateIds: [] });
+    expect(await getTransactionById(db, spaceId, pendingId)).toBeNull();
+    expect(await getTransactionById(db, spaceId, postedId)).toMatchObject({
+      bookedDate: null,
+      effectiveDate: after.authorizedDate,
+      fxRateDate: after.authorizedDate,
+      notes: before.notes,
+    });
+  });
+});
+
+test.each(["leg", "fee", "posted leg", "posted fee", "lost fee", "reclassified fee"] as const)(
+  "[control:B21-TRANSFER-AMOUNT] refuse an incompatible %s without stranding a Transfer",
+  async (role) => {
+    await stores.withCommittedSpace("EUR", "EUR", async (space) => {
+      const { spaceId } = space;
+      const fee = { method: "fee", flowType: "fees_interest" } as const;
+      const pendingId = await insertInBase(db, space, {
+        ...before,
+        ...(role.endsWith("fee") ? fee : {}),
+      });
+      const postedId = await insertInBase(db, space, {
+        ...after,
+        pendingProviderId: before.providerTxnId,
+        amountMinor: role === "lost fee" || role === "reclassified fee" ? -1000 : -1100,
+        ...(role.endsWith("fee") && role !== "lost fee" ? fee : {}),
+      });
+      const linked = role.startsWith("posted") ? postedId : pendingId;
+      const outflowTxnId = role.endsWith("fee") ? await insertInBase(db, space) : linked;
+      const feeTxnIds = role.endsWith("fee") ? [linked] : [];
+      const inflowTxnId = await linkOutflow(space, outflowTxnId, feeTxnIds);
+      const valid = await bakery(space);
+      expect(await link(space, "plaid")).toMatchObject({
+        moved: [valid.to],
+        review: [{ pendingId, transactionId: postedId, reason: "incompatible_links" }],
+      });
+      expect(await db.select().from(transfers).where(eq(transfers.spaceId, spaceId))).toMatchObject(
+        [{ outflowTxnId, inflowTxnId, feeTxnIds }],
+      );
+      expect(await getTransactionById(db, spaceId, pendingId)).toMatchObject({
+        splitsStale: false,
+        supersededById: null,
+        amountMinor: -1000,
+      });
+      expect(await getTransactionById(db, spaceId, postedId)).toMatchObject({
+        splitsStale: false,
+        notes: null,
+      });
+    });
+  },
+);
+
+test("[control:B21-VALID-FEE] a compatible Provider fee follows the posted row", async () => {
+  await stores.withCommittedSpace("EUR", "EUR", async (space) => {
+    const { spaceId } = space;
+    const fee = { providerMode: "fee", flowType: "fees_interest" } as const;
+    const pendingId = await insertInBase(db, space, { ...before, ...fee });
+    const postedId = await insertInBase(db, space, { ...after, ...fee });
+    const outflowTxnId = await insertInBase(db, space);
+    await linkOutflow(space, outflowTxnId, [pendingId]);
+    expect((await link(space)).moved).toEqual([postedId]);
+    expect(await db.select().from(transfers).where(eq(transfers.spaceId, spaceId))).toMatchObject([
+      { outflowTxnId, feeTxnIds: [postedId] },
+    ]);
+  });
+});
+
+test("[control:B21-INVALID-DATE] a locked edit that removes the only date refuses just its pair", async () => {
+  await stores.withCommittedSpace("EUR", "EUR", async (space) => {
+    const pendingId = await insertInBase(db, space, {
+      ...before,
+      bookedDate: before.authorizedDate,
+      authorizedDate: null,
+      lockedFields: ["authorized_date"],
+    });
+    const postedId = await insertInBase(db, space, { ...after, bookedDate: null });
+    const valid = await bakery(space);
+    expect(await link(space)).toMatchObject({
+      moved: [valid.to],
+      review: [{ pendingId, transactionId: postedId, reason: "invalid_pair" }],
+    });
+    expect(await getTransactionById(db, space.spaceId, postedId)).toMatchObject({
+      authorizedDate: after.authorizedDate,
+      notes: null,
+    });
+  });
+});
+
 test("[control:B21-DZ91] locks precede compatibility, and a change cannot replace active Splits", async () => {
   await stores.withCommittedSpace("EUR", "EUR", async (space) => {
     const { spaceId, accountId } = space;

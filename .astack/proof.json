@@ -237,7 +237,7 @@
     "callersKnow": [
       "Supply the Space, Account, Provider and notice source.",
       "A missing rate leaves the link open for retry.",
-      "Only the posted row shows the changed amount for review."
+      "A refused pair leaves its links intact. Independent pairs can still move."
     ],
     "deletionTest": "Moving incompatible Splits to the posted row would break the exact sum at commit.",
     "alternatives": [
@@ -296,7 +296,7 @@
     ],
     "omitted": [
       "Database tests check role changes and exact minor units.",
-      "Service tests exercise the Inbox consumer and the balance task."
+      "Service tests exercise dependent credits, fee classification, the Inbox consumer and the balance task."
     ]
   },
   "model": {
@@ -305,7 +305,8 @@
     "dependencies": [],
     "bounds": [
       "One Account, two arrival orders and two access levels.",
-      "Seven cases cover the reference, equal amounts, two tips, a tie, a prior claim and the same ID.",
+      "Five refusal cases each include an independent pair with a known rate.",
+      "Eight cases cover a reference, equal amounts, two tips, a tie, a prior claim, the same ID and an authorised date.",
       "Two attempts and two deliveries with optional locks, Splits, rates and live notices."
     ],
     "fairness": ["Weak fairness of Next completes both attempts and both deliveries."],

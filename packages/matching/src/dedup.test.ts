@@ -321,6 +321,25 @@ describe("[control:B21-PENDING] pending links", () => {
     ).toEqual({ kind: "refusal", reason: "conflicting_reference" });
   });
 
+  test("[control:B21-PLAID-SIGN] reject an opposite-sign reference before a weaker guess", () => {
+    const a = { ...pending, provider: "plaid" as const };
+    const b = {
+      ...posted,
+      provider: "plaid" as const,
+      providerTxnId: "new",
+      pendingProviderId: a.providerTxnId,
+      amountMinor: 500,
+    };
+    const guess = { ...posted, id: "guess", provider: "plaid" as const, providerTxnId: "guess" };
+    expect(score(a, b)).toEqual({ kind: "refusal", reason: "opposite_sign" });
+    const outcome = assignPendingLinks([a, b, guess], rules);
+    expect(outcome).toMatchObject({
+      links: [],
+      review: [{ pendingId: a.id, postedId: b.id, reason: "opposite_sign" }],
+    });
+    expect(assignPendingLinks([guess, b, a], rules)).toEqual(outcome);
+  });
+
   test("unstable Salt Edge pending IDs do not give identity and the booked date can be absent", () => {
     expect(score(pending, posted)).toEqual({
       kind: "carry",
