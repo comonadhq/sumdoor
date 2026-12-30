@@ -94,6 +94,7 @@
       "devDependencies": {
         "@axe-core/playwright": "4.14.1",
         "@playwright/test": "1.64.0",
+        "@sumdoor/e2e": "workspace:*",
         "@sumdoor/tsconfig": "workspace:*",
         "@tailwindcss/postcss": "catalog:",
         "@types/bun": "catalog:",
@@ -225,6 +226,17 @@
       "dependencies": {
         "@sumdoor/ledger": "workspace:*",
         "@sumdoor/llm": "workspace:*",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@sumdoor/tsconfig": "workspace:*",
+        "@types/bun": "catalog:",
+      },
+    },
+    "packages/e2e": {
+      "name": "@sumdoor/e2e",
+      "version": "0.0.0",
+      "dependencies": {
         "zod": "catalog:",
       },
       "devDependencies": {
@@ -1187,6 +1199,8 @@
     "@sumdoor/docs": ["@sumdoor/docs@workspace:apps/docs"],
 
     "@sumdoor/documents": ["@sumdoor/documents@workspace:packages/documents"],
+
+    "@sumdoor/e2e": ["@sumdoor/e2e@workspace:packages/e2e"],
 
     "@sumdoor/email": ["@sumdoor/email@workspace:packages/email"],
 

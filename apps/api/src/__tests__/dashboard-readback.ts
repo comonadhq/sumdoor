@@ -9,11 +9,12 @@ import { createJobDispatcher } from "../services/jobs/dispatch";
 import { callInline } from "../services/jobs/dispatcher-of";
 import { TRANSACTIONS_READ } from "../services/ledger/transactions";
 import { SUGGESTIONS } from "../services/ledger/transfer-reads";
-import { dataOf, DOORS, type FourDoors, openFourDoors } from "./four-doors";
+import { dataOf, DOORS, type FourDoors, openFourDoors, refusalOf } from "./four-doors";
 import { asServiceRole, DATABASE_URL, loginAs, openDatabase, OWNER_ID, spaceIdOf } from "./harness";
 
 const request = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("flow"), userId: z.uuid(), basis: z.enum(["cash", "accrual"]) }),
+  z.object({ kind: z.literal("csv"), userId: z.uuid(), basis: z.enum(["cash", "accrual"]) }),
   z.object({ kind: z.literal("fares"), runId: z.uuid() }),
   z.object({ kind: z.literal("replay"), userId: z.uuid(), ids: z.array(z.uuid()).nonempty() }),
 ]);
@@ -40,18 +41,31 @@ if (import.meta.main) {
     server: new URL(`http://localhost:${PORT}`),
   });
   const keyId = crypto.randomUUID();
-  const bearer = "sumdoor_pat_" + crypto.randomUUID().replaceAll("-", "");
+  const deniedId = crypto.randomUUID();
+  const token = () => "sumdoor_pat_" + crypto.randomUUID().replaceAll("-", "");
+  const bearer = token();
 
   const read = dashboardReads(doors, bearer);
 
   try {
     const userId = input.kind === "fares" ? OWNER_ID : input.userId;
     const spaceId = await spaceIdOf(database, userId);
-    await asServiceRole(
-      database,
-      sql`insert into private.api_keys(id,space_id,user_id,name,hash,hint,scopes)
-    values (${keyId},${spaceId},${userId},'Read back',encode(sha256(convert_to(${bearer},'UTF8')),'hex'),
-      ${bearer.slice(-4)},${input.kind === "flow" ? sql`array['reports.read']` : sql`array['transactions.read','transfers.read','rules.read']`})`,
+    const createKey = (id: string, value: string, scopes: string[]) =>
+      asServiceRole(
+        database,
+        sql`insert into private.api_keys(id,space_id,user_id,name,hash,hint,scopes)
+    values (${id},${spaceId},${userId},'Read back',encode(sha256(convert_to(${value},'UTF8')),'hex'),
+      ${value.slice(-4)},array[${sql.join(
+        scopes.map((scope) => sql`${scope}`),
+        sql`,`,
+      )}])`,
+      );
+    await createKey(
+      keyId,
+      bearer,
+      input.kind === "flow" || input.kind === "csv"
+        ? ["reports.read"]
+        : ["transactions.read", "transfers.read", "rules.read"],
     );
     if (input.kind === "flow") {
       const report = FLOW_READ.parse(
@@ -59,6 +73,29 @@ if (import.meta.main) {
       );
       if (report.state !== "ready") throw new Error("Expected a complete flow");
       console.log(JSON.stringify(report.data));
+    } else if (input.kind === "csv") {
+      const period = { period: "month", from: "2026-10-01", basis: input.basis };
+      const reports = [
+        "sankey",
+        "cashFlow",
+        "spendingByCategory",
+        "fixedVsVariable",
+        "savingsRate",
+        "feesAndInterest",
+      ];
+      const results: Record<string, unknown> = {};
+      for (const name of reports) results[name] = await read("reports." + name, period);
+      const limited = token();
+      await createKey(deniedId, limited, ["transactions.read"]);
+      for (const door of DOORS) {
+        const denied = await doors.call(door, {
+          bearer: limited,
+          procedure: "reports.sankey",
+          input: period,
+        });
+        deepStrictEqual(refusalOf(denied).code, "SCOPE_REQUIRED", door);
+      }
+      console.log(JSON.stringify(results));
     } else if (input.kind === "fares") {
       const { run } = RULES_RESULT.parse(await read("rules.list", { runId: input.runId }));
       if (run?.status !== "completed" || run.id !== input.runId)
@@ -91,8 +128,13 @@ if (import.meta.main) {
       console.log(JSON.stringify(rows.data.items.map((row) => row.id)));
     }
   } finally {
-    await asServiceRole(database, sql`delete from private.api_keys where id=${keyId}`);
-    await doors.close();
-    await database.$client.end();
+    try {
+      await asServiceRole(
+        database,
+        sql`delete from private.api_keys where id in (${keyId},${deniedId})`,
+      );
+    } finally {
+      await Promise.all([doors.close(), database.$client.end()]);
+    }
   }
 }

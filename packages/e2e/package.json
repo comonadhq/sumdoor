@@ -1,0 +1,21 @@
+{
+  "name": "@sumdoor/e2e",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./sankey": "./sankey.spec.ts"
+  },
+  "scripts": {
+    "typecheck": "bun check",
+    "lint": "oxlint --deny-warnings .",
+    "test": "bun test ./sankey.test.ts"
+  },
+  "dependencies": {
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@sumdoor/tsconfig": "workspace:*",
+    "@types/bun": "catalog:"
+  }
+}
