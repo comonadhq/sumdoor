@@ -82,6 +82,13 @@ export function initialSchedule(
   };
 }
 
+function followsDirection(
+  direction: (typeof recurringSeries.$inferSelect)["direction"],
+  amount: bigint,
+) {
+  return direction === "inflow" ? amount > 0n : amount < 0n;
+}
+
 export async function settleSeries(
   db: Db,
   previous: ReturnType<typeof calendarSeries>,
@@ -94,14 +101,20 @@ export async function settleSeries(
   const known = new Set(previous.memberTransactionIds);
   const payments = memberIds.flatMap((member) => {
     const row = history.get(member);
-    if (!row || known.has(member) || row.amountMinor === null || row.amountMinor >= 0n) return [];
+    if (
+      !row ||
+      known.has(member) ||
+      row.amountMinor === null ||
+      !followsDirection(previous.direction, row.amountMinor)
+    )
+      return [];
     const effectiveDate = row.authorizedDate ?? row.bookedDate;
     return effectiveDate && (!lastSeen || effectiveDate > lastSeen)
       ? [{ id: member, amountMinor: row.amountMinor, effectiveDate, currency: row.currency }]
       : [];
   });
   const matches = paymentDates(previous, payments, dayWindow, evidence);
-  if (!matches.length) return { events: [], matches };
+  if (!matches.length || previous.direction === "inflow") return { events: [], matches };
   return withRecurringWrite(db, spaceId, async (write) => {
     const events: DomainEvent[] = [];
     for (const { dueDate, payment } of matches) {
@@ -155,10 +168,14 @@ function matchesConfirmed(
   rule: z.output<typeof paymentRule>,
   row: HistoryRow,
 ) {
-  if (row.amountMinor === null || row.amountMinor >= 0n || row.currency !== series.currency)
+  if (
+    row.amountMinor === null ||
+    !followsDirection(series.direction, row.amountMinor) ||
+    row.currency !== series.currency
+  )
     return false;
   if (series.accountId && row.accountId !== series.accountId) return false;
-  const amount = -row.amountMinor;
+  const amount = series.direction === "inflow" ? row.amountMinor : -row.amountMinor;
   if (
     !series.amountAgnostic &&
     (amount < BigInt(rule.amount_min_minor) || amount > BigInt(rule.amount_max_minor))

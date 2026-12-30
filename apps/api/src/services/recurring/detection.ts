@@ -144,9 +144,7 @@ export async function detectSeries(
           write
             .select()
             .from(recurringSeries)
-            .where(
-              and(eligibleSeries(write, spaceId, "off"), eq(recurringSeries.direction, "outflow")),
-            )
+            .where(eligibleSeries(write, spaceId, "off"))
             .orderBy(recurringSeries.id)
             .for("update"),
         )

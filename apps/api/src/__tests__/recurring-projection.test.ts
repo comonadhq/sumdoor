@@ -884,3 +884,89 @@ test.each([
       ).toEqual([]);
     }),
 );
+
+async function checking(db: Db, spaceId: string) {
+  const id = uuid();
+  await db.insert(accounts).values({
+    id,
+    spaceId,
+    name: uuid(),
+    kind: "checking",
+    classification: "asset",
+    currency: "EUR",
+    historyCompleteFrom: "2026-01-01",
+  });
+  return async (displayName: string, bookedDate: string, amountMinor: number) => {
+    const transactionId = uuid();
+    await db.insert(transactions).values({
+      id: transactionId,
+      spaceId,
+      accountId: id,
+      manual: true,
+      displayName,
+      bookedDate,
+      amountMinor,
+      currency: "EUR",
+      status: "posted",
+    });
+    return { transactionId, accountId: id };
+  };
+}
+
+test("[control:B20-PAYDAY] off advances confirmed income once and exposes the rent shortfall", () =>
+  withProjection(async (db, spaceId) => {
+    const post = await checking(db, spaceId);
+    const payday = "2026-10-25";
+    for (const month of ["07", "08", "09"]) {
+      await post("Salary", "2026-" + month + "-25", 100_000);
+      await post("Rent", "2026-" + month + "-26", -150_000);
+    }
+    await detectSeries(db, spaceId, "2026-09-30");
+    const confirmed = await db
+      .update(recurringSeries)
+      .set({ userConfirmed: true })
+      .where(eq(recurringSeries.spaceId, spaceId))
+      .returning();
+    const salary = confirmed.find((row) => row.direction === "inflow");
+    if (!salary) throw new Error("Missing salary");
+    await setRecurringDetection(db, spaceId, "off");
+    for (const month of ["08", "09", "10"]) await post("Other", "2026-" + month + "-25", 100_000);
+    const { transactionId, accountId } = await post("Salary", payday, 100_000);
+    await db.insert(accountBalancesDaily).values({
+      spaceId,
+      accountId,
+      date: payday,
+      balanceMinor: 100_000,
+      currency: "EUR",
+      source: "derived",
+    });
+    for (const source of [{ transactionId }, { transactionId }, "daily"] as const)
+      expect(await detectSeries(db, spaceId, payday, source)).toEqual([]);
+    const result = await recurringProjection(db, spaceId, {
+      from: payday,
+      to: "2026-10-26",
+      asOf: payday,
+    });
+    expect(result.rows).toMatchObject([
+      {
+        dueDate: "2026-10-26",
+        projectedBalanceMinor: -50_000,
+        mayNotBeCovered: true,
+      },
+    ]);
+    expect(result.income).toEqual([]);
+    const current = await db
+      .select()
+      .from(recurringSeries)
+      .where(eq(recurringSeries.spaceId, spaceId));
+    expect(current).toHaveLength(2);
+    expect(current.find((row) => row.id === salary.id)).toMatchObject({
+      memberTransactionIds: [...salary.memberTransactionIds, transactionId],
+      evidenceIds: [...salary.evidenceIds, transactionId],
+      lastSeen: payday,
+      nextExpected: "2026-11-25",
+    });
+    expect(
+      await db.select().from(billOccurrences).where(eq(billOccurrences.spaceId, spaceId)),
+    ).toEqual([]);
+  }));
