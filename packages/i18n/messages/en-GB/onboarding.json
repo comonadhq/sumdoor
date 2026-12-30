@@ -1,6 +1,8 @@
 {
   "aiClient": {
     "address": "MCP address",
+    "chatgpt": "Open ChatGPT Plugins",
+    "chatgptSetup": "In ChatGPT, add a custom MCP server, paste the address and choose OAuth.",
     "claudeCode": "Claude Code",
     "cli": "Sumdoor CLI",
     "copied": "Copied",
@@ -10,6 +12,7 @@
     "help": "How to add a custom connector in Claude",
     "loginCommand": "bunx @sumdoor/cli auth login",
     "mcpCommand": "claude mcp add --transport http sumdoor {url}",
+    "returnAfterConsent": "After you review access in Sumdoor, return to this tab to continue.",
     "title": "Connect an AI client"
   },
   "baseCurrency": {

@@ -145,16 +145,20 @@ describe("packages/mcp Bun conformance suite (ADR 0011 D2) [control:MCP-conforma
     expect(list.result.tools.map((tool) => tool.name)).toEqual(["profile_get"]);
   });
 
-  test("2025-11-25 client completes initialize and tools/list on the same stateless handler", async () => {
-    const initRes = await handler.fetch(
-      new Request("https://api.sumdoor.com/mcp", {
+  for (const [name, origin] of [
+    ["claude-connector", "https://claude.ai"],
+    ["ChatGPT", "https://chatgpt.com"],
+  ] as const) {
+    test(`[control:S8-WIRE] ${name} completes 2025-11-25 initialize and tools/list without a session`, async () => {
+      const headers = {
+        host: "api.sumdoor.com",
+        origin,
+        "content-type": "application/json",
+        accept: "application/json, text/event-stream",
+      };
+      const initialize = new Request("https://api.sumdoor.com/mcp", {
         method: "POST",
-        headers: {
-          host: "api.sumdoor.com",
-          origin: "https://claude.ai",
-          "content-type": "application/json",
-          accept: "application/json, text/event-stream",
-        },
+        headers,
         body: JSON.stringify({
           jsonrpc: "2.0",
           id: 1,
@@ -162,39 +166,36 @@ describe("packages/mcp Bun conformance suite (ADR 0011 D2) [control:MCP-conforma
           params: {
             protocolVersion: "2025-11-25",
             capabilities: {},
-            clientInfo: { name: "claude-connector", version: "1.0.0" },
+            clientInfo: { name, version: "1.0.0" },
           },
         }),
-      }),
-    );
-    expect(initRes.status).toBe(200);
-    expect(initRes.headers.get("mcp-session-id")).toBeNull();
-    const init = JSONRPC_INIT.parse(await parseJsonOrSse(initRes));
-    expect(init.result.protocolVersion).toBe("2025-11-25");
-    expect(init.result.serverInfo.name).toBe("sumdoor");
+      });
+      expect(validateMcpHostAndOrigin(initialize, POLICY)).toEqual({ ok: true });
+      const initRes = await handler.fetch(initialize);
+      expect(initRes.status).toBe(200);
+      expect(initRes.headers.get("mcp-session-id")).toBeNull();
+      const init = JSONRPC_INIT.parse(await parseJsonOrSse(initRes));
+      expect(init.result.protocolVersion).toBe("2025-11-25");
+      expect(init.result.serverInfo.name).toBe("sumdoor");
 
-    const listRes = await handler.fetch(
-      new Request("https://api.sumdoor.com/mcp", {
-        method: "POST",
-        headers: {
-          host: "api.sumdoor.com",
-          origin: "https://claude.ai",
-          "content-type": "application/json",
-          accept: "application/json, text/event-stream",
-          "mcp-protocol-version": "2025-11-25",
-        },
-        body: JSON.stringify({
-          jsonrpc: "2.0",
-          id: 2,
-          method: "tools/list",
-          params: {},
+      const listRes = await handler.fetch(
+        new Request("https://api.sumdoor.com/mcp", {
+          method: "POST",
+          headers: { ...headers, "mcp-protocol-version": init.result.protocolVersion },
+          body: JSON.stringify({
+            jsonrpc: "2.0",
+            id: 2,
+            method: "tools/list",
+            params: {},
+          }),
         }),
-      }),
-    );
-    expect(listRes.status).toBe(200);
-    const list = JSONRPC_TOOLS_LIST.parse(await parseJsonOrSse(listRes));
-    expect(list.result.tools.map((tool) => tool.name)).toEqual(["profile_get"]);
-  });
+      );
+      expect(listRes.status).toBe(200);
+      expect(listRes.headers.get("mcp-session-id")).toBeNull();
+      const list = JSONRPC_TOOLS_LIST.parse(await parseJsonOrSse(listRes));
+      expect(list.result.tools.map((tool) => tool.name)).toEqual(["profile_get"]);
+    });
+  }
 
   test("modern POST without Mcp-Method header is refused with HTTP 400", async () => {
     const res = await handler.fetch(
