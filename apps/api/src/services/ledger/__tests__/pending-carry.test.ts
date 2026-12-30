@@ -485,6 +485,10 @@ for (const door of DOORS)
         if (card?.kind !== "needs_review" || card.reason !== "tie") throw new Error("Missing tie");
         const first = card.ties.find(({ pending }) => pending.id === one);
         if (!first) throw new Error("Missing pending candidate");
+        expect(first.pending).toMatchObject({
+          bookedDate: null,
+          effectiveDate: before.authorizedDate,
+        });
         const { candidateId } = first;
         expect(
           dataOf(

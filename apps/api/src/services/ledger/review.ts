@@ -35,7 +35,15 @@ const tieEvidence = OVERLAP_EVIDENCE.extend({ reason: z.literal("tie"), sameAmou
 const needsReview = base.extend({ kind: z.literal("needs_review"), transaction: row });
 const tieCard = needsReview.extend({
   reason: z.literal("tie"),
-  ties: z.array(z.object({ candidateId: z.guid(), pending: row, evidence: tieEvidence })).min(1),
+  ties: z
+    .array(
+      z.object({
+        candidateId: z.guid(),
+        pending: row.extend({ effectiveDate: z.iso.date() }),
+        evidence: tieEvidence,
+      }),
+    )
+    .min(1),
 });
 const card = z.discriminatedUnion("kind", [
   base.extend({
