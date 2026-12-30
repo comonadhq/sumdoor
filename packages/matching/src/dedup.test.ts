@@ -468,6 +468,21 @@ describe("[control:B21-PENDING] pending links", () => {
 });
 
 describe("[control:B21-ASSIGN] one-to-one assignment", () => {
+  test("only advertised Salt Edge references block a tier 2b match", () => {
+    const a = { ...pending, bankRefSupported: true, providerBankRef: "REF-A" };
+    const b = { ...posted, bankRefSupported: true, providerBankRef: "REF-B" };
+    expect(score(a, b)).toEqual({ kind: "refusal", reason: "conflicting_reference" });
+    expect(assignPendingLinks([b, a], rules)).toEqual({ links: [], review: [] });
+    for (const other of [
+      { ...b, bankRefSupported: false },
+      { ...b, providerBankRef: null },
+    ])
+      expect(assignPendingLinks([a, other], rules)).toMatchObject({
+        links: [{ tier: "2b", pendingId: "a", postedId: "b" }],
+        review: [],
+      });
+  });
+
   test("pending identity matches require review for changed amounts and ties", () => {
     for (const [tier, fields] of [
       [1, { provider: "plaid", providerTxnId: "stable" }],

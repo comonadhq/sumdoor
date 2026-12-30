@@ -106,6 +106,53 @@ test.each([true, false])(
   },
 );
 
+test.each([true, false])(
+  "Salt Edge conflicting references keep the pending edits and Splits on replay (posted first %p)",
+  async (postedFirst) => {
+    await stores.withCommittedSpace("EUR", "EUR", async (space) => {
+      const { spaceId } = space;
+      const pending = () =>
+        insertInBase(db, space, {
+          ...before,
+          providerBankRef: "REF-A",
+          lockedFields: ["notes"],
+        });
+      const posted = () =>
+        insertInBase(db, space, {
+          ...after,
+          providerBankRef: "REF-B",
+          authorizedDate: before.authorizedDate,
+        });
+      const first = await (postedFirst ? posted() : pending());
+      expect((await link(space)).moved).toEqual([]);
+      const second = await (postedFirst ? pending() : posted());
+      const [from, to] = postedFirst ? [second, first] : [first, second];
+      await db.insert(transactionSplits).values({
+        spaceId,
+        transactionId: from,
+        currency: "EUR",
+        amountMinor: -1000,
+        note: "Full",
+      });
+      expect((await link(space)).moved).toEqual([]);
+      expect((await link(space)).moved).toEqual([]);
+      expect(await getTransactionById(db, spaceId, from)).toMatchObject({
+        status: "pending",
+        supersededById: null,
+        notes: before.notes,
+        lockedFields: ["notes"],
+        splits: [{ amountMinor: -1000, note: "Full" }],
+      });
+      expect(await getTransactionById(db, spaceId, to)).toMatchObject({
+        status: "posted",
+        notes: null,
+        lockedFields: [],
+        splits: [],
+      });
+    });
+  },
+);
+
 test.each([-1250, -1251])(
   "[control:B21-TIP] a card tip of %i respects the 25 percent ceiling and I1",
   async (amountMinor) => {

@@ -182,7 +182,12 @@ async function linkRows(db: Db, input: Input, batch: Batch, result: Result) {
         (row.providerTxnId ||
           (provider === "saltedge" && (row.status === "pending" || row.providerBankRef))),
     )
-    .map((row) => ({ ...row, provider, description: row.rawDescription }));
+    .map((row) => ({
+      ...row,
+      provider,
+      bankRefSupported: provider === "saltedge" && row.providerBankRef !== null,
+      description: row.rawDescription,
+    }));
   const dismissed = new Set(
     batch.state.decisions
       .filter((decision) => decision.status === "dismissed")
