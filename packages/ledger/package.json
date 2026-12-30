@@ -11,6 +11,8 @@
     "./fingerprint": "./src/fingerprint.ts",
     "./fx": "./src/fx/index.ts",
     "./money": "./src/money/index.ts",
+    "./net-worth": "./src/net-worth.ts",
+    "./net-worth-fixtures": "./src/net-worth-fixtures.ts",
     "./refunds": "./src/refunds.ts",
     "./sankey": "./src/sankey.ts",
     "./transfers": "./src/transfers.ts"

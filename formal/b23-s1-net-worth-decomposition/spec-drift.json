@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "specs": ["formal/b23-s1-net-worth-decomposition/contract.md"],
+  "tests": ["packages/ledger/src/net-worth.test.ts"],
+  "links": [
+    { "criterion": "S1-CHANGE", "controls": ["S1-ROLL", "S1-TIES", "S1-DEBT", "S1-DEBT-FX"] },
+    { "criterion": "S1-RANGE", "controls": ["S1-RANGES", "S1-REPLAY"] },
+    {
+      "criterion": "S1-COVERAGE",
+      "controls": [
+        "S1-BASE",
+        "S1-GAPS",
+        "S1-ZERO",
+        "S1-CLOSE",
+        "S1-SAFE",
+        "S1-ROLLED",
+        "S1-ANCHOR",
+        "S1-AMOUNT",
+        "S1-RATE-DATE",
+        "S1-HISTORY",
+        "S1-CLOSURE",
+        "S1-FLOW-DATE",
+        "S1-BASE-CODE",
+        "S1-ACCOUNT-CODE",
+        "S1-RATE-CODE",
+        "S1-CURRENCY",
+        "S1-SCALE",
+        "S1-EXPONENT"
+      ]
+    }
+  ],
+  "exemptions": []
+}
