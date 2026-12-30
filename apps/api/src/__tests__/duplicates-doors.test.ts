@@ -7,9 +7,11 @@ import { sql as drizzleSql } from "drizzle-orm";
 import { z } from "zod";
 
 import { CONFIRM_TOKEN_TTL_MS } from "../api/confirm";
+import { mergeReceipt } from "../services/ledger/__tests__/confirmed-merge";
 import { openRecomputeStores } from "../services/ledger/__tests__/recompute-commits";
 import { insertInBase } from "../services/ledger/__tests__/recompute-fixture";
 import { mintAccount } from "../services/ledger/__tests__/snapshot-fixture";
+import { detectDuplicates } from "../services/ledger/duplicates";
 import { snapshotSpace } from "../services/ledger/jobs/snapshot-balances";
 import { dataOf, DOORS, type FourDoors, openFourDoors, refusalOf } from "./four-doors";
 import { ADMIN_ID, openDatabase, withPinnedDay } from "./harness";
@@ -656,6 +658,81 @@ test("[control:S10-RETRY] only a fresh request repeats the agreement and audit, 
         }),
       ),
     ).toEqual(fresh);
+  } finally {
+    await owner.user.drop();
+  }
+}, 20000);
+
+test("[control:S10-DOORS] four Doors agree on all three outcomes and the review counts after replay", async () => {
+  const owner = await doors.mintPerson("replayed", home);
+  const { spaceId, jwt: bearer } = owner;
+  try {
+    const accountId = await mintAccount(db, spaceId, "EUR");
+    const account = { spaceId, accountId, currency: "EUR" };
+    const row = { rawDescription: "Station" };
+    const canonical = await insertInBase(db, account, row);
+    const loser = await insertInBase(db, account, row);
+    await mergeReceipt(api, db, owner, loser, canonical);
+    const held = await insertInBase(db, account, {
+      status: "needs_review",
+      bookedDate: "2026-10-31",
+    });
+    const start = async (balance: number) =>
+      dataOf(
+        await doors.call("rest", {
+          procedure: "reconcile.start",
+          bearer,
+          input: {
+            accountId,
+            statementDate,
+            currency: "EUR",
+            statementBalanceMinor: balance,
+            requestId: crypto.randomUUID(),
+          },
+        }),
+      );
+    const missing = await start(0);
+    expect(missing).toMatchObject({
+      status: "not_available",
+      reason: "no_balance",
+      differenceMinor: null,
+      ledgerBalanceMinor: null,
+    });
+    await sql`update accounts set history_complete_from='2026-10-01' where id=${accountId}`;
+    await sql`insert into valuations(space_id,account_id,currency,date,value_minor,kind)
+      values (${spaceId},${accountId},'EUR','2026-10-01',1500,'opening_anchor')`;
+    const different = await start(499);
+    expect(different).toMatchObject({
+      status: "mismatch",
+      differenceMinor: -1,
+      ledgerBalanceMinor: 500,
+    });
+    const agreed = await start(500);
+    expect(agreed).toMatchObject({ status: "agreed", differenceMinor: 0, ledgerBalanceMinor: 500 });
+    for (const transactionId of [canonical, loser, canonical])
+      expect(
+        await stores.jobs.transaction((tx) => detectDuplicates(tx, spaceId, { transactionId })),
+      ).toEqual([]);
+    const summary = { total: 1, affectsFigures: 1, byKind: { ...empty, needs_review: 1 } };
+    for (const door of DOORS) {
+      for (const result of [missing, different, agreed])
+        expect(
+          dataOf(
+            await doors.call(door, {
+              bearer,
+              procedure: "reconcile.status",
+              input: guid.parse(result),
+            }),
+          ),
+        ).toEqual(result);
+      expect(
+        dataOf(await doors.call(door, { bearer, procedure: "duplicates.summary", input: {} })),
+      ).toMatchObject({ state: "ready", data: summary });
+      expect(
+        dataOf(await doors.call(door, { bearer, procedure: "duplicates.find", input: {} })),
+      ).toMatchObject({ summary, items: [{ kind: "needs_review", id: held }] });
+    }
+    expect(await reconciliationCounts(spaceId)).toEqual({ rowCount: 3, auditCount: 3 });
   } finally {
     await owner.user.drop();
   }
