@@ -179,7 +179,22 @@
       "modelRefs": ["TypeOK", "SameReport", "Private", "DatedOnly", "AccessTerms"]
     },
     {
+      "path": "docs/adr/0007-one-gated-design-system-geist-tailwind-v4-tokens-lucide-6px-screenshotted.md",
+      "obligation": "S3-REPORT",
+      "modelRefs": ["TypeOK", "SameReport", "Private", "DatedOnly", "AccessTerms"]
+    },
+    {
+      "path": "docs/adr/0012-multi-market-base-currency-effective-date-seeds.md",
+      "obligation": "S3-REPORT",
+      "modelRefs": ["TypeOK", "SameReport", "Private", "DatedOnly", "AccessTerms"]
+    },
+    {
       "path": "docs/product/blocks/B23.md",
+      "obligation": "S3-REPORT",
+      "modelRefs": ["TypeOK", "SameReport", "Private", "DatedOnly", "AccessTerms"]
+    },
+    {
+      "path": "docs/product/pending/alex-b23-s3-accounts-home-net-worth.md",
       "obligation": "S3-REPORT",
       "modelRefs": ["TypeOK", "SameReport", "Private", "DatedOnly", "AccessTerms"]
     },

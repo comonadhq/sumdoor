@@ -326,7 +326,7 @@ const partialRead = {
   completeFrom: "2026-10-30",
 } as const;
 
-test("[control:S3-SERIES] both surfaces keep a dated zero and a gap separate from the current figure", () => {
+test("[control:S3-SERIES] both surfaces keep a dated 0 and a gap separate from the current figure", () => {
   for (const html of [widget(partialRead), pageOf([ACCOUNT], partialRead)]) {
     const table = html.match(/<tbody[^>]*>.*?<\/tbody>/)?.[0];
     expect(table).toContain("£0.00");
@@ -376,7 +376,7 @@ test("[control:S3-ACCESS] the confirmed Wrapper groups keep locked, notice, inst
   expect(html).toContain("Investments");
 });
 
-test("[control:S3-TWIN] the plotted positions equal the daily table including liabilities and a known zero", () => {
+test("[control:S3-TWIN] the plotted positions equal the daily table including liabilities and a known 0", () => {
   const points = datedSeries(history);
   expect(points.map((p) => [p.net, p.assets, p.debt])).toEqual([
     [null, null, null],
