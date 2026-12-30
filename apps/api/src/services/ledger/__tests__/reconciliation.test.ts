@@ -4,6 +4,7 @@ import { startReconciliation } from "../reconcile";
 import { reviewSummary } from "../review";
 import { openRecomputeStores } from "./recompute-commits";
 import { insertInBase, type MintedAccount } from "./recompute-fixture";
+import { insertRow, mintAccount } from "./snapshot-fixture";
 
 const stores = openRecomputeStores(1);
 const db = stores.owner;
@@ -83,4 +84,62 @@ test("[control:S9-COUNTS] tied dates count both suggestions outside the figures"
       { kind: "receipt_match", createdAt },
     ]),
   ).toMatchObject({ total: 2, affectsFigures: 0, oldestAt: createdAt });
+});
+
+test("[control:S9-SPREAD] a cross-currency Transfer counts only the real leg, never the derived spread", async () => {
+  await stores.withCommittedSpace("EUR", "EUR", async (account) => {
+    const { spaceId, accountId } = account;
+    const destination = await mintAccount(db, spaceId, "USD");
+    const debit = await insertInBase(db, account, { amountMinor: -200 });
+    const credit = await insertRow(db, {
+      spaceId,
+      accountId: destination,
+      currency: "USD",
+      amountMinor: 210,
+    });
+    await sql.begin(async (tx) => {
+      await tx`update accounts set history_complete_from='2026-10-28' where id=${accountId}`;
+      await tx`insert into valuations(space_id,account_id,currency,date,value_minor,kind)
+        values (${spaceId},${accountId},'EUR','2026-10-28',700,'opening_anchor')`;
+      const id = crypto.randomUUID();
+      await tx`insert into transfers(id,space_id,outflow_txn_id,inflow_txn_id,kind,status,score,fx_rate_date,fx_spread_minor,fx_spread_currency)
+        values (${id},${spaceId},${debit},${credit},'transfer','confirmed',1,'2026-10-30',3,'EUR')`;
+      await tx`update transactions set kind='transfer',transfer_id=${id} where id in (${debit},${credit})`;
+    });
+    expect(await check(account, 505)).toMatchObject({
+      result: { status: "mismatch", differenceMinor: 5, ledgerBalanceMinor: 500 },
+    });
+    expect(await check(account, 500)).toMatchObject({
+      result: { status: "agreed", differenceMinor: 0 },
+    });
+    expect(
+      await sql`select id from transactions where space_id=${spaceId} and reconciled_at is not null`,
+    ).toMatchObject([{ id: debit }]);
+  });
+});
+
+test("[control:S9-REVERSE] reverse I7 stops on an unresolved amount and honours the Effective date", async () => {
+  await stores.withCommittedSpace("EUR", "EUR", async (account) => {
+    await sql`update accounts set history_complete_from='2026-10-01', classification='liability', kind='credit_card', current_minor=700 where id=${account.accountId}`;
+    const purchase = await insertInBase(db, account, {
+      bookedDate: "2026-10-31",
+      authorizedDate: "2026-10-30",
+      amountMinor: -500,
+    });
+    await insertInBase(db, account, { bookedDate: "2026-10-31", amountMinor: -200 });
+    const held = await insertInBase(db, account, {
+      bookedDate: "2026-10-31",
+      status: "needs_review",
+    });
+    expect(await check(account, 700)).toMatchObject({
+      result: { status: "not_available", reason: "needs_review", differenceMinor: null },
+    });
+    await sql`update transactions set status='excluded' where id=${held}`;
+    expect(await check(account, 500)).toMatchObject({
+      result: { status: "agreed", ledgerBalanceMinor: 500 },
+    });
+    expect(
+      await sql`select id from transactions where space_id=${account.spaceId} and reconciled_at is not null`,
+    ).toMatchObject([{ id: purchase }]);
+  });
 });
