@@ -3,7 +3,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = extensions, public;
 grant sumdoor_service, sumdoor_jobs to postgres with set true, inherit false;
-select plan(21);
+select plan(28);
 
 select results_eq(
   $$ select count(*), count(distinct t.account_id), count(distinct t.space_id),
@@ -74,6 +74,30 @@ select throws_ok($$insert into duplicate_candidates (space_id, a_id, b_id, tier,
   select space_id, pg_temp.tx(4), pg_temp.tx(5), 3, 0, '{}' from fixture where n=1$$, '42501', null, 'other User cannot propose');
 reset role;
 select is((select status from duplicate_candidates where a_id=pg_temp.tx(2)), 'dismissed', 'refusals preserve the decision');
+insert into inbox_items (id,space_id,source,type,file_paths,status)
+  select pg_temp.tx(7),space_id,'upload','receipt',array['synthetic/receipt.pdf'],'matched' from fixture where n=1;
+insert into attachments (id,space_id,transaction_id,inbox_item_id,path,kind)
+  select pg_temp.tx(8),space_id,pg_temp.tx(3),pg_temp.tx(7),'synthetic/receipt.pdf','receipt' from fixture where n=1;
+set local role authenticated;
+select set_config('request.jwt.claims', (select claims from fixture where n=1), true);
+select is((select count(*) from attachments where id=pg_temp.tx(8)),1::bigint,'owner sees the linked original');
+select is_empty($$update attachments set transaction_id=pg_temp.tx(2) where id=pg_temp.tx(8) returning id$$,
+  '[control:B21-FILE] authenticated cannot move the Inbox link');
+set local role sumdoor_service;
+update duplicate_candidates set status='merged',evidence='{"merge":{"loserValues":{"notes":"old"}}}'
+  where space_id=(select space_id from fixture where n=1) and a_id=pg_temp.tx(2) and b_id=pg_temp.tx(3);
+update transactions set merged_into_id=pg_temp.tx(2) where id=pg_temp.tx(3);
+update attachments set transaction_id=pg_temp.tx(2) where id=pg_temp.tx(8) and transaction_id=pg_temp.tx(3);
+set local role authenticated;
+select is((select evidence #>> '{merge,loserValues,notes}' from duplicate_candidates
+  where status='merged' and a_id=pg_temp.tx(2) and b_id=pg_temp.tx(3)), 'old','I20_merge_precedence retains the other value on the original pair');
+select is((select merged_into_id from transactions where id=pg_temp.tx(3)),pg_temp.tx(2),'I14_no_resurrection retains the loser');
+select results_eq($$select transaction_id,inbox_item_id,path from attachments where id=pg_temp.tx(8)$$,
+  $$select pg_temp.tx(2),pg_temp.tx(7),'synthetic/receipt.pdf'::text$$,'only the Transaction ID moves');
+select set_config('request.jwt.claims', (select claims from fixture where n=2), true);
+select is_empty('select id from attachments where id=pg_temp.tx(8)','other Space cannot see the original');
+select is_empty('select evidence from duplicate_candidates','other Space cannot see conflict values');
+reset role;
 delete from auth.users where id='00000000-0000-4000-8213-000000000001';
 select is_empty('select * from duplicate_candidates where a_id=pg_temp.tx(2)', 'erasure removes the pair');
 select * from finish();

@@ -1,6 +1,28 @@
-import { and, eq, exists, isNotNull, isNull, sql } from "drizzle-orm";
+import {
+  and,
+  arrayOverlaps,
+  asc,
+  eq,
+  exists,
+  getTableColumns,
+  inArray,
+  isNotNull,
+  isNull,
+  or,
+  sql,
+} from "drizzle-orm";
 
-import { duplicateCandidates, importBatches, transactions as tx } from "../schema";
+import {
+  attachments,
+  duplicateCandidates,
+  importBatches,
+  rejectedTransfers,
+  transactions as tx,
+  transactionSplits,
+  transactionTags,
+  transfers,
+  transferSuggestions,
+} from "../schema";
 import type { Db } from "./db";
 import { TRANSACTIONS_INSERT_ROWS_PER_STATEMENT, visibleTransactionsWhere } from "./transactions";
 
@@ -153,3 +175,88 @@ export async function storeProposals(db: Db, spaceId: string, proposals: readonl
   }
   return inserted;
 }
+
+export async function candidateById(db: Db, spaceId: string, id: string) {
+  const [candidate] = await db
+    .select()
+    .from(duplicateCandidates)
+    .where(and(eq(duplicateCandidates.spaceId, spaceId), eq(duplicateCandidates.id, id)));
+  return candidate;
+}
+
+export function linkedTransfers(db: Db, spaceId: string, ids: string[], lock = false) {
+  const query = db
+    .select()
+    .from(transfers)
+    .where(
+      and(
+        eq(transfers.spaceId, spaceId),
+        or(
+          inArray(transfers.outflowTxnId, ids),
+          inArray(transfers.inflowTxnId, ids),
+          arrayOverlaps(transfers.feeTxnIds, ids),
+        ),
+      ),
+    )
+    .orderBy(asc(transfers.id));
+  return lock ? query.for("update") : query;
+}
+
+export async function mergeState(db: Db, spaceId: string, ids: string[], lock = false) {
+  const version = sql<string>`xmin::text`;
+  const rows = await db
+    .select({ ...getTableColumns(tx), version })
+    .from(tx)
+    .where(and(eq(tx.spaceId, spaceId), inArray(tx.id, ids)))
+    .orderBy(asc(tx.id));
+  const pairs = await linkedTransfers(db, spaceId, ids, lock);
+  const parts = db
+    .select({ ...getTableColumns(transactionSplits), version })
+    .from(transactionSplits)
+    .where(
+      and(eq(transactionSplits.spaceId, spaceId), inArray(transactionSplits.transactionId, ids)),
+    )
+    .orderBy(asc(transactionSplits.id));
+  const splits = await (lock ? parts.for("update") : parts);
+  const links = db
+    .select({ ...getTableColumns(transactionTags), version })
+    .from(transactionTags)
+    .where(and(eq(transactionTags.spaceId, spaceId), inArray(transactionTags.transactionId, ids)))
+    .orderBy(asc(transactionTags.transactionId), asc(transactionTags.tagId));
+  const tags = await (lock ? links.for("update") : links);
+  const files = db
+    .select({
+      id: attachments.id,
+      transactionId: attachments.transactionId,
+      inboxItemId: attachments.inboxItemId,
+      version,
+    })
+    .from(attachments)
+    .where(and(eq(attachments.spaceId, spaceId), inArray(attachments.transactionId, ids)))
+    .orderBy(asc(attachments.id));
+  const documents = await (lock ? files.for("update") : files);
+  const d = duplicateCandidates;
+  const related = db
+    .select()
+    .from(d)
+    .where(and(eq(d.spaceId, spaceId), or(inArray(d.aId, ids), inArray(d.bId, ids))))
+    .orderBy(asc(d.id));
+  const decisions = await (lock ? related.for("update") : related);
+  const r = rejectedTransfers;
+  const refusals = db
+    .select()
+    .from(r)
+    .where(and(eq(r.spaceId, spaceId), or(inArray(r.aId, ids), inArray(r.bId, ids))))
+    .orderBy(asc(r.id));
+  const rejections = await (lock ? refusals.for("update") : refusals);
+  const s = transferSuggestions;
+  const proposals = db
+    .select()
+    .from(s)
+    .where(and(eq(s.spaceId, spaceId), or(inArray(s.aId, ids), inArray(s.bId, ids))))
+    .orderBy(asc(s.id));
+  const suggestions = await (lock ? proposals.for("update") : proposals);
+  return { rows, pairs, splits, tags, documents, decisions, rejections, suggestions };
+}
+
+export type MergeState = Awaited<ReturnType<typeof mergeState>>;

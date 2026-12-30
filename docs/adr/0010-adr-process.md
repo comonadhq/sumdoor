@@ -192,6 +192,13 @@ The matrix in `formal/b21-s3-duplicate-candidates/spec-drift.json` links each cr
 For B15/S7 (#407), `formal/b15-s7-lane-smoke/Smoke.tla` and `formal/b15-s7-lane-smoke/Smoke.cfg` cover sign-in, replay, access, balance and cleanup.
 The matrix in `formal/b15-s7-lane-smoke/spec-drift.json` links each criterion to its tests.
 
+For B21/S4 (#729), `formal/b21-s4-confirmed-merge/ConfirmedMerge.tla` and `formal/b21-s4-confirmed-merge/ConfirmedMerge.cfg` cover access, the preview, the original receipt and one Undo.
+The matrix in `formal/b21-s4-confirmed-merge/spec-drift.json` links each criterion to its tests.
+
+For B25/S1 (#744), `formal/b25-s1-dcr-hardening/Dcr.tla` and `formal/b25-s1-dcr-hardening/Dcr.cfg` check registration, redirects and expiry.
+Three IPs share two places per minute. Two IPs can reach call 11. One client can request consent, exchange a code and rotate once.
+The model advances time between requests. Only a static client can use its registration at or after the cutoff.
+
 For B20/S1 (#756), `formal/b20-s1-recurring-detector/Detector.tla` and `formal/b20-s1-recurring-detector/Detector.cfg` check I8.
 The matrix in `formal/b20-s1-recurring-detector/spec-drift.json` links the rules to tests.
 
@@ -1001,6 +1008,16 @@ They use structural equality and introduce no custom composition, functor, or mo
 > It gives the same verdict for equal graphs and defines no custom composition, functor or monad.
 > The typed witness is `packages/e2e/sankey.test.ts`.
 
+> **Note 2026-12-29, B21/S4, merge precedence (#729)**
+> In `packages/matching/src/merge.ts`, `planMerge` maps two rows and the User's choice to a plan or a refusal.
+> The same inputs give the same survivor, conflicts and links. The function defines no custom composition, functor or monad.
+> The typed witness is `packages/matching/src/merge-precedence.test.ts`.
+
+> **Note 2026-12-30, B25/S1, callback matching (#744)**
+> In `apps/api/src/services/access/oauth.ts`, `matchesRegisteredRedirect` maps registered URIs and one requested URI to a boolean.
+> Equal inputs give the same result. The function defines no custom composition, functor or monad.
+> The typed witness is `apps/api/src/__tests__/oauth-allowlist.test.ts`.
+
 > **Note 2026-12-30, B20/S1, payment history (#756)**
 > `detect` in `packages/recurring/src/detect.ts` maps history and an explicit date to Recurring series.
 > The tests in `packages/recurring/src/detect.test.ts` check the same result after a replay or a change in input order.
@@ -1697,6 +1714,15 @@ ADR 0026 remains Proposed. Its planned procedure is a checked candidate rather t
 > `ClearVault` precedes `DropUser` even after a failed assertion.
 > See `formal/b15-s7-lane-smoke/contract.md` for the criteria.
 
+> **Note 2026-12-29, B21/S4, confirmed merge (#729)**
+> `Preview` represents `previewMerge`. `Confirm` covers the locked check and write in `confirmMerge`. `Undo` represents `checkMergeUndo` and `unmerge`.
+> A short Attachment move must roll back the whole merge. See `formal/b21-s4-confirmed-merge/contract.md` for the bounds.
+
+> **Note 2026-12-30, B25/S1, registration age (#744)**
+> `Call` and `Reset` represent `dcrRateLimit`. `Register` represents the single insert in `registerDcrClient`.
+> `Preview`, `Consent`, `Exchange` and `Refresh` check the registration age with `activeRegistration`.
+> `Revoke` requires a supplied client ID to match at any age. See `formal/b25-s1-dcr-hardening/contract.md` for the bounds.
+
 > **Note 2026-12-30, B20/S1, payment evidence (#756)**
 > `Read` and `Replay` represent the canonical IDs in `evidence`. `Cluster` represents `clusterAmounts`.
 > `Classify` checks the status from `lifecycle`. `Corroborate` checks the hint in `detect`.
@@ -1765,6 +1791,10 @@ Restore the guard and compare the two positive runs.
 
 For B15/S7 (#407), let `Replay` append the three rows again. This must violate `SingleBatch`.
 Restore the guard and compare the two positive runs.
+
+For B25/S1 (#744), `formal/b25-s1-dcr-hardening/spec-drift.json` links the criteria to the OAuth tests.
+Let `Exchange` issue tokens after expiry. This must violate `Lifetime`.
+Restore the age check. Compare both positive runs.
 
 For B20/S1 (#756), let `Corroborate` count a matching hint as a payment. This must violate `HistoryOnly`.
 Restore the count and compare the two positive runs.

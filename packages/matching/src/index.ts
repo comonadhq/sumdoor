@@ -9,3 +9,4 @@ export {
   type DuplicateRules,
   type PendingCarry,
 } from "./dedup";
+export { mergeConflicts, mergeFields, planMerge, type MergeRow } from "./merge";

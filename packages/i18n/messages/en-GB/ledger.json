@@ -43,6 +43,7 @@
     "walletNameRefused": "The account was not created. Enter a Wallet name with at least one visible character.",
     "walletRefused": "The account was not created. That Wallet is no longer in your Space. Choose another one."
   },
+  "duplicates": { "undoEffect": "Restore both transactions and their original links?" },
   "empty": {
     "netWorth": {
       "action": "Show accounts",

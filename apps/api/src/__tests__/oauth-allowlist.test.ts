@@ -17,6 +17,7 @@ describe("OAuth redirect URI allowlist (ADR 0011 D3)", () => {
     "https://chatgpt.com/connector/oauth/v1/callback",
     "http://127.0.0.1:49152/callback",
     "http://127.0.0.1:8080/callback",
+    "http://127.0.0.1:80/callback",
   ])("admits allowlisted redirect %s", (uri) => {
     expect(isAllowedRedirectUri(uri)).toBe(true);
   });
@@ -34,10 +35,23 @@ describe("OAuth redirect URI allowlist (ADR 0011 D3)", () => {
     "https://127.0.0.1:8080/callback",
     "http://127.0.0.1:8080/other",
     "http://localhost:8080/callback",
+    "http://127.1:8080/callback",
+    "http://127.0.0.1/callback",
+    "http://127.0.0.1:0/callback",
+    "http://127.0.0.1:65536/callback",
+    "https://claude.ai:443/api/mcp/auth_callback",
+    "https://chatgpt.com/connector/oauth/./client",
+    "https://chatgpt.com/connector/oauth/client?state=x",
     "http://[::1]:8080/callback",
     "javascript:alert(1)",
   ])("refuses non-allowlisted redirect %s", (uri) => {
     expect(isAllowedRedirectUri(uri)).toBe(false);
+  });
+
+  test("only a literal registered loopback can change port [control:DCR-redirect]", () => {
+    expect(
+      matchesRegisteredRedirect(["http://127.1:41000/callback"], "http://127.0.0.1:52000/callback"),
+    ).toBe(false);
   });
 
   test("matches loopback redirect URIs port-agnostically per RFC 8252 and other URIs exactly", () => {

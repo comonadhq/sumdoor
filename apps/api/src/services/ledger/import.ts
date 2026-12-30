@@ -48,16 +48,15 @@ import {
   type CREATE,
   FILE_BYTES,
   fileHash,
-  type IMPORT_UNDONE,
   type IMPORTS_READ,
   importStatus,
   MAX_CSV_BASE64_LENGTH,
   type PREVIEW,
   type PROPOSE,
-  REVIEWED_ROW,
 } from "./import-contract";
 import { matchesPreset, proposeMapping as propose } from "./import-mapping";
 import { downloadImport, importPath, uploadImport } from "./import-storage";
+import { reviewImportRows } from "./import-undo";
 import { lockPurchaseCredits, refundRefusal } from "./refund-history";
 import { refreshPurchaseCredits } from "./refunds";
 import { triggerSnapshot, type WriteHooks } from "./snapshot-trigger";
@@ -330,17 +329,6 @@ export async function listImports(db: Db, spaceId: string): Promise<z.output<typ
       created_at: new Date(createdAt).toISOString(),
     })),
   };
-}
-
-export function reviewImportRows(rows: readonly unknown[]) {
-  const softDeletedIds: string[] = [];
-  const keptForReview: z.output<typeof IMPORT_UNDONE>["keptForReview"] = [];
-  for (const row of rows) {
-    const { id, reason } = REVIEWED_ROW.parse(row);
-    if (reason === null) softDeletedIds.push(id);
-    else keptForReview.push({ id, reason });
-  }
-  return { softDeletedIds, keptForReview };
 }
 
 export function undoImport(...args: Parameters<typeof undoBatch>) {

@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "specs": ["formal/b25-s1-dcr-hardening/contract.md"],
+  "tests": [
+    "apps/api/src/__tests__/oauth-dcr.test.ts",
+    "apps/api/src/__tests__/oauth-allowlist.test.ts",
+    "apps/api/src/__tests__/oauth-pkce.test.ts"
+  ],
+  "links": [
+    { "criterion": "DCR-INPUT", "controls": ["OA-dcr", "DCR-metadata", "DCR-list"] },
+    { "criterion": "DCR-RATE", "controls": ["DCR-window", "DCR-capacity"] },
+    { "criterion": "DCR-URI", "controls": ["DCR-callback", "DCR-redirect", "OA-allowlist", "OA-pkce", "OA-preset"] },
+    { "criterion": "DCR-AGE", "controls": ["DCR-consent", "DCR-tokens", "DCR-static", "DCR-replay", "OA-onboard"] },
+    { "criterion": "DCR-REVOKE", "controls": ["DCR-revoke", "DCR-holder"] }
+  ],
+  "exemptions": []
+}

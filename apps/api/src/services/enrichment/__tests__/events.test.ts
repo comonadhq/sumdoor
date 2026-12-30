@@ -65,3 +65,9 @@ test("Rule audits have stable keys except for distinct edits", () => {
     "rules.apply",
   );
 });
+
+test("Enrichment checks restored Transactions after a canonical move", () => {
+  expect(defaultActivityRegistry.consumersFor("transaction.canonical_moved")).toContainEqual(
+    expect.objectContaining({ id: "merchants.apply_merge", kind: "inline" }),
+  );
+});

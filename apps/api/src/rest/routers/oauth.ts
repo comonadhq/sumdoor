@@ -3,7 +3,7 @@ import { type Context, Hono } from "hono";
 import { createMiddleware } from "hono/factory";
 
 import { refusal } from "../../api/errors";
-import { RATE_WINDOW_MS } from "../../api/rate-limit";
+import { MAX_TRACKED_KEYS, RATE_WINDOW_MS } from "../../api/rate-limit";
 import type { PrincipalResolver } from "../../api/resolve-principal";
 import {
   allowedOAuthOrigins,
@@ -26,7 +26,7 @@ type OAuthEnv = Readonly<{
   SUMDOOR_CORS_ORIGINS?: string | undefined;
 }>;
 
-function dcrRateLimit(now: () => number) {
+function dcrRateLimit(now: () => number, maxKeys = MAX_TRACKED_KEYS) {
   const calls = new Map<string, number>();
   let windowStart = Number.NEGATIVE_INFINITY;
   return createMiddleware<{ Variables: AuthVariables }>(async (c, next) => {
@@ -37,9 +37,8 @@ function dcrRateLimit(now: () => number) {
       calls.clear();
       windowStart = start;
     }
-    const count = (calls.get(ip) ?? 0) + 1;
-    calls.set(ip, count);
-    if (count > DCR_CALLS_PER_WINDOW) {
+    const count = calls.get(ip) ?? 0;
+    if (count >= DCR_CALLS_PER_WINDOW || (count === 0 && calls.size >= maxKeys)) {
       const { status, body } = refusal({ code: "RATE_LIMITED" }, c.get("requestId"));
       c.header(
         "Retry-After",
@@ -47,6 +46,7 @@ function dcrRateLimit(now: () => number) {
       );
       return c.json(body, status);
     }
+    calls.set(ip, count + 1);
     await next();
   });
 }
@@ -96,7 +96,9 @@ export function oauthRouter(deps: {
   readonly appUrl: string;
   readonly env: OAuthEnv;
   readonly now?: () => number;
+  readonly maxDcrRateKeys?: number | undefined;
 }) {
+  const now = deps.now ?? Date.now;
   const allowedOrigins = allowedOAuthOrigins(deps.serverUrl, deps.appUrl, deps.env);
 
   return new Hono<{ Variables: AuthVariables }>()
@@ -107,7 +109,7 @@ export function oauthRouter(deps: {
       }
       await next();
     })
-    .post("/oauth/register", dcrRateLimit(deps.now ?? Date.now), async (c) => {
+    .post("/oauth/register", dcrRateLimit(now, deps.maxDcrRateKeys), async (c) => {
       const parsed = await readJsonBody(c);
       if (!parsed.ok) {
         return c.json(
@@ -115,23 +117,27 @@ export function oauthRouter(deps: {
           400,
         );
       }
-      const result = await registerDcrClient(deps.database, parsed.value);
+      const result = await registerDcrClient(deps.database, parsed.value, now());
       if (!result.ok) {
         return c.json({ error: result.error, error_description: result.description }, 400);
       }
       return c.json(result.client, 201);
     })
     .get("/oauth/authorize", async (c) => {
-      const result = await readAuthorizationRequest(deps.database, {
-        client_id: c.req.query("client_id"),
-        redirect_uri: c.req.query("redirect_uri"),
-        response_type: c.req.query("response_type"),
-        scope: c.req.query("scope"),
-        state: c.req.query("state"),
-        code_challenge: c.req.query("code_challenge"),
-        code_challenge_method: c.req.query("code_challenge_method"),
-        resource: c.req.query("resource"),
-      });
+      const result = await readAuthorizationRequest(
+        deps.database,
+        {
+          client_id: c.req.query("client_id"),
+          redirect_uri: c.req.query("redirect_uri"),
+          response_type: c.req.query("response_type"),
+          scope: c.req.query("scope"),
+          state: c.req.query("state"),
+          code_challenge: c.req.query("code_challenge"),
+          code_challenge_method: c.req.query("code_challenge_method"),
+          resource: c.req.query("resource"),
+        },
+        now(),
+      );
       if (!result.ok) {
         return c.json({ error: result.error, error_description: result.description }, 400);
       }
@@ -160,6 +166,7 @@ export function oauthRouter(deps: {
         deps.serverUrl,
         parsed.value,
         c.get("requestId"),
+        now(),
       );
       if (!result.ok) {
         if ("kind" in result) {
@@ -190,6 +197,7 @@ export function oauthRouter(deps: {
           deps.evict,
           parsed.params,
           c.get("requestId"),
+          now(),
         );
         if (!result.ok) {
           return c.json({ error: result.error, error_description: result.description }, 400);
@@ -202,6 +210,7 @@ export function oauthRouter(deps: {
           deps.evict,
           parsed.params,
           c.get("requestId"),
+          now(),
         );
         if (!result.ok) {
           return c.json({ error: result.error, error_description: result.description }, 400);
