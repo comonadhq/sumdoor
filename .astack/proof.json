@@ -1,162 +1,162 @@
 {
   "version": 1,
-  "change": "B21/S7 Pending edits reach the posted row without breaking Splits",
-  "base": "221f45f60ee21bc46d28a48a5154653cd0e72024",
+  "change": "B21/S8 A pending reset and later changes preserve canonical identity",
+  "base": "13bdbe5f54144e332ae528ccf349336055b09354",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "B21-SUM",
-      "modelRefs": ["Isolation", "Selection", "ExactSum", "Locks", "Once", "Delivery", "Completion"]
+      "obligation": "B21-PATH",
+      "modelRefs": [
+        "Window",
+        "Isolation",
+        "Canonical",
+        "LocksAndSum",
+        "Once",
+        "OwnerOnly",
+        "Completion"
+      ]
     },
     {
-      "path": "apps/api/src/__snapshots__/openapi.json",
-      "obligation": "B21-SELECT",
-      "modelRefs": ["Selection"]
+      "path": "apps/api/src/services/ledger/__tests__/canonical-replay.test.ts",
+      "obligation": "B21-PATH",
+      "modelRefs": [
+        "Window",
+        "Isolation",
+        "Canonical",
+        "LocksAndSum",
+        "Once",
+        "OwnerOnly",
+        "Completion"
+      ]
     },
     {
       "path": "apps/api/src/services/ledger/__tests__/pending-carry.test.ts",
-      "obligation": "B21-ACCESS",
-      "modelRefs": ["Isolation", "Selection", "ExactSum", "Locks", "Once", "Delivery", "Completion"]
-    },
-    {
-      "path": "apps/api/src/services/ledger/duplicate-merge.ts",
-      "obligation": "B21-KEEP",
-      "modelRefs": ["Locks", "Once", "ExactSum", "Selection"]
+      "obligation": "B21-WINDOW",
+      "modelRefs": ["Window", "Once"]
     },
     {
       "path": "apps/api/src/services/ledger/duplicates.ts",
-      "obligation": "B21-SELECT",
-      "modelRefs": ["Selection", "Once"]
+      "obligation": "B21-FLAG-WRITE",
+      "modelRefs": ["OwnerOnly"]
     },
     {
       "path": "apps/api/src/services/ledger/pending.ts",
-      "obligation": "B21-SUM",
-      "modelRefs": ["Isolation", "Selection", "ExactSum", "Locks", "Once", "Delivery", "Completion"]
+      "obligation": "B21-MONEY",
+      "modelRefs": ["Window", "Isolation", "Canonical", "LocksAndSum", "Once", "Completion"]
     },
     {
-      "path": "apps/api/src/services/ledger/review.ts",
-      "obligation": "B21-SELECT",
-      "modelRefs": ["Selection", "Isolation"]
-    },
-    {
-      "path": "apps/dashboard/e2e/fixtures/pending-review.sql",
-      "obligation": "B21-SELECT",
-      "modelRefs": ["Selection"]
-    },
-    {
-      "path": "apps/dashboard/e2e/review.spec.ts",
-      "obligation": "B21-SELECT",
-      "modelRefs": ["Selection"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/transactions--state-review-tie__dark__1440.png",
-      "obligation": "B21-SELECT",
-      "modelRefs": ["Selection"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/transactions--state-review-tie__dark__390.png",
-      "obligation": "B21-SELECT",
-      "modelRefs": ["Selection"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/transactions--state-review-tie__light__1440.png",
-      "obligation": "B21-SELECT",
-      "modelRefs": ["Selection"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/transactions--state-review-tie__light__390.png",
-      "obligation": "B21-SELECT",
-      "modelRefs": ["Selection"]
-    },
-    {
-      "path": "apps/dashboard/src/components/transactions/review-queue.tsx",
-      "obligation": "B21-SELECT",
-      "modelRefs": ["Selection"]
-    },
-    {
-      "path": "apps/dashboard/src/components/transactions/transactions-table.test.tsx",
-      "obligation": "B21-SELECT",
-      "modelRefs": ["Selection"]
+      "path": "apps/api/src/services/ledger/upsert.ts",
+      "obligation": "B21-PATH",
+      "modelRefs": ["Isolation", "Canonical", "Completion"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "B21-SUM",
-      "modelRefs": ["Isolation", "Selection", "ExactSum", "Locks", "Once", "Delivery", "Completion"]
+      "obligation": "B21-PATH",
+      "modelRefs": [
+        "Window",
+        "Isolation",
+        "Canonical",
+        "LocksAndSum",
+        "Once",
+        "OwnerOnly",
+        "Completion"
+      ]
     },
     {
       "path": "docs/adr/0014-transaction-identity-relink-dedup-pending-merge.md",
-      "obligation": "B21-SUM",
-      "modelRefs": ["Isolation", "Selection", "ExactSum", "Locks", "Once", "Delivery", "Completion"]
+      "obligation": "B21-PATH",
+      "modelRefs": [
+        "Window",
+        "Isolation",
+        "Canonical",
+        "LocksAndSum",
+        "Once",
+        "OwnerOnly",
+        "Completion"
+      ]
     },
     {
       "path": "docs/product/blocks/B21.md",
-      "obligation": "B21-SUM",
-      "modelRefs": ["Isolation", "Selection", "ExactSum", "Locks", "Once", "Delivery", "Completion"]
+      "obligation": "B21-PATH",
+      "modelRefs": [
+        "Window",
+        "Isolation",
+        "Canonical",
+        "LocksAndSum",
+        "Once",
+        "OwnerOnly",
+        "Completion"
+      ]
     },
     {
-      "path": "docs/product/domain/events.md",
-      "obligation": "B21-DELIVER",
-      "modelRefs": ["Delivery", "Once"]
+      "path": "docs/product/pending/alex-b21-s8-canonical-replay.md",
+      "obligation": "B21-PATH",
+      "modelRefs": [
+        "Window",
+        "Isolation",
+        "Canonical",
+        "LocksAndSum",
+        "Once",
+        "OwnerOnly",
+        "Completion"
+      ]
     },
     {
-      "path": "docs/product/pending/alex-b21-s7-pending-carry.md",
-      "obligation": "B21-SUM",
-      "modelRefs": ["Isolation", "Selection", "ExactSum", "Locks", "Once", "Delivery", "Completion"]
+      "path": "formal/b21-s8-canonical-replay/CanonicalReplay.cfg",
+      "obligation": "B21-PATH",
+      "modelRefs": [
+        "Window",
+        "Isolation",
+        "Canonical",
+        "LocksAndSum",
+        "Once",
+        "OwnerOnly",
+        "Completion"
+      ]
     },
     {
-      "path": "formal/b21-s7-pending-carry/PendingCarry.cfg",
-      "obligation": "B21-SUM",
-      "modelRefs": ["Isolation", "Selection", "ExactSum", "Locks", "Once", "Delivery", "Completion"]
+      "path": "formal/b21-s8-canonical-replay/CanonicalReplay.tla",
+      "obligation": "B21-PATH",
+      "modelRefs": [
+        "Window",
+        "Isolation",
+        "Canonical",
+        "LocksAndSum",
+        "Once",
+        "OwnerOnly",
+        "Completion"
+      ]
     },
     {
-      "path": "formal/b21-s7-pending-carry/PendingCarry.tla",
-      "obligation": "B21-SUM",
-      "modelRefs": ["Isolation", "Selection", "ExactSum", "Locks", "Once", "Delivery", "Completion"]
+      "path": "formal/b21-s8-canonical-replay/contract.md",
+      "obligation": "B21-PATH",
+      "modelRefs": [
+        "Window",
+        "Isolation",
+        "Canonical",
+        "LocksAndSum",
+        "Once",
+        "OwnerOnly",
+        "Completion"
+      ]
     },
     {
-      "path": "formal/b21-s7-pending-carry/contract.md",
-      "obligation": "B21-SUM",
-      "modelRefs": ["Isolation", "Selection", "ExactSum", "Locks", "Once", "Delivery", "Completion"]
+      "path": "formal/b21-s8-canonical-replay/spec-drift.json",
+      "obligation": "B21-PATH",
+      "modelRefs": [
+        "Window",
+        "Isolation",
+        "Canonical",
+        "LocksAndSum",
+        "Once",
+        "OwnerOnly",
+        "Completion"
+      ]
     },
     {
-      "path": "formal/b21-s7-pending-carry/spec-drift.json",
-      "obligation": "B21-SUM",
-      "modelRefs": ["Isolation", "Selection", "ExactSum", "Locks", "Once", "Delivery", "Completion"]
-    },
-    {
-      "path": "packages/db/__tests__/invariants/I1_splits_sum_to_parent.test.ts",
-      "obligation": "B21-SUM",
-      "modelRefs": ["Isolation", "Selection", "ExactSum", "Locks", "Once", "Delivery", "Completion"]
-    },
-    {
-      "path": "packages/db/__tests__/invariants/I5_locked_fields_survive.test.ts",
-      "obligation": "B21-KEEP",
-      "modelRefs": ["Locks", "Once", "ExactSum"]
-    },
-    {
-      "path": "packages/i18n/messages/en-GB/ledger.json",
-      "obligation": "B21-SELECT",
-      "modelRefs": ["Selection"]
-    },
-    {
-      "path": "packages/matching/src/dedup.test.ts",
-      "obligation": "B21-SELECT",
-      "modelRefs": ["Selection", "Once"]
-    },
-    {
-      "path": "packages/matching/src/dedup.ts",
-      "obligation": "B21-SELECT",
-      "modelRefs": ["Selection", "Once"]
-    },
-    {
-      "path": "packages/matching/src/index.ts",
-      "obligation": "B21-SELECT",
-      "modelRefs": ["Selection", "Once"]
-    },
-    {
-      "path": "packages/matching/src/merge.ts",
-      "obligation": "B21-KEEP",
-      "modelRefs": ["Locks", "Once", "ExactSum"]
+      "path": "packages/db/__tests__/invariants/I4_provider_identity.test.ts",
+      "obligation": "B21-PATH",
+      "modelRefs": ["Window", "Isolation", "Canonical", "Once"]
     }
   ],
   "domain": {
@@ -166,31 +166,31 @@
       "path": "apps/api/src/services/ledger/pending.ts",
       "symbol": "applyPending"
     },
-    "terms": ["Transaction", "Split", "Account", "Space", "Attachment", "FX snapshot"],
+    "terms": ["Transaction", "Account", "Space", "Split", "Provider", "Duplicate candidate"],
     "invariants": [
+      {
+        "name": "Window",
+        "modelRef": "Window"
+      },
       {
         "name": "Isolation",
         "modelRef": "Isolation"
       },
       {
-        "name": "Selection",
-        "modelRef": "Selection"
+        "name": "Canonical",
+        "modelRef": "Canonical"
       },
       {
-        "name": "ExactSum",
-        "modelRef": "ExactSum"
-      },
-      {
-        "name": "Locks",
-        "modelRef": "Locks"
+        "name": "LocksAndSum",
+        "modelRef": "LocksAndSum"
       },
       {
         "name": "Once",
         "modelRef": "Once"
       },
       {
-        "name": "Delivery",
-        "modelRef": "Delivery"
+        "name": "OwnerOnly",
+        "modelRef": "OwnerOnly"
       }
     ],
     "adrs": [
@@ -200,8 +200,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b21-s7-pending-carry/spec-drift.json",
-      "criteria": ["B21-SELECT", "B21-SUM", "B21-KEEP", "B21-ACCESS", "B21-DELIVER"]
+      "matrix": "formal/b21-s8-canonical-replay/spec-drift.json",
+      "criteria": ["B21-WINDOW", "B21-PATH", "B21-MONEY", "B21-FLAG-WRITE"]
     }
   },
   "category": {
@@ -210,34 +210,34 @@
     },
     "objects": [
       {
-        "name": "ProviderRows",
+        "name": "MergeDecision",
         "link": {
-          "path": "packages/matching/src/dedup.ts",
-          "symbol": "assignPendingLinks"
+          "path": "apps/api/src/services/ledger/duplicates.ts",
+          "symbol": "eligibleForSaltEdgeDuplicate"
         }
       },
       {
-        "name": "PendingAssignments",
+        "name": "Eligibility",
         "link": {
-          "path": "packages/matching/src/dedup.ts",
-          "symbol": "assignPendingLinks"
+          "path": "apps/api/src/services/ledger/duplicates.ts",
+          "symbol": "eligibleForSaltEdgeDuplicate"
         }
       }
     ],
     "arrows": [
       {
-        "name": "assignPendingLinks",
-        "from": "ProviderRows",
-        "to": "PendingAssignments",
+        "name": "eligibleForSaltEdgeDuplicate",
+        "from": "MergeDecision",
+        "to": "Eligibility",
         "link": {
-          "path": "packages/matching/src/dedup.ts",
-          "symbol": "assignPendingLinks"
+          "path": "apps/api/src/services/ledger/duplicates.ts",
+          "symbol": "eligibleForSaltEdgeDuplicate"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "For a fixed set of dismissed pairs, permutations of the same Provider rows give the same ordered links and reasons for review.",
+    "equality": "The same decision and ordered pair always give the same eligibility result.",
     "laws": [
       {
         "law": "id-left",
@@ -280,105 +280,102 @@
         "reason": "This projection defines no custom composition, functor or monad."
       }
     ],
-    "typedWitness": "packages/matching/src/dedup.test.ts"
+    "typedWitness": "apps/api/src/services/ledger/__tests__/canonical-replay.test.ts"
   },
   "abstraction": {
-    "hides": "Ledger locks the Account and Transactions before it moves edits, links and refusal keys.",
+    "hides": "The Account lock protects replay. A walk checks both links against the locked rows before a write.",
     "callersKnow": [
-      "Supply the Space, Account, Provider and notice source.",
-      "A missing rate leaves the link open for retry.",
-      "A refused pair leaves its links intact. Independent pairs can still move."
+      "Supply the Space, Account and Provider.",
+      "A reset takes the local IDs in the current set and a calendar date.",
+      "A change uses a stable Provider ID. A missing ID cannot create a Transaction."
     ],
-    "deletionTest": "Moving incompatible Splits to the posted row would break the exact sum at commit.",
+    "deletionTest": "A lookup of visible Transactions alone loses changes addressed to a merge loser.",
     "alternatives": [
       {
-        "name": "Compare fingerprints",
-        "rejectedBecause": "A tip or a processor prefix changes the fingerprint."
+        "name": "Use temporary pending IDs",
+        "rejectedBecause": "A new Salt Edge fetch can change them."
       },
       {
-        "name": "Change the Split amounts",
-        "rejectedBecause": "Only the owner can choose a new allocation."
+        "name": "Delete missing rows",
+        "rejectedBecause": "A late payment would lose the edits and links."
       }
     ],
     "relation": [
       {
         "concrete": {
           "path": "apps/api/src/services/ledger/pending.ts",
-          "symbol": "candidateIds"
+          "symbol": "resetPending"
         },
-        "modelAction": "Arrive"
+        "modelAction": "Reset"
       },
       {
         "concrete": {
-          "path": "packages/matching/src/dedup.ts",
-          "symbol": "assignPendingLinks"
+          "path": "apps/api/src/services/ledger/upsert.ts",
+          "symbol": "providerChainIds"
         },
-        "modelAction": "Carry"
+        "modelAction": "Follow"
       },
       {
         "concrete": {
-          "path": "packages/matching/src/merge.ts",
-          "symbol": "planSupersession"
+          "path": "apps/api/src/services/ledger/upsert.ts",
+          "symbol": "canonicalRow"
         },
-        "modelAction": "Carry"
-      },
-      {
-        "concrete": {
-          "path": "apps/api/src/services/ledger/pending.ts",
-          "symbol": "linkRows"
-        },
-        "modelAction": "Carry"
+        "modelAction": "Reject"
       },
       {
         "concrete": {
           "path": "apps/api/src/services/ledger/pending.ts",
-          "symbol": "modifyAmount"
+          "symbol": "applyChange"
         },
-        "modelAction": "Modify"
+        "modelAction": "Apply"
       },
       {
         "concrete": {
           "path": "apps/api/src/services/ledger/pending.ts",
           "symbol": "applyPending"
         },
-        "modelAction": "Deliver"
+        "modelAction": "Apply"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/ledger/duplicates.ts",
+          "symbol": "eligibleForSaltEdgeDuplicate"
+        },
+        "modelAction": "CheckFlag"
       }
     ],
     "omitted": [
-      "Database tests check role changes and exact minor units.",
-      "Service tests exercise dependent credits, fee classification, the Inbox consumer and the balance task.",
-      "The model represents one tied pair. Door tests check the candidate IDs, grouping by posted Transaction and bulk decisions."
+      "The tests cover role grants, refund classification, FX values and concurrent row locks.",
+      "The flag model assumes distinct posted rows in the recorded merge direction."
     ]
   },
   "model": {
-    "module": "formal/b21-s7-pending-carry/PendingCarry.tla",
-    "config": "formal/b21-s7-pending-carry/PendingCarry.cfg",
+    "module": "formal/b21-s8-canonical-replay/CanonicalReplay.tla",
+    "config": "formal/b21-s8-canonical-replay/CanonicalReplay.cfg",
     "dependencies": [],
     "bounds": [
-      "One Account, two arrival orders and two access levels.",
-      "Five refusal cases each include an independent pair with a known rate.",
-      "Eight cases cover a reference, equal amounts, two tips, a prior claim, a dismissal, the same ID and an authorised date.",
-      "Three ties cover equal amounts, a tip and a later change to the posted amount. A dismissed pair leaves the independent pair free to move.",
-      "Two attempts and two deliveries with optional locks, Splits, rates and live notices."
+      "The reset checks days 1, 2, 7, 8 and 9 with and without an edit.",
+      "Seven paths cover three starting rows, a cycle, a foreign target, a crossed Account and an unstable ID. Each path takes five attempts.",
+      "The flag check covers eight decisions and sixteen ordered Provider pairs."
     ],
-    "fairness": ["Weak fairness of Next completes both attempts and both deliveries."],
-    "invariants": ["Isolation", "Selection", "ExactSum", "Locks", "Once", "Delivery"],
+    "fairness": ["Weak fairness of Next completes each finite case."],
+    "invariants": ["Window", "Isolation", "Canonical", "LocksAndSum", "Once", "OwnerOnly"],
     "properties": ["Completion"]
   },
   "negative": {
-    "file": "formal/b21-s7-pending-carry/PendingCarry.tla",
-    "action": "Carry",
-    "original": "IF parts /\\ ~changed THEN \"posted\"",
-    "replacement": "IF parts THEN \"posted\"",
-    "defect": "A changed amount takes the original Splits to a parent with a different amount.",
+    "file": "formal/b21-s8-canonical-replay/CanonicalReplay.tla",
+    "action": "Reset",
+    "original": "day' > 7",
+    "replacement": "day' >= 7",
+    "defect": "A missing pending Transaction expires one day early.",
     "expect": {
       "kind": "invariant",
-      "name": "ExactSum"
+      "name": "Window"
     }
   },
   "limits": [
-    "The model abstracts descriptor scores and date windows into match outcomes. Tests check the exact thresholds.",
-    "The model treats a committed move as one step. Database tests check concurrent retries and deferred constraints.",
-    "T40 owns durable holds for Provider changes."
+    "The model checks at most three rows per path. The recursive query has no fixed depth.",
+    "The model abstracts a modification to an amount change. Tests check the exact minor units and the dependent credits.",
+    "B16 and B17 own live Provider calls in W5."
   ]
 }
