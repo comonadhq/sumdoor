@@ -6,7 +6,7 @@ import type {
   TransactionProviderMode,
 } from "@sumdoor/db/vocabularies";
 
-import { deriveFlowType } from "./flow-type";
+import { deriveFlowType, type SeriesSignal } from "./flow-type";
 
 export type RuleCondition =
   | { field: "description"; op: "equals" | "prefix" | "contains"; value: string }
@@ -136,6 +136,7 @@ export function ruleChangesFor(
   row: RuleCandidate,
   actions: RuleActions,
   defaults: ReadonlyMap<string, CategoryFlowTypeDefault | null>,
+  series: SeriesSignal | null = null,
 ): RuleChange | RuleSkip {
   const { id, lockedFields: locks } = row;
   if (row.status !== "posted" || row.amountMinor === null) return { id, reason: "held" };
@@ -156,11 +157,14 @@ export function ruleChangesFor(
       blocked = true;
     else next.merchantId = actions.merchantId;
   }
-  if (actions.flowType || next.categoryId) {
+  const reclassify =
+    next.categoryId !== undefined ||
+    (next.merchantId !== undefined && series?.userConfirmed === true);
+  if (actions.flowType || reclassify) {
     const derived = deriveFlowType({
       ...row,
       amountMinor: row.amountMinor,
-      series: null,
+      series,
       categoryFlowTypeDefault: defaults.get(next.categoryId ?? row.categoryId ?? "") ?? null,
     });
     const structural = row.kind !== "standard" && row.kind !== "adjustment";
@@ -183,7 +187,7 @@ export function ruleChangesFor(
     if (remove?.length) next.removeTagIds = remove;
   }
   if (
-    next.categoryId &&
+    reclassify &&
     !row.splitsStale &&
     !locks.includes("flow_type") &&
     !locks.includes("flow_type_override") &&
@@ -193,7 +197,7 @@ export function ruleChangesFor(
       const flowType = deriveFlowType({
         ...row,
         amountMinor: part.amountMinor,
-        series: null,
+        series,
         categoryFlowTypeDefault: defaults.get(part.categoryId ?? "") ?? null,
       });
       return flowType === part.flowType ? [] : [{ id: part.id, flowType }];
@@ -211,6 +215,7 @@ export function evaluateRule(
   rows: readonly RuleCandidate[],
   defaults: ReadonlyMap<string, CategoryFlowTypeDefault | null>,
   merchantWinners?: ReadonlyMap<string, string>,
+  memberships?: ReadonlyMap<string, SeriesSignal>,
 ) {
   const ordered = [...rules].sort(ruleOrder);
   const changes: RuleChange[] = [];
@@ -224,7 +229,7 @@ export function evaluateRule(
       });
       continue;
     }
-    const result = ruleChangesFor(row, winner.actions, defaults);
+    const result = ruleChangesFor(row, winner.actions, defaults, memberships?.get(row.id));
     if ("actions" in result) changes.push(result);
     else skipped.push(result);
   }

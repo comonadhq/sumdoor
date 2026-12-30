@@ -699,3 +699,59 @@ cross join public.categories c
 where s.owner_id = '00000000-0000-4000-8000-000000000001'
   and c.space_id is null and c.slug = 'rent'
 on conflict do nothing;
+
+-- Context: Recurring & Calendar · Block: B20/S3 · Band: 40–44
+do $recurring$
+declare
+  rent record;
+  invoice uuid;
+  rejected record;
+  suffix text;
+begin
+  for rent in
+    select t.space_id, t.account_id, t.currency, -t.amount_minor as amount, t.booked_date,
+      right(s.owner_id::text,12) as suffix, lower(t.raw_description) as name_key, t.id
+    from public.transactions t join public.spaces s on s.id=t.space_id
+    where t.id in ('00000000-0000-4000-8003-000000000101','00000000-0000-4000-8003-000000009101')
+  loop
+    suffix := rent.suffix;
+    invoice := ('b2000000-0000-4000-8300-' || suffix)::uuid;
+    insert into public.recurring_series (id,space_id,name_key,direction,amount_cluster_id,match_rule,
+      evidence_ids,member_transaction_ids,primary_account_id,cadence,day_rule,expected_minor,currency,
+      expected_tolerance_pct,last_seen,next_expected,status,user_confirmed,importance)
+    select ('b2000000-0000-4000-8301-' || suffix)::uuid,rent.space_id,rent.name_key,'outflow',rent.id,
+      jsonb_build_object('name_key',rent.name_key,'account_id',rent.account_id,'amount_min_minor',rent.amount,
+        'amount_max_minor',rent.amount,'day_window',4),
+      array_agg(id order by booked_date,id),array_agg(id order by booked_date,id),rent.account_id,'monthly',
+      jsonb_build_object('day',extract(day from rent.booked_date)),rent.amount,rent.currency,2,
+      max(booked_date),max(booked_date) + interval '1 month',
+      case when count(*) >= 3 then 'mature' else 'early_detection' end,true,'essential'
+    from public.transactions
+    where space_id=rent.space_id and account_id=rent.account_id and lower(raw_description)=rent.name_key
+      and id::text like '00000000-0000-4000-8003-%'
+    on conflict do nothing;
+
+    insert into public.inbox_items (id,space_id,source,received_at,file_paths,type,extracted,amount_minor,currency,due_date,status)
+    values (invoice,rent.space_id,'upload','2026-10-15T12:00:00Z',
+      array[rent.space_id::text || '/inbox/' || invoice::text || '.pdf'],'invoice',
+      '{"invoiceNumber":"SYN-B20"}',case when suffix='000000000001' then 4500 end,
+      case when suffix='000000000001' then rent.currency end,'2026-11-15','pending')
+    on conflict do nothing;
+    insert into public.bill_occurrences (id,space_id,source,inbox_item_id,expected_date,expected_minor,currency)
+    select ('b2000000-0000-4000-8302-' || suffix)::uuid,space_id,'invoice',id,due_date,amount_minor,currency
+    from public.inbox_items where id=invoice and space_id=rent.space_id
+    on conflict do nothing;
+
+    select t.id,t.account_id,a.id as target into strict rejected
+    from public.transactions t join public.accounts a on a.space_id=t.space_id
+    where t.space_id=rent.space_id and t.id in ('00000000-0000-4000-8141-000000000001','00000000-0000-4000-8141-000000000101')
+      and a.id in ('00000000-0000-4000-8140-000000000002','00000000-0000-4000-8140-000000000102');
+    insert into public.recurring_rejections (id,space_id,direction,currency,match_rule,evidence_ids,member_transaction_ids,at)
+    values (('b2000000-0000-4000-8303-' || suffix)::uuid,rent.space_id,'outflow',rent.currency,
+      jsonb_build_object('target_account_id',rejected.target,'account_id',rejected.account_id,
+        'amount_min_minor',3750,'amount_max_minor',6250,'day_window',4),
+      array[rejected.id],array[rejected.id],'2026-10-30T12:00:00Z')
+    on conflict do nothing;
+  end loop;
+end
+$recurring$;

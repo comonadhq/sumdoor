@@ -65,6 +65,7 @@
     "@sumdoor/merchants": "workspace:*",
     "@sumdoor/notifications": "workspace:*",
     "@sumdoor/permissions": "workspace:*",
+    "@sumdoor/recurring": "workspace:*",
     "@sumdoor/supabase": "workspace:*",
     "@supabase/supabase-js": "2.117.3",
     "@trpc/server": "catalog:",

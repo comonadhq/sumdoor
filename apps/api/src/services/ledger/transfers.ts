@@ -563,7 +563,7 @@ export async function moveCanonical(
       ...(change === "supersession" ? { supersededById: to } : { mergedIntoId: to }),
     })
     .where(legWhere(spaceId, from));
-  await classifyTransactions(db, spaceId, [next.id], { locked });
+  await classifyTransactions(db, spaceId, [next.id], { locked, move: { from, to } });
   await refreshPurchaseCredits(db, spaceId, [from], locked);
   await moveRejections(db, spaceId, from, to);
   const onSource = and(eq(attachments.spaceId, spaceId), eq(attachments.transactionId, from));

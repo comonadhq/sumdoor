@@ -90,6 +90,7 @@ export async function inboxAttachmentSource(db: Db, spaceId: string, inboxItemId
 export {
   getInboxItem,
   invoiceGroup,
+  lockInboxItem,
   invoicesForBackfill,
   listInbox,
 } from "@sumdoor/db/queries/inbox";

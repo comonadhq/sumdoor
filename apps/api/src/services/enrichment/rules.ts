@@ -29,6 +29,7 @@ import {
   similarTransactions,
 } from "../ledger/read-contracts";
 import { mergedMerchantWinners } from "../notifications/read-contracts";
+import { confirmedMemberships } from "../recurring/read-contracts";
 import { appliedEvent, ruleEnvelope } from "./jobs/apply";
 import { categoriesByIds } from "./read-contracts";
 import {
@@ -163,16 +164,24 @@ async function preview(
   const targets = transactionIds
     ? candidates
     : candidates.filter((row) => matchesRule(requested, row, winners));
-  async function addSplitDefaults(rows: typeof targets) {
-    const ids = rows.flatMap((row) => row.splits.flatMap((part) => part.categoryId ?? []));
+  async function addCategoryDefaults(rows: typeof targets) {
+    const ids = rows.flatMap((row) => [
+      ...(row.categoryId ? [row.categoryId] : []),
+      ...row.splits.flatMap((part) => part.categoryId ?? []),
+    ]);
     for (const category of await categoriesByIds(db, spaceId, ids))
       defaults.set(category.id, category.flowTypeDefault);
   }
-  await addSplitDefaults(targets);
-  const matches = evaluateRule(requested, ordered, targets, defaults, winners);
-  const inputs = await ruleProjectionInputs(db, spaceId, targets, matches.changes);
+  await addCategoryDefaults(targets);
+  const memberships = await confirmedMemberships(
+    db,
+    spaceId,
+    targets.map((row) => row.id),
+  );
+  const matches = evaluateRule(requested, ordered, targets, defaults, winners, memberships);
+  const inputs = await ruleProjectionInputs(db, spaceId, targets, matches.changes, memberships);
   const { versions, dependencies } = inputs;
-  await addSplitDefaults(dependencies);
+  await addCategoryDefaults(dependencies);
   const changes = await projectRuleChanges(db, spaceId, inputs, matches.changes, defaults);
   const changed = new Set(changes.map((change) => change.id));
   if (versions.some((row) => changed.has(row.id) && row.status !== "posted"))

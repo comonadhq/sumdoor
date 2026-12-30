@@ -12,6 +12,7 @@ import {
   activities,
   categories,
   merchants,
+  recurringSeries,
   ruleRuns,
   rules,
   tags,
@@ -585,6 +586,105 @@ async function requestRule(db: Db, spaceId: string, input: Parameters<typeof pre
   };
   return { preview, execute, undo, runId };
 }
+
+for (const [action, direction, userConfirmed, expected] of [
+  ["Category", "outflow", true, "essential_regular"],
+  ["Category", "outflow", false, "discretionary_irregular"],
+  ["Category", "inflow", true, "essential_regular"],
+  ["Category", "inflow", false, "income"],
+  ["Merchant", "outflow", true, "essential_regular"],
+  ["Merchant", "inflow", true, "essential_regular"],
+] as const)
+  test(`${action} Rule preview and application classify an ${direction} and Splits with confirmation ${userConfirmed}`, () =>
+    withOwner(async (db, spaceId) => {
+      const [transport] = await db
+        .select()
+        .from(categories)
+        .where(eq(categories.slug, "transport"));
+      if (!transport) throw new Error("Missing Transport");
+      const categoryId = transport.id;
+      const accountId = await mintAccount(db, spaceId, "EUR");
+      const amountMinor = direction === "outflow" ? -500 : 500;
+      const row = { spaceId, accountId, amountMinor, currency: "EUR", rawDescription: "TFL pass" };
+      const first = await insertRow(db, { ...row, bookedDate: "2026-09-30" });
+      const merchantId = crypto.randomUUID();
+      const actions = action === "Merchant" ? { merchantId } : { categoryId };
+      const current = await insertRow(db, {
+        ...row,
+        flowType: action === "Merchant" ? "uncategorised" : "essential_regular",
+      });
+      const parts = [crypto.randomUUID(), crypto.randomUUID()].sort();
+      await replaceTransactionSplits(
+        db,
+        spaceId,
+        current,
+        parts.map((id) => ({
+          id,
+          amountMinor: amountMinor / 2,
+          categoryId,
+          flowType: null,
+        })),
+      );
+      await inRole(db, { role: "sumdoor_service" }, async (tx) => {
+        if (action === "Merchant")
+          await tx.insert(merchants).values({
+            id: merchantId,
+            slug: merchantId,
+            canonicalName: merchantId,
+            status: "approved",
+          });
+        await tx.insert(recurringSeries).values({
+          spaceId,
+          direction,
+          nameKey: "pass",
+          amountClusterId: first,
+          matchRule: {
+            name_key: "pass",
+            amount_min_minor: 500,
+            amount_max_minor: 500,
+            day_window: 4,
+          },
+          evidenceIds: [first, current],
+          memberTransactionIds: [first, current],
+          primaryAccountId: accountId,
+          cadence: "monthly",
+          dayRule: { day: 30 },
+          expectedMinor: 500,
+          currency: "EUR",
+          expectedTolerancePct: 2,
+          lastSeen: "2026-10-30",
+          status: "early_detection",
+          importance: "subscription",
+          userConfirmed,
+        });
+      });
+      const { preview, execute, runId } = await requestRule(db, spaceId, {
+        draft: { ...draft, actions },
+        transactionIds: [current],
+      });
+      const result = await execute();
+      const saved = await getTransactionById(db, spaceId, current);
+      const splits = await listSplitsByTransaction(db, spaceId, current);
+      expect({
+        preview: preview.changes,
+        result,
+        flowType: saved?.flowType,
+        splits: splits.map((part) => part.flowType),
+      }).toEqual({
+        preview: [
+          {
+            id: current,
+            actions:
+              userConfirmed && action === "Category" ? actions : { ...actions, flowType: expected },
+            splitFlows: parts.map((id) => ({ id, flowType: expected })),
+          },
+        ],
+        result: { ruleRunId: runId, affectedCount: 1 },
+        flowType: expected,
+        splits: [expected, expected],
+      });
+      expect(saved).toMatchObject(actions);
+    }));
 
 for (const mode of ["explicit", "derived", "edited"] as const)
   test("Category Rule revalidates the Flow type when " + mode, () =>

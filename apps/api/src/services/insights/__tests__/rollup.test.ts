@@ -348,9 +348,11 @@ test("[control:B15-RANGE-ROLLUP] monthly totals keep exact integers and reject o
   });
 });
 
-test("[control:B15-REGISTRY] the real consumers dispatch only source IDs and keep the Activity replay key", async () => {
-  const spaceId = crypto.randomUUID(),
-    importBatchId = crypto.randomUUID();
+test("[control:B15-REGISTRY] the real consumers dispatch only source IDs and keep the Activity replay key", () =>
+  fixture(checkRegistryReplay));
+
+async function checkRegistryReplay({ spaceId }: MintedAccount) {
+  const importBatchId = crypto.randomUUID();
   const calls: ChildSpec[] = [];
   const dispatch = (event: string, correlationId: string) =>
     dispatchConsumers(
@@ -419,7 +421,7 @@ test("[control:B15-REGISTRY] the real consumers dispatch only source IDs and kee
     });
   expect(runs[1]?.idempotencyKey).toEqual(runs[2]?.idempotencyKey);
   expect(new Set(runs.map((c) => c.idempotencyKey)).size).toBe(4);
-});
+}
 
 test("canonical moves rebuild both report months on merge and Undo", () =>
   fixture(async (space) => {

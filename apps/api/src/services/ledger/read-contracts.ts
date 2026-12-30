@@ -909,3 +909,42 @@ export type InboxWriters = Pick<
   typeof import("./write-contracts"),
   "linkInboxAttachment" | "unlinkInboxAttachment"
 >;
+
+const recurringMember = z.object({ original: z.guid(), id: z.guid(), effectiveDate: z.iso.date() });
+export type RecurringMember = Omit<z.output<typeof recurringMember>, "original">;
+
+export async function recurringEvidenceIds(db: Db, spaceId: string, transactionId: string) {
+  const rows = await db.execute(sql`
+    with recursive evidence(id) as (
+      select id from public.transactions where space_id = ${spaceId} and id = ${transactionId}
+      union
+      select t.id from public.transactions t join evidence e
+        on t.merged_into_id = e.id or t.superseded_by_id = e.id
+      where t.space_id = ${spaceId}
+    )
+    select id from evidence
+  `);
+  return rows.map(({ id }) => recurringMember.shape.original.parse(id));
+}
+
+export async function canonicalRecurringMembers(db: Db, spaceId: string, ids: readonly string[]) {
+  const members = new Map<string, RecurringMember>();
+  if (!ids.length) return members;
+  const result = await db.execute(sql`
+    with recursive history(original, id, successor, effective_date, eligible) as (
+      select id, id, coalesce(merged_into_id,superseded_by_id), effective_date,
+             removed_at is null and status='posted' and not synthetic
+      from public.transactions where space_id=${spaceId} and id = any(${sql.param(ids)}::uuid[])
+      union
+      select h.original, t.id, coalesce(t.merged_into_id,t.superseded_by_id), t.effective_date,
+             t.removed_at is null and t.status='posted' and not t.synthetic
+      from history h join public.transactions t on t.space_id=${spaceId} and t.id=h.successor
+    )
+    select original, id, effective_date::text as "effectiveDate" from history where successor is null and eligible
+  `);
+  for (const row of result) {
+    const { original, ...member } = recurringMember.parse(row);
+    members.set(original, member);
+  }
+  return members;
+}
