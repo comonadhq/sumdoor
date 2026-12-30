@@ -19,7 +19,13 @@ import {
   visibleTransactionsWhere,
 } from "@sumdoor/db/queries/transactions";
 import { type Leg, transferRows } from "@sumdoor/db/queries/transfers";
-import { accounts, importBatches, transactions, transactionSplits } from "@sumdoor/db/schema";
+import {
+  accounts,
+  duplicateCandidates,
+  importBatches,
+  transactions,
+  transactionSplits,
+} from "@sumdoor/db/schema";
 import { TRANSFER_KINDS } from "@sumdoor/db/vocabularies";
 import { type DatedRate } from "@sumdoor/ledger/fx";
 import {
@@ -219,6 +225,23 @@ export function correctionSource(db: Db, spaceId: string, id: string) {
 }
 
 export async function mergeTransactions(db: Db, loserId: string) {
+  const assigned = and(eq(transactions.merchantId, loserId), isNull(transactions.supersededById));
+  const original = JSON.stringify([{ merchantId: loserId }]);
+  const saved = db
+    .select({ spaceId: duplicateCandidates.spaceId })
+    .from(duplicateCandidates)
+    .where(
+      and(
+        eq(duplicateCandidates.status, "merged"),
+        sql`${duplicateCandidates.evidence}->'merge'->'before'->'rows' @> ${original}::jsonb`,
+      ),
+    );
+  const affected = db
+    .select({ spaceId: transactions.spaceId })
+    .from(transactions)
+    .where(assigned)
+    .union(saved)
+    .as("affected");
   const visible = visibleTransactionsWhere();
   const locked = sql`${transactions.lockedFields} && array[${sql.join(
     MERCHANT_COLUMNS.map((name) => sql`${name}`),
@@ -226,15 +249,15 @@ export async function mergeTransactions(db: Db, loserId: string) {
   )}]::text[]`;
   return db
     .select({
-      spaceId: transactions.spaceId,
-      count: sql<number>`count(*) filter (where ${visible})::int`,
+      spaceId: affected.spaceId,
+      count: sql<number>`count(${transactions.id}) filter (where ${visible})::int`,
       lockedIds: sql<
         string[]
       >`coalesce(array_agg(${transactions.id} order by ${transactions.id}) filter (where ${visible} and ${locked}), '{}')`,
     })
-    .from(transactions)
-    .where(and(eq(transactions.merchantId, loserId), isNull(transactions.supersededById)))
-    .groupBy(transactions.spaceId);
+    .from(affected)
+    .leftJoin(transactions, and(eq(transactions.spaceId, affected.spaceId), assigned))
+    .groupBy(affected.spaceId);
 }
 
 export async function merchantSpaces(db: Db, merchantId?: string) {

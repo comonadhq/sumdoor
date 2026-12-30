@@ -182,8 +182,11 @@ registerActivityConsumer({
   kind: "inline",
   async run({ envelope, event }, runtime) {
     if (event.payload.direction !== "undo") return;
-    const transactionId = z.guid().parse(event.payload.canonicalId);
-    await transactionsRestored(envelope, { transactionId }, runtime);
+    const { canonicalId, loserId } = z
+      .object({ canonicalId: z.guid(), loserId: z.guid() })
+      .parse(event.payload);
+    for (const transactionId of new Set([canonicalId, loserId]))
+      await transactionsRestored(envelope, { transactionId }, runtime);
   },
 });
 
