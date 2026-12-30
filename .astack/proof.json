@@ -522,7 +522,8 @@
     "hides": "The storage code follows the original evidence to current members and keeps payment decisions during replay.",
     "callersKnow": [
       "Use the current Space and transaction.",
-      "A dismissed proposal returns no series ID. Delivery and backfill use the same invoice key."
+      "A dismissed proposal returns no series ID. Delivery and backfill use the same invoice key.",
+      "A proposal that names a replaced Transaction returns no series ID. Run detection again with the current members."
     ],
     "deletionTest": "Each caller would have to recover original IDs after Undo and check the current invoice link.",
     "alternatives": [

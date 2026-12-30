@@ -638,9 +638,10 @@ test("[control:B20-TARGET-UPDATE] a disjoint dismissal permits an existing targe
 test("[control:B20-OVERLAP] an existing stream stays dismissed by a shared canonical member alone", () =>
   store.withRolledBackTransaction(async (db) => {
     const { named, winnerId, first, next, survivor, replacement } = await merchantStreams(db);
-    await db.update(transactions).set({ mergedIntoId: survivor }).where(eq(transactions.id, first));
     const kept = named(winnerId, "paper", [first, next]);
     expect(await recordSeries(db, spaceId, kept)).not.toBeNull();
+    await db.update(transactions).set({ mergedIntoId: survivor }).where(eq(transactions.id, first));
+    await deliver(db, "duplicate.merged", { loserId: first, canonicalId: survivor });
     const { first: third } = await fixture(db);
     await dismissSeries(db, spaceId, named(winnerId, "paper", [survivor, replacement]));
     expect(await recordSeries(db, spaceId, named(winnerId, "renamed", [next, third]))).toBeNull();
@@ -992,6 +993,92 @@ test("[control:B20-REPLAY] an older detection cannot shorten history or replace 
       lastSeen: "2026-03-01",
     });
   }));
+
+const replacements = ["merge", "supersession"] as const;
+
+async function replacePayment(db: Db, change: (typeof replacements)[number]) {
+  const { first, next, survivor: third, replacement, target } = await fixture(db);
+  await db
+    .update(transactions)
+    .set({ bookedDate: "2026-02-20", amountMinor: -600 })
+    .where(eq(transactions.id, third));
+  async function detection(last: string) {
+    const rows = await db
+      .select()
+      .from(transactions)
+      .where(inArray(transactions.id, [first, next, last]));
+    const history: HistoryRow[] = rows.map((row) => ({
+      ...row,
+      amountMinor: row.amountMinor === null ? null : BigInt(row.amountMinor),
+      nameKey: null,
+      leg: "debit",
+      targetAccountId: target,
+    }));
+    const [series] = detect({ history, asOf: "2026-03-01" });
+    if (!series) throw new Error("Missing detection");
+    return series;
+  }
+  const stale = await detection(third);
+  await db
+    .update(transactions)
+    .set({ bookedDate: "2026-03-01" })
+    .where(eq(transactions.id, replacement));
+  await db
+    .update(transactions)
+    .set(change === "merge" ? { mergedIntoId: replacement } : { supersededById: replacement })
+    .where(eq(transactions.id, third));
+  return { stale, fresh: await detection(replacement), first, next, replacement, target };
+}
+
+test.each(replacements)(
+  "[control:B20-REPLACED] replay after %s leaves the corrected timeline and events untouched",
+  (change) =>
+    store.withRolledBackTransaction(async (db) => {
+      const { stale, fresh, first, next, replacement } = await replacePayment(db, change);
+      const id = await recordSeries(db, spaceId, fresh);
+      if (!id) throw new Error("Missing canonical series");
+      const read = async () => {
+        const [row] = await db
+          .select({ series: recurringSeries, version: sql<string>`xmin::text` })
+          .from(recurringSeries)
+          .where(eq(recurringSeries.id, id));
+        const events = await db
+          .select()
+          .from(recurringEvents)
+          .where(eq(recurringEvents.seriesId, id))
+          .orderBy(recurringEvents.id);
+        return { row, events };
+      };
+      const before = await read();
+      expect(before.row?.series).toMatchObject({
+        memberTransactionIds: [first, next, replacement],
+        lastSeen: "2026-03-01",
+        nextExpected: "2026-04-01",
+        expectedMinor: 500,
+        cadence: "monthly",
+      });
+      expect(before.events).toMatchObject([
+        { kind: "matured", payload: { transactionId: replacement } },
+      ]);
+      const replay = await db.transaction((tx) => recordSeries(tx, spaceId, stale));
+      expect(await read()).toEqual(before);
+      expect(replay).toBeNull();
+    }),
+);
+
+test.each(replacements)(
+  "[control:B20-STALE-INSERT] a detection from before a %s cannot create a series",
+  (change) =>
+    store.withRolledBackTransaction(async (db) => {
+      const { stale, target } = await replacePayment(db, change);
+      const replay = await recordSeries(db, spaceId, stale);
+      const rows = await db
+        .select({ id: recurringSeries.id })
+        .from(recurringSeries)
+        .where(eq(recurringSeries.targetAccountId, target));
+      expect({ replay, rows }).toEqual({ replay: null, rows: [] });
+    }),
+);
 
 test("Import Undo admits a backdated replacement and rejects stale detections", () =>
   store.withRolledBackTransaction(async (db) => {

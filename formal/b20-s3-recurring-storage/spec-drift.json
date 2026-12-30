@@ -32,6 +32,8 @@
         "B20-RESTORE",
         "B20-MEMBERS",
         "B20-REPLAY",
+        "B20-REPLACED",
+        "B20-STALE-INSERT",
         "B20-LIFECYCLE",
         "B20-ORIGINAL",
         "B20-OVERLAP"

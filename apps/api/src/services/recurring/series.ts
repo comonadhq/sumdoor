@@ -138,6 +138,9 @@ export async function recordSeries(db: Db, spaceId: string, proposal: Series) {
   const row = evidence(spaceId, proposal);
   return withRecurringWrite(db, spaceId, async (write) => {
     const canonical = await canonicalRecurringMembers(write, spaceId, row.evidenceIds);
+    for (const [original, member] of canonical) {
+      if (member.id !== original) return null;
+    }
     const { memberTransactionIds, lastSeen } = members(row.evidenceIds, canonical);
     const [first] = row.evidenceIds;
     if (!first || lastSeen === null || memberTransactionIds.length < 2) return null;
