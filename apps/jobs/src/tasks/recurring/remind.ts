@@ -9,7 +9,7 @@ import { runTriggerExplicitBody } from "../../trigger-context";
 export const remindTask = schedules.task(
   gatedCron({
     id: "recurring.remind",
-    cron: { pattern: "0 0 * * *", timezone: "UTC" },
+    cron: { pattern: "0 * * * *", timezone: "UTC" },
     concurrency: dbConcurrencyLimit,
     retry: { maxAttempts: 1 },
     run: async (payload, { signal, ctx }) =>

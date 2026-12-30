@@ -194,6 +194,11 @@
       "modelRefs": ["Quiet", "Current", "OneEmail"]
     },
     {
+      "path": "packages/email/src/__tests__/subject.test.ts",
+      "obligation": "B20-CURRENT",
+      "modelRefs": ["Quiet", "Current", "OneEmail"]
+    },
+    {
       "path": "packages/email/src/NoticeEmail.tsx",
       "obligation": "B20-CURRENT",
       "modelRefs": ["Quiet", "Current", "OneEmail"]

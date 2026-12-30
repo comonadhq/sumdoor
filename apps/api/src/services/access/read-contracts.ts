@@ -1,7 +1,7 @@
 import { currencies, type Database, spaces, users } from "@sumdoor/db";
 import type { Db } from "@sumdoor/db/queries/db";
 import { notificationPreferences } from "@sumdoor/notifications/policy";
-import { eq, sql } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import type { SpacePrincipal } from "../../api/resolve-principal";
@@ -53,12 +53,17 @@ export async function homeCountry(db: Db, spaceId: string): Promise<string | nul
   return space?.homeCountry ?? null;
 }
 
-export async function timeZone(db: Db, spaceId: string): Promise<string | null> {
-  const [row] = await db
-    .select({ timezone: users.timezone })
+export async function spaceTimeZones(db: Db, ids: string[]) {
+  return db
+    .select({ spaceId: spaces.id, timezone: users.timezone })
     .from(users)
     .innerJoin(spaces, eq(spaces.ownerId, users.id))
-    .where(eq(spaces.id, spaceId));
+    .where(inArray(spaces.id, ids))
+    .orderBy(spaces.id);
+}
+
+export async function timeZone(db: Db, spaceId: string): Promise<string | null> {
+  const [row] = await spaceTimeZones(db, [spaceId]);
   return row?.timezone ?? null;
 }
 

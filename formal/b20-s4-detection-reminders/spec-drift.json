@@ -36,6 +36,7 @@
       "criterion": "B20-TIMING",
       "controls": [
         "B20-DATE",
+        "B20-LOCAL",
         "B20-HISTORY-EVENTS",
         "B20-MISS"
       ]

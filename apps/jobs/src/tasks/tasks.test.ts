@@ -91,8 +91,9 @@ test("duplicate detection uses the shared database queue", async () => {
   }
 });
 
-test("[control:B20-QUEUE] the daily fan-out and both workers share the database limit", async () => {
+test("[control:B20-QUEUE] the hourly fan-out and both workers share the database limit", async () => {
   const register = spyOn(resourceCatalog, "registerTaskMetadata");
+  const schedule = spyOn(resourceCatalog, "updateTaskMetadata");
   try {
     for (const file of ["detect", "remind", "remind-space"]) {
       await import(`./recurring/${file}.ts?registration`);
@@ -103,7 +104,14 @@ test("[control:B20-QUEUE] the daily fan-out and both workers share the database 
         }),
       );
     }
+    expect(schedule).toHaveBeenCalledWith(
+      "recurring.remind",
+      expect.objectContaining({
+        schedule: expect.objectContaining({ cron: "0 * * * *", timezone: "UTC" }),
+      }),
+    );
   } finally {
+    schedule.mockRestore();
     register.mockRestore();
   }
 });

@@ -52,8 +52,14 @@ const {
 } = await store.seededPersonas();
 const uuid = () => crypto.randomUUID();
 const asOf = "2026-10-25";
+const emailConfig = {
+  SUMDOOR_APP_URL: "https://app.example.test",
+  SUMDOOR_API_URL: "https://api.example.test",
+  SUMDOOR_EMAIL_LINK_SECRET: "synthetic-only",
+  RESEND_API_KEY: "synthetic-only",
+};
 
-async function history(db: Db, spaceId: string) {
+async function history(db: Db, spaceId: string, next = "2026-10-28") {
   const accountId = uuid();
   const name = uuid();
   await db.insert(accounts).values({
@@ -75,8 +81,13 @@ async function history(db: Db, spaceId: string) {
       status: "posted" as const,
       currency: "EUR",
       amountMinor: -500,
-      bookedDate: `2026-0${i + 7}-29`,
-      authorizedDate: `2026-0${i + 7}-28`,
+      bookedDate: Temporal.PlainDate.from(next)
+        .subtract({ months: 3 - i })
+        .add({ days: 1 })
+        .toString(),
+      authorizedDate: Temporal.PlainDate.from(next)
+        .subtract({ months: 3 - i })
+        .toString(),
     })),
   );
   return { accountId, name, ids };
@@ -235,11 +246,9 @@ test("[control:B20-FALLBACK] rollback drops detection and a committed source run
   }
 });
 
-const dueDate = "2026-10-28";
-
-async function pendingPair(db: Db, spaceId: string) {
+async function pendingPair(db: Db, spaceId: string, dueDate = "2026-10-28") {
   await setRecurringDetection(db, spaceId, "auto");
-  await history(db, spaceId);
+  await history(db, spaceId, dueDate);
   const inboxItemId = uuid();
   await db.insert(inboxItems).values({
     id: inboxItemId,
@@ -292,6 +301,8 @@ function reminderJob(wait?: JobChildWaiter) {
 test("[control:B20-FANOUT] replay sends one ID per Space and surfaces a failed child", async () => {
   const database = openDatabase();
   const person = await mintUser(`fanout-${uuid()}@sumdoor.localhost`);
+  const invalid = await mintUser(`zone-${uuid()}@sumdoor.localhost`);
+  const clock = spyOn(Date, "now").mockReturnValue(Date.parse("2026-10-25T00:00Z"));
   const children: ChildSpec[] = [];
   const job = reminderJob(async (batch) => {
     children.push(...batch);
@@ -302,8 +313,14 @@ test("[control:B20-FANOUT] replay sends one ID per Space and surfaces a failed c
   });
   try {
     const assigned = await spaceIdOf(database, person.id);
+    const other = await spaceIdOf(database, invalid.id);
+    await database.transaction(async (db) => {
+      await db.execute(rlsContextStatement(userPrincipal(invalid.id, other)));
+      await db.update(users).set({ timezone: "Invalid/Zone" }).where(eq(users.id, invalid.id));
+    });
     await asService(database, "read write", async (db) => {
       await pendingPair(db, assigned);
+      await pendingPair(db, other);
       await detectSeries(db, assigned, asOf);
     });
     for (let attempt = 0; attempt < 2; attempt++) {
@@ -319,6 +336,106 @@ test("[control:B20-FANOUT] replay sends one ID per Space and surfaces a failed c
       ]);
     }
   } finally {
+    clock.mockRestore();
+    await job.close();
+    await invalid.drop();
+    await person.drop();
+    await database.$client.end();
+  }
+});
+
+test.each([
+  { zone: "Atlantic/Azores", day: "2026-03-29", tick: "2026-03-29T01:00Z" },
+  { zone: "Atlantic/Azores", day: "2026-01-29", tick: "2026-01-29T01:00Z" },
+  { zone: "Pacific/Auckland", day: "2026-03-29", tick: "2026-03-28T11:00Z" },
+  { zone: "America/Los_Angeles", day: "2026-03-29", tick: "2026-03-29T07:00Z" },
+  { zone: "America/New_York", day: "2026-03-29", tick: "2026-03-29T04:00Z" },
+  { zone: "Asia/Kathmandu", day: "2026-03-29", tick: "2026-03-28T19:00Z" },
+])("[control:B20-LOCAL] first hourly tick in $zone on $day", async ({ zone, day, tick }) => {
+  const database = openDatabase();
+  const person = await mintUser(`clock-${uuid()}@sumdoor.localhost`);
+  const clock = spyOn(Date, "now");
+  const children: ChildSpec[] = [];
+  const job = reminderJob(async (batch) => {
+    children.push(...batch);
+    return { outcomes: [], failedEntityIds: [] };
+  });
+  try {
+    const home = await spaceIdOf(database, person.id);
+    await database.transaction(async (db) => {
+      await db.execute(rlsContextStatement(userPrincipal(person.id, home)));
+      await db.update(users).set({ timezone: zone }).where(eq(users.id, person.id));
+    });
+    const date = Temporal.PlainDate.from(day);
+    await asService(database, "read write", async (db) => {
+      await pendingPair(db, home, date.add({ days: 3 }).toString());
+      const late = await history(db, home, date.subtract({ days: 5 }).toString());
+      await detectSeries(db, home, date.subtract({ days: 1 }).toString());
+      await db
+        .update(recurringSeries)
+        .set({ importance: "essential" })
+        .where(eq(recurringSeries.primaryAccountId, late.accountId));
+    });
+    const first = Temporal.Instant.from(tick);
+    const times: string[] = [];
+    const spring = zone === "Atlantic/Azores" && day === "2026-03-29";
+    for (let hour = spring ? -25 : -1; hour <= (spring ? 48 : 24); hour++) {
+      const at = first.add({ hours: hour });
+      clock.mockReturnValue(at.epochMilliseconds);
+      children.length = 0;
+      await job.fanOut();
+      for (const child of children) {
+        if (child.entityId === home) times.push(at.toString());
+      }
+    }
+    expect(times).toEqual(
+      (spring ? [-24, 0, 23, 47] : [0, 24]).map((hours) => first.add({ hours }).toString()),
+    );
+    for (const hours of [0, 0, 1, 12, 22]) {
+      const at = first.add({ hours });
+      clock.mockReturnValue(at.epochMilliseconds);
+      await job.run(home, at.toString());
+    }
+    const notices = await asService(database, "read only", (db) =>
+      db
+        .select({ id: deliveries.id, type: activities.type, reason: deliveries.reason })
+        .from(deliveries)
+        .innerJoin(activities, eq(activities.id, deliveries.activityId))
+        .where(and(eq(deliveries.spaceId, home), eq(deliveries.channel, "email")))
+        .orderBy(activities.type),
+    );
+    expect(notices.map((r) => r.type)).toEqual(["bill_due", "invoice_due", "series_missed"]);
+    const miss = notices.find((r) => r.type === "series_missed");
+    if (!miss) throw new Error("Missing essential bill notice");
+    expect(miss.reason).toBe("quiet_hours");
+    if (zone !== "Atlantic/Azores") return;
+    await asService(database, "read write", async (db) => {
+      if (spring)
+        await db
+          .update(recurringSeries)
+          .set({ importance: "subscription" })
+          .where(eq(recurringSeries.spaceId, home));
+      await db
+        .update(deliveries)
+        .set({ scheduledFor: sql`now()` })
+        .where(eq(deliveries.id, miss.id));
+    });
+    clock.mockReturnValue(first.add({ hours: 9 }).epochMilliseconds);
+    const network = spyOn(globalThis, "fetch").mockResolvedValue(Response.json({ id: "accept" }));
+    try {
+      await send(miss.id, (run) => asService(database, "read write", run), emailConfig);
+      const [result] = await asService(database, "read only", (db) =>
+        db.select().from(deliveries).where(eq(deliveries.id, miss.id)),
+      );
+      expect(result).toMatchObject(
+        spring ? { status: "skipped", reason: "resolved" } : { status: "sent" },
+      );
+      expect(network).toHaveBeenCalledTimes(spring ? 0 : 1);
+    } finally {
+      network.mockRestore();
+    }
+  } finally {
+    clock.mockRestore();
     await job.close();
     await person.drop();
     await database.$client.end();
@@ -383,12 +500,7 @@ test.each([
       await job.run(spaceId, "2026-10-24T23:01:00Z");
       expect(await group()).toEqual(held);
       const attempt = () =>
-        send(leader.id, (run) => asService(database, "read write", run), {
-          SUMDOOR_APP_URL: "https://app.example.test",
-          SUMDOOR_API_URL: "https://api.example.test",
-          SUMDOOR_EMAIL_LINK_SECRET: "synthetic-only",
-          RESEND_API_KEY: "synthetic-only",
-        });
+        send(leader.id, (run) => asService(database, "read write", run), emailConfig);
       await asService(database, "read write", (db) =>
         db
           .update(deliveries)

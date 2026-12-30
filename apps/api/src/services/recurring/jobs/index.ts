@@ -1,7 +1,7 @@
 import { assertAllChildrenSucceeded, type ChildOutcome, type TaskPayload } from "@sumdoor/jobs";
 
 import { type Today, today } from "../../../api/today";
-import { timeZone } from "../../access/read-contracts";
+import { spaceTimeZones, timeZone } from "../../access/read-contracts";
 import type { ExplicitJobContext } from "../../jobs/context";
 import { detectSeries } from "../detection";
 import { reminderSpaces } from "../read-contracts";
@@ -40,6 +40,11 @@ export async function remindSpace(
 }
 
 export async function remind(_input: TaskPayload<"recurring.remind">, ctx: ExplicitJobContext) {
+  const tick = Temporal.Instant.fromEpochMilliseconds(Date.now()).round({
+    smallestUnit: "hour",
+    roundingMode: "floor",
+  });
+  const previous = tick.subtract({ hours: 1 });
   const failedEntityIds: string[] = [];
   const outcomes: ChildOutcome[] = [];
   let after: string | undefined;
@@ -48,8 +53,22 @@ export async function remind(_input: TaskPayload<"recurring.remind">, ctx: Expli
     const page = await ctx.withTransaction((db) => reminderSpaces(db, after));
     if (!page.length) break;
     after = page.at(-1);
+    const zones = await ctx.withTransaction((db) => spaceTimeZones(db, page));
+    const due = zones.filter(({ spaceId, timezone }) => {
+      const zone = timezone ?? "Etc/UTC";
+      try {
+        const date = tick.toZonedDateTimeISO(zone).toPlainDate();
+        return !date.equals(previous.toZonedDateTimeISO(zone).toPlainDate());
+      } catch (error) {
+        if (!(error instanceof RangeError)) throw error;
+        failedEntityIds.push(spaceId);
+        outcomes.push({ entityId: spaceId, ok: false, error: "invalid_timezone" });
+        return false;
+      }
+    });
+    if (!due.length) continue;
     const summary = await ctx.triggerChildrenAndWait(
-      page.map((spaceId) => ({
+      due.map(({ spaceId }) => ({
         id: "recurring.remind_space",
         entityId: spaceId,
         payload: { spaceId },

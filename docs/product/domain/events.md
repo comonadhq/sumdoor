@@ -166,7 +166,8 @@ Only an unpaid essential bill that the User has not skipped can produce a missed
 The sender checks that rule again after quiet hours. A resumed payment stays in `recurring_events`.
 Confirmation and mute carry Undo with the series ID in the payload. The inverse uses `op = confirm` or `op = mute` with the previous status for mute.
 
-At 00:00 UTC the gated `recurring.remind` schedule pages Space IDs and starts `recurring.remind_space` once per Space and run.
+The gated `recurring.remind` schedule pages Space IDs every hour on the hour in UTC.
+It starts `recurring.remind_space` when the local date differs from the previous hour. This includes days that start after midnight.
 The worker adds three calendar days to the Space date and reuses the occurrence on retry.
 An invoice may lack an amount and currency. It keeps both absent values as null.
 The two priority 2 service types default to email and push on. The outbox groups them by Space, channel and `bills:<dueDate>` for ten minutes.
