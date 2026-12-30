@@ -4585,3 +4585,47 @@ test("[control:B20-TARGET-CURRENCY-RESTORE] a linked USD bill cannot advance the
       await db.select().from(recurringSeries).where(eq(recurringSeries.spaceId, spaceId)),
     ).toMatchObject([{ currency: "EUR", lastSeen: "2026-08-30", nextExpected: september.to }]);
   }));
+
+for (const mode of ["suggest", "auto", "off"] as const) {
+  test.each([
+    {
+      cadence: "biweekly",
+      history: ["2026-08-20", "2026-09-03", "2026-09-17", "2026-10-01"],
+      nextExpected: "2026-10-15",
+      skip: "2026-10-10",
+      future: "2026-11-12",
+      due: "2026-10-29",
+    },
+    {
+      cadence: "weekly",
+      history: ["2026-09-09", "2026-09-16", "2026-09-23", "2026-09-30"],
+      nextExpected: "2026-10-07",
+      skip: "2026-10-05",
+      future: "2026-10-21",
+      due: "2026-10-14",
+    },
+  ])(
+    `[control:B20-OCCUPIED-ANCHOR-DB] a $cadence payment between decisions settles $due under ${mode}`,
+    ({ cadence, history, nextExpected, skip, future, due }) =>
+      withProjection(async (db, spaceId) => {
+        const rent = await unpaidRent(db, spaceId, mode, history, "2026-10-02");
+        expect(rent.series).toMatchObject({ cadence, nextExpected });
+        await storeRent(db, rent, skip, "skipped");
+        await storeRent(db, rent, future, "expected");
+        const { paid, transactionId } = await liveRent(db, rent, due);
+        expect(paid).toMatchObject([{ payload: { seriesId: rent.series.id, transactionId } }]);
+        expect(await rent.stored()).toMatchObject([
+          { expectedDate: skip, status: "skipped" },
+          { expectedDate: due, status: "paid", transactionId },
+          { expectedDate: future, status: "expected" },
+        ]);
+        expect(
+          await recurringProjection(db, spaceId, { from: due, to: due, asOf: due }),
+        ).toMatchObject({
+          rows: [{ dueDate: due, status: "paid", cashMinor: null, transactionId }],
+          overdue: [],
+          committed: [],
+        });
+      }),
+  );
+}

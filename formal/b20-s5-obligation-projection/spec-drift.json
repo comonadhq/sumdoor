@@ -176,6 +176,8 @@
         "B20-DRIFT",
         "B20-DRIFT-GAP",
         "B20-DRIFT-DB",
+        "B20-OCCUPIED-ANCHOR",
+        "B20-OCCUPIED-ANCHOR-DB",
         "B20-EXACT-REMINDER",
         "B20-RESERVED",
         "B20-RESERVED-DB",

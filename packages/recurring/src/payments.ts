@@ -80,7 +80,12 @@ export function seriesSchedule(
   const anchors = [...schedule].sort();
   for (const [index, anchor] of anchors.entries()) {
     const next = anchors[index + 1];
-    const start = !next && nextExpected && nextExpected > anchor ? nextExpected : anchor;
+    const start =
+      nextExpected &&
+      nextExpected > anchor &&
+      isSlotOccupied([calendarDay(anchor)], calendarDay(nextExpected), cadence, dayWindow)
+        ? nextExpected
+        : anchor;
     let date = stepSeriesDate(series, start, storedDates);
     while (date && date <= end && (!next || date < next)) {
       if (!isSlotOccupied(occupiedDays, calendarDay(date), cadence, dayWindow)) schedule.add(date);

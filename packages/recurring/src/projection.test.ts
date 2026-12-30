@@ -1469,3 +1469,14 @@ test.each(["loan_payment", "card_due"] as const)(
     ]);
   },
 );
+
+test.each([
+  ["biweekly", "2026-10-15", 3, "2026-10-10", "2026-11-12", "2026-10-29"],
+  ["weekly", "2026-10-07", 2, "2026-10-05", "2026-10-21", "2026-10-14"],
+] as const)(
+  "[control:B20-OCCUPIED-ANCHOR] a later decision keeps the %s cycle from %s",
+  (cadence, nextExpected, dayWindow, skip, future, due) => {
+    const series = { ...monthly(), cadence, nextExpected, dayWindow };
+    expect(seriesSchedule(series, [skip, future], due)).toEqual([skip, due, future]);
+  },
+);
