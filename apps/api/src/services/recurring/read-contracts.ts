@@ -6,7 +6,7 @@ import {
   recurringSeries as series,
 } from "@sumdoor/db/schema";
 import { minorUnitsFromDriver } from "@sumdoor/db/types";
-import { openOccurrences, projectBills, type ScheduleRow } from "@sumdoor/recurring";
+import { openOccurrences, projectBills, type ScheduleRow, slotMargin } from "@sumdoor/recurring";
 import {
   and,
   arrayOverlaps,
@@ -282,6 +282,11 @@ export async function recurringProjection(
     ...active.flatMap((s) => (s.nextExpected ? [s.nextExpected] : [])),
     ...schedules.map((s) => s.dueDate),
   ].reduce((a, b) => (a < b ? a : b));
+  const lookahead = active.reduce(
+    (days, s) => Math.max(days, slotMargin(s.cadence, s.dayWindow)),
+    schedules.reduce((days, s) => Math.max(days, slotMargin(s.cadence, 0)), 0),
+  );
+  const lookaheadTo = Temporal.PlainDate.from(to).add({ days: lookahead }).toString();
   const stored = mode
     ? await db
         .select()
@@ -289,7 +294,13 @@ export async function recurringProjection(
         .where(
           and(
             eq(bills.spaceId, spaceId),
-            lte(bills.expectedDate, to),
+            or(
+              lte(bills.expectedDate, to),
+              and(
+                lte(bills.expectedDate, lookaheadTo),
+                or(isNotNull(bills.seriesId), isNotNull(bills.targetAccountId)),
+              ),
+            ),
             or(
               inArray(bills.seriesId, seriesIds),
               inArray(
@@ -314,10 +325,11 @@ export async function recurringProjection(
           ),
         )
     : [];
+  const inRange = stored.filter((b) => b.expectedDate <= to);
   const linked = await projectionPayments(
     db,
     spaceId,
-    stored.flatMap((b) => (b.transactionId ? [b.transactionId] : [])),
+    inRange.flatMap((b) => (b.transactionId ? [b.transactionId] : [])),
   );
   const byId = new Map(linked.map((payment) => [payment.id, payment]));
   const occurrences = stored.map((b) => {
@@ -339,14 +351,12 @@ export async function recurringProjection(
   ]);
   const accounts = mode ? await projectionAccounts(db, spaceId, asOf, payers) : [];
   const currencies = new Set(
-    [...active, ...schedules, ...occurrences].flatMap((row) =>
-      row.currency ? [row.currency] : [],
-    ),
+    [...active, ...schedules, ...inRange].flatMap((row) => (row.currency ? [row.currency] : [])),
   );
   const rates = mode ? await projectionRates(db, spaceId, asOf, currencies) : [];
   const missingRates = new Set(rates.filter((r) => !r.rate).map((r) => r.currency));
   const targets = new Set(schedules.map((s) => s.targetAccountId));
-  const open = openOccurrences(occurrences);
+  const open = openOccurrences(inRange);
   const matching = active.filter(
     (s) =>
       s.direction === "outflow" &&

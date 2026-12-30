@@ -183,7 +183,8 @@
         "B20-HISTORY-EVENTS",
         "B20-MISS",
         "B20-SIGNAL",
-        "B20-REGISTRY"
+        "B20-REGISTRY",
+        "B20-WINDOW-DECISION"
       ]
     }
   ],

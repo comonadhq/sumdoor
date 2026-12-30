@@ -3872,3 +3872,56 @@ for (const mode of ["suggest", "auto", "off"] as const) {
       }),
   );
 }
+
+test.each(["skipped", "expected"] as const)(
+  "[control:B20-WINDOW-DECISION] September respects the %s October 2 bill across the month end",
+  (status) =>
+    withProjection(async (db, spaceId) => {
+      const rent = await unpaidRent(
+        db,
+        spaceId,
+        "suggest",
+        ["2026-05-02", "2026-06-02", "2026-07-02", "2026-08-02"],
+        "2026-08-27",
+      );
+      const override = status === "expected" ? 55_000 : null;
+      const id = await storeRent(db, rent, "2026-10-02", status, override);
+      const paid = await liveRent(db, rent, "2026-08-28");
+      expect(paid).toMatchObject({ dayRule: { day: 28 }, nextExpected: "2026-09-28" });
+      const asOf = september.to;
+      await rentBalance(db, rent, asOf, 40_000);
+      const current = await recurringProjection(db, spaceId, { ...september, asOf });
+      expect(current).toMatchObject({
+        rows: [],
+        overdue: [],
+        committed: [],
+        coverage: { state: "empty", reasons: [] },
+      });
+      const next = await recurringProjection(db, spaceId, {
+        asOf,
+        from: "2026-10-01",
+        to: "2026-10-31",
+      });
+      expect(next.overdue).toEqual([]);
+      expect(next.rows).toMatchObject([
+        { occurrenceId: id, dueDate: "2026-10-02", status, amountMinor: override ?? 50_000 },
+      ]);
+      const november = await recurringProjection(db, spaceId, {
+        asOf,
+        from: "2026-11-01",
+        to: "2026-11-30",
+      });
+      expect(november.rows.map((row) => row.dueDate)).toEqual(["2026-11-28"]);
+      const { schedule } = await loan(db, spaceId);
+      await db.insert(billOccurrences).values({
+        spaceId,
+        source: "loan_payment",
+        targetAccountId: schedule.targetAccountId,
+        cadence: "monthly",
+        expectedDate: "2026-10-02",
+        expectedMinor: 500,
+        currency: "USD",
+      });
+      expect(await recurringProjection(db, spaceId, { ...september, asOf })).toEqual(current);
+    }),
+);

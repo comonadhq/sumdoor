@@ -201,10 +201,19 @@ function orderedBills(input: ProjectionInput) {
         .map((row) => row.expectedDate),
     );
     const storedDays = [...storedDates].map(calendarDay);
-    for (const dueDate of dueDates(series, to)) {
+    const { nextExpected, dayWindow = 0 } = series;
+    const shifted =
+      cadence === "monthly" && nextExpected && !storedDates.has(nextExpected)
+        ? [...storedDates].find(
+            (date) =>
+              date.slice(0, 7) > nextExpected.slice(0, 7) &&
+              isSlotOccupied([calendarDay(date)], calendarDay(nextExpected), cadence, dayWindow),
+          )
+        : undefined;
+    for (const dueDate of dueDates(shifted ? { ...series, nextExpected: shifted } : series, to)) {
       if (
         !storedDates.has(dueDate) &&
-        isSlotOccupied(storedDays, calendarDay(dueDate), cadence, series.dayWindow ?? 0)
+        isSlotOccupied(storedDays, calendarDay(dueDate), cadence, dayWindow)
       )
         continue;
       const bill = {
