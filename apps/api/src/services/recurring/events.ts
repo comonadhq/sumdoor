@@ -113,6 +113,11 @@ for (const schema of change.options) {
         return;
       const payments = await runtime.transact((db) =>
         withRecurringWrite(db, spaceId, async (write) => {
+          async function recheck(ids: string[], transactionId?: string) {
+            const linked = await recheckInvoiceLinks(write, spaceId, ids);
+            await recheckHistory(write, spaceId, transactionId);
+            return linked;
+          }
           switch (input.event) {
             case "receipt.extracted":
             case "receipt.match_confirmed":
@@ -127,19 +132,14 @@ for (const schema of change.options) {
             case "merchant.merged":
               return rekeyMerchant(write, spaceId, input.payload.loserId, input.payload.winnerId);
             case "transaction.updated":
-              return recheckHistory(write, spaceId, input.payload.transactionId);
+              return recheck([input.payload.transactionId], input.payload.transactionId);
             case "duplicate.merged":
-            case "transaction.canonical_moved": {
-              const linked = await recheckInvoiceLinks(write, spaceId, [
-                input.payload.loserId,
-                input.payload.canonicalId,
-              ]);
-              await recheckHistory(write, spaceId);
-              return linked;
-            }
+            case "transaction.canonical_moved":
+              return recheck([input.payload.loserId, input.payload.canonicalId]);
             case "import.undone":
+              return recheck(input.payload.softDeletedIds);
             case "import.restored":
-              return recheckHistory(write, spaceId);
+              return recheck(input.payload.restoredIds);
             default: {
               const unknown: never = input;
               return unknown;

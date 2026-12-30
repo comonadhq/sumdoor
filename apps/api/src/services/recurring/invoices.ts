@@ -1,14 +1,14 @@
 import type { Db } from "@sumdoor/db/queries/db";
 import { upsertInvoice } from "@sumdoor/db/queries/recurring";
 import { billOccurrences as bills } from "@sumdoor/db/schema";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, or, sql } from "drizzle-orm";
 
 import { today } from "../../api/today";
 import { timeZone } from "../access/read-contracts";
 import { emit, type EnvelopedEvents } from "../emission";
 import { invoicesForBackfill, lockInboxItem } from "../inbox/read-contracts";
-import { inboxLink, postedPayment } from "../ledger/read-contracts";
-import { settlePayment } from "./payments";
+import { attachedInboxIds, inboxLink, postedPayment } from "../ledger/read-contracts";
+import { reopenBill, settlePayment } from "./payments";
 import { withRecurringWrite } from "./write";
 
 export async function syncInvoice(
@@ -18,31 +18,40 @@ export async function syncInvoice(
   unmatchedId?: string,
 ): Promise<EnvelopedEvents[]> {
   const item = await lockInboxItem(db, spaceId, inboxItemId);
-  if (item?.type !== "invoice" || !item.dueDate || item.status === "processing") return [];
-  const link = await inboxLink(db, spaceId, inboxItemId);
-  await upsertInvoice(
-    db,
-    {
+  if (item?.type !== "invoice") return [];
+  if (item.dueDate && item.status !== "processing") {
+    await upsertInvoice(db, {
       spaceId,
       inboxItemId,
       expectedDate: item.dueDate,
       expectedMinor: item.amountMinor,
       currency: item.currency,
       transactionId: null,
-    },
-    link ? undefined : unmatchedId,
-  );
-  if (!link) return [];
-  const payment = await postedPayment(db, spaceId, link.transactionId);
-  if (!payment) return [];
+    });
+  }
   const [bill] = await db
     .select()
     .from(bills)
     .where(and(eq(bills.spaceId, spaceId), eq(bills.inboxItemId, inboxItemId)))
     .for("update");
   if (!bill) return [];
-  const event = await settlePayment(db, bill, payment, 0, today(await timeZone(db, spaceId)));
-  if (!event) return [];
+  const link = await inboxLink(db, spaceId, inboxItemId);
+  const payment = link ? await postedPayment(db, spaceId, link.transactionId) : null;
+  if (bill.transactionId === payment?.id || (!payment && !bill.transactionId)) return [];
+  if (
+    !link &&
+    unmatchedId &&
+    bill.transactionId &&
+    unmatchedId !== bill.transactionId &&
+    (await postedPayment(db, spaceId, bill.transactionId))
+  )
+    return [];
+  const asOf = today(await timeZone(db, spaceId));
+  const event = payment ? await settlePayment(db, bill, payment, 0, asOf) : null;
+  if (!event) {
+    if (bill.transactionId) await reopenBill(db, spaceId, bill, bill.transactionId, asOf);
+    return [];
+  }
   const envelope = { spaceId, actorKind: "system" as const, door: null, correlationId: bill.id };
   const [audit] = await emit(db, envelope, [event]);
   return audit?.written ? [{ envelope, events: [event] }] : [];
@@ -64,6 +73,7 @@ export async function backfillInvoices(db: Db, spaceId: string) {
 }
 
 export async function recheckInvoiceLinks(db: Db, spaceId: string, transactions: string[]) {
+  if (!transactions.length) return [];
   const rows = await db
     .select({ id: bills.inboxItemId })
     .from(bills)
@@ -71,7 +81,10 @@ export async function recheckInvoiceLinks(db: Db, spaceId: string, transactions:
       and(
         eq(bills.spaceId, spaceId),
         eq(bills.source, "invoice"),
-        inArray(bills.transactionId, transactions),
+        or(
+          sql`${bills.transactionId} = any(${sql.param(transactions)}::uuid[])`,
+          inArray(bills.inboxItemId, attachedInboxIds(db, spaceId, transactions)),
+        ),
       ),
     )
     .orderBy(bills.inboxItemId);

@@ -46,6 +46,25 @@ function openStatus(expectedDate: string, asOf: string) {
   return expectedDate < asOf ? "overdue" : "expected";
 }
 
+export async function reopenBill(
+  db: Db,
+  spaceId: string,
+  bill: Pick<Bill, "id" | "expectedDate">,
+  transactionId: string,
+  asOf: string,
+) {
+  await db
+    .update(bills)
+    .set({ transactionId: null, status: openStatus(bill.expectedDate, asOf) })
+    .where(
+      and(
+        eq(bills.spaceId, spaceId),
+        eq(bills.id, bill.id),
+        eq(bills.transactionId, transactionId),
+      ),
+    );
+}
+
 async function linkPayment(
   db: Db,
   bill: Bill,
@@ -60,18 +79,7 @@ async function linkPayment(
     (bill.source !== "invoice" || owners.some((row) => row.source === "invoice"))
   )
     return null;
-  for (const owner of owners) {
-    await db
-      .update(bills)
-      .set({ transactionId: null, status: openStatus(owner.expectedDate, asOf) })
-      .where(
-        and(
-          eq(bills.spaceId, bill.spaceId),
-          eq(bills.id, owner.id),
-          eq(bills.transactionId, payment.id),
-        ),
-      );
-  }
+  for (const owner of owners) await reopenBill(db, bill.spaceId, owner, payment.id, asOf);
   const amount = bill.overrideAmountMinor ?? bill.expectedMinor;
   const status = paymentStatus(
     {

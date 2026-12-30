@@ -76,7 +76,8 @@ Link ==
   /\ UNCHANGED <<sources, count, amount, notices, calendar>>
 
 Unmatch ==
-  /\ status \in Paid /\ status' \in {"expected","overdue"} /\ link' = "removed"
+  /\ status \in Paid /\ status' \in {"expected","overdue"}
+  /\ link' \in (IF committed THEN {"removed","claimed"} ELSE {"removed"})
   /\ UNCHANGED <<sources, count, amount, committed, notices, calendar>>
 
 Publish ==
@@ -108,7 +109,7 @@ TypeOK ==
   /\ owner \in BOOLEAN /\ transfer \in BOOLEAN /\ available \in {1,2}
   /\ current \in BOOLEAN /\ anchors \in Rules /\ rule \subseteq 1..31
   /\ monthEnd \in {28,31} /\ dueDays \subseteq 1..31
-  /\ link \in {"none","mature","confirmed","member","survivor","linked","future","removed"}
+  /\ link \in {"none","mature","confirmed","member","survivor","linked","future","removed","claimed"}
   /\ checking \in BOOLEAN /\ shallow \in BOOLEAN
   /\ sources \subseteq Sources /\ count \in Nat /\ amount \in {1,2}
   /\ status \in Open \cup Paid \cup {"skipped"}
@@ -124,8 +125,8 @@ PaidAtMaturity ==
 CanonicalPayment ==
   /\ (link \in {"member","survivor","linked","future"} => status \in Paid)
   /\ (link = "member" => (~committed /\ notices = 0))
-  /\ (link = "removed" => status \in Open \cup {"skipped"})
-  /\ (stage = "shown" /\ link = "removed" /\ status # "skipped" => cash = amount)
+  /\ (link \in {"removed","claimed"} => status \in Open \cup {"skipped"})
+  /\ (stage = "shown" /\ link \in {"removed","claimed"} /\ status # "skipped" => cash = amount)
 HistoryCoverage ==
   stage = "shown" => (shallow = (owner /\ ~current /\ ~checking))
 Remaining ==

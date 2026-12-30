@@ -26,6 +26,7 @@ import {
 import { type Leg, transferRows } from "@sumdoor/db/queries/transfers";
 import {
   accounts,
+  attachments,
   duplicateCandidates,
   exports as exportJobs,
   importBatches,
@@ -1134,6 +1135,18 @@ export async function projectionRates(
     baseCurrency: base?.code ?? null,
     rate: rates.get(currency) ?? null,
   }));
+}
+
+export function attachedInboxIds(db: Db, spaceId: string, transactionIds: readonly string[]) {
+  return db
+    .select({ id: attachments.inboxItemId })
+    .from(attachments)
+    .where(
+      and(
+        eq(attachments.spaceId, spaceId),
+        sql`${attachments.transactionId} = any(${sql.param(transactionIds)}::uuid[])`,
+      ),
+    );
 }
 
 function postedPaymentWhere(spaceId: string) {

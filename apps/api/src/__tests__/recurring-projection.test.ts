@@ -7,6 +7,7 @@ import {
   activities,
   attachments,
   billOccurrences,
+  duplicateCandidates,
   importBatches,
   inboxItems,
   recurringRejections,
@@ -15,13 +16,16 @@ import {
   transactions,
   transfers,
 } from "@sumdoor/db/schema";
+import { orderedIds } from "@sumdoor/ledger/candidates";
 import { eq, sql } from "drizzle-orm";
 
 import { asService, rlsContextStatement, serviceContextStatement } from "../api/roles";
 import { setRecurringDetection } from "../services/access/write-contracts";
-import { dispatchConsumers, type DomainEvent } from "../services/emission";
+import { dispatchConsumers, type DomainEvent, emit } from "../services/emission";
 import { createJobDispatcher } from "../services/jobs/dispatch";
+import { confirmMerge, previewMerge } from "../services/ledger/duplicates";
 import { defaultActivityRegistry } from "../services/notifications/registry";
+import { undoActivity } from "../services/notifications/undo";
 import { detectSeries } from "../services/recurring/detection";
 import { backfillInvoices } from "../services/recurring/invoices";
 import { recurringProjection } from "../services/recurring/read-contracts";
@@ -2272,6 +2276,216 @@ test.each([
       expect(await recurringProjection(db, spaceId, { ...september, asOf })).toMatchObject({
         rows: [{ status, transactionId, cashMinor: null, committedMinor: null }],
         committed: [],
+      });
+    }),
+);
+
+async function mergePayments(
+  db: Db,
+  spaceId: string,
+  userId: string,
+  loserId: string,
+  canonicalId: string,
+) {
+  const [aId, bId] = orderedIds(loserId, canonicalId);
+  const candidateId = uuid();
+  await db.insert(duplicateCandidates).values({
+    spaceId,
+    id: candidateId,
+    aId,
+    bId,
+    tier: 4,
+    score: 1,
+    evidence: { sameAmount: true },
+  });
+  const input = { candidateId, choice: canonicalId };
+  const principal = userPrincipal(userId, spaceId);
+  const hooks = { requestId: uuid(), triggerAfterCommit: () => {} };
+  await db.execute(rlsContextStatement(principal));
+  const preview = await previewMerge(db, spaceId, input);
+  if (!preview.ok) throw new Error(JSON.stringify(preview.refusal));
+  const change = await confirmMerge(
+    db,
+    spaceId,
+    { ...input, effect: preview.result.effect },
+    hooks,
+  );
+  if (!change.ok) throw new Error(JSON.stringify(change.refusal));
+  const [audit] = await emit(
+    db,
+    { spaceId, actorId: userId, actorKind: "user", correlationId: hooks.requestId, door: "trpc" },
+    change.events,
+  );
+  if (!audit?.activityId) throw new Error("Missing merge audit");
+  const id = audit.activityId;
+  await db.execute(serviceContextStatement(null));
+  expect(change.events.map((event) => event.event)).toEqual([
+    "duplicate.merged",
+    "transaction.canonical_moved",
+  ]);
+  for (const event of change.events) await deliverHistory(db, spaceId, event.event, event.payload);
+  return async () => {
+    await db.execute(rlsContextStatement(principal));
+    const undo = await undoActivity(db, principal, id, () => {}, { ...hooks, requestId: uuid() });
+    await db.execute(serviceContextStatement(null));
+    const move = undo.events.find((event) => event.event === "transaction.canonical_moved");
+    if (!move) throw new Error("Missing attachment move");
+    await deliverHistory(db, spaceId, move.event, move.payload);
+  };
+}
+
+test("[control:B20-CLAIM-INVOICES] merge leaves one invoice due and undo restores both original payments", () =>
+  withProjection(async (db, spaceId, userId) =>
+    withPinnedDay(september.asOf, async () => {
+      const post = await checking(db, spaceId);
+      const { transactionId: loser } = await post("Invoice", rentDates.posted, -50_000);
+      const { transactionId: survivor } = await post("Invoice", rentDates.posted, -50_000);
+      const first = await confirmInvoice(db, spaceId, loser);
+      const second = await confirmInvoice(db, spaceId, survivor);
+      const read = () =>
+        db
+          .select()
+          .from(billOccurrences)
+          .where(eq(billOccurrences.spaceId, spaceId))
+          .orderBy(billOccurrences.id);
+      const original = await read();
+      const undo = await mergePayments(db, spaceId, userId, loser, survivor);
+      const merged = await read();
+      expect(merged.filter((row) => row.transactionId !== null)).toMatchObject([
+        { inboxItemId: second, transactionId: survivor, status: "paid" },
+      ]);
+      expect(merged.find((row) => row.inboxItemId === first)).toMatchObject({
+        status: "overdue",
+        transactionId: null,
+      });
+      expect(
+        await recurringProjection(db, spaceId, { ...september, from: september.asOf }),
+      ).toMatchObject({
+        overdue: [{ inboxItemId: first, cashMinor: -50_000, transactionId: null }],
+        committed: committedPayment,
+      });
+      await backfillInvoices(db, spaceId);
+      expect(await read()).toEqual(merged);
+      await undo();
+      expect(
+        await db.select().from(attachments).where(eq(attachments.inboxItemId, first)),
+      ).toMatchObject([{ transactionId: loser }]);
+      expect(await read()).toEqual(original);
+      const audit = await db.select().from(activities).where(eq(activities.spaceId, spaceId));
+      expect(audit.filter((a) => a.type === "bill_paid")).toHaveLength(2);
+    }),
+  ));
+
+test.each(["invoice", "series"])(
+  "[control:B20-CLAIM-SERIES] merge preserves invoice priority when the %s payment moves",
+  (source) =>
+    withProjection(async (db, spaceId, userId) =>
+      withPinnedDay(september.asOf, async () => {
+        const post = await checking(db, spaceId);
+        for (const date of monthlyHistory) await post("Rent", date, -50_000);
+        await detectSeries(db, spaceId, rentDates.reminder);
+        const { transactionId: rent } = await post("Rent", rentDates.posted, -50_000);
+        await detectSeries(db, spaceId, september.asOf, { transactionId: rent });
+        const { transactionId: invoice } = await post("Rent", rentDates.posted, -50_000);
+        const inboxItemId = await confirmInvoice(db, spaceId, invoice);
+        const survivor = source === "invoice" ? rent : invoice;
+        await mergePayments(db, spaceId, userId, source === "invoice" ? invoice : rent, survivor);
+        const rows = await db
+          .select()
+          .from(billOccurrences)
+          .where(eq(billOccurrences.spaceId, spaceId));
+        expect(rows.filter((row) => row.transactionId !== null)).toMatchObject([
+          { inboxItemId, transactionId: survivor, status: "paid" },
+        ]);
+        expect(rows.filter((row) => row.source === "series")).toMatchObject([
+          { status: "overdue", transactionId: null },
+        ]);
+        expect(
+          await recurringProjection(db, spaceId, { ...september, from: september.asOf }),
+        ).toMatchObject({
+          overdue: [{ source: "series", cashMinor: -50_000, transactionId: null }],
+          committed: committedPayment,
+        });
+      }),
+    ),
+);
+
+test.each(["delete", "undo", "exclude", "pending", "merge", "detach", "replace"] as const)(
+  "[control:B20-CLAIM-REMOVAL] an invoice loses invalid payment evidence after %s",
+  (operation) =>
+    withProjection(async (db, spaceId) => {
+      const post = await checking(db, spaceId);
+      const { transactionId } = await post("Invoice", rentDates.posted, -50_000);
+      const inboxItemId = await confirmInvoice(db, spaceId, transactionId);
+      const stored = () =>
+        db.select().from(billOccurrences).where(eq(billOccurrences.inboxItemId, inboxItemId));
+      const importBatchId = uuid();
+      const asOf = operation === "exclude" ? rentDates.posted : september.asOf;
+      await withPinnedDay(asOf, async () => {
+        if (operation === "detach") {
+          await db.delete(attachments).where(eq(attachments.inboxItemId, inboxItemId));
+          await backfillInvoices(db, spaceId);
+        } else if (operation === "merge" || operation === "replace") {
+          const { transactionId: canonicalId } = await post("Invoice", rentDates.posted, -50_000);
+          if (operation === "merge") {
+            await db
+              .update(transactions)
+              .set({ status: "pending" })
+              .where(eq(transactions.id, canonicalId));
+            await db
+              .update(transactions)
+              .set({ mergedIntoId: canonicalId })
+              .where(eq(transactions.id, transactionId));
+          } else await confirmInvoice(db, spaceId, canonicalId);
+          await db
+            .update(attachments)
+            .set({ transactionId: canonicalId })
+            .where(eq(attachments.inboxItemId, inboxItemId));
+          await deliverHistory(db, spaceId, "transaction.canonical_moved", {
+            canonicalId,
+            loserId: transactionId,
+          });
+        } else {
+          const removed = operation === "undo" || operation === "delete";
+          await db
+            .update(transactions)
+            .set(
+              removed
+                ? { removedAt: asOf }
+                : { status: operation === "exclude" ? "excluded" : "pending" },
+            )
+            .where(eq(transactions.id, transactionId));
+          if (operation === "undo")
+            await deliverHistory(db, spaceId, "import.undone", {
+              importBatchId,
+              softDeletedIds: [transactionId],
+            });
+          else
+            await deliverHistory(db, spaceId, "transaction.updated", {
+              transactionId,
+              diff: [{ field: removed ? "removed_at" : "status" }],
+            });
+        }
+        expect(await stored()).toMatchObject([
+          { transactionId: null, status: asOf === rentDates.posted ? "expected" : "overdue" },
+        ]);
+        if (operation === "undo" || operation === "delete") {
+          await db
+            .update(transactions)
+            .set({ removedAt: null })
+            .where(eq(transactions.id, transactionId));
+          if (operation === "undo")
+            await deliverHistory(db, spaceId, "import.restored", {
+              importBatchId,
+              restoredIds: [transactionId],
+            });
+          else
+            await deliverHistory(db, spaceId, "transaction.updated", {
+              transactionId,
+              diff: [{ field: "removed_at" }],
+            });
+          expect(await stored()).toMatchObject([{ transactionId, status: "paid" }]);
+        }
       });
     }),
 );

@@ -519,6 +519,20 @@
       },
       {
         "concrete": {
+          "path": "apps/api/src/services/recurring/payments.ts",
+          "symbol": "reopenBill"
+        },
+        "modelAction": "Unmatch"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/recurring/invoices.ts",
+          "symbol": "recheckInvoiceLinks"
+        },
+        "modelAction": "Move"
+      },
+      {
+        "concrete": {
           "path": "apps/api/src/services/recurring/events.ts",
           "symbol": "dispatchConsumers"
         },
@@ -644,7 +658,7 @@
       "One or two minor units of balance and obligation. A bill or Transfer takes one of seven states. An unmatch permits another link.",
       "One calendar rule for the first, the last or two days. February and March have 28 and 31 days here. The payer is a current Account or a card.",
       "A linked payment can fall after the balance date. The projection must still debit the amount.",
-      "One eligible payment arrives on admission or confirmation. History can settle an open bill with or without a schedule. The match sends no notice. A survivor replaces the evidence or removal reopens the date.",
+      "One eligible payment arrives on admission or confirmation. History can settle an open bill with or without a schedule. The match sends no notice. An available survivor replaces the evidence. Removal or another invoice's claim reopens the date.",
       "The current Account has complete history. The card has unknown history with or without a current Account in the Space."
     ],
     "fairness": [],
@@ -680,7 +694,7 @@
     "Tests cover missed cycles, early and late payments across months, and progress through each cadence up to the last valid date.",
     "Tests check that history leaves stored bills unchanged. The projection matches by series or by target and cadence. It keeps the edited amount, a skip and an existing payment link.",
     "The model follows one obligation. Database tests cover links outside the date range and links on muted series. Each Transaction can pay only one bill in a Space.",
-    "Database tests cover concurrent invoices, live detection, restored payments and merges. A confirmed invoice can reopen a bill that held its payment.",
+    "Database tests cover concurrent invoices, live detection, restored payments and merges. A confirmed invoice can reopen a bill that held its payment. A merge preserves the first invoice on the surviving Transaction. Undo restores both links.",
     "Tests match older loan and card bills to a unique series by target Account, cadence and currency. They cover cash shortfalls and Transfers. A schedule can supply a date before the next series payment. Tests check stored decisions and ambiguous matches.",
     "Tests cover the effective date of each linked payment. They include earlier bills, hidden Transactions, edited amounts and invoices."
   ]
