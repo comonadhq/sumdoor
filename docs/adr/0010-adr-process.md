@@ -1056,6 +1056,12 @@ They use structural equality and introduce no custom composition, functor, or mo
 > The typed witness in `packages/recurring/src/detect.test.ts` checks the order and the dates on replay.
 > The function defines no custom composition, functor or monad.
 
+> **Landed:** B25/S9 (#752, DS-384) checks the public inventory before publication.
+> `readInventory` in `apps/docs/src/lib/inventory.ts` maps the three snapshots to ordered rows or a rejection.
+> Equal inputs give the same result. The function defines no custom composition, functor or monad.
+> `Inspect` in `formal/b25-s9-developers-docs/Inventory.tla` models this check with `formal/b25-s9-developers-docs/Inventory.cfg`.
+> `formal/b25-s9-developers-docs/spec-drift.json` links the criteria to the tests in `apps/docs/src/lib/inventory.test.ts` and the browser checks.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
