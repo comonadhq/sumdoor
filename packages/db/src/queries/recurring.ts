@@ -8,12 +8,14 @@ export async function rekeyMerchant(db: Db, spaceId: string, loserId: string, wi
     .update(recurringSeries)
     .set({ merchantId: winnerId })
     .where(and(eq(recurringSeries.spaceId, spaceId), eq(recurringSeries.merchantId, loserId)));
-  await db.execute(sql`
-    with moved as (
-      delete from ${recurringRejections}
-      where space_id = ${spaceId} and merchant_id = ${loserId}
-      returning id, space_id, direction, currency, match_rule, evidence_ids, member_transaction_ids, at
+  const moved = db
+    .delete(recurringRejections)
+    .where(
+      and(eq(recurringRejections.spaceId, spaceId), eq(recurringRejections.merchantId, loserId)),
     )
+    .returning();
+  await db.execute(sql`
+    with moved as ${moved}
     insert into ${recurringRejections} as winner
       (id, space_id, merchant_id, direction, currency, match_rule, evidence_ids, member_transaction_ids, at)
     select id, space_id, ${winnerId}, direction, currency, match_rule, evidence_ids, member_transaction_ids, at

@@ -288,6 +288,36 @@ test("merging matching dismissals retains the winner and both sets of evidence o
     expect(await read()).toEqual(merged);
   }));
 
+test("[control:B20-EMPTY] a merge keeps original evidence when both dismissals have no current members", () =>
+  store.withRolledBackTransaction(async (db) => {
+    const { loserId, winnerId, named, first, next, survivor } = await merchantStreams(db);
+    const ids = [first, next, survivor];
+    await db
+      .update(transactions)
+      .set({ removedAt: "2026-03-01" })
+      .where(inArray(transactions.id, ids));
+    await dismissSeries(db, spaceId, named(loserId, "paper", [first, next]));
+    await dismissSeries(db, spaceId, named(winnerId, "paper", [next, survivor]));
+    const read = () =>
+      db
+        .select({
+          merchantId: recurringRejections.merchantId,
+          evidenceIds: recurringRejections.evidenceIds,
+          memberTransactionIds: recurringRejections.memberTransactionIds,
+        })
+        .from(recurringRejections)
+        .where(inArray(recurringRejections.merchantId, [loserId, winnerId]))
+        .orderBy(recurringRejections.id);
+    const before = await read();
+    expect(before).toHaveLength(2);
+    await deliver(db, "merchant.merged", { loserId, winnerId }, other.spaceId);
+    expect(await read()).toEqual(before);
+    await deliver(db, "merchant.merged", { loserId, winnerId });
+    expect(await read()).toEqual([
+      { merchantId: winnerId, evidenceIds: ids.sort(), memberTransactionIds: [] },
+    ]);
+  }));
+
 test("a merged fallback dismissal does not freeze the confirmed winner", () =>
   store.withRolledBackTransaction(async (db) => {
     const { loserId, winnerId, named, base, survivor, replacement } = await merchantStreams(db);
