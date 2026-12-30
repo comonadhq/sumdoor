@@ -4,6 +4,7 @@ import { dirname, extname, join, posix, relative, resolve } from "node:path";
 
 import { gitEnv } from "../never-name";
 import { baseRef } from "../proof-scope";
+import { type DeployBuild, parseDeployFilters, selectDeployBuilds } from "./deploy-filters";
 import {
   classifyPool,
   DEFAULT_DB_SHARDS,
@@ -288,6 +289,7 @@ const EXPLICIT_FILE_TEST_MAP: Readonly<Record<string, readonly string[]>> = {
   "apps/api/Dockerfile": ["tooling/ci/deploy-filters.test.ts"],
   "apps/api/fly.toml": [
     "apps/api/src/__tests__/logger-redaction.test.ts",
+    "tooling/ci/deploy-build.test.ts",
     "tooling/scripts/production-migrate.test.ts",
   ],
   "apps/api/fly.preview.toml": [
@@ -760,12 +762,25 @@ function gitChangedFiles(root: string, ref: string): DiffChanges {
   return parseNameStatusZ(raw);
 }
 
+function hasCommit(root: string, sha: string): boolean {
+  try {
+    execFileSync("git", ["cat-file", "-e", `${sha}^{commit}`], {
+      cwd: root,
+      env: gitEnv(),
+      stdio: "ignore",
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function parseFlag(args: readonly string[], name: string): string | undefined {
   const idx = args.indexOf(name);
   return idx === -1 ? undefined : args[idx + 1];
 }
 
-function writeGitHubOutputs(plan: TestPlanFile): void {
+function writeGitHubOutputs(plan: TestPlanFile, deployBuilds: readonly DeployBuild[]): void {
   const outputPath = process.env.GITHUB_OUTPUT;
   if (outputPath === undefined || outputPath === "") return;
   const range = (n: number) => Array.from({ length: n }, (_, i) => i + 1);
@@ -778,6 +793,8 @@ function writeGitHubOutputs(plan: TestPlanFile): void {
     `db_shard_count=${plan.dbShardCount}`,
     `unit_shards=${JSON.stringify(range(plan.unitShardCount))}`,
     `db_shards=${JSON.stringify(range(plan.dbShardCount))}`,
+    `run_deploy_build=${deployBuilds.length > 0}`,
+    `deploy_builds=${JSON.stringify(deployBuilds)}`,
   ];
   appendFileSync(outputPath, `${lines.join("\n")}\n`);
 }
@@ -840,6 +857,7 @@ if (import.meta.main) {
 
   let changedFiles: string[] = [];
   let deletedFiles: string[] = [];
+  let deployDiff: DiffChanges | undefined;
   if (localBase !== undefined || runLocal) {
     const base = localBase ?? "origin/main";
     const committed = gitChangedFiles(ROOT, base);
@@ -862,7 +880,8 @@ if (import.meta.main) {
     }
     changedFiles = [...changedSet].sort();
     deletedFiles = [...deletedSet].sort();
-  } else if (event === "pull_request") {
+    deployDiff = { changedFiles, deletedFiles };
+  } else {
     const parents =
       execFileSync("git", ["rev-list", "--parents", "-n", "1", "HEAD"], {
         cwd: ROOT,
@@ -872,13 +891,18 @@ if (import.meta.main) {
         .trim()
         .split(" ").length - 1;
     const ref = baseRef(event, before, parents);
-    if (ref.kind === "refused") {
-      console.error(`select-affected: ${ref.reason}`);
-      process.exit(1);
+    if (ref.kind === "base" && hasCommit(ROOT, ref.ref)) {
+      deployDiff = gitChangedFiles(ROOT, ref.ref);
     }
-    const diff = gitChangedFiles(ROOT, ref.ref);
-    changedFiles = [...diff.changedFiles];
-    deletedFiles = [...diff.deletedFiles];
+    if (event === "pull_request") {
+      if (ref.kind === "refused") {
+        console.error(`select-affected: ${ref.reason}`);
+        process.exit(1);
+      }
+      const diff = deployDiff ?? gitChangedFiles(ROOT, ref.ref);
+      changedFiles = [...diff.changedFiles];
+      deletedFiles = [...diff.deletedFiles];
+    }
   }
 
   const reverseGraph =
@@ -914,7 +938,12 @@ if (import.meta.main) {
     mkdirSync(dirname(resolve(ROOT, outputFile)), { recursive: true });
     writeFileSync(resolve(ROOT, outputFile), `${JSON.stringify(plan, null, 2)}\n`);
   }
-  writeGitHubOutputs(plan);
+  const deployBuilds = selectDeployBuilds(
+    parseDeployFilters(readFileSync(resolve(ROOT, ".github/workflows/production.yml"), "utf8")),
+    deployDiff && [...deployDiff.changedFiles, ...deployDiff.deletedFiles],
+  );
+  console.log(`select-affected: deploy builds: ${deployBuilds.join(", ") || "none"}`);
+  writeGitHubOutputs(plan, deployBuilds);
 
   if (runLocal) {
     const selected = [...plan.unitFiles, ...plan.dbFiles];

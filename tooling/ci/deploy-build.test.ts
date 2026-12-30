@@ -1,0 +1,363 @@
+import { afterAll, describe, expect, test } from "bun:test";
+import { spawnSync } from "node:child_process";
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+
+import { z } from "zod";
+
+import { gitEnv } from "../never-name";
+import { evaluateRunBudgets, formatSummaryMarkdown, parseBudgetConfig } from "./check-budgets";
+import { verifyCheckWorkflow } from "./check-workflow";
+import {
+  checkApiImage,
+  judgeTriggerIndex,
+  parseApiDeploy,
+  parseTriggerDeploy,
+} from "./deploy-build";
+
+const ROOT = resolve(import.meta.dir, "../..");
+const PRODUCTION = ".github/workflows/production.yml";
+const production = readFileSync(join(ROOT, PRODUCTION), "utf8");
+const budgets = parseBudgetConfig(
+  JSON.parse(readFileSync(join(ROOT, "tooling/ci/budgets.json"), "utf8")),
+);
+const SHA = "0123456789abcdef0123456789abcdef01234567";
+
+const temp = mkdtempSync(join(tmpdir(), "deploy-build-"));
+afterAll(() => rmSync(temp, { recursive: true, force: true }));
+for (const file of [PRODUCTION, "apps/api/fly.toml"]) {
+  cpSync(join(ROOT, file), join(temp, file), { recursive: true });
+}
+
+// Each case gives the state that `docker inspect` reports and the body of /health.
+const STAND_IN = `#!${process.execPath}
+import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
+const [command, ...args] = process.argv.slice(2);
+const { STATE, CASE } = process.env;
+appendFileSync(STATE + "/calls", JSON.stringify([command, ...args]) + "\\n");
+const pid = STATE + "/pid";
+if (command === "build" && CASE === "no-build") process.exit(17);
+if (command === "run") {
+  const body = CASE === "old" ? { service: "api", status: "ok", sha: "old" } : { service: "api", status: "ok", sha: "${SHA}" };
+  if (CASE === "healthy" || CASE === "old") {
+    const server = "const s = Bun.serve({ port: 0, hostname: '127.0.0.1', fetch: (r) => new URL(r.url).pathname === '/health' ? Response.json(" + JSON.stringify(body) + ") : new Response('', { status: 404 }) }); await Bun.write(" + JSON.stringify(STATE + "/port") + ", String(s.port));";
+    const child = Bun.spawn([process.execPath, "-e", server], { stdio: ["ignore", "ignore", "ignore"] });
+    child.unref();
+    writeFileSync(pid, String(child.pid));
+  }
+  console.log("container-1");
+}
+if (command === "inspect") console.log(CASE === "crash" ? "exited 1" : "running 0");
+if (command === "port") {
+  try { console.log("127.0.0.1:" + readFileSync(STATE + "/port", "utf8")); } catch { process.exit(1); }
+}
+if (command === "logs") console.log("error: Cannot find package 'zod'");
+if (command === "rm") try { process.kill(Number(readFileSync(pid, "utf8"))); } catch {}
+`;
+
+async function start(name: string) {
+  const state = mkdtempSync(join(temp, "case-"));
+  writeFileSync(join(state, "docker"), STAND_IN, { mode: 0o755 });
+  const failure = await checkApiImage({
+    root: temp,
+    sha: SHA,
+    startLimitMs: name === "silent" ? 600 : 10_000,
+    env: { PATH: `${state}:${process.env.PATH}`, STATE: state, CASE: name },
+  }).catch((error: unknown) => String(error));
+  const calls = readFileSync(join(state, "calls"), "utf8")
+    .trim()
+    .split("\n")
+    .map((line): unknown => JSON.parse(line));
+  return { failure, calls, state };
+}
+
+describe("[control:DEPLOY-BUILD-SOURCE] the PR build takes its commands from the deploy", () => {
+  test("reads the config, the build argument and the CLI version of production.yml", () => {
+    expect(parseApiDeploy(production)).toEqual({
+      config: "apps/api/fly.toml",
+      shaArguments: ["SUMDOOR_BUILD_SHA"],
+    });
+    expect(parseTriggerDeploy(production)).toEqual({
+      directory: "apps/jobs",
+      version: "4.8.10",
+    });
+  });
+
+  test.each([
+    ["--yes", "--yes --build-target slim", "--build-target"],
+    ["SUMDOOR_BUILD_SHA=${GITHUB_SHA}", "REGION=lhr", "REGION=lhr"],
+    ["flyctl deploy", "flyctl launch", "deploy-api"],
+  ])("refuses an API deploy with %s changed to %s", (from, to, named) => {
+    expect(() => parseApiDeploy(production.replace(from, to))).toThrow(named);
+  });
+
+  test.each([
+    ["--env prod", "--env prod --config other.ts", "--config"],
+    ["trigger.dev@4.8.10 deploy --env prod", "trigger.dev@4.8.9 deploy --env prod", "one version"],
+    ["bunx trigger.dev@4.8.10 deploy", "bunx trigger.dev@latest deploy", "deploy-trigger"],
+  ])("refuses a Trigger deploy with %s changed to %s", (from, to, named) => {
+    expect(() => parseTriggerDeploy(production.replaceAll(from, to))).toThrow(named);
+  });
+});
+
+describe("[control:DEPLOY-BUILD-START] the API image must start and answer /health", () => {
+  test("builds and starts the image as Fly does, and removes the container", async () => {
+    const { failure, calls } = await start("healthy");
+    expect(failure).toBeUndefined();
+    const [build, run] = calls;
+    expect(build).toEqual([
+      "build",
+      "--progress",
+      "plain",
+      "--file",
+      "apps/api/Dockerfile",
+      "--build-arg",
+      `SUMDOOR_BUILD_SHA=${SHA}`,
+      "--tag",
+      "sumdoor-api:deploy-build",
+      ".",
+    ]);
+    expect(run).toEqual([
+      "run",
+      "--detach",
+      "--publish",
+      "127.0.0.1::3502",
+      "--env",
+      "NODE_ENV=production",
+      "--env",
+      "PORT=3502",
+      "--env",
+      "SUMDOOR_API_URL=https://api.sumdoor.com",
+      "--env",
+      "SUMDOOR_APP_URL=https://app.sumdoor.com",
+      "--env",
+      expect.stringMatching(/^SUMDOOR_MODEL_FAST=/),
+      "--env",
+      expect.stringMatching(/^SUMDOOR_MODEL_SMART=/),
+      "--env",
+      "DATABASE_URL=postgresql://placeholder:placeholder@127.0.0.1:1/placeholder",
+      "sumdoor-api:deploy-build",
+      "bun",
+      "apps/api/src/index.ts",
+    ]);
+    expect(calls.at(-1)).toEqual(["rm", "--force", "container-1"]);
+  });
+
+  test.each([
+    ["crash", "the API image exited with code 1 at its start"],
+    ["silent", "the API image gave no answer on /health in 0.6 s"],
+    [
+      "old",
+      `/health answered {"service":"api","status":"ok","sha":"old"}, not the build of ${SHA}`,
+    ],
+  ])("fails on the %s case and removes the container", async (name, message) => {
+    const { failure, calls } = await start(name);
+    expect(failure).toBe(message);
+    expect(calls.slice(-2)).toEqual([
+      ["logs", "container-1"],
+      ["rm", "--force", "container-1"],
+    ]);
+  });
+
+  test("fails when the build fails, and starts nothing", async () => {
+    const { failure, calls, state } = await start("no-build");
+    expect(failure).toContain("docker build exited with code 17");
+    expect(calls).toHaveLength(1);
+    expect(existsSync(join(state, "pid"))).toBe(false);
+  });
+});
+
+describe("[control:DEPLOY-BUILD-ZONE] the Trigger index must hold only schedules that the service accepts", () => {
+  const zones = ["Europe/Berlin", "Europe/London"];
+  const index = (...schedules: readonly (string | undefined)[]) => ({
+    zones,
+    tasks: [
+      { id: "ledger.export" },
+      ...schedules.map((timezone, at) => ({
+        id: `cron.${at}`,
+        schedule: { cron: "15 0 * * *", timezone },
+      })),
+    ],
+  });
+
+  test("accepts UTC, a listed region and no timezone", () => {
+    expect(judgeTriggerIndex(index("UTC", "Europe/Berlin", undefined))).toEqual([]);
+  });
+
+  test("names each task whose timezone the service refuses", () => {
+    expect(judgeTriggerIndex(index("Etc/UTC", "UTC", "utc", "Europe/Berln"))).toEqual([
+      'cron.0: Trigger.dev refuses the timezone "Etc/UTC"',
+      'cron.2: Trigger.dev refuses the timezone "utc"',
+      'cron.3: Trigger.dev refuses the timezone "Europe/Berln"',
+    ]);
+  });
+
+  test("refuses an index with no task, no zone or another shape", () => {
+    expect(judgeTriggerIndex({ zones, tasks: [] })).toEqual(["the Trigger index holds no task"]);
+    expect(() => judgeTriggerIndex({ zones: [], tasks: [{ id: "a" }] })).toThrow();
+    expect(() => judgeTriggerIndex({ tasks: [{ id: "a" }] })).toThrow();
+  });
+});
+
+describe("[control:DEPLOY-BUILD-CHECK] the deploy-build job of check.yml", () => {
+  const yaml = readFileSync(resolve(ROOT, ".github/workflows/check.yml"), "utf8");
+
+  test.each([
+    [
+      "db-integrity, deploy-build, budget-check]",
+      "db-integrity, budget-check]",
+      "check aggregator must need deploy-build",
+    ],
+    ["db-integrity, deploy-build]", "db-integrity]", "budget-check must wait for deploy-build"],
+    [
+      "bun tooling/ci/deploy-build.ts trigger",
+      "true",
+      "deploy-build job must run the trigger build when the plan selects it",
+    ],
+    [
+      "contains(fromJson(needs.plan.outputs.deploy_builds), 'api')",
+      "false",
+      "deploy-build job must run the api build when the plan selects it",
+    ],
+  ])("refuses %s changed to %s", (from, to, violation) => {
+    expect(yaml).toContain(from);
+    expect(verifyCheckWorkflow(yaml.replace(from, to))).toEqual({
+      ok: false,
+      violations: [violation],
+    });
+  });
+
+  const steps = z.looseObject({
+    jobs: z.looseObject({
+      check: z.looseObject({ steps: z.array(z.looseObject({ run: z.string().optional() })) }),
+    }),
+  });
+  const verify = steps.parse(Bun.YAML.parse(yaml)).jobs.check.steps[0]?.run ?? "exit 65";
+
+  function check(event: string, mode: string, selected: string, result: string) {
+    const jobs = ["plan", "static", "build", "unit", "db-test", "db-integrity", "budget-check"];
+    const needs = Object.fromEntries([
+      ...jobs.map((name) => [name, { result: "success" }]),
+      ["deploy-build", { result }],
+    ]);
+    const { status, stdout } = spawnSync("bash", ["-e", "-c", verify], {
+      encoding: "utf8",
+      env: {
+        PATH: process.env.PATH,
+        EVENT_NAME: event,
+        PLAN_MODE: mode,
+        NEEDS_JSON: JSON.stringify(needs),
+        RUN_UNIT: "true",
+        RUN_DB: "true",
+        RUN_DB_INTEGRITY: "true",
+        RUN_DEPLOY_BUILD: selected,
+      },
+    });
+    return { status, error: /^::error::(.*)$/m.exec(stdout)?.[1] };
+  }
+
+  test.each([
+    ["pull_request", "affected"],
+    ["pull_request", "full"],
+    ["merge_group", "full"],
+    ["push", "full"],
+  ])("a skipped job passes a %s run in %s mode when the plan selects no build", (event, mode) => {
+    expect(check(event, mode, "false", "skipped")).toEqual({ status: 0, error: undefined });
+    expect(check(event, mode, "true", "success")).toEqual({ status: 0, error: undefined });
+  });
+
+  test.each([
+    ["true", "failure"],
+    ["true", "cancelled"],
+    ["true", "skipped"],
+    ["", "skipped"],
+    ["false", "failure"],
+    ["false", "cancelled"],
+  ])("with run_deploy_build=%p, a job that is %s stops the run", (selected, result) => {
+    for (const [event, mode] of [
+      ["pull_request", "affected"],
+      ["push", "full"],
+    ] as const) {
+      const { status, error } = check(event, mode, selected, result);
+      expect(status).toBe(1);
+      expect(error).toContain("deploy-build");
+    }
+  });
+});
+
+describe("[control:DEPLOY-BUILD-PLAN] the plan names the deploy builds of a run", () => {
+  function plan(event: string, before: string) {
+    const directory = mkdtempSync(join(tmpdir(), "deploy-plan-"));
+    const output = join(directory, "output");
+    try {
+      const run = Bun.spawnSync(
+        [process.execPath, "tooling/ci/select-affected.ts", "--event", event, "--before", before],
+        { cwd: ROOT, env: { ...process.env, GITHUB_OUTPUT: output } },
+      );
+      expect(run.exitCode).toBe(0);
+      return readFileSync(output, "utf8")
+        .split("\n")
+        .filter((line) => line.includes("deploy_build"));
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  }
+  const every = ["run_deploy_build=true", 'deploy_builds=["trigger","api"]'];
+
+  test("a push with no change to a deploy input builds nothing", () => {
+    const head = Bun.spawnSync(["git", "rev-parse", "HEAD"], { cwd: ROOT, env: gitEnv() });
+    expect(plan("push", head.stdout.toString().trim())).toEqual([
+      "run_deploy_build=false",
+      "deploy_builds=[]",
+    ]);
+  });
+
+  test.each([
+    ["push", "0".repeat(40)],
+    ["push", "f".repeat(40)],
+    ["merge_group", ""],
+  ])("a %s run whose base %p gives no diff builds everything", (event, before) => {
+    expect(plan(event, before)).toEqual(every);
+  });
+});
+
+const measured = (name: string, durationSeconds: number, steps: Record<string, number> = {}) => ({
+  name,
+  status: "completed",
+  conclusion: "success",
+  durationSeconds,
+  steps: Object.entries(steps).map(([step, seconds]) => ({
+    name: step,
+    conclusion: "success",
+    durationSeconds: seconds,
+  })),
+});
+
+test("[control:DEPLOY-BUILD-BUDGET] deploy-build has its own work limit, and the wall limits stay with the test jobs", () => {
+  const deployBuild = (image: number) =>
+    evaluateRunBudgets({
+      config: budgets,
+      mode: "affected",
+      jobs: [
+        measured("plan", 5),
+        measured("unit (1)", 40),
+        measured("deploy-build", 20 + image, {
+          "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1": 3,
+          "Run ./.github/actions/setup": 17,
+          "trigger bundle": 10,
+          "api image": image - 10,
+        }),
+      ],
+    });
+  const within = deployBuild(120);
+  expect(within.kind).toBe("pass");
+  expect(within.effectiveWallSeconds).toBe(45);
+  expect(formatSummaryMarkdown(within, "affected")).toContain(
+    "| `deploy-build` | 140.0 s | 20.0 s | 120.0 s | 120 s | pass |",
+  );
+  const over = deployBuild(121);
+  expect(over.kind === "fail" ? over.violations : []).toEqual([
+    "job deploy-build worked 121.0s, exceeding 120s budget",
+  ]);
+});

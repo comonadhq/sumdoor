@@ -5,13 +5,16 @@ import { tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
 
 import { gitEnv } from "../never-name";
-import { parseDeployFilters } from "./deploy-filters";
+import { DEPLOY_CHECKS, parseDeployFilters, selectDeployBuilds } from "./deploy-filters";
 import { REPO_INVARIANT_TESTS } from "./select-affected";
 
 const ROOT = resolve(import.meta.dir, "../..");
 const filters = parseDeployFilters(
   readFileSync(join(ROOT, ".github/workflows/production.yml"), "utf8"),
 );
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
 
 async function bundledFiles(entrypoints: readonly string[], target: "bun" | "node") {
   const { metafile } = await Bun.build({
@@ -102,6 +105,53 @@ describe("the inputs of the deploy builds", () => {
     ] as const) {
       const others = patterns.filter((candidate) => candidate !== pattern);
       expect(missedBy(others, files)).toContain(file);
+    }
+  });
+
+  test("[control:DEPLOY-BUILD-SELECT] a change selects the builds whose deploy reads it", () => {
+    for (const [path, builds] of [
+      ["docs/DEPLOYMENT.md", []],
+      ["apps/dashboard/src/app/layout.tsx", []],
+      ["packages/supabase/supabase/seed.sql", []],
+      ["apps/api/Dockerfile", ["api"]],
+      ["tooling/stubs/sharp/index.js", ["api"]],
+      ["apps/jobs/src/tasks/fx/daily.ts", ["trigger"]],
+      ["packages/i18n/package.json", ["trigger", "api"]],
+      [".github/workflows/production.yml", ["trigger", "api"]],
+      [".github/workflows/check.yml", ["trigger", "api"]],
+      ["tooling/ci/deploy-build.ts", ["trigger", "api"]],
+      ["tooling/ci/trigger-index.ts", ["trigger", "api"]],
+    ] as const) {
+      expect([path, selectDeployBuilds(filters, ["README.md", path])]).toEqual([path, builds]);
+    }
+    expect(selectDeployBuilds(filters, [])).toEqual([]);
+    expect(selectDeployBuilds(filters, undefined)).toEqual(["trigger", "api"]);
+    expect(() => parseDeployFilters("jobs: {}")).toThrow("no path filter for trigger");
+  });
+
+  test("[control:DEPLOY-BUILD-COVER] each deploy job of production.yml has a job of check.yml that runs its build", () => {
+    const jobsOf = (file: string) => {
+      const parsed: unknown = Bun.YAML.parse(readFileSync(join(ROOT, file), "utf8"));
+      return isRecord(parsed) && isRecord(parsed.jobs) ? parsed.jobs : {};
+    };
+    const deploys = Object.keys(jobsOf(".github/workflows/production.yml")).filter((name) =>
+      name.startsWith("deploy-"),
+    );
+    expect(deploys.sort()).toEqual(
+      Object.keys(DEPLOY_CHECKS)
+        .map((target) => `deploy-${target}`)
+        .sort(),
+    );
+    const checks = jobsOf(".github/workflows/check.yml");
+    expect(Object.values(DEPLOY_CHECKS).filter((name) => !isRecord(checks[name]))).toEqual([]);
+    const scriptOf = (file: string) => {
+      const parsed: unknown = JSON.parse(readFileSync(join(ROOT, file), "utf8"));
+      return isRecord(parsed) && isRecord(parsed.scripts) ? parsed.scripts.build : undefined;
+    };
+    expect(JSON.stringify(checks.build)).toContain('"run":"bun run build"');
+    expect(scriptOf("package.json")).toMatch(/^turbo build(?! .*--filter)/);
+    for (const [target, name] of Object.entries(DEPLOY_CHECKS)) {
+      if (name === "build") expect(scriptOf(`apps/${target}/package.json`)).toContain("next build");
     }
   });
 });

@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "specs": ["formal/s0-deploy-build/contract.md"],
+  "tests": ["tooling/ci/deploy-build.test.ts", "tooling/ci/deploy-inputs.test.ts"],
+  "links": [
+    { "criterion": "DEPLOY-BUILD-SOURCE", "controls": ["DEPLOY-BUILD-SOURCE"] },
+    { "criterion": "DEPLOY-BUILD-START", "controls": ["DEPLOY-BUILD-START"] },
+    { "criterion": "DEPLOY-BUILD-ZONE", "controls": ["DEPLOY-BUILD-ZONE"] },
+    { "criterion": "DEPLOY-BUILD-INPUTS", "controls": ["DEPLOY-BUILD-INPUTS"] },
+    { "criterion": "DEPLOY-BUILD-SELECT", "controls": ["DEPLOY-BUILD-SELECT"] },
+    { "criterion": "DEPLOY-BUILD-PLAN", "controls": ["DEPLOY-BUILD-PLAN"] },
+    { "criterion": "DEPLOY-BUILD-CHECK", "controls": ["DEPLOY-BUILD-CHECK"] },
+    { "criterion": "DEPLOY-BUILD-COVER", "controls": ["DEPLOY-BUILD-COVER"] },
+    { "criterion": "DEPLOY-BUILD-BUDGET", "controls": ["DEPLOY-BUILD-BUDGET"] }
+  ],
+  "exemptions": []
+}

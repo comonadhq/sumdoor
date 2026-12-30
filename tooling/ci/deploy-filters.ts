@@ -94,6 +94,28 @@ export function verifyDeployPipeline(input: DeployPipelineInput): DeployPipeline
 
 export type DeployFilters = DeployPipelineInput["filters"];
 
+/** The job of check.yml that runs the production build of each deploy. */
+export const DEPLOY_CHECKS = {
+  trigger: "deploy-build",
+  api: "deploy-build",
+  dashboard: "build",
+  website: "build",
+  docs: "build",
+} as const satisfies Readonly<Record<DeployTarget, string>>;
+
+export type DeployBuild = {
+  [Target in DeployTarget]: (typeof DEPLOY_CHECKS)[Target] extends "deploy-build" ? Target : never;
+}[DeployTarget];
+
+export const DEPLOY_BUILDS: readonly DeployBuild[] = ["trigger", "api"];
+
+// A change to the check runs the check.
+const CHECK_INPUTS = [
+  ".github/workflows/check.yml",
+  "tooling/ci/deploy-build.ts",
+  "tooling/ci/trigger-index.ts",
+] as const;
+
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
@@ -119,4 +141,16 @@ export function parseDeployFilters(productionYaml: string): DeployFilters {
     website: patternsOf("website"),
     docs: patternsOf("docs"),
   };
+}
+
+/** The builds that the changed paths need. An unknown diff needs each build. */
+export function selectDeployBuilds(
+  filters: DeployFilters,
+  changed: readonly string[] | undefined,
+): readonly DeployBuild[] {
+  if (changed === undefined) return DEPLOY_BUILDS;
+  return DEPLOY_BUILDS.filter((build) => {
+    const globs = [...filters[build], ...CHECK_INPUTS].map((pattern) => new Bun.Glob(pattern));
+    return changed.some((path) => globs.some((glob) => glob.match(path)));
+  });
 }

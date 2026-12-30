@@ -1,0 +1,273 @@
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+
+import { z } from "zod";
+
+const PRODUCTION = ".github/workflows/production.yml";
+const IMAGE = "sumdoor-api:deploy-build";
+const START_LIMIT_MS = 30_000;
+
+// Fake values that the start and the config loader ask for. Neither names a real service.
+const PLACEHOLDER_DATABASE_URL = "postgresql://placeholder:placeholder@127.0.0.1:1/placeholder";
+const PLACEHOLDER_PROJECT_REF = "proj_placeholder";
+
+type Env = Readonly<Record<string, string | undefined>>;
+
+export interface ApiDeploy {
+  readonly config: string;
+  readonly shaArguments: readonly string[];
+}
+
+export interface TriggerDeploy {
+  readonly directory: string;
+  readonly version: string;
+}
+
+export interface ApiImageInput {
+  readonly root: string;
+  readonly sha: string;
+  readonly startLimitMs: number;
+  readonly env: Env;
+}
+
+const workflow = z.looseObject({
+  jobs: z.record(
+    z.string(),
+    z.looseObject({
+      steps: z.array(
+        z.looseObject({ run: z.string().optional(), "working-directory": z.string().optional() }),
+      ),
+    }),
+  ),
+});
+
+// Strict tables refuse a build setting that the PR build does not copy.
+const flyConfig = z.looseObject({
+  build: z.strictObject({ dockerfile: z.string() }),
+  env: z.record(z.string(), z.string()),
+  processes: z.strictObject({ web: z.string() }),
+  http_service: z.looseObject({
+    internal_port: z.number().int(),
+    checks: z.tuple([z.looseObject({ method: z.literal("GET"), path: z.string() })]),
+  }),
+});
+
+// The probe job of production.yml reads the same three fields.
+const healthy = z.object({
+  service: z.literal("api"),
+  status: z.literal("ok"),
+  sha: z.string(),
+});
+
+const triggerIndex = z.looseObject({
+  zones: z.array(z.string()).min(1),
+  tasks: z.array(
+    z.looseObject({
+      id: z.string(),
+      schedule: z.looseObject({ timezone: z.string().optional() }).optional(),
+    }),
+  ),
+});
+
+function deployCommands(productionYaml: string, job: string, start: RegExp) {
+  const steps = workflow.parse(Bun.YAML.parse(productionYaml)).jobs[job]?.steps ?? [];
+  const commands = steps.flatMap((step) =>
+    (step.run ?? "").split("\n").flatMap((line) => {
+      const [matched, ...groups] = start.exec(line) ?? [];
+      return matched === undefined
+        ? []
+        : [
+            {
+              directory: step["working-directory"] ?? ".",
+              groups,
+              words: line.slice(matched.length).match(/"[^"]*"|\S+/g) ?? [],
+            },
+          ];
+    }),
+  );
+  if (commands.length === 0) throw new Error(`${PRODUCTION} has no command ${start} in ${job}`);
+  return commands;
+}
+
+const unknownFlag = (job: string, word: string) =>
+  new Error(`${job} passes ${word}, which the PR build does not copy`);
+
+export function parseApiDeploy(productionYaml: string): ApiDeploy {
+  const [command, ...others] = deployCommands(productionYaml, "deploy-api", /^flyctl deploy /);
+  if (command === undefined || others.length > 0) throw new Error("deploy-api runs one deploy");
+  const words = command.words.values();
+  const shaArguments: string[] = [];
+  let config: string | undefined;
+  for (const word of words) {
+    if (word === "--remote-only" || word === "--yes") continue;
+    const value = words.next().value;
+    const shaArgument = /^"(\w+)=\$\{GITHUB_SHA\}"$/.exec(value ?? "")?.[1];
+    if (word === "--config" && value !== undefined) config = value;
+    else if (word === "--build-arg" && shaArgument !== undefined) shaArguments.push(shaArgument);
+    else if (word !== "-a") throw unknownFlag("deploy-api", `${word} ${value}`);
+  }
+  if (config === undefined) throw new Error("deploy-api names no --config");
+  return { config, shaArguments };
+}
+
+export function parseTriggerDeploy(productionYaml: string): TriggerDeploy {
+  const commands = deployCommands(
+    productionYaml,
+    "deploy-trigger",
+    /^bunx trigger\.dev@(\d+\.\d+\.\d+) deploy /,
+  );
+  const flags = commands.flatMap(({ words: [flag = "", , ...rest] }) => [flag, ...rest]);
+  const known = ["--env", "--skip-update-check", "--skip-telemetry"];
+  const unknown = flags.find((flag) => !known.includes(flag));
+  if (unknown !== undefined) throw unknownFlag("deploy-trigger", unknown);
+  const [version, ...versions] = new Set(commands.map(({ groups }) => groups[0]));
+  const [directory, ...directories] = new Set(commands.map((command) => command.directory));
+  if (version === undefined || versions.length > 0) {
+    throw new Error("deploy-trigger must use one version of trigger.dev");
+  }
+  if (directory === undefined || directories.length > 0) {
+    throw new Error("deploy-trigger must use one directory");
+  }
+  return { directory, version };
+}
+
+/** The schedules that the service refuses at a deploy, from the index that the CLI builds. */
+export function judgeTriggerIndex(raw: unknown): readonly string[] {
+  const { tasks, zones } = triggerIndex.parse(raw);
+  if (tasks.length === 0) return ["the Trigger index holds no task"];
+  // Source: isValidScheduleTimezone in triggerdotdev/trigger.dev, UTC and the list of Node.
+  const accepted = new Set(["UTC", ...zones]);
+  return tasks.flatMap(({ id, schedule }) =>
+    schedule?.timezone === undefined || accepted.has(schedule.timezone)
+      ? []
+      : [`${id}: Trigger.dev refuses the timezone ${JSON.stringify(schedule.timezone)}`],
+  );
+}
+
+function run(command: string, args: readonly string[], cwd: string, env: Env): void {
+  const { status, error } = spawnSync(command, args, { cwd, env, stdio: "inherit" });
+  if (error !== undefined) throw error;
+  if (status !== 0) throw new Error(`${command} ${args[0]} exited with code ${status}`);
+}
+
+function capture(command: string, args: readonly string[], env: Env): string | undefined {
+  const { status, stdout } = spawnSync(command, args, {
+    env,
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "inherit"],
+  });
+  return status === 0 ? stdout.trim() : undefined;
+}
+
+async function healthOf(address: string | undefined, path: string): Promise<unknown> {
+  if (address === undefined) return undefined;
+  try {
+    const answer = await fetch(`http://${address}${path}`, { signal: AbortSignal.timeout(5000) });
+    return await answer.json();
+  } catch {
+    return undefined;
+  }
+}
+
+/** Builds the image of deploy-api, starts it as Fly does and gives the failure, if any. */
+export async function checkApiImage(input: ApiImageInput): Promise<string | undefined> {
+  const { root, sha, startLimitMs, env } = input;
+  const deploy = parseApiDeploy(readFileSync(join(root, PRODUCTION), "utf8"));
+  const fly = flyConfig.parse(Bun.TOML.parse(readFileSync(join(root, deploy.config), "utf8")));
+  const [{ path }] = fly.http_service.checks;
+  const port = fly.http_service.internal_port;
+  const build = [
+    "build",
+    "--progress",
+    "plain",
+    "--file",
+    join(dirname(deploy.config), fly.build.dockerfile),
+    ...deploy.shaArguments.flatMap((name) => ["--build-arg", `${name}=${sha}`]),
+    "--tag",
+    IMAGE,
+    ".",
+  ];
+  run("docker", build, root, env);
+  const settings = { ...fly.env, DATABASE_URL: PLACEHOLDER_DATABASE_URL };
+  const start = [
+    "run",
+    "--detach",
+    "--publish",
+    `127.0.0.1::${port}`,
+    ...Object.entries(settings).flatMap(([name, value]) => ["--env", `${name}=${value}`]),
+    IMAGE,
+    ...fly.processes.web.split(" "),
+  ];
+  const container = capture("docker", start, env);
+  if (container === undefined) return "docker could not start the API image";
+  const outcome = async (): Promise<string | undefined> => {
+    const limit = Date.now() + startLimitMs;
+    while (Date.now() < limit) {
+      const format = "{{.State.Status}} {{.State.ExitCode}}";
+      const state = capture("docker", ["inspect", "--format", format, container], env);
+      if (state !== "running 0") {
+        return `the API image exited with code ${state?.split(" ")[1]} at its start`;
+      }
+      const address = capture("docker", ["port", container, `${port}/tcp`], env);
+      const health = await healthOf(address, path);
+      if (healthy.safeParse(health).data?.sha === sha) return undefined;
+      if (health !== undefined) {
+        return `${path} answered ${JSON.stringify(health)}, not the build of ${sha}`;
+      }
+      await Bun.sleep(200);
+    }
+    return `the API image gave no answer on ${path} in ${startLimitMs / 1000} s`;
+  };
+  try {
+    const failure = await outcome();
+    if (failure !== undefined) run("docker", ["logs", container], root, env);
+    return failure;
+  } finally {
+    capture("docker", ["rm", "--force", container], env);
+  }
+}
+
+/** Bundles and indexes the tasks with the CLI of deploy-trigger and gives what the service refuses. */
+function checkTriggerBundle(root: string, { PATH, HOME }: Env): readonly string[] {
+  const deploy = parseTriggerDeploy(readFileSync(join(root, PRODUCTION), "utf8"));
+  const temp = mkdtempSync(join(tmpdir(), "trigger-build-"));
+  const env = { PATH, HOME, TRIGGER_PROJECT_REF: PLACEHOLDER_PROJECT_REF };
+  try {
+    const manifest = { private: true, dependencies: { "trigger.dev": deploy.version } };
+    writeFileSync(join(temp, "package.json"), JSON.stringify(manifest));
+    run("bun", ["install"], temp, env);
+    const index = join(temp, "index.json");
+    const script = join(import.meta.dir, "trigger-index.ts");
+    run("node", [script, temp, join(root, deploy.directory), index], root, env);
+    return judgeTriggerIndex(JSON.parse(readFileSync(index, "utf8")));
+  } finally {
+    rmSync(temp, { recursive: true, force: true });
+  }
+}
+
+async function main(target: string | undefined, root: string): Promise<readonly string[]> {
+  switch (target) {
+    case "api": {
+      const sha = process.env.GITHUB_SHA ?? "local";
+      const input = { root, sha, startLimitMs: START_LIMIT_MS, env: process.env };
+      const failure = await checkApiImage(input);
+      return failure === undefined ? [] : [failure];
+    }
+    case "trigger":
+      return checkTriggerBundle(root, process.env);
+    default:
+      throw new Error("usage: bun tooling/ci/deploy-build.ts <api|trigger> [root]");
+  }
+}
+
+if (import.meta.main) {
+  const [target, root = join(import.meta.dir, "../..")] = process.argv.slice(2);
+  const failures = await main(target, resolve(root)).catch((error: unknown) => [
+    error instanceof Error ? error.message : String(error),
+  ]);
+  for (const failure of failures) console.error(`::error::${failure}`);
+  if (failures.length > 0) process.exit(1);
+  console.log(`The ${target} build is ready to deploy.`);
+}

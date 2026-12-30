@@ -1,152 +1,129 @@
 {
   "version": 1,
-  "change": "S0 CI noise: a gate measures the repository and not the runner",
+  "change": "S0 deploy build: a pull request runs the production build of the api and Trigger deploys",
   "base": "6bbd6e94daecf566b00aa1a19a1a0e659b5494b6",
   "scope": [
     {
-      "path": ".astack/actions/proof/action.yml",
-      "obligation": "NOISE-BASE",
-      "modelRefs": ["MainMoveIgnored", "ScopeHoleFails", "Prove"]
-    },
-    {
       "path": ".astack/proof.json",
-      "obligation": "NOISE-WORK",
+      "obligation": "DEPLOY-BUILD-CHECK",
       "modelRefs": [
-        "SetupNeverFails",
-        "SlowWorkFails",
-        "SlowSetupWarns",
-        "KeptReservations",
-        "StackPortsFree",
-        "SecondStackRefused",
-        "MainMoveIgnored",
-        "ScopeHoleFails"
+        "DefectStops",
+        "UnknownDiffBuildsAll",
+        "UnreadPathBuildsNothing",
+        "SkippedJobPasses",
+        "CancelledJobStops"
       ]
     },
     {
-      "path": ".github/actions/change-proof/action.yml",
-      "obligation": "NOISE-BASE",
-      "modelRefs": ["MainMoveIgnored", "ScopeHoleFails", "Prove"]
+      "path": ".github/workflows/check.yml",
+      "obligation": "DEPLOY-BUILD-CHECK",
+      "modelRefs": ["Judge", "SkippedJobPasses", "CancelledJobStops"]
     },
     {
-      "path": ".github/actions/setup-supabase/action.yml",
-      "obligation": "NOISE-PORT",
-      "modelRefs": ["KeptReservations", "StackPortsFree", "SecondStackRefused", "Reserve", "Start"]
+      "path": ".github/workflows/production.yml",
+      "obligation": "DEPLOY-BUILD-INPUTS",
+      "modelRefs": ["Plan", "UnknownDiffBuildsAll", "UnreadPathBuildsNothing"]
+    },
+    {
+      "path": "docs/DEPLOYMENT.md",
+      "obligation": "DEPLOY-BUILD-START",
+      "modelRefs": ["Build", "DefectStops"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "NOISE-WORK",
+      "obligation": "DEPLOY-BUILD-CHECK",
       "modelRefs": [
-        "SetupNeverFails",
-        "SlowWorkFails",
-        "SlowSetupWarns",
-        "KeptReservations",
-        "StackPortsFree",
-        "SecondStackRefused",
-        "MainMoveIgnored",
-        "ScopeHoleFails"
+        "DefectStops",
+        "UnknownDiffBuildsAll",
+        "UnreadPathBuildsNothing",
+        "SkippedJobPasses",
+        "CancelledJobStops"
       ]
     },
     {
-      "path": "docs/adr/0027-*.md",
-      "obligation": "NOISE-BASE",
-      "modelRefs": ["MainMoveIgnored", "ScopeHoleFails", "Prove"]
-    },
-    {
-      "path": "docs/product/decision-log.md",
-      "obligation": "NOISE-LIMIT",
-      "modelRefs": ["SetupNeverFails", "SlowWorkFails", "SlowSetupWarns", "Judge"]
-    },
-    {
-      "path": "formal/ci-budgets/*",
-      "obligation": "NOISE-WORK",
-      "modelRefs": ["SetupNeverFails", "SlowWorkFails", "SlowSetupWarns", "Judge"]
-    },
-    {
-      "path": "formal/ci-pin/contract.md",
-      "obligation": "NOISE-BASE",
-      "modelRefs": ["MainMoveIgnored", "ScopeHoleFails", "Prove"]
-    },
-    {
-      "path": "formal/review-loop/*",
-      "obligation": "NOISE-BASE",
-      "modelRefs": ["MainMoveIgnored", "ScopeHoleFails", "Prove"]
-    },
-    {
-      "path": "formal/s0-ci-noise/*",
-      "obligation": "NOISE-WORK",
+      "path": "docs/product/pending/alex-s0-deploy-build-on-pr.md",
+      "obligation": "DEPLOY-BUILD-CHECK",
       "modelRefs": [
-        "SetupNeverFails",
-        "SlowWorkFails",
-        "SlowSetupWarns",
-        "KeptReservations",
-        "StackPortsFree",
-        "SecondStackRefused",
-        "MainMoveIgnored",
-        "ScopeHoleFails"
+        "DefectStops",
+        "UnknownDiffBuildsAll",
+        "UnreadPathBuildsNothing",
+        "SkippedJobPasses",
+        "CancelledJobStops"
       ]
     },
     {
-      "path": "formal/s0-ci-shard-scaling/*",
-      "obligation": "NOISE-LIMIT",
-      "modelRefs": ["SetupNeverFails", "SlowWorkFails", "SlowSetupWarns", "Judge"]
+      "path": "formal/s0-deploy-build/*",
+      "obligation": "DEPLOY-BUILD-CHECK",
+      "modelRefs": [
+        "DefectStops",
+        "UnknownDiffBuildsAll",
+        "UnreadPathBuildsNothing",
+        "SkippedJobPasses",
+        "CancelledJobStops"
+      ]
     },
     {
       "path": "tooling/ci/budgets.json",
-      "obligation": "NOISE-LIMIT",
-      "modelRefs": ["SetupNeverFails", "SlowWorkFails", "SlowSetupWarns", "Judge"]
+      "obligation": "DEPLOY-BUILD-BUDGET",
+      "modelRefs": ["Build", "DefectStops"]
     },
     {
       "path": "tooling/ci/check-budgets.test.ts",
-      "obligation": "NOISE-REPLAY",
-      "modelRefs": ["SetupNeverFails", "SlowWorkFails", "SlowSetupWarns", "Judge"]
+      "obligation": "DEPLOY-BUILD-BUDGET",
+      "modelRefs": ["Build", "DefectStops"]
     },
     {
-      "path": "tooling/ci/check-budgets.ts",
-      "obligation": "NOISE-WORK",
-      "modelRefs": ["SetupNeverFails", "SlowWorkFails", "SlowSetupWarns", "Judge"]
+      "path": "tooling/ci/check-workflow.test.ts",
+      "obligation": "DEPLOY-BUILD-CHECK",
+      "modelRefs": ["Judge", "SkippedJobPasses", "CancelledJobStops"]
     },
     {
-      "path": "tooling/ci/fixtures/green-budget-runs.csv",
-      "obligation": "NOISE-LIMIT",
-      "modelRefs": ["SetupNeverFails", "SlowWorkFails", "SlowSetupWarns", "Judge"]
+      "path": "tooling/ci/check-workflow.ts",
+      "obligation": "DEPLOY-BUILD-CHECK",
+      "modelRefs": ["Judge", "SkippedJobPasses", "CancelledJobStops"]
     },
     {
-      "path": "tooling/ci/fixtures/red-budget-runs.json",
-      "obligation": "NOISE-REPLAY",
-      "modelRefs": ["SetupNeverFails", "SlowWorkFails", "SlowSetupWarns", "Judge"]
+      "path": "tooling/ci/deploy-build.test.ts",
+      "obligation": "DEPLOY-BUILD-START",
+      "modelRefs": ["Build", "DefectStops"]
     },
     {
-      "path": "tooling/ci/stack-ports.test.ts",
-      "obligation": "NOISE-PORT",
-      "modelRefs": ["KeptReservations", "StackPortsFree", "SecondStackRefused", "Reserve", "Start"]
+      "path": "tooling/ci/deploy-build.ts",
+      "obligation": "DEPLOY-BUILD-START",
+      "modelRefs": ["Build", "DefectStops"]
     },
     {
-      "path": "tooling/ci/stack-ports.ts",
-      "obligation": "NOISE-PORT",
-      "modelRefs": ["KeptReservations", "StackPortsFree", "SecondStackRefused", "Reserve", "Start"]
+      "path": "tooling/ci/deploy-filters.test.ts",
+      "obligation": "DEPLOY-BUILD-INPUTS",
+      "modelRefs": ["Plan", "UnknownDiffBuildsAll", "UnreadPathBuildsNothing"]
     },
     {
-      "path": "tooling/proof-scope.test.ts",
-      "obligation": "NOISE-BASE",
-      "modelRefs": ["MainMoveIgnored", "ScopeHoleFails", "Prove"]
+      "path": "tooling/ci/deploy-filters.ts",
+      "obligation": "DEPLOY-BUILD-SELECT",
+      "modelRefs": ["Plan", "UnknownDiffBuildsAll", "UnreadPathBuildsNothing"]
     },
     {
-      "path": "tooling/proof-scope.ts",
-      "obligation": "NOISE-BASE",
-      "modelRefs": ["MainMoveIgnored", "ScopeHoleFails", "Prove"]
+      "path": "tooling/ci/deploy-inputs.test.ts",
+      "obligation": "DEPLOY-BUILD-INPUTS",
+      "modelRefs": ["Plan", "UnknownDiffBuildsAll", "UnreadPathBuildsNothing"]
     },
     {
-      "path": "tooling/supabase-config.test.ts",
-      "obligation": "NOISE-PORT",
-      "modelRefs": ["KeptReservations", "StackPortsFree", "SecondStackRefused", "Reserve", "Start"]
+      "path": "tooling/ci/select-affected.ts",
+      "obligation": "DEPLOY-BUILD-PLAN",
+      "modelRefs": ["Plan", "UnknownDiffBuildsAll", "UnreadPathBuildsNothing"]
+    },
+    {
+      "path": "tooling/ci/trigger-index.ts",
+      "obligation": "DEPLOY-BUILD-ZONE",
+      "modelRefs": ["Build", "DefectStops"]
     }
   ],
   "domain": {
     "context": "Programme gates",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "tooling/ci/check-budgets.ts",
-      "symbol": "evaluateRunBudgets"
+      "path": "tooling/ci/deploy-filters.ts",
+      "symbol": "selectDeployBuilds"
     },
     "terms": ["Gate run"],
     "invariants": [
@@ -155,36 +132,24 @@
         "modelRef": "TypeOK"
       },
       {
-        "name": "SetupNeverFails",
-        "modelRef": "SetupNeverFails"
+        "name": "DefectStops",
+        "modelRef": "DefectStops"
       },
       {
-        "name": "SlowWorkFails",
-        "modelRef": "SlowWorkFails"
+        "name": "UnknownDiffBuildsAll",
+        "modelRef": "UnknownDiffBuildsAll"
       },
       {
-        "name": "SlowSetupWarns",
-        "modelRef": "SlowSetupWarns"
+        "name": "UnreadPathBuildsNothing",
+        "modelRef": "UnreadPathBuildsNothing"
       },
       {
-        "name": "KeptReservations",
-        "modelRef": "KeptReservations"
+        "name": "SkippedJobPasses",
+        "modelRef": "SkippedJobPasses"
       },
       {
-        "name": "StackPortsFree",
-        "modelRef": "StackPortsFree"
-      },
-      {
-        "name": "SecondStackRefused",
-        "modelRef": "SecondStackRefused"
-      },
-      {
-        "name": "MainMoveIgnored",
-        "modelRef": "MainMoveIgnored"
-      },
-      {
-        "name": "ScopeHoleFails",
-        "modelRef": "ScopeHoleFails"
+        "name": "CancelledJobStops",
+        "modelRef": "CancelledJobStops"
       }
     ],
     "adrs": [
@@ -194,14 +159,17 @@
       }
     ],
     "controls": {
-      "matrix": "formal/s0-ci-noise/spec-drift.json",
+      "matrix": "formal/s0-deploy-build/spec-drift.json",
       "criteria": [
-        "NOISE-WORK",
-        "NOISE-SETUP",
-        "NOISE-LIMIT",
-        "NOISE-REPLAY",
-        "NOISE-PORT",
-        "NOISE-BASE"
+        "DEPLOY-BUILD-SOURCE",
+        "DEPLOY-BUILD-START",
+        "DEPLOY-BUILD-ZONE",
+        "DEPLOY-BUILD-INPUTS",
+        "DEPLOY-BUILD-SELECT",
+        "DEPLOY-BUILD-PLAN",
+        "DEPLOY-BUILD-CHECK",
+        "DEPLOY-BUILD-COVER",
+        "DEPLOY-BUILD-BUDGET"
       ]
     }
   },
@@ -211,183 +179,174 @@
     },
     "objects": [
       {
-        "name": "BudgetEvaluationInput",
+        "name": "DeployFilters",
         "link": {
-          "path": "tooling/ci/check-budgets.ts",
-          "symbol": "BudgetEvaluationInput"
+          "path": "tooling/ci/deploy-filters.ts",
+          "symbol": "DeployFilters"
         }
       },
       {
-        "name": "BudgetEvaluationVerdict",
+        "name": "DeployBuild",
         "link": {
-          "path": "tooling/ci/check-budgets.ts",
-          "symbol": "BudgetEvaluationVerdict"
+          "path": "tooling/ci/deploy-filters.ts",
+          "symbol": "DeployBuild"
         }
       }
     ],
     "arrows": [
       {
-        "name": "evaluateRunBudgets",
-        "from": "BudgetEvaluationInput",
-        "to": "BudgetEvaluationVerdict",
+        "name": "selectDeployBuilds",
+        "from": "DeployFilters",
+        "to": "DeployBuild",
         "link": {
-          "path": "tooling/ci/check-budgets.ts",
-          "symbol": "evaluateRunBudgets"
+          "path": "tooling/ci/deploy-filters.ts",
+          "symbol": "selectDeployBuilds"
         },
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "Structural equality covers the verdict, the ordered violations and the ordered warnings.",
+    "equality": "Structural equality covers the ordered list of builds.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "The budget check defines no custom composition, functor or monad."
+        "reason": "The selection defines no custom composition, functor or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "The budget check defines no custom composition, functor or monad."
+        "reason": "The selection defines no custom composition, functor or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "The budget check defines no custom composition, functor or monad."
+        "reason": "The selection defines no custom composition, functor or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "The budget check defines no custom composition, functor or monad."
+        "reason": "The selection defines no custom composition, functor or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "The budget check defines no custom composition, functor or monad."
+        "reason": "The selection defines no custom composition, functor or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "The budget check defines no custom composition, functor or monad."
+        "reason": "The selection defines no custom composition, functor or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "The budget check defines no custom composition, functor or monad."
+        "reason": "The selection defines no custom composition, functor or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "The budget check defines no custom composition, functor or monad."
+        "reason": "The selection defines no custom composition, functor or monad."
       }
     ],
-    "typedWitness": "tooling/ci/check-budgets.test.ts"
+    "typedWitness": "tooling/ci/deploy-inputs.test.ts"
   },
   "abstraction": {
-    "hides": "The checker splits each job into setup and work by the step names that the runner records.",
+    "hides": "The check reads the deploy commands, the start settings and the paths from the files that the deploy uses.",
     "callersKnow": [
-      "A budget limits work. Slow setup gives a warning.",
-      "An unknown step, and a job with no recorded step, count as work.",
-      "The kernel gives no outgoing connection a port of the local stack. A second stack on such a port still stops the start.",
-      "The proof reads its diff from the base of the event. The base in the record must be an ancestor of it."
+      "A changed deploy input selects its build. An unknown diff selects both builds.",
+      "A skipped job passes only when the plan selected no build.",
+      "The start uses placeholders and no production secret."
     ],
-    "deletionTest": "Without the split, a slow checkout fails a run whose tests are fast.",
+    "deletionTest": "Without the job, a package that the image does not install stops the deploy on main and no pull request.",
     "alternatives": [
       {
-        "name": "Raise the whole-job limits",
-        "rejectedBecause": "A slow test would pass under the room that setup needs."
+        "name": "Run flyctl or trigger deploy with a dry-run flag",
+        "rejectedBecause": "Both need a production credential in a job that runs the code of a pull request."
       },
       {
-        "name": "Rerun a red run",
-        "rejectedBecause": "The same tree gets another answer, and nobody reads the first one."
+        "name": "Copy the commands and paths into check.yml",
+        "rejectedBecause": "The two copies can drift apart."
       },
       {
-        "name": "Retry the start on a bind error",
-        "rejectedBecause": "A retry hides a real second stack."
+        "name": "Rely on the gates for runtime dependencies and timezones",
+        "rejectedBecause": "Each gate covers one known defect, and neither builds or starts the image."
       },
       {
-        "name": "Move the stack below the ephemeral range",
-        "rejectedBecause": "Over 20 files name the port."
-      },
-      {
-        "name": "Rewrite the base in the record after each merge",
-        "rejectedBecause": "Each merge to main makes every open record stale again."
+        "name": "Keep the image layers in the GitHub cache",
+        "rejectedBecause": "The start of another builder and the transfer of the layers take back most of the 20 seconds that a cached install saves."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "tooling/ci/check-budgets.ts",
-          "symbol": "evaluateRunBudgets"
+          "path": "tooling/ci/deploy-filters.ts",
+          "symbol": "selectDeployBuilds"
+        },
+        "modelAction": "Plan"
+      },
+      {
+        "concrete": {
+          "path": "tooling/ci/deploy-build.ts",
+          "symbol": "checkApiImage"
+        },
+        "modelAction": "Build"
+      },
+      {
+        "concrete": {
+          "path": "tooling/ci/deploy-build.ts",
+          "symbol": "judgeTriggerIndex"
+        },
+        "modelAction": "Build"
+      },
+      {
+        "concrete": {
+          "path": "tooling/ci/check-workflow.ts",
+          "symbol": "verifyCheckWorkflow"
         },
         "modelAction": "Judge"
-      },
-      {
-        "concrete": {
-          "path": "tooling/ci/check-budgets.ts",
-          "symbol": "splitJobTime"
-        },
-        "modelAction": "Judge"
-      },
-      {
-        "concrete": {
-          "path": "tooling/ci/stack-ports.ts",
-          "symbol": "verifyStackPorts"
-        },
-        "modelAction": "Reserve"
-      },
-      {
-        "concrete": {
-          "path": "tooling/proof-scope.ts",
-          "symbol": "baseRef"
-        },
-        "modelAction": "Prove"
       }
     ],
     "omitted": [
-      "The model gives setup and work small integers. Tests use the recorded durations.",
-      "The step limits do not change, so the model leaves them out.",
-      "The model has one stack port, one port that was reserved before and one free port.",
-      "The model takes the paths that main changed and a path outside the scope rows as two Booleans."
+      "The model takes a changed input of a build as one path. The path list has its own test.",
+      "The model leaves out the other jobs of check and the duration budget.",
+      "The model takes a build defect as a Boolean. The replay of the two commits gives the real defects."
     ]
   },
   "model": {
-    "module": "formal/s0-ci-noise/CiNoise.tla",
-    "config": "formal/s0-ci-noise/CiNoise.cfg",
+    "module": "formal/s0-deploy-build/DeployBuild.tla",
+    "config": "formal/s0-deploy-build/DeployBuild.cfg",
     "dependencies": [],
     "bounds": [
-      "Setup takes 0 to 3 units. Known and unknown work take 0 to 2 units each.",
-      "One outgoing connection and at most one second stack.",
-      "One record, one move of main and one path outside the scope rows."
+      "Two builds and one path that no build reads.",
+      "One run of the job, which can be cancelled once.",
+      "A known or an unknown diff."
     ],
     "fairness": [],
     "invariants": [
       "TypeOK",
-      "SetupNeverFails",
-      "SlowWorkFails",
-      "SlowSetupWarns",
-      "KeptReservations",
-      "StackPortsFree",
-      "SecondStackRefused",
-      "MainMoveIgnored",
-      "ScopeHoleFails"
+      "DefectStops",
+      "UnknownDiffBuildsAll",
+      "UnreadPathBuildsNothing",
+      "SkippedJobPasses",
+      "CancelledJobStops"
     ],
     "properties": []
   },
   "negative": {
-    "file": "formal/s0-ci-noise/CiNoise.tla",
-    "action": "Judge",
-    "original": "IF known + unknown > WorkLimit",
-    "replacement": "IF known + unknown + setup > WorkLimit",
-    "defect": "The budget measures setup, so a slow runner fails a fast run.",
+    "file": "formal/s0-deploy-build/DeployBuild.tla",
+    "action": "Plan",
+    "original": "IF diffKnown THEN changed \\cap Builds ELSE Builds",
+    "replacement": "IF diffKnown THEN changed \\cap Builds ELSE {}",
+    "defect": "A run with no known diff builds nothing and passes.",
     "expect": {
       "kind": "invariant",
-      "name": "SetupNeverFails"
+      "name": "UnknownDiffBuildsAll"
     }
   },
   "limits": [
-    "The migration replay in setup-supabase counts as setup, so a slow migration only warns.",
-    "The sample holds green runs only.",
-    "No Linux kernel ran the reservation before the first hosted run. The tests run the script of the step with a stand-in for sysctl."
+    "This machine ran no container. The replay ran the steps and the start command of the Dockerfile outside an image.",
+    "The Trigger.dev CLI modules behind trigger deploy are internal to the pinned version.",
+    "The work limit of deploy-build is an estimate until hosted runs give a sample."
   ]
 }

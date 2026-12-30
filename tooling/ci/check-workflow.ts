@@ -1,3 +1,4 @@
+import { DEPLOY_BUILDS } from "./deploy-filters";
 import { DEFAULT_DB_SHARDS, DEFAULT_UNIT_SHARDS } from "./shard-tests";
 
 export type WorkflowYaml = string;
@@ -7,7 +8,7 @@ export type CheckWorkflowVerdict =
   | { readonly ok: false; readonly violations: readonly string[] };
 
 const ROOT_PARALLEL_JOBS = ["plan", "static", "build"] as const;
-const PLANNED_PARALLEL_JOBS = ["unit", "db-test", "db-integrity"] as const;
+const PLANNED_PARALLEL_JOBS = ["unit", "db-test", "db-integrity", "deploy-build"] as const;
 const REQUIRED_PARALLEL_JOBS = [...ROOT_PARALLEL_JOBS, ...PLANNED_PARALLEL_JOBS] as const;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -196,6 +197,20 @@ export function verifyCheckWorkflow(yamlText: WorkflowYaml): CheckWorkflowVerdic
     : "";
   if (!dbIntegrityRuns.includes("bun tooling/pg-tap.ts")) {
     violations.push("db-integrity job must run pgTAP");
+  }
+
+  const deployJob = isRecord(jobs["deploy-build"]) ? jobs["deploy-build"] : {};
+  const deploySteps = Array.isArray(deployJob.steps) ? deployJob.steps.filter(isRecord) : [];
+  for (const build of DEPLOY_BUILDS) {
+    const selected = `\${{ !cancelled() && contains(fromJson(needs.plan.outputs.deploy_builds), '${build}') }}`;
+    const step = deploySteps.find((candidate) => candidate.if === selected);
+    if (step?.run !== `bun tooling/ci/deploy-build.ts ${build}`) {
+      violations.push(`deploy-build job must run the ${build} build when the plan selects it`);
+    }
+  }
+  const budgetCheck = isRecord(jobs["budget-check"]) ? jobs["budget-check"] : {};
+  if (!stringList(budgetCheck.needs).includes("deploy-build")) {
+    violations.push("budget-check must wait for deploy-build");
   }
 
   const updateTimings = isRecord(jobs["update-timings"]) ? jobs["update-timings"] : undefined;

@@ -27,6 +27,9 @@ const recordedJob = z.object({
 const recordedRuns = z.object({
   runs: z.array(z.object({ run: z.number(), commit: z.string(), jobs: z.array(recordedJob) })),
 });
+const estimatedJobs = z.object({
+  estimates: z.record(z.string(), z.object({ seconds: z.number(), basis: z.string() })),
+});
 const workflow = z.object({
   jobs: z.record(
     z.string(),
@@ -120,7 +123,7 @@ function measureSample() {
   const checkedJobs = verdicts.flatMap((verdict) => verdict.checkedJobs);
   return {
     jobs: Object.fromEntries(
-      Object.keys(config.jobs).map((key) => [
+      [...new Set(checkedJobs.map((it) => it.budgetKey))].map((key) => [
         key,
         spread(checkedJobs.filter((it) => it.budgetKey === key).map((it) => it.workSeconds)),
       ]),
@@ -140,7 +143,15 @@ describe("CI duration budgets", () => {
   test("[control:CI-BUDGET-CONFIG] committed budgets.json parses and covers every parallel check.yml job", () => {
     const config = loadRepoBudgets();
     expect(config.runner).toBe("ubuntu-latest");
-    for (const jobKey of ["plan", "static", "build", "unit", "db-test", "db-integrity"]) {
+    for (const jobKey of [
+      "plan",
+      "static",
+      "build",
+      "unit",
+      "db-test",
+      "db-integrity",
+      "deploy-build",
+    ]) {
       expect(config.jobs[jobKey]).toBeGreaterThan(0);
     }
     expect(config.steps["static/lint"]).toBeLessThanOrEqual(10);
@@ -385,12 +396,17 @@ describe("CI duration budgets", () => {
   test("[control:NOISE-LIMIT] the recorded sample gives each work limit: the maximum plus 10 seconds, rounded up to 5 seconds", () => {
     const sample = measureSample();
     const config = loadRepoBudgets();
+    const { estimates } = estimatedJobs.parse(readJson("tooling/ci/budgets.json"));
     expect(readJson("tooling/ci/budgets.json")).toMatchObject({ sample });
     const limits = (measured: Readonly<Record<string, { readonly max: number }>>) =>
       Object.fromEntries(
         Object.entries(measured).map(([key, { max }]) => [key, Math.ceil((max + 10) / 5) * 5]),
       );
-    expect(limits(sample.jobs)).toEqual({ ...config.jobs });
+    expect(Object.keys(estimates)).toEqual(["deploy-build"]);
+    const estimated = Object.entries(estimates).map(([key, { seconds }]) => [key, 2 * seconds]);
+    expect({ ...limits(sample.jobs), ...Object.fromEntries(estimated) }).toEqual({
+      ...config.jobs,
+    });
     expect(limits(sample.effectiveWallSeconds)).toEqual({ ...config.effectiveWallSeconds });
     expect(() => parseBudgetConfig({ ...config, setupWarningSeconds: { plan: 20 } })).toThrow(
       "setupWarningSeconds must define static",
