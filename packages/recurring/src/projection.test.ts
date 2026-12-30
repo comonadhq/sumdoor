@@ -272,6 +272,96 @@ test("[control:B20-MEMBER-SERIES] a stored date still belongs to its series afte
   ]);
 });
 
+const november = { spaceId, asOf: "2026-11-01", from: "2026-11-01", to: "2026-11-30" };
+const nextPayment = {
+  ...monthly(),
+  name: "Monthly payment",
+  expectedMinor: 50_000n,
+  nextExpected: "2026-11-10",
+};
+
+test.each([
+  { source: "loan_payment", importance: "essential" },
+  { source: "card_due", importance: "essential" },
+  { source: "loan_payment", importance: "transfer" },
+  { source: "card_due", importance: "transfer" },
+] as const)(
+  "[control:B20-TARGET-PAYER] overdue $source carries $importance into November",
+  ({ source, importance }) => {
+    const result = projectBills({
+      ...november,
+      accounts: [{ ...payer, balanceMinor: 80_000n }],
+      series: [{ ...nextPayment, importance }],
+      occurrences: [
+        {
+          ...septemberBill,
+          source,
+          seriesId: null,
+          expectedMinor: 45_000n,
+          overrideAmountMinor: 50_000n,
+        },
+      ],
+    });
+    expect(result).toMatchObject({
+      overdue: [
+        {
+          source,
+          occurrenceId: "bill",
+          dueDate: "2026-09-10",
+          status: "overdue",
+          payingAccountId: "payer",
+          importance,
+          name: nextPayment.name,
+          direction: "outflow",
+          amountMinor: 50_000n,
+          projectedBalanceMinor: 30_000n,
+        },
+      ],
+      rows: [{ dueDate: "2026-11-10", projectedBalanceMinor: -20_000n, mayNotBeCovered: true }],
+      committed: importance === "transfer" ? [] : [{ currency: "EUR", amountMinor: 100_000n }],
+      coverage: { state: "ready", reasons: [] },
+    });
+  },
+);
+
+test("[control:B20-TARGET-KEY] only a unique eligible target, cadence and currency supply a payer", () => {
+  const occurrence: Occurrence = { ...septemberBill, seriesId: null, source: "card_due" };
+  const other = {
+    ...nextPayment,
+    id: "other",
+    primaryAccountId: "other",
+    importance: "transfer" as const,
+    nextExpected: null,
+  };
+  const read = (series: CalendarSeries[], row = occurrence) =>
+    projectBills({
+      ...november,
+      series,
+      accounts: [payer],
+      occurrences: [row],
+    }).overdue[0];
+  const unrelated = [
+    { ...other, currency: "USD" },
+    { ...other, id: "quarter", cadence: "quarterly" as const },
+    { ...other, id: "away", spaceId: "foreign" },
+    { ...other, id: "card", targetAccountId: "card" },
+  ];
+  expect(read([nextPayment, ...unrelated])).toMatchObject({
+    payingAccountId: "payer",
+    importance: "essential",
+  });
+  expect(read(unrelated)).toMatchObject({ payingAccountId: null, importance: "other" });
+  expect(read([nextPayment, other])).toMatchObject({ payingAccountId: null, importance: "other" });
+  expect(read([other, nextPayment])).toEqual(read([nextPayment, other]));
+  expect(read([nextPayment], { ...occurrence, currency: null, expectedMinor: null })).toMatchObject(
+    {
+      payingAccountId: null,
+      currency: null,
+      amountMinor: null,
+    },
+  );
+});
+
 test("[control:B20-CASH] a prior overdue override is due until paid or skipped", () => {
   const date = "2026-04-11";
   const due = projectBills({ ...input, asOf: date, from: date });

@@ -1238,6 +1238,65 @@ test.each(["loan_payment", "card_due"] as const)(
     }),
 );
 
+test.each([
+  { source: "loan_payment", importance: "essential" },
+  { source: "card_due", importance: "essential" },
+  { source: "loan_payment", importance: "transfer" },
+  { source: "card_due", importance: "transfer" },
+] as const)(
+  "[control:B20-TARGET-BALANCE] the overdue $source debits its $importance payer before November",
+  ({ source, importance }) =>
+    withProjection(async (db, spaceId) => {
+      const { schedule, pay } = await loan(db, spaceId);
+      const { payingAccountId, targetAccountId, cadence } = schedule;
+      for (const date of monthlyHistory) await pay(date);
+      await detectSeries(db, spaceId, rentDates.reminder);
+      await db
+        .update(recurringSeries)
+        .set({ importance, nextExpected: "2026-11-10" })
+        .where(eq(recurringSeries.spaceId, spaceId));
+      const asOf = "2026-11-01";
+      await db.insert(accountBalancesDaily).values({
+        spaceId,
+        accountId: payingAccountId,
+        currency: "EUR",
+        date: asOf,
+        balanceMinor: 80_000,
+        source: "derived",
+      });
+      const occurrenceId = uuid();
+      await db.insert(billOccurrences).values({
+        id: occurrenceId,
+        spaceId,
+        source,
+        seriesId: null,
+        targetAccountId,
+        cadence,
+        expectedDate: "2026-09-10",
+        expectedMinor: 50_000,
+        currency: "EUR",
+      });
+      const result = await recurringProjection(db, spaceId, { asOf, from: asOf, to: "2026-11-30" });
+      expect(result).toMatchObject({
+        overdue: [
+          {
+            source,
+            occurrenceId,
+            payingAccountId,
+            importance,
+            dueDate: "2026-09-10",
+            status: "overdue",
+            cashMinor: -50_000,
+            projectedBalanceMinor: 30_000,
+          },
+        ],
+        rows: [{ dueDate: "2026-11-10", projectedBalanceMinor: -20_000, mayNotBeCovered: true }],
+        committed: importance === "transfer" ? [] : [{ currency: "EUR", amountMinor: 100_000 }],
+        coverage: { state: "ready", reasons: [] },
+      });
+    }),
+);
+
 test("[control:B20-LINKED-MANUAL] a manual bill reserves the surviving Transaction after a merge", () =>
   withProjection(async (db, spaceId) => {
     const { transactionId, post } = await rentReminder(db, spaceId);

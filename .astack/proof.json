@@ -678,6 +678,8 @@
     "Tests check the dates of surviving Transactions after import restore and status changes when no Bill occurrence records the due date.",
     "Tests cover missed cycles, early and late payments across months, and progress through each cadence up to the last valid date.",
     "Tests check that history leaves stored bills unchanged. The projection matches by series or by target and cadence. It keeps the edited amount, a skip and an existing payment link.",
-    "The model follows one obligation. Database tests check that a link outside the date range or on a muted series keeps the same Transaction from paying a second bill in that Space."
+    "The model follows one obligation. Database tests cover links outside the date range and links on muted series. Each Transaction can pay only one bill in a Space.",
+    "Database tests cover concurrent invoices, live detection, restored payments and merges. A confirmed invoice can reopen a bill that held its payment.",
+    "Tests match older loan and card bills to a unique series by target Account, cadence and currency. They cover cash shortfalls and Transfers."
   ]
 }

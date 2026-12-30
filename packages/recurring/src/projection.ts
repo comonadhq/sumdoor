@@ -21,6 +21,7 @@ export interface CalendarSeries extends Pick<
   | "nextExpected"
 > {
   id: string;
+  name?: string;
   importance: Importance;
   targetAccountId: string | null;
   day: number;
@@ -57,6 +58,7 @@ export interface Occurrence {
 
 interface Bill {
   source: Occurrence["source"];
+  name?: string;
   dueDate: string;
   occurrenceId: string | null;
   seriesId: string | null;
@@ -149,6 +151,10 @@ function key(
   ]);
 }
 
+function targetKey(targetAccountId: string, cadence: Cadence, currency: string) {
+  return JSON.stringify([targetAccountId, cadence, currency]);
+}
+
 const blank = {
   occurrenceId: null,
   seriesId: null,
@@ -162,6 +168,7 @@ function orderedBills(input: ProjectionInput) {
   const { spaceId, to } = input;
   const bills = new Map<string, Bill>();
   const byId = new Map(input.series.filter((s) => s.spaceId === spaceId).map((s) => [s.id, s]));
+  const byTarget = new Map<string, CalendarSeries | null>();
   for (const series of [...byId.values()].sort((a, b) => a.id.localeCompare(b.id))) {
     const {
       id,
@@ -173,9 +180,14 @@ function orderedBills(input: ProjectionInput) {
       currency,
       expectedMinor,
     } = series;
+    if (targetAccountId !== null) {
+      const target = targetKey(targetAccountId, cadence, currency);
+      byTarget.set(target, byTarget.has(target) ? null : series);
+    }
     for (const dueDate of dueDates(series, to)) {
       const bill = {
         ...blank,
+        ...(series.name !== undefined && { name: series.name }),
         source: "series" as const,
         seriesId: id,
         payingAccountId: primaryAccountId,
@@ -206,33 +218,36 @@ function orderedBills(input: ProjectionInput) {
   }
   for (const row of input.occurrences) {
     if (row.spaceId !== spaceId || row.expectedDate > to) continue;
-    const series = row.seriesId ? byId.get(row.seriesId) : undefined;
-    const bill: Bill = {
-      source: row.source,
+    const direct = row.seriesId ? byId.get(row.seriesId) : undefined;
+    const identity = {
       occurrenceId: row.id,
       seriesId: row.seriesId,
-      inboxItemId: row.inboxItemId,
       dueDate: row.expectedDate,
-      targetAccountId: row.targetAccountId ?? series?.targetAccountId ?? null,
-      cadence: row.cadence ?? series?.cadence ?? null,
+      targetAccountId: row.targetAccountId ?? direct?.targetAccountId ?? null,
+      cadence: row.cadence ?? direct?.cadence ?? null,
+    };
+    const id = key(identity);
+    const previous = direct ? undefined : bills.get(id);
+    if (row.seriesId && !direct && !previous) continue;
+    const series =
+      !row.seriesId && !previous && row.targetAccountId && row.cadence && row.currency
+        ? byTarget.get(targetKey(row.targetAccountId, row.cadence, row.currency))
+        : direct;
+    const name = series?.name ?? previous?.name;
+    const bill: Bill = {
+      ...identity,
+      ...(name !== undefined && { name }),
+      source: previous?.source ?? row.source,
+      seriesId: previous ? previous.seriesId : row.seriesId,
+      inboxItemId: row.inboxItemId,
       transactionId: row.transactionId,
       status: row.status,
-      payingAccountId: series?.primaryAccountId ?? null,
-      importance: series?.importance ?? "other",
-      direction: series?.direction ?? "outflow",
+      payingAccountId: series?.primaryAccountId ?? previous?.payingAccountId ?? null,
+      importance: series?.importance ?? previous?.importance ?? "other",
+      direction: series?.direction ?? previous?.direction ?? "outflow",
       currency: row.currency,
       amountMinor: row.overrideAmountMinor ?? row.expectedMinor,
     };
-    const id = key(bill);
-    const previous = bills.get(id);
-    if (row.seriesId && !series && !previous) continue;
-    if (previous && !series) {
-      bill.source = previous.source;
-      bill.seriesId = previous.seriesId;
-      bill.payingAccountId = previous.payingAccountId;
-      bill.importance = previous.importance;
-      bill.direction = previous.direction;
-    }
     bills.set(id, bill);
     candidates.set(id, bill);
   }

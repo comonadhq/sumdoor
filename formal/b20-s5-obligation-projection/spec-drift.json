@@ -47,6 +47,9 @@
       "controls": [
         "B20-CASH",
         "B20-PAYER",
+        "B20-TARGET-PAYER",
+        "B20-TARGET-KEY",
+        "B20-TARGET-BALANCE",
         "B20-GAPS",
         "B20-RATES",
         "B20-CARD",
