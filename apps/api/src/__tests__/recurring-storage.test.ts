@@ -288,6 +288,63 @@ test("merging matching dismissals retains the winner and both sets of evidence o
     expect(await read()).toEqual(merged);
   }));
 
+test("a merged fallback dismissal does not freeze the confirmed winner", () =>
+  store.withRolledBackTransaction(async (db) => {
+    const { loserId, winnerId, named, base, survivor, replacement } = await merchantStreams(db);
+    const old = named(loserId, "merchant:" + loserId, base.memberIds);
+    const kept = named(winnerId, "merchant:" + winnerId, [survivor, replacement]);
+    await dismissSeries(db, spaceId, old);
+    const id = await recordSeries(db, spaceId, kept);
+    if (!id) throw new Error("Missing winner series");
+    await db.update(recurringSeries).set({ userConfirmed: true }).where(eq(recurringSeries.id, id));
+    const third = uuid();
+    await db.insert(transactions).values({
+      spaceId,
+      id: third,
+      accountId: base.primaryAccountId,
+      amountMinor: -500,
+      currency: "EUR",
+      status: "posted",
+      bookedDate: "2026-03-01",
+    });
+    await deliver(db, "merchant.merged", { loserId, winnerId });
+    const memberIds = [...kept.memberIds, third];
+    expect(
+      await recordSeries(db, spaceId, {
+        ...kept,
+        memberIds,
+        lastSeen: "2026-03-01",
+        nextExpected: "2026-04-01",
+        status: "mature",
+      }),
+    ).toBe(id);
+    const [saved] = await db.select().from(recurringSeries).where(eq(recurringSeries.id, id));
+    expect(saved).toMatchObject({
+      status: "mature",
+      userConfirmed: true,
+      memberTransactionIds: memberIds,
+    });
+    expect(await recordSeries(db, spaceId, { ...kept, memberIds: old.memberIds })).toBeNull();
+  }));
+
+test("a dismissed fallback stays dismissed after a Merchant merge and replay", () =>
+  store.withRolledBackTransaction(async (db) => {
+    const { loserId, winnerId, named, base, survivor, replacement } = await merchantStreams(db);
+    const old = named(loserId, "merchant:" + loserId, base.memberIds);
+    await dismissSeries(db, spaceId, old);
+    await deliver(db, "merchant.merged", { loserId, winnerId });
+    await deliver(db, "merchant.merged", { loserId, winnerId });
+    expect(await recordSeries(db, spaceId, named(winnerId, "new name", base.memberIds))).toBeNull();
+    expect(
+      await recordSeries(
+        db,
+        spaceId,
+        named(winnerId, "merchant:" + winnerId, [survivor, replacement]),
+      ),
+    ).toBeNull();
+    expect(await recordSeries(db, spaceId, old)).toBeNull();
+  }));
+
 test("[control:B20-MERGE] both Merchant series, refusals, locks and confirmation survive a repeat", () =>
   store.withRolledBackTransaction(async (db) => {
     const { loserId, winnerId, named, base, first, survivor, replacement } =

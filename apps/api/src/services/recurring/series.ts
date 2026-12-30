@@ -55,7 +55,12 @@ export async function dismissSeries(db: Db, spaceId: string, proposal: Series) {
   });
 }
 
-async function isDismissed(db: Db, row: ReturnType<typeof evidence>, memberIds: string[]) {
+async function isDismissed(
+  db: Db,
+  row: ReturnType<typeof evidence>,
+  memberIds: string[],
+  existing: boolean,
+) {
   const { spaceId, currency, direction, merchantId, matchRule } = row;
   const rule = sql`${JSON.stringify(matchRule)}::jsonb`;
   const target = matchRule.target_account_id;
@@ -68,10 +73,12 @@ async function isDismissed(db: Db, row: ReturnType<typeof evidence>, memberIds: 
   const sameRule = target
     ? sql`${refusals.rejectionKey} = (${rule} - 'account_id')`
     : eq(refusals.rejectionKey, matchRule);
-  const renamed =
-    merchantId && matchRule.name_key === "merchant:" + merchantId
+  const overlap = arrayOverlaps(refusals.memberTransactionIds, memberIds);
+  const fallback = merchantId && matchRule.name_key === "merchant:" + merchantId;
+  const originalFallback = fallback ? and(sameRule, overlap) : undefined;
+  const renamedProposal =
+    fallback && !existing
       ? and(
-          eq(refusals.merchantId, merchantId),
           sql`${refusals.matchRule}->>'name_key' like 'merchant:%'`,
           sql`(${refusals.matchRule} - 'name_key') = (${rule} - 'name_key')`,
         )
@@ -84,8 +91,7 @@ async function isDismissed(db: Db, row: ReturnType<typeof evidence>, memberIds: 
         eq(refusals.spaceId, spaceId),
         eq(refusals.currency, currency),
         eq(refusals.direction, direction),
-        sameGroup,
-        or(sameRule, renamed, arrayOverlaps(refusals.memberTransactionIds, memberIds)),
+        or(originalFallback, and(sameGroup, or(sameRule, renamedProposal, overlap))),
       ),
     )
     .limit(1);
@@ -103,12 +109,7 @@ export async function recordSeries(db: Db, spaceId: string, proposal: Series) {
     const canonical = await canonicalRecurringMembers(write, spaceId, row.evidenceIds);
     const memberTransactionIds = members(row.evidenceIds, canonical);
     const [first] = row.evidenceIds;
-    if (
-      !first ||
-      memberTransactionIds.length < 2 ||
-      (await isDismissed(write, row, memberTransactionIds))
-    )
-      return null;
+    if (!first || memberTransactionIds.length < 2) return null;
     const [previous] = await write
       .select()
       .from(series)
@@ -124,6 +125,7 @@ export async function recordSeries(db: Db, spaceId: string, proposal: Series) {
       .orderBy(series.id)
       .limit(1)
       .for("update");
+    if (await isDismissed(write, row, memberTransactionIds, previous !== undefined)) return null;
     const evidenceIds = previous
       ? [
           ...new Set([
