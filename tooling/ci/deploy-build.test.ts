@@ -37,10 +37,14 @@ const SHA = "0123456789abcdef0123456789abcdef01234567";
 const temp = mkdtempSync(join(tmpdir(), "deploy-build-"));
 afterAll(() => rmSync(temp, { recursive: true, force: true }));
 
-interface Case {
-  readonly build?: number;
+interface Reading {
   readonly state?: string;
   readonly answer?: { readonly status: number; readonly body: string };
+}
+
+interface Case extends Reading {
+  readonly build?: number;
+  readonly afterAnswer?: Reading;
 }
 
 const answer = (status: number, sha: string) => ({
@@ -55,28 +59,34 @@ const CASES = {
   crash: { state: "exited 1" },
   "no-inspect": { state: "" },
   silent: {},
+  "late-crash": { answer: answer(200, SHA), afterAnswer: { state: "exited 1" } },
+  "late-fault": { answer: answer(200, SHA), afterAnswer: { answer: answer(500, SHA) } },
   "no-build": { build: 17 },
 } satisfies Readonly<Record<string, Case>>;
 type CaseName = keyof typeof CASES;
 
 const SERVER = `
   const { STATE, CASE } = process.env;
-  const { status, body } = JSON.parse(CASE).answer;
+  const { answer, afterAnswer = {} } = JSON.parse(CASE);
+  const answered = Bun.file(STATE + "/answered");
   const server = Bun.serve({
     port: 0,
     hostname: "127.0.0.1",
-    fetch: ({ url }) =>
-      new URL(url).pathname === "/health"
-        ? new Response(body, { status })
-        : new Response("", { status: 404 }),
+    fetch: async ({ url }) => {
+      if (new URL(url).pathname !== "/health") return new Response("", { status: 404 });
+      const { status, body } = ((await answered.exists()) && afterAnswer.answer) || answer;
+      await Bun.write(answered, "");
+      return new Response(body, { status });
+    },
   });
   await Bun.write(STATE + "/port", String(server.port));
 `;
 const STAND_IN = `#!${process.execPath}
-import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 const [command, ...args] = process.argv.slice(2);
 const { STATE } = process.env;
-const { build = 0, state = "running 0", answer } = JSON.parse(process.env.CASE);
+const { build = 0, answer, afterAnswer, ...first } = JSON.parse(process.env.CASE);
+const { state = "running 0" } = existsSync(STATE + "/answered") ? { ...first, ...afterAnswer } : first;
 appendFileSync(STATE + "/calls", JSON.stringify([command, ...args]) + "\\n");
 switch (command) {
   case "build":
@@ -117,7 +127,7 @@ function dockerCase(name: CaseName, editFly = unchanged) {
   const state = mkdtempSync(join(temp, "case-"));
   writeFileSync(join(state, "docker"), STAND_IN, { mode: 0o755 });
   for (const file of [PRODUCTION, FLY]) cpSync(join(ROOT, file), join(state, file));
-  writeFileSync(join(state, FLY), editFly(fly));
+  writeFileSync(join(state, FLY), editFly(fly.replace('"10s"', '"1s"')));
   const env = {
     PATH: `${state}:${process.env.PATH}`,
     STATE: state,
@@ -239,7 +249,7 @@ describe("[control:DEPLOY-BUILD-START] the API image must start and answer /heal
   });
 
   test.each([
-    ["crash", "the API image exited with code 1 at its start"],
+    ["crash", "the API image exited with code 1"],
     [
       "old",
       `/health answered 200 {"service":"api","status":"ok","sha":"old"}, but must answer 200 with the commit ${SHA}`,
@@ -251,6 +261,11 @@ describe("[control:DEPLOY-BUILD-START] the API image must start and answer /heal
     [
       "gateway",
       `/health answered 502 <html> Bad Gateway </html>, but must answer 200 with the commit ${SHA}`,
+    ],
+    ["late-crash", "1 s after a good answer, the API image exited with code 1"],
+    [
+      "late-fault",
+      `1 s after a good answer, /health answered 500 {"service":"api","status":"ok","sha":"${SHA}"}, but must answer 200 with the commit ${SHA}`,
     ],
     ["no-inspect", "docker could not inspect the container of the API image"],
   ] as const)("fails on the %s case and removes the container", async (name, message) => {
@@ -304,7 +319,7 @@ describe("the api command of deploy-build", () => {
   });
 
   test.each([
-    ["crash", "the API image exited with code 1 at its start"],
+    ["crash", "the API image exited with code 1"],
     ["no-build", "docker build exited with code 17"],
   ] as const)("exits 1 and names the failure of the %s case", (name, message) => {
     const { state, env } = dockerCase(name);

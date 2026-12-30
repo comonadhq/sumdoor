@@ -65,7 +65,7 @@ const flyConfig = z.strictObject({
       z.strictObject({
         interval: milliseconds,
         timeout: z.string(),
-        grace_period: z.string(),
+        grace_period: milliseconds,
         method: z.literal("GET"),
         path: z.string(),
       }),
@@ -217,12 +217,44 @@ function readFlyConfig(root: string, file: string) {
   throw new Error(`the PR build does not read ${file}: ${issues.join(", ")}`);
 }
 
+const NO_ANSWER = "the API image gave no answer";
+
+type Probe =
+  | { readonly kind: "healthy" }
+  | { readonly kind: "silent" }
+  | { readonly kind: "failed"; readonly failure: string };
+
+interface ProbeInput {
+  readonly container: string;
+  readonly port: number;
+  readonly path: string;
+  readonly sha: string;
+  readonly env: Env;
+}
+
+async function probeContainer(input: ProbeInput): Promise<Probe> {
+  const { container, port, path, sha, env } = input;
+  const failed = (failure: string): Probe => ({ kind: "failed", failure });
+  const format = "{{.State.Status}} {{.State.ExitCode}}";
+  const state = capture("docker", ["inspect", "--format", format, container], env);
+  if (state === undefined) return failed("docker could not inspect the container of the API image");
+  if (state !== "running 0") {
+    return failed(`the API image exited with code ${state.split(" ")[1]}`);
+  }
+  const health = await healthOf(capture("docker", ["port", container, `${port}/tcp`], env), path);
+  if (health === undefined) return { kind: "silent" };
+  const { status, body } = health;
+  if (status === 200 && commitOf(body) === sha) return { kind: "healthy" };
+  const seen = `${path} answered ${status} ${body.trim().replaceAll(/\s+/g, " ")}`;
+  return failed(`${seen}, but must answer 200 with the commit ${sha}`);
+}
+
 /** Builds the image of deploy-api, starts it as Fly does and gives the failure, if any. */
 export async function checkApiImage(input: ApiImageInput): Promise<string | undefined> {
   const { root, sha, env } = input;
   const deploy = parseApiDeploy(readFileSync(join(root, PRODUCTION), "utf8"));
   const fly = readFlyConfig(root, deploy.config);
-  const [{ interval, path }] = fly.http_service.checks;
+  const [{ interval, grace_period: steady, path }] = fly.http_service.checks;
   const port = fly.http_service.internal_port;
   const build = [
     "build",
@@ -248,26 +280,21 @@ export async function checkApiImage(input: ApiImageInput): Promise<string | unde
   ];
   const container = capture("docker", start, env);
   if (container === undefined) return "docker could not start the API image";
+  const probe = (): Promise<Probe> => probeContainer({ container, port, path, sha, env });
   const outcome = async (): Promise<string | undefined> => {
     const limit = Date.now() + interval;
-    while (Date.now() < limit) {
-      const format = "{{.State.Status}} {{.State.ExitCode}}";
-      const state = capture("docker", ["inspect", "--format", format, container], env);
-      if (state === undefined) return "docker could not inspect the container of the API image";
-      if (state !== "running 0") {
-        return `the API image exited with code ${state.split(" ")[1]} at its start`;
-      }
-      const address = capture("docker", ["port", container, `${port}/tcp`], env);
-      const health = await healthOf(address, path);
-      if (health !== undefined) {
-        const { status, body } = health;
-        if (status === 200 && commitOf(body) === sha) return undefined;
-        const seen = `${path} answered ${status} ${body.trim().replaceAll(/\s+/g, " ")}`;
-        return `${seen}, but must answer 200 with the commit ${sha}`;
-      }
+    let first = await probe();
+    while (first.kind === "silent" && Date.now() < limit) {
       await Bun.sleep(200);
+      first = await probe();
     }
-    return `the API image gave no answer on ${path} in ${interval / 1000} s`;
+    if (first.kind === "silent") return `${NO_ANSWER} on ${path} in ${interval / 1000} s`;
+    if (first.kind === "failed") return first.failure;
+    await Bun.sleep(steady);
+    const second = await probe();
+    if (second.kind === "healthy") return undefined;
+    const failure = second.kind === "failed" ? second.failure : `${NO_ANSWER} on ${path}`;
+    return `${steady / 1000} s after a good answer, ${failure}`;
   };
   try {
     const failure = await outcome();
