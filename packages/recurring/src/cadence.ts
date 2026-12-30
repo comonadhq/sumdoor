@@ -11,7 +11,7 @@ function monthStart({ date }: Observation, offset: number) {
   const month = Number(date.slice(5, 7)) - 1 + offset;
   const year = Number(date.slice(0, 4)) + Math.floor(month / 12);
   return calendarDay(
-    String(year).padStart(4, "0") + "-" + String((month % 12) + 1).padStart(2, "0") + "-01",
+    String(year).padStart(4, "0") + "-" + String(((month + 12) % 12) + 1).padStart(2, "0") + "-01",
   );
 }
 
@@ -19,22 +19,55 @@ function dayOfMonth(row: Observation) {
   return Number(row.date.slice(8));
 }
 
-function anniversary(row: Observation, months: number, anchor = dayOfMonth(row)) {
+function anniversary(row: Observation, months: number) {
   const end = monthStart(row, months + 1) - 1;
-  return Math.min(monthStart(row, months) + anchor - 1, end);
+  return Math.min(monthStart(row, months) + dayOfMonth(row) - 1, end);
 }
 
-function sameSlot(previous: Observation, current: Observation) {
-  const anchor = Math.max(dayOfMonth(previous), dayOfMonth(current));
-  return (
-    previous.day === anniversary(previous, 0, anchor) &&
-    current.day === anniversary(previous, 1, anchor)
-  );
+function monthlySlots(row: Observation) {
+  const day = dayOfMonth(row);
+  const length = monthStart(row, 1) - (row.day - day + 1);
+  const previousLength = day === 1 ? row.day - monthStart(row, -1) : undefined;
+  const slots: number[] = [];
+  for (let anchor = 1; anchor <= 31; anchor++) {
+    if (
+      Math.abs(day - Math.min(anchor, length)) <= 1 ||
+      (day === length && anchor === 1) ||
+      (previousLength !== undefined && anchor >= previousLength)
+    )
+      slots.push(anchor);
+  }
+  return slots;
+}
+
+function inFortnightWindow(gap: number) {
+  return Math.abs(gap - 14) <= 3;
+}
+
+function hasMonthlyPair(members: readonly Observation[], gaps: readonly number[]) {
+  if (gaps.length < 2) return false;
+  const slots = members.map(monthlySlots);
+  const pairs = new Map<string, { count: number; hasNonFortnight: boolean }>();
+  for (const [i, gap] of gaps.entries()) {
+    if (!inFortnightWindow(gap)) continue;
+    for (const a of slots[i] ?? []) {
+      for (const b of slots[i + 1] ?? []) {
+        if (a === b) continue;
+        const key = a < b ? `${a},${b}` : `${b},${a}`;
+        const pair = pairs.get(key) ?? { count: 0, hasNonFortnight: false };
+        pair.count++;
+        pair.hasNonFortnight ||= gap !== 14;
+        if (pair.count * 2 > gaps.length && pair.hasNonFortnight) return true;
+        pairs.set(key, pair);
+      }
+    }
+  }
+  return false;
 }
 
 function bin(previous: Observation, gap: number): Cadence {
   if (Math.abs(gap - 7) <= 2) return "weekly";
-  if (Math.abs(gap - 14) <= 3) return "biweekly";
+  if (inFortnightWindow(gap)) return "biweekly";
   const day = previous.day + gap;
   if (Math.abs(day - anniversary(previous, 1)) <= 4) return "monthly";
   if (Math.abs(day - anniversary(previous, 3)) <= 7) return "quarterly";
@@ -48,7 +81,6 @@ export function inferCadence(members: readonly Observation[]): {
 } {
   const gaps: number[] = [];
   const histogram = new Map<Cadence, number>();
-  let alternating = members.length >= 3;
   for (const [i, current] of members.entries()) {
     const previous = members[i - 1];
     if (!previous) continue;
@@ -56,13 +88,12 @@ export function inferCadence(members: readonly Observation[]): {
     gaps.push(gap);
     const cadence = bin(previous, gap);
     histogram.set(cadence, (histogram.get(cadence) ?? 0) + 1);
-    const otherMonth = members[i - 2];
-    if (cadence !== "biweekly" || (otherMonth && !sameSlot(otherMonth, current)))
-      alternating = false;
   }
-  if (alternating && gaps.some((gap) => gap !== 14)) return { gaps, cadence: "semi_monthly" };
   for (const [cadence, count] of histogram) {
-    if (count * 2 > gaps.length) return { gaps, cadence };
+    if (count * 2 <= gaps.length) continue;
+    if (cadence === "biweekly" && hasMonthlyPair(members, gaps))
+      return { gaps, cadence: "semi_monthly" };
+    return { gaps, cadence };
   }
   return { gaps, cadence: "irregular" };
 }

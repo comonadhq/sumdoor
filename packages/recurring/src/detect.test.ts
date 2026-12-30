@@ -242,6 +242,75 @@ test("[control:I8-PERIOD] a payment on 28 February gives a 28-day monthly period
   expect(detect({ asOf: "2026-04-12", history })).toMatchObject([{ status: "tombstoned" }]);
 });
 
+test("[control:I8-MISS] the first and fifteenth survive a missed March payment", () => {
+  const history = dated(
+    "2026-01-01",
+    "2026-01-15",
+    "2026-02-01",
+    "2026-02-15",
+    "2026-03-01",
+    "2026-04-01",
+    "2026-04-15",
+    "2026-05-01",
+    "2026-05-15",
+    "2026-06-01",
+    "2026-06-15",
+  );
+  expect(detect({ asOf: "2026-06-15", history })).toMatchObject([
+    { cadence: "semi_monthly", gaps: [14, 17, 14, 14, 31, 14, 16, 14, 17, 14] },
+  ]);
+});
+
+test("[control:I8-SHIFT] a Sunday payment can arrive on Monday", () => {
+  const history = dated(
+    "2026-01-01",
+    "2026-01-15",
+    "2026-02-01",
+    "2026-02-16",
+    "2026-03-01",
+    "2026-03-15",
+    "2026-04-01",
+  );
+  for (const rows of [history, history.slice(0, 5)]) {
+    expect(detect({ asOf, history: rows })).toMatchObject([{ cadence: "semi_monthly" }]);
+  }
+});
+
+test("[control:I8-ROLLOVER] one day of variation can cross a month boundary in either direction", () => {
+  for (const history of [
+    dated("2026-01-01", "2026-01-15", "2026-01-30"),
+    dated("2025-12-31", "2026-01-16", "2026-02-02"),
+  ]) {
+    expect(detect({ asOf, history })).toMatchObject([{ cadence: "semi_monthly" }]);
+  }
+});
+
+test("[control:I8-FORTNIGHT] exact fortnights stay biweekly across six months", () => {
+  const history = dated(
+    "2026-01-01",
+    "2026-01-15",
+    "2026-01-29",
+    "2026-02-12",
+    "2026-02-26",
+    "2026-03-12",
+    "2026-03-26",
+    "2026-04-09",
+    "2026-04-23",
+    "2026-05-07",
+    "2026-05-21",
+    "2026-06-04",
+    "2026-06-18",
+  );
+  expect(detect({ asOf: "2026-06-18", history })).toMatchObject([{ cadence: "biweekly" }]);
+});
+
+test("[control:I8-PAIR] a pair that fits only half of the gaps cannot set the cadence", () => {
+  const history = dated("2026-01-01", "2026-01-15", "2026-02-01", "2026-02-12", "2026-02-23");
+  expect(detect({ asOf, history })).toMatchObject([
+    { cadence: "biweekly", gaps: [14, 17, 11, 11] },
+  ]);
+});
+
 test("[control:I8-STATUS] annual needs two, other cadences need three, exactly 1.5 periods stays active", () => {
   const history = dated("2024-02-29", "2025-02-28");
   expect(detect({ asOf: "2025-03-01", history })).toMatchObject([
