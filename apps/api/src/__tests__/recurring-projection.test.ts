@@ -4325,3 +4325,45 @@ test("[control:B20-MONTH-STEP-RESTORE] restoring August advances past October's 
       committed: [],
     });
   }));
+
+test.each([
+  ["2026-10-10", "2026-10-12", "2026-10-05", "2026-10-01", "2026-10-10", "2026-10-11"],
+  ["2026-09-28", "2026-10-02", "2026-09-25", "2026-09-01", "2026-09-30", "2026-10-01"],
+] as const)(
+  "[control:B20-SCHEDULE-CUTOFF-DB] the loan scheduled for %s counts once on %s across adjacent ranges",
+  (scheduled, dueDate, asOf, start, cutoff, after) =>
+    withProjection(async (db, spaceId) => {
+      const { pay, schedule } = await loan(db, spaceId);
+      for (const month of ["07", "08", "09"]) await pay("2026-" + month + "-" + dueDate.slice(-2));
+      await detectSeries(db, spaceId, asOf);
+      expect(
+        await db
+          .update(recurringSeries)
+          .set({ importance: "essential" })
+          .where(eq(recurringSeries.spaceId, spaceId))
+          .returning(),
+      ).toMatchObject([{ nextExpected: dueDate }]);
+      await db.insert(accountBalancesDaily).values({
+        spaceId,
+        accountId: schedule.payingAccountId,
+        date: asOf,
+        balanceMinor: 80_000,
+        currency: "EUR",
+        source: "derived",
+      });
+      const read = (from: string, to: string) =>
+        recurringProjection(db, spaceId, { from, to, asOf }, [{ ...schedule, dueDate: scheduled }]);
+      expect(await read(start, cutoff)).toMatchObject({
+        rows: [],
+        committed: [],
+        overdue: [],
+        coverage: { state: "empty", reasons: [] },
+      });
+      const whole = await read(start, "2026-10-31");
+      expect(whole).toMatchObject({
+        rows: [{ dueDate, projectedBalanceMinor: 30_000 }],
+        committed: committedPayment,
+      });
+      expect(await read(after, "2026-10-31")).toEqual({ ...whole, from: after });
+    }),
+);

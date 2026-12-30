@@ -1383,3 +1383,35 @@ test.each([
     expect(result.rows.map((row) => row.dueDate)).toEqual([...expected]);
   },
 );
+
+for (const source of ["loan_payment", "card_due"] as const) {
+  test.each([
+    ["2026-10-10", "2026-10-12", 12, "2026-10-05", "2026-10-01", "2026-10-10", "2026-10-11"],
+    ["2026-09-28", "2026-10-02", 2, "2026-09-25", "2026-09-01", "2026-09-30", "2026-10-01"],
+  ] as const)(
+    `[control:B20-SCHEDULE-CUTOFF] the ${source} on %s belongs only to the range containing %s`,
+    (scheduled, dueDate, day, asOf, start, cutoff, after) => {
+      const read = (from: string, to: string) =>
+        projectBills({
+          ...october,
+          from,
+          to,
+          asOf,
+          series: [{ ...nextPayment, nextExpected: dueDate, day, dayWindow: 4 }],
+          schedules: [{ ...septemberSchedule, source, dueDate: scheduled }],
+        });
+      expect(read(start, cutoff)).toMatchObject({
+        rows: [],
+        committed: [],
+        overdue: [],
+        coverage: { state: "empty", reasons: [] },
+      });
+      const whole = read(start, october.to);
+      expect(whole).toMatchObject({
+        rows: [{ dueDate, projectedBalanceMinor: 30_000n }],
+        committed: [{ currency: "EUR", amountMinor: 50_000n }],
+      });
+      expect(read(after, october.to)).toEqual(whole);
+    },
+  );
+}

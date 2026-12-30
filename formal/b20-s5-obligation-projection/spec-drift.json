@@ -98,7 +98,9 @@
         "B20-SHIFTED-FEED",
         "B20-SHIFTED-TARGET",
         "B20-SHIFTED-FEED-DB",
-        "B20-SHIFTED-TARGET-DB"
+        "B20-SHIFTED-TARGET-DB",
+        "B20-SCHEDULE-CUTOFF",
+        "B20-SCHEDULE-CUTOFF-DB"
       ]
     },
     {

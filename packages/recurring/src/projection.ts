@@ -7,6 +7,7 @@ import {
   nearestSlot,
   type Payment,
   paymentStatus,
+  slotMargin,
   stepSeriesDate,
 } from "./payments";
 import type { Cadence, HistoryRow, Series } from "./types";
@@ -182,6 +183,7 @@ const blank = {
 
 function orderedBills(input: ProjectionInput) {
   const { spaceId, to } = input;
+  const endDay = calendarDay(to);
   const bills = new Map<string, Bill>();
   const byId = new Map(input.series.filter((s) => s.spaceId === spaceId).map((s) => [s.id, s]));
   const byTarget = new Map<string, CalendarSeries | null>();
@@ -225,16 +227,19 @@ function orderedBills(input: ProjectionInput) {
     );
     const storedDays = [...storedDates].map(calendarDay);
     const { nextExpected, dayWindow = 0 } = series;
+    const scheduleTarget = input.schedules?.length ? targetAccountId : null;
+    const through = endDay + (scheduleTarget ? slotMargin(cadence, dayWindow) : 0);
     for (
       let dueDate = nextExpected;
-      dueDate && dueDate <= to;
+      dueDate;
       dueDate = stepSeriesDate(series, dueDate, storedDates)
     ) {
-      if (
-        !storedDates.has(dueDate) &&
-        isSlotOccupied(storedDays, calendarDay(dueDate), cadence, dayWindow)
-      )
+      const dueDay = calendarDay(dueDate);
+      if (dueDay > through) break;
+      if (!storedDates.has(dueDate) && isSlotOccupied(storedDays, dueDay, cadence, dayWindow))
         continue;
+      if (scheduleTarget) addSlot(scheduleTarget, cadence, currency, dueDate);
+      if (dueDate > to) continue;
       const bill = {
         ...blank,
         ...(series.name !== undefined && { name: series.name }),
@@ -252,8 +257,6 @@ function orderedBills(input: ProjectionInput) {
       const idKey = key(bill);
       if (bills.has(idKey)) continue;
       bills.set(idKey, bill);
-      if (targetAccountId && input.schedules?.length)
-        addSlot(targetAccountId, cadence, currency, dueDate);
     }
   }
   const candidates = new Map<string, Bill>();
