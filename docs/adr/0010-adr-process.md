@@ -199,6 +199,9 @@ For B25/S1 (#744), `formal/b25-s1-dcr-hardening/Dcr.tla` and `formal/b25-s1-dcr-
 Three IPs share two places per minute. Two IPs can reach call 11. One client can request consent, exchange a code and rotate once.
 The model advances time between requests. Only a static client can use its registration at or after the cutoff.
 
+For B20/S1 (#756), `formal/b20-s1-recurring-detector/Detector.tla` and `formal/b20-s1-recurring-detector/Detector.cfg` check I8.
+The matrix in `formal/b20-s1-recurring-detector/spec-drift.json` links the rules to tests.
+
 #### Category composition
 
 For Session bookkeeping, `checkSessionLog` maps parsed documents and readonly commit history to ordered diagnostics without effects.
@@ -1015,6 +1018,11 @@ They use structural equality and introduce no custom composition, functor, or mo
 > Equal inputs give the same result. The function defines no custom composition, functor or monad.
 > The typed witness is `apps/api/src/__tests__/oauth-allowlist.test.ts`.
 
+> **Note 2026-12-30, B20/S1, payment history (#756)**
+> `detect` in `packages/recurring/src/detect.ts` maps history and an explicit date to Recurring series.
+> The tests in `packages/recurring/src/detect.test.ts` check the same result after a replay or a change in input order.
+> The function defines no custom composition, functor or monad.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
@@ -1715,6 +1723,11 @@ ADR 0026 remains Proposed. Its planned procedure is a checked candidate rather t
 > `Preview`, `Consent`, `Exchange` and `Refresh` check the registration age with `activeRegistration`.
 > `Revoke` requires a supplied client ID to match at any age. See `formal/b25-s1-dcr-hardening/contract.md` for the bounds.
 
+> **Note 2026-12-30, B20/S1, payment evidence (#756)**
+> `Read` and `Replay` represent the canonical IDs in `evidence`. `Cluster` represents `clusterAmounts`.
+> `Classify` checks the status from `lifecycle`. `Corroborate` checks the hint in `detect`.
+> See `formal/b20-s1-recurring-detector/contract.md` for the bounds.
+
 #### Verification
 
 Run the three adoption controls through the tooling test script.
@@ -1782,6 +1795,9 @@ Restore the guard and compare the two positive runs.
 For B25/S1 (#744), `formal/b25-s1-dcr-hardening/spec-drift.json` links the criteria to the OAuth tests.
 Let `Exchange` issue tokens after expiry. This must violate `Lifetime`.
 Restore the age check. Compare both positive runs.
+
+For B20/S1 (#756), let `Corroborate` count a matching hint as a payment. This must violate `HistoryOnly`.
+Restore the count and compare the two positive runs.
 
 ### D5 — Landed ledgers
 

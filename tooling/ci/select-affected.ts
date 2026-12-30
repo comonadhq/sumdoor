@@ -362,6 +362,15 @@ function addNonImportAffectedTests(
   ) {
     selected.add(MUTATION_GATE);
   }
+  if (
+    changedFile.startsWith("packages/recurring/") ||
+    changedFile === "tooling/eval/recurring.ts"
+  ) {
+    addTestsUnderPrefix("packages/recurring/src/", allTestSet, selected);
+    const replay = "tooling/eval/recurring.test.ts";
+    if (allTestSet.has(replay)) selected.add(replay);
+    return;
+  }
   const isImportHistory =
     changedFile.startsWith("packages/import/goldens/") && changedFile.endsWith(".rows.json");
   for (const [prefix, suite] of [

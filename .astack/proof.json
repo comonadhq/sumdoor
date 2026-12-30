@@ -1,112 +1,171 @@
 {
   "version": 1,
-  "change": "B25/S1 Registration enforces client expiry and validated redirects",
-  "base": "540ec1ff342a06ef01536972c17dda560dfceba3",
+  "change": "B20/S1 History identifies recurring payments by Merchant or target Account",
+  "base": "9737da6071ef8ad6c5bb4a9e09a5a1d929c5b381",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "DCR-AGE",
-      "modelRefs": ["TypeOK", "Rate", "Atomic", "BoundRedirect", "Lifetime"]
+      "obligation": "I8-INPUT",
+      "modelRefs": ["TypeOK", "OneDebit", "Membership", "HistoryOnly", "Decisions", "Lifecycle"]
     },
     {
-      "path": "apps/api/src/__tests__/oauth-allowlist.test.ts",
-      "obligation": "DCR-URI",
-      "modelRefs": ["BoundRedirect"]
-    },
-    {
-      "path": "apps/api/src/__tests__/oauth-dcr.test.ts",
-      "obligation": "DCR-INPUT",
-      "modelRefs": ["TypeOK", "Rate", "Atomic", "BoundRedirect", "Lifetime"]
-    },
-    {
-      "path": "apps/api/src/__tests__/oauth-pkce.test.ts",
-      "obligation": "DCR-URI",
-      "modelRefs": ["BoundRedirect"]
-    },
-    {
-      "path": "apps/api/src/api/rate-limit.ts",
-      "obligation": "DCR-RATE",
-      "modelRefs": ["Rate"]
-    },
-    {
-      "path": "apps/api/src/rest/routers/oauth.ts",
-      "obligation": "DCR-RATE",
-      "modelRefs": ["Rate", "Lifetime"]
-    },
-    {
-      "path": "apps/api/src/services/access/oauth.ts",
-      "obligation": "DCR-INPUT",
-      "modelRefs": ["Atomic", "BoundRedirect", "Lifetime"]
+      "path": "bun.lock",
+      "obligation": "I8-CHECKS",
+      "modelRefs": ["TypeOK", "HistoryOnly"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "DCR-AGE",
-      "modelRefs": ["TypeOK", "Rate", "Atomic", "BoundRedirect", "Lifetime"]
+      "obligation": "I8-INPUT",
+      "modelRefs": ["TypeOK", "OneDebit", "Membership", "HistoryOnly", "Decisions", "Lifecycle"]
     },
     {
-      "path": "docs/adr/0011-mcp-sdk-v2-in-hono-descriptors-oauth-contract-test.md",
-      "obligation": "DCR-AGE",
-      "modelRefs": ["TypeOK", "Rate", "Atomic", "BoundRedirect", "Lifetime"]
+      "path": "docs/product/blocks/B20.md",
+      "obligation": "I8-INPUT",
+      "modelRefs": ["TypeOK", "OneDebit", "Membership", "HistoryOnly", "Decisions", "Lifecycle"]
     },
     {
-      "path": "docs/product/blocks/B25.md",
-      "obligation": "DCR-AGE",
-      "modelRefs": ["TypeOK", "Rate", "Atomic", "BoundRedirect", "Lifetime"]
+      "path": "docs/product/domain/context-map.md",
+      "obligation": "I8-CHECKS",
+      "modelRefs": ["TypeOK", "HistoryOnly"]
     },
     {
-      "path": "docs/product/pending/alex-b25-s1-dcr-hardening.md",
-      "obligation": "DCR-AGE",
-      "modelRefs": ["Lifetime"]
+      "path": "docs/product/pending/alex-b20-s1-recurring-detector.md",
+      "obligation": "I8-INPUT",
+      "modelRefs": ["TypeOK", "OneDebit", "Membership", "HistoryOnly", "Decisions", "Lifecycle"]
     },
     {
-      "path": "formal/b25-s1-dcr-hardening/Dcr.cfg",
-      "obligation": "DCR-AGE",
-      "modelRefs": ["TypeOK", "Rate", "Atomic", "BoundRedirect", "Lifetime"]
+      "path": "formal/b20-s1-recurring-detector/Detector.cfg",
+      "obligation": "I8-INPUT",
+      "modelRefs": ["TypeOK", "OneDebit", "Membership", "HistoryOnly", "Decisions", "Lifecycle"]
     },
     {
-      "path": "formal/b25-s1-dcr-hardening/Dcr.tla",
-      "obligation": "DCR-AGE",
-      "modelRefs": ["TypeOK", "Rate", "Atomic", "BoundRedirect", "Lifetime"]
+      "path": "formal/b20-s1-recurring-detector/Detector.tla",
+      "obligation": "I8-INPUT",
+      "modelRefs": ["TypeOK", "OneDebit", "Membership", "HistoryOnly", "Decisions", "Lifecycle"]
     },
     {
-      "path": "formal/b25-s1-dcr-hardening/contract.md",
-      "obligation": "DCR-AGE",
-      "modelRefs": ["TypeOK", "Rate", "Atomic", "BoundRedirect", "Lifetime"]
+      "path": "formal/b20-s1-recurring-detector/contract.md",
+      "obligation": "I8-INPUT",
+      "modelRefs": ["TypeOK", "OneDebit", "Membership", "HistoryOnly", "Decisions", "Lifecycle"]
     },
     {
-      "path": "formal/b25-s1-dcr-hardening/spec-drift.json",
-      "obligation": "DCR-AGE",
-      "modelRefs": ["TypeOK", "Rate", "Atomic", "BoundRedirect", "Lifetime"]
+      "path": "formal/b20-s1-recurring-detector/spec-drift.json",
+      "obligation": "I8-INPUT",
+      "modelRefs": ["TypeOK", "OneDebit", "Membership", "HistoryOnly", "Decisions", "Lifecycle"]
+    },
+    {
+      "path": "package.json",
+      "obligation": "I8-CHECKS",
+      "modelRefs": ["TypeOK", "HistoryOnly"]
+    },
+    {
+      "path": "packages/recurring/goldens/merchants.json",
+      "obligation": "I8-INPUT",
+      "modelRefs": ["TypeOK", "OneDebit", "Membership", "HistoryOnly", "Decisions", "Lifecycle"]
+    },
+    {
+      "path": "packages/recurring/goldens/migration.json",
+      "obligation": "I8-INPUT",
+      "modelRefs": ["TypeOK", "OneDebit", "Membership", "HistoryOnly", "Decisions", "Lifecycle"]
+    },
+    {
+      "path": "packages/recurring/package.json",
+      "obligation": "I8-CHECKS",
+      "modelRefs": ["TypeOK", "HistoryOnly"]
+    },
+    {
+      "path": "packages/recurring/src/cadence.ts",
+      "obligation": "I8-TIME",
+      "modelRefs": ["Lifecycle", "Decisions"]
+    },
+    {
+      "path": "packages/recurring/src/detect.test.ts",
+      "obligation": "I8-INPUT",
+      "modelRefs": ["TypeOK", "OneDebit", "Membership", "HistoryOnly", "Decisions", "Lifecycle"]
+    },
+    {
+      "path": "packages/recurring/src/detect.ts",
+      "obligation": "I8-IDENTITY",
+      "modelRefs": ["OneDebit", "Membership", "Decisions", "HistoryOnly"]
+    },
+    {
+      "path": "packages/recurring/src/index.ts",
+      "obligation": "I8-CHOICE",
+      "modelRefs": ["Decisions", "HistoryOnly"]
+    },
+    {
+      "path": "packages/recurring/src/purity.test.ts",
+      "obligation": "I8-CHECKS",
+      "modelRefs": ["TypeOK", "HistoryOnly"]
+    },
+    {
+      "path": "packages/recurring/src/types.ts",
+      "obligation": "I8-CHOICE",
+      "modelRefs": ["Decisions", "HistoryOnly"]
+    },
+    {
+      "path": "packages/recurring/tsconfig.json",
+      "obligation": "I8-CHECKS",
+      "modelRefs": ["TypeOK", "HistoryOnly"]
+    },
+    {
+      "path": "tooling/boundaries.test.ts",
+      "obligation": "I8-CHECKS",
+      "modelRefs": ["TypeOK", "HistoryOnly"]
+    },
+    {
+      "path": "tooling/ci/select-affected.test.ts",
+      "obligation": "I8-CHECKS",
+      "modelRefs": ["TypeOK", "HistoryOnly"]
+    },
+    {
+      "path": "tooling/ci/select-affected.ts",
+      "obligation": "I8-CHECKS",
+      "modelRefs": ["TypeOK", "HistoryOnly"]
+    },
+    {
+      "path": "tooling/eval/recurring.test.ts",
+      "obligation": "I8-INPUT",
+      "modelRefs": ["TypeOK", "OneDebit", "Membership", "HistoryOnly", "Decisions", "Lifecycle"]
+    },
+    {
+      "path": "tooling/eval/recurring.ts",
+      "obligation": "I8-INPUT",
+      "modelRefs": ["TypeOK", "OneDebit", "Membership", "HistoryOnly", "Decisions", "Lifecycle"]
     }
   ],
   "domain": {
-    "context": "Agentic surface",
+    "context": "Recurring and calendar",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "apps/api/src/services/access/oauth.ts",
-      "symbol": "registerDcrClient"
+      "path": "packages/recurring/src/detect.ts",
+      "symbol": "detect"
     },
-    "terms": ["User", "Space", "Scope", "OAuth token", "AI client"],
+    "terms": ["Space", "Transaction", "Transfer", "Merchant", "Account", "Recurring series"],
     "invariants": [
       {
         "name": "TypeOK",
         "modelRef": "TypeOK"
       },
       {
-        "name": "Rate",
-        "modelRef": "Rate"
+        "name": "OneDebit",
+        "modelRef": "OneDebit"
       },
       {
-        "name": "Atomic",
-        "modelRef": "Atomic"
+        "name": "Membership",
+        "modelRef": "Membership"
       },
       {
-        "name": "BoundRedirect",
-        "modelRef": "BoundRedirect"
+        "name": "HistoryOnly",
+        "modelRef": "HistoryOnly"
       },
       {
-        "name": "Lifetime",
-        "modelRef": "Lifetime"
+        "name": "Decisions",
+        "modelRef": "Decisions"
+      },
+      {
+        "name": "Lifecycle",
+        "modelRef": "Lifecycle"
       }
     ],
     "adrs": [
@@ -116,8 +175,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b25-s1-dcr-hardening/spec-drift.json",
-      "criteria": ["DCR-INPUT", "DCR-RATE", "DCR-URI", "DCR-AGE", "DCR-REVOKE"]
+      "matrix": "formal/b20-s1-recurring-detector/spec-drift.json",
+      "criteria": ["I8-INPUT", "I8-IDENTITY", "I8-TIME", "I8-CHOICE", "I8-CHECKS"]
     }
   },
   "category": {
@@ -126,179 +185,158 @@
     },
     "objects": [
       {
-        "name": "RedirectRequest",
+        "name": "DetectionInput",
         "link": {
-          "path": "apps/api/src/services/access/oauth.ts",
-          "symbol": "matchesRegisteredRedirect"
+          "path": "packages/recurring/src/types.ts",
+          "symbol": "DetectionInput"
         }
       },
       {
-        "name": "RedirectMatch",
+        "name": "Series",
         "link": {
-          "path": "apps/api/src/services/access/oauth.ts",
-          "symbol": "matchesRegisteredRedirect"
+          "path": "packages/recurring/src/types.ts",
+          "symbol": "Series"
         }
       }
     ],
     "arrows": [
       {
-        "name": "matchesRegisteredRedirect",
+        "name": "detect",
         "link": {
-          "path": "apps/api/src/services/access/oauth.ts",
-          "symbol": "matchesRegisteredRedirect"
+          "path": "packages/recurring/src/detect.ts",
+          "symbol": "detect"
         },
         "effects": [],
-        "from": "RedirectRequest",
-        "to": "RedirectMatch"
+        "from": "DetectionInput",
+        "to": "Series"
       }
     ],
     "composites": [],
-    "equality": "Equal registered lists and requested URIs produce the same boolean.",
+    "equality": "Equal canonical history, date, decisions and hints give the same ordered series. Input order and repeats do not matter.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "URI matching defines no custom composition, functor or monad."
+        "reason": "The detector defines no custom composition, functor or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "URI matching defines no custom composition, functor or monad."
+        "reason": "The detector defines no custom composition, functor or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "URI matching defines no custom composition, functor or monad."
+        "reason": "The detector defines no custom composition, functor or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "URI matching defines no custom composition, functor or monad."
+        "reason": "The detector defines no custom composition, functor or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "URI matching defines no custom composition, functor or monad."
+        "reason": "The detector defines no custom composition, functor or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "URI matching defines no custom composition, functor or monad."
+        "reason": "The detector defines no custom composition, functor or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "URI matching defines no custom composition, functor or monad."
+        "reason": "The detector defines no custom composition, functor or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "URI matching defines no custom composition, functor or monad."
+        "reason": "The detector defines no custom composition, functor or monad."
       }
     ],
-    "typedWitness": "apps/api/src/__tests__/oauth-allowlist.test.ts"
+    "typedWitness": "packages/recurring/src/detect.test.ts"
   },
   "abstraction": {
-    "hides": "Access checks registration age and callback identity before it grants access.",
+    "hides": "The detector selects canonical rows, groups amounts and counts calendar gaps.",
     "callersKnow": [
-      "Send public metadata with all callbacks.",
-      "Use the chosen callback for exchange and register again after expiry."
+      "Supply an explicit date and the Transfer leg of each payment.",
+      "Use the returned key to apply a mute or dismissal."
     ],
-    "deletionTest": "Each route would have to decide when a registration expires and which callback can receive a code.",
+    "deletionTest": "Each caller would need the same rules for pairs, replay and maturity.",
     "alternatives": [
       {
-        "name": "Use the refresh deadline",
-        "rejectedBecause": "Rotation would extend the registration and a new client has no token."
+        "name": "Group by payer",
+        "rejectedBecause": "A change of payer would split one obligation."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "apps/api/src/rest/routers/oauth.ts",
-          "symbol": "dcrRateLimit"
+          "path": "packages/recurring/src/detect.ts",
+          "symbol": "evidence"
         },
-        "modelAction": "Call"
+        "modelAction": "Read"
       },
       {
         "concrete": {
-          "path": "apps/api/src/rest/routers/oauth.ts",
-          "symbol": "dcrRateLimit"
+          "path": "packages/recurring/src/detect.ts",
+          "symbol": "evidence"
         },
-        "modelAction": "Reset"
+        "modelAction": "Replay"
       },
       {
         "concrete": {
-          "path": "apps/api/src/services/access/oauth.ts",
-          "symbol": "registerDcrClient"
+          "path": "packages/recurring/src/detect.ts",
+          "symbol": "clusterAmounts"
         },
-        "modelAction": "Register"
+        "modelAction": "Cluster"
       },
       {
         "concrete": {
-          "path": "apps/api/src/services/access/oauth.ts",
-          "symbol": "readAuthorizationRequest"
+          "path": "packages/recurring/src/cadence.ts",
+          "symbol": "lifecycle"
         },
-        "modelAction": "Preview"
+        "modelAction": "Classify"
       },
       {
         "concrete": {
-          "path": "apps/api/src/services/access/oauth.ts",
-          "symbol": "decideAuthorization"
+          "path": "packages/recurring/src/detect.ts",
+          "symbol": "detect"
         },
-        "modelAction": "Consent"
-      },
-      {
-        "concrete": {
-          "path": "apps/api/src/services/access/oauth.ts",
-          "symbol": "exchangeAuthorizationCode"
-        },
-        "modelAction": "Exchange"
-      },
-      {
-        "concrete": {
-          "path": "apps/api/src/services/access/oauth.ts",
-          "symbol": "exchangeRefreshToken"
-        },
-        "modelAction": "Refresh"
-      },
-      {
-        "concrete": {
-          "path": "apps/api/src/services/access/oauth.ts",
-          "symbol": "revokeOAuthToken"
-        },
-        "modelAction": "Revoke"
+        "modelAction": "Corroborate"
       }
     ],
     "omitted": [
-      "The API tests check each concrete URI, error body, wait time, cache eviction and revocation event."
+      "Tests check actual dates, ID trimming, blank IDs, distinct Accounts, name keys, direction, currency, Space and test selection."
     ]
   },
   "model": {
-    "module": "formal/b25-s1-dcr-hardening/Dcr.tla",
-    "config": "formal/b25-s1-dcr-hardening/Dcr.cfg",
+    "module": "formal/b20-s1-recurring-detector/Detector.tla",
+    "config": "formal/b20-s1-recurring-detector/Detector.cfg",
     "dependencies": [],
     "bounds": [
-      "Three IPs, two tracked per minute, up to eleven calls each and a reset.",
-      "One static or dynamic registration, three metadata classes and three callback classes.",
-      "Three ages, one code, one exchange, one rotation and revocation with a matching, foreign or absent client ID."
+      "Up to three loan debits, one card debit, a credit and a synthetic row. One replay.",
+      "The last amount can stay at 100 or rise to 125 or 126.",
+      "Two cadences, three delays, four User choices and three hint cases."
     ],
     "fairness": [],
-    "invariants": ["TypeOK", "Rate", "Atomic", "BoundRedirect", "Lifetime"],
+    "invariants": ["TypeOK", "OneDebit", "Membership", "HistoryOnly", "Decisions", "Lifecycle"],
     "properties": []
   },
   "negative": {
-    "file": "formal/b25-s1-dcr-hardening/Dcr.tla",
-    "action": "Exchange",
-    "original": "  /\\ tokens' = IF Active /\\ sameUri' THEN 1 ELSE 0",
-    "replacement": "  /\\ tokens' = IF sameUri' THEN 1 ELSE 0",
-    "defect": "An expired client can exchange a code for tokens.",
+    "file": "formal/b20-s1-recurring-detector/Detector.tla",
+    "action": "Corroborate",
+    "original": "  /\\ count' = count",
+    "replacement": "  /\\ count' = IF hint = \"match\" THEN count + 1 ELSE count",
+    "defect": "A matching hint adds a payment without a Transaction.",
     "expect": {
       "kind": "invariant",
-      "name": "Lifetime"
+      "name": "HistoryOnly"
     }
   },
   "limits": [
-    "The model assumes a valid User, Scopes and PKCE. The API tests cover refusals and replay.",
-    "The clock represents request time. The model does not simulate concurrent database transactions or separate API processes."
+    "The model uses a 30-day month and a 366-day year. Tests cover calendar lengths, all cadence windows and the choice between a monthly pair and a 14-day grid.",
+    "The model follows one target. Tests cover more than one price and target, other groups and the purity of the package."
   ]
 }
