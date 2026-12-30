@@ -141,7 +141,14 @@ async function resetPending(
   const { spaceId } = input;
   const asOf = z.iso.date().parse(input.asOf);
   const current = await currentPendingSet(db, input);
-  const { rows, tags, documents, splits } = batch.state;
+  const carried = await linkRows(db, input, batch, result);
+  const { rows, tags, documents, splits, pairs } = result.moved.length
+    ? await mergeState(
+        db,
+        spaceId,
+        batch.state.rows.map((row) => row.id),
+      )
+    : batch.state;
   const expired = rows.filter(
     (row) =>
       row.status === "pending" &&
@@ -152,16 +159,10 @@ async function resetPending(
       calendarDay(asOf) - calendarDay(row.effectiveDate) > PENDING_WINDOW_DAYS,
   );
   const [first, ...rest] = expired.map((row) => row.id);
-  if (!first) return linkRows(db, input, batch, result);
+  if (!first) return carried;
   const ids: [string, ...string[]] = [first, ...rest];
   const removed = new Set(ids);
-  const detached = await detachRemovedTransactions(
-    db,
-    spaceId,
-    batch.state.pairs,
-    batch.locked,
-    removed,
-  );
+  const detached = await detachRemovedTransactions(db, spaceId, pairs, batch.locked, removed);
   const update = await updateTransactions(db, spaceId, {
     ids,
     actor: "system",
@@ -170,7 +171,7 @@ async function resetPending(
   if (!update.ok || update.items.some((item) => item.skippedLockedFields.length))
     throw new Error("Pending expiry unavailable");
   const linked = new Set([...tags, ...documents, ...splits].map((part) => part.transactionId));
-  const fees = new Set(batch.state.pairs.flatMap((pair) => pair.feeTxnIds));
+  const fees = new Set(pairs.flatMap((pair) => pair.feeTxnIds));
   const notices = expired
     .filter(
       (row) =>
@@ -185,14 +186,7 @@ async function resetPending(
     )
     .map((row) => reviewNotice(input, result, row.id, "pending_expired"));
   const credits = await refreshPurchaseCredits(db, spaceId, ids, batch.locked, expired);
-  const active = rows.filter((row) => !removed.has(row.id));
-  const carried = await linkRows(
-    db,
-    input,
-    { ...batch, state: { ...batch.state, rows: active } },
-    result,
-  );
-  return [...detached, ...update.events, ...notices, ...credits, ...carried];
+  return [...carried, ...detached, ...update.events, ...notices, ...credits];
 }
 
 async function markStale(

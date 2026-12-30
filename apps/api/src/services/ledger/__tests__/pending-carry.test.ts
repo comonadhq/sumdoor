@@ -1463,3 +1463,35 @@ test.each(["reset", "remove"] as const)(
     });
   },
 );
+
+test("day eight links a timely posting before expiring the remaining missing rows", async () => {
+  await stores.withCommittedSpace("EUR", "EUR", async (space) => {
+    const pending = await insertInBase(db, space, {
+      ...before,
+      providerTxnId: null,
+      authorizedDate: "2026-10-23",
+      lockedFields: ["notes"],
+    });
+    const posted = await insertInBase(db, space, {
+      ...after,
+      authorizedDate: "2026-10-25",
+      bookedDate: "2026-10-25",
+    });
+    const plain = await insertInBase(db, space, {
+      status: "pending",
+      authorizedDate: "2026-10-23",
+      amountMinor: -9000,
+    });
+    const result = await reset(space, "2026-10-31");
+    expect(result).toEqual({ moved: [posted], review: [], missingRateIds: [] });
+    expect(await getTransactionById(db, space.spaceId, posted)).toMatchObject({
+      notes: before.notes,
+      lockedFields: ["notes"],
+    });
+    expect(await db.select().from(tx).where(eq(tx.id, pending))).toMatchObject([
+      { supersededById: posted, removedAt: null },
+    ]);
+    expect(await getTransactionById(db, space.spaceId, plain)).toBeNull();
+    expect(await recorded(space.spaceId, "transaction_needs_review")).toEqual([]);
+  });
+});
