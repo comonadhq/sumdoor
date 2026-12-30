@@ -1,18 +1,18 @@
 import type { Database } from "@sumdoor/db";
 import {
+  catalogueDependencies,
   isJsonMediaType,
+  isReadTool,
   isToolDisabled,
   isToolVisible,
   type McpToolCallEvent,
-  MONEY_FLOW_PROMPT,
   principalHoldsDescriptorScope,
-  SANKEY_TOOL,
   validateMcpHostAndOrigin,
 } from "@sumdoor/mcp";
 import { LOGO_BASE64_MAX } from "@sumdoor/merchants";
 import { Hono } from "hono";
 
-import { type DoorError, refusal } from "../../api/errors";
+import { refusal } from "../../api/errors";
 import type { Door } from "../../api/registry";
 import type { PrincipalResolver, SpacePrincipal } from "../../api/resolve-principal";
 import { createApiMcpRuntime } from "../../mcp/server";
@@ -81,27 +81,33 @@ function inlineFileLength(body: unknown, budgets: ReadonlyMap<string, number>): 
     : 0;
 }
 
+type HiddenTool =
+  { code: "FORBIDDEN"; requiredScope?: string } | { code: "SCOPE_REQUIRED"; requiredScope: string };
+
 function hiddenToolRefusal(
   runtime: ReturnType<typeof createApiMcpRuntime>,
   principal: SpacePrincipal,
   parsedBody: unknown,
-): DoorError | null {
-  let missingScope: DoorError | null = null;
+): HiddenTool | null {
+  let missingScope: HiddenTool | null = null;
   for (const message of Array.isArray(parsedBody) ? parsedBody : [parsedBody]) {
     if (!isRecord(message) || !isRecord(message.params)) continue;
     const { method, params } = message;
-    let name: string;
-    if (method === "tools/call" && typeof params.name === "string") name = params.name;
-    else if (method === "prompts/get" && params.name === MONEY_FLOW_PROMPT) name = SANKEY_TOOL;
-    else if (method === "resources/read" && typeof params.uri === "string") {
-      const report = runtime.reports.get(URL.parse(params.uri)?.href ?? "");
-      if (!report) continue;
-      name = report.name;
-    } else continue;
-    const descriptor = runtime.descriptorsByName.get(name);
-    if (!descriptor || isToolDisabled(descriptor, principal)) return { code: "FORBIDDEN" };
-    if (!principalHoldsDescriptorScope(descriptor, principal))
-      missingScope ??= { code: "SCOPE_REQUIRED", requiredScope: descriptor.scope };
+    const toolCall = method === "tools/call";
+    const names =
+      toolCall && typeof params.name === "string"
+        ? [params.name]
+        : catalogueDependencies(method, params, runtime.reports);
+    for (const name of names) {
+      const descriptor = runtime.descriptorsByName.get(name);
+      if (!descriptor || (!toolCall && !isReadTool(descriptor))) return { code: "FORBIDDEN" };
+      if (isToolDisabled(descriptor, principal))
+        return toolCall
+          ? { code: "FORBIDDEN" }
+          : { code: "FORBIDDEN", requiredScope: descriptor.scope };
+      if (!principalHoldsDescriptorScope(descriptor, principal))
+        missingScope ??= { code: "SCOPE_REQUIRED", requiredScope: descriptor.scope };
+    }
   }
   return missingScope;
 }
@@ -237,7 +243,12 @@ export function mcpRouter(deps: {
         const denied = hiddenToolRefusal(runtime, principal, parsedBody);
         if (denied !== null) {
           const { status, body } = refusal(denied, requestId);
-          return c.json(body, status);
+          return c.json(
+            denied.code === "FORBIDDEN" && denied.requiredScope
+              ? { ...body, requiredScope: denied.requiredScope }
+              : body,
+            status,
+          );
         }
       }
 
