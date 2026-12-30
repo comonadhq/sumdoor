@@ -1,7 +1,7 @@
 {
   "version": 1,
   "runner": "ubuntu-latest",
-  "notes": "Budgets for the work of check.yml jobs on 4-vCPU GitHub-hosted ubuntu-latest runners. Work is the whole job less checkout, tool, dependency and Supabase setup and the runner's own steps. A step that the checker does not know counts as work. Each job and wall limit is the maximum of the sample plus 10 seconds, rounded up to 5 seconds. Each setup warning is the 99th percentile of the setup time in the sample, rounded up to 5 seconds.",
+  "notes": "Budgets for the work of check.yml jobs on 4-vCPU GitHub-hosted ubuntu-latest runners. Work is the whole job less checkout, tool, dependency and Supabase setup and the runner's own steps. A step that the checker does not know counts as work. Each job and wall limit is the maximum of the sample plus 10 seconds, rounded up to 5 seconds. Each run does static and build in full, so no wall limit is lower than the limit of either job. Each setup warning is the 99th percentile of the setup time in the sample, rounded up to 5 seconds.",
   "sample": {
     "runs": "421 green first attempts of check.yml to 2026-12-30: each push run from 2026-12-24 and each pull request run from 2026-12-27. tooling/ci/fixtures/green-budget-runs.csv holds the work of each job. Each wall limit takes only the runs that the checker measures against it.",
     "jobs": {
@@ -66,7 +66,7 @@
   "effectiveWallSeconds": {
     "full": 115,
     "affectedWithDb": 100,
-    "affectedNoDb": 65
+    "affectedNoDb": 90
   },
   "setupWarningSeconds": {
     "plan": 20,

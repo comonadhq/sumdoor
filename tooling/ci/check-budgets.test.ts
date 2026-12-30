@@ -251,7 +251,7 @@ describe("CI duration budgets", () => {
       ],
     });
     expect(affectedNonDb.kind).toBe("pass");
-    expect(affectedNonDb.wallBudgetSeconds).toBe(65);
+    expect(affectedNonDb.wallBudgetSeconds).toBe(90);
 
     const emptyRun = evaluateRunBudgets({ config, mode: "full", jobs: [] });
     expect(emptyRun.kind).toBe("fail");
@@ -382,24 +382,35 @@ describe("CI duration budgets", () => {
     ).toEqual([]);
   });
 
-  test("[control:NOISE-LIMIT] the recorded sample gives each work limit: the maximum plus 10 seconds, rounded up to 5 seconds", () => {
+  test("[control:NOISE-LIMIT] the recorded sample gives each work limit, and no wall limit is lower than a job that each run does in full", () => {
     const sample = measureSample();
     const config = loadRepoBudgets();
     expect(readJson("tooling/ci/budgets.json")).toMatchObject({ sample });
-    const limits = (measured: Readonly<Record<string, { readonly max: number }>>) =>
+    const limits = (measured: Readonly<Record<string, { readonly max: number }>>, floor = 0) =>
       Object.fromEntries(
-        Object.entries(measured).map(([key, { max }]) => [key, Math.ceil((max + 10) / 5) * 5]),
+        Object.entries(measured).map(([key, { max }]) => [
+          key,
+          Math.max(floor, Math.ceil((max + 10) / 5) * 5),
+        ]),
       );
+    const inEachRun = ["static", "build"].map(
+      (key) => config.jobs[key] ?? Number.POSITIVE_INFINITY,
+    );
     expect(limits(sample.jobs)).toEqual({ ...config.jobs });
-    expect(limits(sample.effectiveWallSeconds)).toEqual({ ...config.effectiveWallSeconds });
+    expect(limits(sample.effectiveWallSeconds, Math.max(...inEachRun))).toEqual({
+      ...config.effectiveWallSeconds,
+    });
     expect(() => parseBudgetConfig({ ...config, setupWarningSeconds: { plan: 20 } })).toThrow(
       "setupWarningSeconds must define static",
     );
-    const withoutDbJobs = (unitSeconds: number) =>
-      violationsOf([job("plan", 5), job("unit (1)", unitSeconds)], "affected");
-    expect(withoutDbJobs(60)).toEqual([]);
-    expect(withoutDbJobs(79)).toEqual([
-      "effective critical-path work time 84.0s exceeded 65s (affected) budget",
+    const withoutDbJobs = (planSeconds: number, unitSeconds: number, buildSeconds: number) =>
+      violationsOf(
+        [job("plan", planSeconds), job("unit (1)", unitSeconds), job("build", buildSeconds)],
+        "affected",
+      );
+    expect(withoutDbJobs(5, 11, 79)).toEqual([]);
+    expect(withoutDbJobs(15, 80, 51)).toEqual([
+      "effective critical-path work time 95.0s exceeded 90s (affected) budget",
     ]);
   });
 
