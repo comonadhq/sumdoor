@@ -171,3 +171,59 @@ test("[control:S10-ELIGIBLE] a mismatch has no mark targets even before storage"
     });
   });
 });
+
+test.each([
+  { name: "overdrawn asset", liability: false, movement: -251, closing: -1, delta: 1 },
+  { name: "card debt", liability: true, movement: -251, closing: 501, delta: -1 },
+  { name: "card overpayment", liability: true, movement: 251, closing: -1, delta: -1 },
+])(
+  "I7 [control:S10-MINOR] $name retains a one-unit mismatch and the earliest marks",
+  async ({ liability, movement, closing, delta }) => {
+    await stores.withCommittedSpace("EUR", "EUR", async (account) => {
+      const { spaceId, accountId } = account;
+      await sql`update accounts set history_complete_from='2026-10-28',
+      classification=${liability ? "liability" : "asset"}, kind=${liability ? "credit_card" : "checking"} where id=${accountId}`;
+      await sql`insert into valuations(space_id,account_id,currency,date,value_minor,kind)
+      values (${spaceId},${accountId},'EUR','2026-10-28',250,'opening_anchor')`;
+      const earlier = await insertInBase(db, account, {
+        bookedDate: "2026-10-28",
+        reconciledAt: "2026-10-28T19:00:00Z",
+      });
+      const posted = await insertInBase(db, account, {
+        bookedDate: "2026-10-31",
+        authorizedDate: statementDate,
+        amountMinor: movement,
+      });
+      await insertInBase(db, account, { status: "excluded" });
+      await insertInBase(db, account, { synthetic: true });
+      await insertInBase(db, account, { supersededById: posted });
+      await insertInBase(db, account, { mergedIntoId: posted });
+      const marks = async () => [
+        ...(await sql`select id,reconciled_at::text as at from transactions
+      where account_id=${accountId} and reconciled_at is not null order by reconciled_at,id`),
+      ];
+      const original = await marks();
+      expect(original).toMatchObject([{ id: earlier }]);
+      const failed = await check(account, closing + delta);
+      if (!failed.ok) throw new Error("Missing comparison");
+      expect(failed.result).toMatchObject({
+        status: "mismatch",
+        ledgerBalanceMinor: closing,
+        differenceMinor: delta,
+      });
+      expect(await marks()).toEqual(original);
+      const agreed = await check(account, closing);
+      if (!agreed.ok) throw new Error("Missing agreement");
+      expect(agreed.result).toMatchObject({
+        status: "agreed",
+        ledgerBalanceMinor: closing,
+        differenceMinor: 0,
+      });
+      const once = await marks();
+      expect(once).toMatchObject([...original, { id: posted }]);
+      expect(await check(account, closing + delta)).toEqual({ ...failed, created: false });
+      expect(await check(account, closing)).toEqual({ ...agreed, created: false });
+      expect(await marks()).toEqual(once);
+    });
+  },
+);

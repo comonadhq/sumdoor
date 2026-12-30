@@ -611,3 +611,52 @@ test("[control:S9-SCOPE] discovery and execution require the same Scopes on an e
     await owner.user.drop();
   }
 }, 20000);
+
+test("[control:S10-RETRY] only a fresh request repeats the agreement and audit, without replacing a mark", async () => {
+  const owner = await doors.mintPerson("agreement", home);
+  const { spaceId, jwt: bearer } = owner;
+  try {
+    const accountId = await mintAccount(db, spaceId, "EUR");
+    const account = { accountId, spaceId, currency: "EUR" };
+    await sql`update accounts set current_minor=500,history_complete_from='2026-10-01' where id=${accountId}`;
+    const first = await insertInBase(db, account, { amountMinor: 500 });
+    const input = {
+      accountId,
+      currency: "EUR",
+      statementDate,
+      statementBalanceMinor: 500,
+      requestId: crypto.randomUUID(),
+    };
+    const start = { procedure: "reconcile.start", bearer, input };
+    const result = dataOf(await doors.call("trpc", start));
+    expect(result).toMatchObject({ status: "agreed", differenceMinor: 0 });
+    const marks = async () => [
+      ...(await sql`select id,reconciled_at::text as at from transactions
+      where space_id=${spaceId} and reconciled_at is not null order by reconciled_at,id`),
+    ];
+    const original = await marks();
+    expect(original).toMatchObject([{ id: first }]);
+    const second = await insertInBase(db, account, { amountMinor: -100 });
+    expect(dataOf(await doors.call("rest", start))).toEqual(result);
+    expect(await reconciliationCounts(spaceId)).toEqual({ rowCount: 1, auditCount: 1 });
+    expect(await marks()).toEqual(original);
+    const fresh = dataOf(
+      await doors.call("mcp", { ...start, input: { ...input, requestId: crypto.randomUUID() } }),
+    );
+    expect(fresh).toMatchObject({ status: "agreed", differenceMinor: 0 });
+    expect(guid.parse(fresh).id).not.toBe(guid.parse(result).id);
+    expect(await reconciliationCounts(spaceId)).toEqual({ rowCount: 2, auditCount: 2 });
+    expect(await marks()).toMatchObject([...original, { id: second }]);
+    expect(
+      dataOf(
+        await doors.call("cli", {
+          bearer,
+          procedure: "reconcile.status",
+          input: guid.parse(fresh),
+        }),
+      ),
+    ).toEqual(fresh);
+  } finally {
+    await owner.user.drop();
+  }
+}, 20000);
