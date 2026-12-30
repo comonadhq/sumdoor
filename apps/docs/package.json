@@ -12,16 +12,22 @@
     "test": "bun test ./src"
   },
   "dependencies": {
+    "@scalar/api-reference-react": "0.9.107",
     "@sumdoor/i18n": "workspace:*",
+    "@sumdoor/permissions": "workspace:*",
+    "@sumdoor/ui": "workspace:*",
     "fumadocs-core": "catalog:",
     "fumadocs-mdx": "catalog:",
     "fumadocs-ui": "catalog:",
     "geist": "catalog:",
     "next": "catalog:",
     "react": "catalog:",
-    "react-dom": "catalog:"
+    "react-dom": "catalog:",
+    "zod": "catalog:"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.64.0",
     "@sumdoor/tsconfig": "workspace:*",
     "@tailwindcss/postcss": "catalog:",
     "@types/bun": "catalog:",

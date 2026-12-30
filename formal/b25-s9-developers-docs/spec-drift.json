@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "specs": ["formal/b25-s9-developers-docs/contract.md"],
+  "tests": [
+    "apps/docs/src/lib/inventory.test.ts",
+    "apps/docs/src/lib/examples.test.ts",
+    "apps/docs/e2e/reference.spec.ts"
+  ],
+  "links": [
+    { "criterion": "S9-PAIRS", "controls": ["S9-PUBLIC", "S9-REJECT"] },
+    { "criterion": "S9-ACCESS", "controls": ["S9-PRIVATE", "S9-PUBLIC"] },
+    { "criterion": "S9-REFERENCE", "controls": ["S9-PAGE", "S9-EXAMPLES"] }
+  ],
+  "exemptions": []
+}

@@ -24,6 +24,7 @@ The licence is confirmed from the installed package by the block named in the la
 | `@modelcontextprotocol/ext-apps` 2.x | MIT per package metadata (npm registry, 2026-10-08, [R6](https://github.com/comonadhq/sumdoor/blob/research/hono-mcp-sdk-v2/docs/research/hono-mcp-sdk-v2.md)) | MCP Apps views `ui://sumdoor/*` (B33) | copyright and licence notice | B33/S3 |
 | Geist, Geist Mono (`geist` 1.7.x) | SIL OFL 1.1 (confirmed from the installed `geist` 1.7.2: its `package.json` declares `SIL OPEN FONT LICENSE`, and its `LICENSE.txt` is the OFL 1.1 text under `Copyright (c) 2023 Vercel, in collaboration with basement.studio`, with no Reserved Font Name; the `EXCEPTIONS` row in `tooling/licenses.ts` reads it as `OFL-1.1`) | type for the dashboard, website, emails and CLI banner (D24, D61) | the copyright line and the OFL 1.1 text, kept with the shipped third-party licences, because `next build` ships the font files in `.next/static/media` | B06/S1 |
 | lucide (`lucide-react` 1.x) | ISC, and MIT for the icons that lucide derives from Feather (confirmed from the installed `lucide-react` 1.55.0: its `package.json` declares `ISC`, and its `LICENSE` holds the ISC notice `Copyright (c) 2026 Lucide Icons and Contributors` and the MIT notice `Copyright (c) 2013-present Cole Bemis` for the Feather icons, of which the map `packages/ui/src/components/icons.tsx` uses `check`, `search`, `x` and more) | icons (D24) | both copyright and licence notices of that `LICENSE` | B06/S1 |
+| `@scalar/api-reference-react` 0.9.107 | MIT | Interactive OpenAPI reference on the docs site | Keep the MIT permission notice and copyright (c) 2023-present Scalar. | B25/S9 |
 | `tldts` and `tldts-core` 7.6.10 | MIT | Find the registrable domain for Merchant submissions. | Keep the MIT permission notice and copyright © 2017 Thomas Parisot, 2018 Rémi Berson. | B18/S5 |
 | `d3-sankey` 0.12.3 | BSD-3-Clause | Sankey layout (D41, ADR 0013) | Keep Copyright 2015, Mike Bostock. All rights reserved. Retain the three conditions and disclaimer from `LICENSE` in source and binary distributions. | B15/S3 |
 | `@visx/sankey` and `@visx/group` 4.0.0 | MIT | Sankey layout in React | Keep the permission notice and copyright © 2017-2018 Harrison Shoff. | B15/S3 |
@@ -45,19 +46,20 @@ The licence is confirmed from the installed package by the block named in the la
 ### 2.2 Dependency licences (generated)
 
 <!-- licenses:begin -->
-_Rendered by `bun tooling/licenses.ts --write` from `bun.lock` and an all-platform install of it; never edited by hand. Counted: the 553 packages reachable from the `dependencies` of `apps/*`, production dependencies only, transitively; Sumdoor's own packages — its workspaces and the `file:` sources under `tooling/stubs/` — are walked through and never counted._
+_Rendered by `bun tooling/licenses.ts --write` from `bun.lock` and an all-platform install of it; never edited by hand. Counted: the 715 packages reachable from the `dependencies` of `apps/*`, production dependencies only, transitively; Sumdoor's own packages — its workspaces and the `file:` sources under `tooling/stubs/` — are walked through and never counted._
 
 | Licence | Packages |
 |---|---|
-| MIT | 427 |
-| Apache-2.0 | 58 |
-| ISC | 36 |
-| BSD-2-Clause | 10 |
-| BSD-3-Clause | 10 |
+| MIT | 573 |
+| Apache-2.0 | 69 |
+| ISC | 37 |
+| BSD-3-Clause | 12 |
+| BSD-2-Clause | 11 |
 | Unlicense | 3 |
 | (AFL-2.1 OR BSD-3-Clause) | 1 |
 | (Apache-2.0 AND BSD-3-Clause) | 1 |
 | (Apache-2.0 AND MIT) | 1 |
+| (MIT OR CC0-1.0) | 1 |
 | (MPL-2.0 OR Apache-2.0) | 1 |
 | 0BSD | 1 |
 | CC-BY-4.0 | 1 |
@@ -72,9 +74,12 @@ Shipped packages outside MIT, ISC, BSD-2-Clause, BSD-3-Clause, 0BSD, CC0-1.0 and
 | `@ai-sdk/gateway` | Apache-2.0 |
 | `@ai-sdk/provider` | Apache-2.0 |
 | `@ai-sdk/provider-utils` | Apache-2.0 |
+| `@ai-sdk/vue` | Apache-2.0 |
 | `@apm-js-collab/code-transformer` | Apache-2.0 |
 | `@electric-sql/client` | Apache-2.0 |
 | `@google-cloud/precise-date` | Apache-2.0 |
+| `@internationalized/date` | Apache-2.0 |
+| `@internationalized/number` | Apache-2.0 |
 | `@jsquash/jpeg` | Apache-2.0 |
 | `@jsquash/png` | Apache-2.0 |
 | `@jsquash/resize` | Apache-2.0 |
@@ -115,9 +120,11 @@ Shipped packages outside MIT, ISC, BSD-2-Clause, BSD-3-Clause, 0BSD, CC0-1.0 and
 | `baseline-browser-mapping` | Apache-2.0 |
 | `caniuse-lite` | CC-BY-4.0 |
 | `class-variance-authority` | Apache-2.0 |
+| `cva` | Apache-2.0 |
 | `detect-libc` | Apache-2.0 |
 | `dompurify` | (MPL-2.0 OR Apache-2.0) |
 | `drizzle-orm` | Apache-2.0 |
+| `fuse.js` | Apache-2.0 |
 | `geist` | OFL-1.1 |
 | `human-signals` | Apache-2.0 |
 | `import-in-the-middle` | Apache-2.0 |
@@ -125,6 +132,8 @@ Shipped packages outside MIT, ISC, BSD-2-Clause, BSD-3-Clause, 0BSD, CC0-1.0 and
 | `posthog-js` | (Apache-2.0 AND MIT) |
 | `prom-client` | Apache-2.0 |
 | `semifies` | Apache-2.0 |
+| `swrv` | Apache-2.0 |
+| `type-fest` | (MIT OR CC0-1.0) |
 | `typescript` | Apache-2.0 |
 | `victory-vendor` | MIT AND ISC AND BSD-3-Clause |
 | `wasm-feature-detect` | Apache-2.0 |

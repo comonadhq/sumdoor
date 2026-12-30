@@ -1,0 +1,110 @@
+---
+title: Developer reference
+description: Explore the REST API and find the MCP tool and Scope for each operation.
+---
+
+[MCP tools](#mcp-tools) · [Authentication](#authentication) · [Confirmation](#confirmation)
+
+## REST reference
+
+<RestReference />
+
+## Authentication
+
+For Claude.ai or ChatGPT, add `https://api.sumdoor.com/mcp` as a connector and approve only the Scopes you need.
+The client discovers the protected resource and authorisation server through
+`/.well-known/oauth-protected-resource` and `/.well-known/oauth-authorization-server`.
+
+OAuth 2.1 uses dynamic client registration (DCR) at `/oauth/register` with `token_endpoint_auth_method=none`.
+Register the client's callback and send that exact URI when you request consent.
+Send Scopes separated by a single space, for example `profile.read reports.read`.
+Use PKCE S256, check the returned `state` and exchange the code with the original verifier.
+Save the new refresh token after each rotation.
+
+- Claude.ai uses `https://claude.ai/api/mcp/auth_callback`.
+- ChatGPT uses `https://chatgpt.com/connector_platform_oauth_redirect` or its registered path under `https://chatgpt.com/connector/oauth/`.
+- The CLI opens the browser with a loopback callback at `http://127.0.0.1:<port>/callback`.
+
+For scripts, create a personal API key in **Settings → Developer**. Copy it once and store it securely.
+Only the dashboard can manage credentials. Send the key or OAuth access token as a bearer token.
+All values in angle brackets below are placeholders.
+
+```text
+GET /v1/reports/sankey
+Authorization: Bearer <example-only>
+```
+
+## Scopes and disabled tools
+
+The `read` preset grants read Scopes. The `all` preset adds ordinary writes.
+Neither preset grants admin rights, `profile.delete` or `billing.write`.
+Choose individual Scopes for a narrower grant. The [Sankey report](#reports_sankey) needs `reports.read`.
+
+Use `disabled_tools` on a personal key to remove individual MCP tools.
+Disabling `reports_sankey` hides it from `tools/list` and blocks a direct call with 403 even with `reports.read`.
+Clear the list to restore tools within the grant. Check `tools/list` for the tools your client can use.
+
+## Confirmation
+
+[Merge a Duplicate candidate](#duplicates_merge) requires `transactions.write` and confirmation (I13).
+Send the proposed arguments first.
+
+```text
+{"candidateId":"<candidate>","choice":"<survivor>"}
+```
+
+On `CONFIRM_REQUIRED` the write has yet to run. Read the proposed effect and check the survivor and conflicts.
+Only after approval, repeat the same input as the same caller within ten minutes.
+For REST, copy the token from the 412 response into the `Sumdoor-Confirm-Token` header.
+For MCP, add the returned `confirmToken` to the arguments. Stop if the effect changes.
+
+## MCP resources
+
+Resources and prompts depend on visible read tools. Missing Scopes, disabled tools and reads that have yet to ship can hide them.
+Use `resources/list`, `resources/templates/list` and `prompts/list` to check availability. An absent capability can return `-32601`.
+
+- `sumdoor://profile` uses `profile_get`.
+- `sumdoor://categories` uses `categories_list`.
+- `sumdoor://accounts/{id}` uses `accounts_get`.
+- `sumdoor://transactions/{id}` uses `transactions_get`.
+- `sumdoor://merchants/{id}` uses `merchants_get`. Listing approved names also needs `merchants_search`.
+- `sumdoor://recurring/{id}` awaits `recurring_get`.
+- `sumdoor://debts/{id}` awaits `debts_get`.
+- `sumdoor://reports/{type}` uses the corresponding report read with its default arguments.
+  Choose `sankey`, `cash-flow`, `spending-by-category`, `fixed-vs-variable`, `savings-rate`, `fees-and-interest` or `net-worth`.
+
+Use a UUID for each `{id}`.
+
+## MCP prompts
+
+A prompt grants no write access.
+
+- `monthly_review` uses `reports_cash_flow` and `reports_spending_by_category`. Optional arguments are `from` and `basis`.
+- `where_did_my_money_go` uses `reports_sankey`. You can supply `period`, `from`, `to` and `basis`.
+- `duplicate_cleanup` uses `duplicates_find` without arguments.
+- `net_worth_check` uses `reports_net_worth` with optional `range`.
+- `tax_year_pack` uses `reports_cash_flow` and `reports_fees_and_interest` with inclusive `from` and `to` dates.
+
+These prompts await their reads.
+
+- `subscription_audit` needs `recurring_list` and `recurring_get` for details.
+- `debt_payoff_plan` needs `debts_payoff_plan`.
+- `trip_recap` needs `trips_get` and a Trip `id`.
+- `reconcile_statement` needs `reconcile_status` and a Reconciliation `id`.
+
+## CLI reference
+
+Start with [CLI sign-in and a profile read](/doors#command-line-interface).
+The generated command list will appear here.
+
+## Refresh the reference
+
+From `apps/api`, run `bun run openapi:snapshot` and `bun run tools:snapshot`.
+From the repository root, run `bun tooling/parity/doors.ts --write` and review the changes.
+Check them with `bun run parity:doors` and
+`bun test apps/api/src/__tests__/openapi.snapshot.test.ts apps/api/src/mcp/tools.snapshot.test.ts`.
+Rebuild the docs to publish the snapshots together.
+
+## MCP tools
+
+<ToolInventory />
