@@ -734,3 +734,29 @@ test("[control:I8-ORDER] conflicting repeated IDs have a stable Category and nam
   const history = [...weekly, ...duplicate];
   expect(detect({ asOf, history })).toEqual(detect({ asOf, history: [...history].reverse() }));
 });
+
+test("[control:I8-SLOTS] a Category bounds the month without moving an earlier weekly slot", () => {
+  const history = dated("2026-01-01", "2026-01-08").map(
+    (row) =>
+      ({ ...row, cadenceHint: { every: "month", count: 10, starts: "04" } }) satisfies HistoryRow,
+  );
+  expect(detect({ asOf: "2026-01-08", history })[0]?.nextExpected).toBe("2026-01-15");
+  const later = history.map((row) => ({
+    ...row,
+    bookedDate: row.id === "0" ? "2026-01-22" : "2026-01-29",
+  }));
+  expect(detect({ asOf: "2026-03-31", history: later })).toMatchObject([
+    { nextExpected: "2026-04-02", events: [] },
+  ]);
+});
+
+test("[control:I8-PAUSE] a semi-monthly series respects the same skipped months", () => {
+  const history = dated("2025-12-01", "2025-12-15", "2026-01-01", "2026-01-15").map(
+    (row) =>
+      ({ ...row, cadenceHint: { every: "month", count: 10, starts: "04" } }) satisfies HistoryRow,
+  );
+  const [series] = detect({ asOf: "2026-03-31", history });
+  expect(series?.cadence).toBe("semi_monthly");
+  expect(series?.nextExpected).toBe("2026-04-01");
+  expect(series?.events.map((e) => e.kind)).toEqual(["matured"]);
+});

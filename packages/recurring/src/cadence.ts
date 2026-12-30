@@ -24,11 +24,11 @@ export function dateAt(row: Observation, day: number) {
   return yearMonth(row, offset) + "-" + String(day - monthStart(row, offset) + 1).padStart(2, "0");
 }
 
-function nextMonth(row: Observation) {
+function nextMonth(row: Observation, start = 1) {
   const hint = row.cadenceHint;
-  if (!hint) return 1;
+  if (!hint) return start;
   const current = Number(row.date.slice(5, 7));
-  for (let offset = 1; offset <= 12; offset++) {
+  for (let offset = start; offset < start + 12; offset++) {
     const month = ((current + offset - 1) % 12) + 1;
     if (
       "months" in hint
@@ -37,7 +37,7 @@ function nextMonth(row: Observation) {
     )
       return offset;
   }
-  return 1;
+  return start;
 }
 
 function dayOfMonth(row: Observation) {
@@ -148,21 +148,31 @@ export function inferCadence(members: readonly Observation[]) {
   return { gaps, cadences };
 }
 
+function withinMonths(last: Observation, slot: number, step?: number) {
+  if (!last.cadenceHint) return slot;
+  const candidate = { date: dateAt(last, slot), day: slot, cadenceHint: last.cadenceHint };
+  const offset = nextMonth(candidate, 0);
+  if (!offset) return slot;
+  if (!step) return anniversary(candidate, offset);
+  const delay = monthStart(candidate, offset) - slot;
+  return slot + Math.ceil(delay / step) * step;
+}
+
 export function forecast(cadence: Cadence, last: Observation, prior: Observation) {
-  const offset = nextMonth(last);
   let period: number;
   switch (cadence) {
     case "weekly":
-      period = 7;
-      break;
-    case "biweekly":
-      period = 14;
-      break;
+    case "biweekly": {
+      period = cadence === "weekly" ? 7 : 14;
+      const due = withinMonths(last, last.day + period, period);
+      return { due, end: due + Math.floor(period / 2) + 1 };
+    }
     case "semi_monthly": {
       period = (anniversary(last, 1) - last.day) / 2;
       const slot = anniversary(prior, 1);
-      const due = inFortnightWindow(slot - last.day) ? slot : last.day + Math.round(period);
-      return { due, end: last.day + Math.floor((3 * period) / 2) + 1 };
+      const next = inFortnightWindow(slot - last.day) ? slot : last.day + Math.round(period);
+      const due = withinMonths(last, next);
+      return { due, end: last.day + Math.floor((3 * period) / 2) + 1 + (due - next) };
     }
     case "monthly":
       period = anniversary(last, 1) - last.day;
@@ -175,13 +185,13 @@ export function forecast(cadence: Cadence, last: Observation, prior: Observation
       break;
     case "irregular":
       if (!last.cadenceHint) return;
-      period = anniversary(last, offset) - last.day;
+      period = anniversary(last, nextMonth(last)) - last.day;
       break;
     default: {
       const unhandled: never = cadence;
       return unhandled;
     }
   }
-  const due = last.cadenceHint ? anniversary(last, offset) : last.day + period;
+  const due = last.cadenceHint ? anniversary(last, nextMonth(last)) : last.day + period;
   return { due, end: due + Math.floor(period / 2) + 1 };
 }
