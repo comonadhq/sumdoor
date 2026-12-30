@@ -3856,7 +3856,7 @@
   {
     "name": "imports_preview",
     "title": "Preview a CSV batch",
-    "description": "Check rows, invalid lines, repeats, statement overlaps by line and batch status. Try a mapping or sign without saving changes.",
+    "description": "Check rows, invalid lines, repeats, statement overlaps by line and batch status. The preview saves no changes. A custom mapping also requires accounts.read.",
     "inputSchema": {
       "type": "object",
       "properties": {
