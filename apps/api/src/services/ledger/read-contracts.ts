@@ -6,7 +6,12 @@ import {
   getAccountSpaceId,
   listAccountFigures,
 } from "@sumdoor/db/queries/accounts";
-import { hasDailyBalance, listAccountBalances } from "@sumdoor/db/queries/balances";
+import {
+  hasDailyBalance,
+  listAccountBalances,
+  listDailyFlows,
+  listSpaceValuations,
+} from "@sumdoor/db/queries/balances";
 import type { Db } from "@sumdoor/db/queries/db";
 import {
   cardPaymentsForRefunds,
@@ -39,8 +44,7 @@ import { and, asc, between, desc, eq, gt, inArray, isNull, or, sql } from "drizz
 import { z } from "zod";
 
 import { baseCurrency as activeCurrency } from "../access/read-contracts";
-import { lookupRate } from "../fx/rate-read";
-import { type BaseCurrencyRun, baseCurrencyRun } from "../fx/read-contracts";
+import { type BaseCurrencyRun, baseCurrencyRun, rateOn } from "../fx/read-contracts";
 import { NO_CURRENCY } from "./accounts";
 import { refundDateAmounts, storedSnapshot } from "./fx";
 import { creditsAfter, purchasesFor } from "./refund-history";
@@ -68,7 +72,8 @@ async function ratesInto(
   ]);
   for (const base of codes) {
     if (!rates.has(base)) {
-      rates.set(base, await lookupRate(db, { base, quote: baseCurrency, date }));
+      const read = await rateOn(db, { base, quote: baseCurrency, date });
+      rates.set(base, read.state === "ready" ? read.data : null);
     }
   }
   return rates;
@@ -88,6 +93,41 @@ export async function netWorthParts(
   const rates = await ratesInto(db, baseCurrency, codes, date);
   return figures.map((figure) => ({ ...figure, rate: rates.get(figure.currency) ?? null }));
 }
+
+export async function netWorthHistory(
+  db: Db,
+  spaceId: string,
+  parts: readonly NetWorthPart[],
+  from: string,
+  to: string,
+) {
+  const enabled = parts.filter((part) => part.enabled);
+  const accountIds = enabled.map((part) => part.accountId);
+  const range = { accountIds, from, to };
+  const days = await listAccountBalances(db, spaceId, accountIds, range);
+  const flows = await listDailyFlows(db, spaceId, to, range);
+  const anchors = await listSpaceValuations(db, spaceId, range);
+  function byAccount<T extends { readonly accountId: string }>(rows: readonly T[]) {
+    const groups = new Map<string, T[]>();
+    for (const row of rows) {
+      const group = groups.get(row.accountId);
+      if (group) group.push(row);
+      else groups.set(row.accountId, [row]);
+    }
+    return groups;
+  }
+  const balances = byAccount(days);
+  const posted = byAccount(flows);
+  const valuations = byAccount(anchors);
+  return enabled.map((part) => ({
+    part,
+    days: balances.get(part.accountId) ?? [],
+    flows: posted.get(part.accountId) ?? [],
+    valuations: valuations.get(part.accountId) ?? [],
+  }));
+}
+
+export type NetWorthHistory = Awaited<ReturnType<typeof netWorthHistory>>;
 
 /** Hidden Transactions and their Splits still hold their Category keys. */
 export async function referencesCategory(db: Db, spaceId: string, categoryId: string) {

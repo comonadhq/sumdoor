@@ -9588,7 +9588,7 @@
             "schema": {
               "default": "1Y",
               "type": "string",
-              "enum": ["1Y"]
+              "enum": ["1M", "3M", "1Y", "All"]
             }
           }
         ],
@@ -9638,6 +9638,798 @@
                               "type": "string",
                               "format": "date",
                               "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                            },
+                            "currencySwitch": {
+                              "type": "object",
+                              "properties": {
+                                "status": {
+                                  "type": "string",
+                                  "enum": ["updating", "failed"]
+                                },
+                                "to": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": ["status", "to"],
+                              "additionalProperties": false
+                            },
+                            "assetsMinor": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "liabilitiesMinor": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "netWorthMinor": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "groups": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "assetsMinor": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "liabilitiesMinor": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "netWorthMinor": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "group": {
+                                    "type": "string"
+                                  },
+                                  "liquidity": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "enum": ["instant", "notice", "locked"]
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "covered": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  }
+                                },
+                                "required": [
+                                  "assetsMinor",
+                                  "liabilitiesMinor",
+                                  "netWorthMinor",
+                                  "group",
+                                  "liquidity",
+                                  "covered"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "sources": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "enum": [
+                                  "provider",
+                                  "derived",
+                                  "reverse_derived",
+                                  "valuation",
+                                  "adjustment",
+                                  "current"
+                                ]
+                              }
+                            },
+                            "rates": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "currency": {
+                                    "type": "string"
+                                  },
+                                  "rateDate": {
+                                    "type": "string",
+                                    "format": "date",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                  },
+                                  "rate": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": ["currency", "rateDate", "rate"],
+                                "additionalProperties": false
+                              }
+                            },
+                            "accounts": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "accountId": {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "wrapperCode": {
+                                    "type": ["string", "null"]
+                                  },
+                                  "group": {
+                                    "type": "string"
+                                  },
+                                  "source": {
+                                    "type": "string",
+                                    "enum": [
+                                      "provider",
+                                      "derived",
+                                      "reverse_derived",
+                                      "valuation",
+                                      "adjustment",
+                                      "current"
+                                    ]
+                                  },
+                                  "amountMinor": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  }
+                                },
+                                "required": [
+                                  "accountId",
+                                  "name",
+                                  "wrapperCode",
+                                  "group",
+                                  "source",
+                                  "amountMinor"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "basis": {
+                              "type": "string",
+                              "const": "report_date"
+                            },
+                            "coverage": {
+                              "type": "object",
+                              "properties": {
+                                "enabled": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "covered": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "missing_rate": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "no_balance": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "history_shallow": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                }
+                              },
+                              "required": [
+                                "enabled",
+                                "covered",
+                                "missing_rate",
+                                "no_balance",
+                                "history_shallow"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "series": {
+                              "type": "array",
+                              "items": {
+                                "oneOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "date": {
+                                        "type": "string",
+                                        "format": "date",
+                                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                      },
+                                      "coverage": {
+                                        "type": "object",
+                                        "properties": {
+                                          "enabled": {
+                                            "type": "integer",
+                                            "minimum": -9007199254740991,
+                                            "maximum": 9007199254740991
+                                          },
+                                          "covered": {
+                                            "type": "integer",
+                                            "minimum": -9007199254740991,
+                                            "maximum": 9007199254740991
+                                          },
+                                          "missing_rate": {
+                                            "type": "integer",
+                                            "minimum": -9007199254740991,
+                                            "maximum": 9007199254740991
+                                          },
+                                          "no_balance": {
+                                            "type": "integer",
+                                            "minimum": -9007199254740991,
+                                            "maximum": 9007199254740991
+                                          },
+                                          "history_shallow": {
+                                            "type": "integer",
+                                            "minimum": -9007199254740991,
+                                            "maximum": 9007199254740991
+                                          }
+                                        },
+                                        "required": [
+                                          "enabled",
+                                          "covered",
+                                          "missing_rate",
+                                          "no_balance",
+                                          "history_shallow"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      "state": {
+                                        "type": "string",
+                                        "const": "not_available"
+                                      },
+                                      "reason": {
+                                        "type": "string",
+                                        "enum": ["missing_rate", "no_balance", "history_shallow"]
+                                      },
+                                      "through": {
+                                        "type": "string",
+                                        "format": "date",
+                                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                      }
+                                    },
+                                    "required": ["date", "coverage", "state", "reason", "through"],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "date": {
+                                        "type": "string",
+                                        "format": "date",
+                                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                      },
+                                      "coverage": {
+                                        "type": "object",
+                                        "properties": {
+                                          "enabled": {
+                                            "type": "integer",
+                                            "minimum": -9007199254740991,
+                                            "maximum": 9007199254740991
+                                          },
+                                          "covered": {
+                                            "type": "integer",
+                                            "minimum": -9007199254740991,
+                                            "maximum": 9007199254740991
+                                          },
+                                          "missing_rate": {
+                                            "type": "integer",
+                                            "minimum": -9007199254740991,
+                                            "maximum": 9007199254740991
+                                          },
+                                          "no_balance": {
+                                            "type": "integer",
+                                            "minimum": -9007199254740991,
+                                            "maximum": 9007199254740991
+                                          },
+                                          "history_shallow": {
+                                            "type": "integer",
+                                            "minimum": -9007199254740991,
+                                            "maximum": 9007199254740991
+                                          }
+                                        },
+                                        "required": [
+                                          "enabled",
+                                          "covered",
+                                          "missing_rate",
+                                          "no_balance",
+                                          "history_shallow"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      "assetsMinor": {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      "liabilitiesMinor": {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      "netWorthMinor": {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      "groups": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "object",
+                                          "properties": {
+                                            "assetsMinor": {
+                                              "type": "integer",
+                                              "minimum": -9007199254740991,
+                                              "maximum": 9007199254740991
+                                            },
+                                            "liabilitiesMinor": {
+                                              "type": "integer",
+                                              "minimum": -9007199254740991,
+                                              "maximum": 9007199254740991
+                                            },
+                                            "netWorthMinor": {
+                                              "type": "integer",
+                                              "minimum": -9007199254740991,
+                                              "maximum": 9007199254740991
+                                            },
+                                            "group": {
+                                              "type": "string"
+                                            },
+                                            "liquidity": {
+                                              "anyOf": [
+                                                {
+                                                  "type": "string",
+                                                  "enum": ["instant", "notice", "locked"]
+                                                },
+                                                {
+                                                  "type": "null"
+                                                }
+                                              ]
+                                            },
+                                            "covered": {
+                                              "type": "integer",
+                                              "minimum": -9007199254740991,
+                                              "maximum": 9007199254740991
+                                            }
+                                          },
+                                          "required": [
+                                            "assetsMinor",
+                                            "liabilitiesMinor",
+                                            "netWorthMinor",
+                                            "group",
+                                            "liquidity",
+                                            "covered"
+                                          ],
+                                          "additionalProperties": false
+                                        }
+                                      },
+                                      "sources": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string",
+                                          "enum": [
+                                            "provider",
+                                            "derived",
+                                            "reverse_derived",
+                                            "valuation",
+                                            "adjustment",
+                                            "current"
+                                          ]
+                                        }
+                                      },
+                                      "rates": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "object",
+                                          "properties": {
+                                            "currency": {
+                                              "type": "string"
+                                            },
+                                            "rateDate": {
+                                              "type": "string",
+                                              "format": "date",
+                                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                            },
+                                            "rate": {
+                                              "type": "string"
+                                            }
+                                          },
+                                          "required": ["currency", "rateDate", "rate"],
+                                          "additionalProperties": false
+                                        }
+                                      },
+                                      "accounts": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "object",
+                                          "properties": {
+                                            "accountId": {
+                                              "type": "string",
+                                              "format": "uuid",
+                                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                                            },
+                                            "name": {
+                                              "type": "string"
+                                            },
+                                            "wrapperCode": {
+                                              "type": ["string", "null"]
+                                            },
+                                            "group": {
+                                              "type": "string"
+                                            },
+                                            "source": {
+                                              "type": "string",
+                                              "enum": [
+                                                "provider",
+                                                "derived",
+                                                "reverse_derived",
+                                                "valuation",
+                                                "adjustment",
+                                                "current"
+                                              ]
+                                            },
+                                            "amountMinor": {
+                                              "type": "integer",
+                                              "minimum": -9007199254740991,
+                                              "maximum": 9007199254740991
+                                            }
+                                          },
+                                          "required": [
+                                            "accountId",
+                                            "name",
+                                            "wrapperCode",
+                                            "group",
+                                            "source",
+                                            "amountMinor"
+                                          ],
+                                          "additionalProperties": false
+                                        }
+                                      },
+                                      "state": {
+                                        "type": "string",
+                                        "const": "ready"
+                                      }
+                                    },
+                                    "required": [
+                                      "date",
+                                      "coverage",
+                                      "assetsMinor",
+                                      "liabilitiesMinor",
+                                      "netWorthMinor",
+                                      "groups",
+                                      "sources",
+                                      "rates",
+                                      "state"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "date": {
+                                        "type": "string",
+                                        "format": "date",
+                                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                      },
+                                      "coverage": {
+                                        "type": "object",
+                                        "properties": {
+                                          "enabled": {
+                                            "type": "integer",
+                                            "minimum": -9007199254740991,
+                                            "maximum": 9007199254740991
+                                          },
+                                          "covered": {
+                                            "type": "integer",
+                                            "minimum": -9007199254740991,
+                                            "maximum": 9007199254740991
+                                          },
+                                          "missing_rate": {
+                                            "type": "integer",
+                                            "minimum": -9007199254740991,
+                                            "maximum": 9007199254740991
+                                          },
+                                          "no_balance": {
+                                            "type": "integer",
+                                            "minimum": -9007199254740991,
+                                            "maximum": 9007199254740991
+                                          },
+                                          "history_shallow": {
+                                            "type": "integer",
+                                            "minimum": -9007199254740991,
+                                            "maximum": 9007199254740991
+                                          }
+                                        },
+                                        "required": [
+                                          "enabled",
+                                          "covered",
+                                          "missing_rate",
+                                          "no_balance",
+                                          "history_shallow"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      "assetsMinor": {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      "liabilitiesMinor": {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      "netWorthMinor": {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      "groups": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "object",
+                                          "properties": {
+                                            "assetsMinor": {
+                                              "type": "integer",
+                                              "minimum": -9007199254740991,
+                                              "maximum": 9007199254740991
+                                            },
+                                            "liabilitiesMinor": {
+                                              "type": "integer",
+                                              "minimum": -9007199254740991,
+                                              "maximum": 9007199254740991
+                                            },
+                                            "netWorthMinor": {
+                                              "type": "integer",
+                                              "minimum": -9007199254740991,
+                                              "maximum": 9007199254740991
+                                            },
+                                            "group": {
+                                              "type": "string"
+                                            },
+                                            "liquidity": {
+                                              "anyOf": [
+                                                {
+                                                  "type": "string",
+                                                  "enum": ["instant", "notice", "locked"]
+                                                },
+                                                {
+                                                  "type": "null"
+                                                }
+                                              ]
+                                            },
+                                            "covered": {
+                                              "type": "integer",
+                                              "minimum": -9007199254740991,
+                                              "maximum": 9007199254740991
+                                            }
+                                          },
+                                          "required": [
+                                            "assetsMinor",
+                                            "liabilitiesMinor",
+                                            "netWorthMinor",
+                                            "group",
+                                            "liquidity",
+                                            "covered"
+                                          ],
+                                          "additionalProperties": false
+                                        }
+                                      },
+                                      "sources": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string",
+                                          "enum": [
+                                            "provider",
+                                            "derived",
+                                            "reverse_derived",
+                                            "valuation",
+                                            "adjustment",
+                                            "current"
+                                          ]
+                                        }
+                                      },
+                                      "rates": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "object",
+                                          "properties": {
+                                            "currency": {
+                                              "type": "string"
+                                            },
+                                            "rateDate": {
+                                              "type": "string",
+                                              "format": "date",
+                                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                            },
+                                            "rate": {
+                                              "type": "string"
+                                            }
+                                          },
+                                          "required": ["currency", "rateDate", "rate"],
+                                          "additionalProperties": false
+                                        }
+                                      },
+                                      "accounts": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "object",
+                                          "properties": {
+                                            "accountId": {
+                                              "type": "string",
+                                              "format": "uuid",
+                                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                                            },
+                                            "name": {
+                                              "type": "string"
+                                            },
+                                            "wrapperCode": {
+                                              "type": ["string", "null"]
+                                            },
+                                            "group": {
+                                              "type": "string"
+                                            },
+                                            "source": {
+                                              "type": "string",
+                                              "enum": [
+                                                "provider",
+                                                "derived",
+                                                "reverse_derived",
+                                                "valuation",
+                                                "adjustment",
+                                                "current"
+                                              ]
+                                            },
+                                            "amountMinor": {
+                                              "type": "integer",
+                                              "minimum": -9007199254740991,
+                                              "maximum": 9007199254740991
+                                            }
+                                          },
+                                          "required": [
+                                            "accountId",
+                                            "name",
+                                            "wrapperCode",
+                                            "group",
+                                            "source",
+                                            "amountMinor"
+                                          ],
+                                          "additionalProperties": false
+                                        }
+                                      },
+                                      "state": {
+                                        "type": "string",
+                                        "const": "partial"
+                                      },
+                                      "reason": {
+                                        "type": "string",
+                                        "enum": ["missing_rate", "no_balance", "history_shallow"]
+                                      }
+                                    },
+                                    "required": [
+                                      "date",
+                                      "coverage",
+                                      "assetsMinor",
+                                      "liabilitiesMinor",
+                                      "netWorthMinor",
+                                      "groups",
+                                      "sources",
+                                      "rates",
+                                      "state",
+                                      "reason"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                ]
+                              }
+                            },
+                            "change": {
+                              "oneOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "state": {
+                                      "type": "string",
+                                      "const": "ready"
+                                    },
+                                    "currency": {
+                                      "type": "string"
+                                    },
+                                    "openingMinor": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "closingMinor": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "deltaMinor": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "flowsMinor": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "marketMinor": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "fxMinor": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "adjustmentsMinor": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    }
+                                  },
+                                  "required": [
+                                    "state",
+                                    "currency",
+                                    "openingMinor",
+                                    "closingMinor",
+                                    "deltaMinor",
+                                    "flowsMinor",
+                                    "marketMinor",
+                                    "fxMinor",
+                                    "adjustmentsMinor"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "state": {
+                                      "type": "string",
+                                      "const": "not_available"
+                                    },
+                                    "reason": {
+                                      "type": "string",
+                                      "enum": [
+                                        "missing_rate",
+                                        "no_balance",
+                                        "history_shallow",
+                                        "onboarding_incomplete",
+                                        "invalid_range",
+                                        "invalid_currency",
+                                        "coverage_changed",
+                                        "ambiguous_balance",
+                                        "unexplained",
+                                        "missing_price"
+                                      ]
+                                    }
+                                  },
+                                  "required": ["state", "reason"],
+                                  "additionalProperties": false
+                                }
+                              ]
                             }
                           },
                           "required": ["asOf", "from", "total"],
@@ -9686,6 +10478,798 @@
                               "type": "string",
                               "format": "date",
                               "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                            },
+                            "currencySwitch": {
+                              "type": "object",
+                              "properties": {
+                                "status": {
+                                  "type": "string",
+                                  "enum": ["updating", "failed"]
+                                },
+                                "to": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": ["status", "to"],
+                              "additionalProperties": false
+                            },
+                            "assetsMinor": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "liabilitiesMinor": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "netWorthMinor": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "groups": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "assetsMinor": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "liabilitiesMinor": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "netWorthMinor": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "group": {
+                                    "type": "string"
+                                  },
+                                  "liquidity": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "enum": ["instant", "notice", "locked"]
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "covered": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  }
+                                },
+                                "required": [
+                                  "assetsMinor",
+                                  "liabilitiesMinor",
+                                  "netWorthMinor",
+                                  "group",
+                                  "liquidity",
+                                  "covered"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "sources": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "enum": [
+                                  "provider",
+                                  "derived",
+                                  "reverse_derived",
+                                  "valuation",
+                                  "adjustment",
+                                  "current"
+                                ]
+                              }
+                            },
+                            "rates": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "currency": {
+                                    "type": "string"
+                                  },
+                                  "rateDate": {
+                                    "type": "string",
+                                    "format": "date",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                  },
+                                  "rate": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": ["currency", "rateDate", "rate"],
+                                "additionalProperties": false
+                              }
+                            },
+                            "accounts": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "accountId": {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "wrapperCode": {
+                                    "type": ["string", "null"]
+                                  },
+                                  "group": {
+                                    "type": "string"
+                                  },
+                                  "source": {
+                                    "type": "string",
+                                    "enum": [
+                                      "provider",
+                                      "derived",
+                                      "reverse_derived",
+                                      "valuation",
+                                      "adjustment",
+                                      "current"
+                                    ]
+                                  },
+                                  "amountMinor": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  }
+                                },
+                                "required": [
+                                  "accountId",
+                                  "name",
+                                  "wrapperCode",
+                                  "group",
+                                  "source",
+                                  "amountMinor"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "basis": {
+                              "type": "string",
+                              "const": "report_date"
+                            },
+                            "coverage": {
+                              "type": "object",
+                              "properties": {
+                                "enabled": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "covered": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "missing_rate": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "no_balance": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "history_shallow": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                }
+                              },
+                              "required": [
+                                "enabled",
+                                "covered",
+                                "missing_rate",
+                                "no_balance",
+                                "history_shallow"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "series": {
+                              "type": "array",
+                              "items": {
+                                "oneOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "date": {
+                                        "type": "string",
+                                        "format": "date",
+                                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                      },
+                                      "coverage": {
+                                        "type": "object",
+                                        "properties": {
+                                          "enabled": {
+                                            "type": "integer",
+                                            "minimum": -9007199254740991,
+                                            "maximum": 9007199254740991
+                                          },
+                                          "covered": {
+                                            "type": "integer",
+                                            "minimum": -9007199254740991,
+                                            "maximum": 9007199254740991
+                                          },
+                                          "missing_rate": {
+                                            "type": "integer",
+                                            "minimum": -9007199254740991,
+                                            "maximum": 9007199254740991
+                                          },
+                                          "no_balance": {
+                                            "type": "integer",
+                                            "minimum": -9007199254740991,
+                                            "maximum": 9007199254740991
+                                          },
+                                          "history_shallow": {
+                                            "type": "integer",
+                                            "minimum": -9007199254740991,
+                                            "maximum": 9007199254740991
+                                          }
+                                        },
+                                        "required": [
+                                          "enabled",
+                                          "covered",
+                                          "missing_rate",
+                                          "no_balance",
+                                          "history_shallow"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      "state": {
+                                        "type": "string",
+                                        "const": "not_available"
+                                      },
+                                      "reason": {
+                                        "type": "string",
+                                        "enum": ["missing_rate", "no_balance", "history_shallow"]
+                                      },
+                                      "through": {
+                                        "type": "string",
+                                        "format": "date",
+                                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                      }
+                                    },
+                                    "required": ["date", "coverage", "state", "reason", "through"],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "date": {
+                                        "type": "string",
+                                        "format": "date",
+                                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                      },
+                                      "coverage": {
+                                        "type": "object",
+                                        "properties": {
+                                          "enabled": {
+                                            "type": "integer",
+                                            "minimum": -9007199254740991,
+                                            "maximum": 9007199254740991
+                                          },
+                                          "covered": {
+                                            "type": "integer",
+                                            "minimum": -9007199254740991,
+                                            "maximum": 9007199254740991
+                                          },
+                                          "missing_rate": {
+                                            "type": "integer",
+                                            "minimum": -9007199254740991,
+                                            "maximum": 9007199254740991
+                                          },
+                                          "no_balance": {
+                                            "type": "integer",
+                                            "minimum": -9007199254740991,
+                                            "maximum": 9007199254740991
+                                          },
+                                          "history_shallow": {
+                                            "type": "integer",
+                                            "minimum": -9007199254740991,
+                                            "maximum": 9007199254740991
+                                          }
+                                        },
+                                        "required": [
+                                          "enabled",
+                                          "covered",
+                                          "missing_rate",
+                                          "no_balance",
+                                          "history_shallow"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      "assetsMinor": {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      "liabilitiesMinor": {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      "netWorthMinor": {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      "groups": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "object",
+                                          "properties": {
+                                            "assetsMinor": {
+                                              "type": "integer",
+                                              "minimum": -9007199254740991,
+                                              "maximum": 9007199254740991
+                                            },
+                                            "liabilitiesMinor": {
+                                              "type": "integer",
+                                              "minimum": -9007199254740991,
+                                              "maximum": 9007199254740991
+                                            },
+                                            "netWorthMinor": {
+                                              "type": "integer",
+                                              "minimum": -9007199254740991,
+                                              "maximum": 9007199254740991
+                                            },
+                                            "group": {
+                                              "type": "string"
+                                            },
+                                            "liquidity": {
+                                              "anyOf": [
+                                                {
+                                                  "type": "string",
+                                                  "enum": ["instant", "notice", "locked"]
+                                                },
+                                                {
+                                                  "type": "null"
+                                                }
+                                              ]
+                                            },
+                                            "covered": {
+                                              "type": "integer",
+                                              "minimum": -9007199254740991,
+                                              "maximum": 9007199254740991
+                                            }
+                                          },
+                                          "required": [
+                                            "assetsMinor",
+                                            "liabilitiesMinor",
+                                            "netWorthMinor",
+                                            "group",
+                                            "liquidity",
+                                            "covered"
+                                          ],
+                                          "additionalProperties": false
+                                        }
+                                      },
+                                      "sources": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string",
+                                          "enum": [
+                                            "provider",
+                                            "derived",
+                                            "reverse_derived",
+                                            "valuation",
+                                            "adjustment",
+                                            "current"
+                                          ]
+                                        }
+                                      },
+                                      "rates": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "object",
+                                          "properties": {
+                                            "currency": {
+                                              "type": "string"
+                                            },
+                                            "rateDate": {
+                                              "type": "string",
+                                              "format": "date",
+                                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                            },
+                                            "rate": {
+                                              "type": "string"
+                                            }
+                                          },
+                                          "required": ["currency", "rateDate", "rate"],
+                                          "additionalProperties": false
+                                        }
+                                      },
+                                      "accounts": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "object",
+                                          "properties": {
+                                            "accountId": {
+                                              "type": "string",
+                                              "format": "uuid",
+                                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                                            },
+                                            "name": {
+                                              "type": "string"
+                                            },
+                                            "wrapperCode": {
+                                              "type": ["string", "null"]
+                                            },
+                                            "group": {
+                                              "type": "string"
+                                            },
+                                            "source": {
+                                              "type": "string",
+                                              "enum": [
+                                                "provider",
+                                                "derived",
+                                                "reverse_derived",
+                                                "valuation",
+                                                "adjustment",
+                                                "current"
+                                              ]
+                                            },
+                                            "amountMinor": {
+                                              "type": "integer",
+                                              "minimum": -9007199254740991,
+                                              "maximum": 9007199254740991
+                                            }
+                                          },
+                                          "required": [
+                                            "accountId",
+                                            "name",
+                                            "wrapperCode",
+                                            "group",
+                                            "source",
+                                            "amountMinor"
+                                          ],
+                                          "additionalProperties": false
+                                        }
+                                      },
+                                      "state": {
+                                        "type": "string",
+                                        "const": "ready"
+                                      }
+                                    },
+                                    "required": [
+                                      "date",
+                                      "coverage",
+                                      "assetsMinor",
+                                      "liabilitiesMinor",
+                                      "netWorthMinor",
+                                      "groups",
+                                      "sources",
+                                      "rates",
+                                      "state"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "date": {
+                                        "type": "string",
+                                        "format": "date",
+                                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                      },
+                                      "coverage": {
+                                        "type": "object",
+                                        "properties": {
+                                          "enabled": {
+                                            "type": "integer",
+                                            "minimum": -9007199254740991,
+                                            "maximum": 9007199254740991
+                                          },
+                                          "covered": {
+                                            "type": "integer",
+                                            "minimum": -9007199254740991,
+                                            "maximum": 9007199254740991
+                                          },
+                                          "missing_rate": {
+                                            "type": "integer",
+                                            "minimum": -9007199254740991,
+                                            "maximum": 9007199254740991
+                                          },
+                                          "no_balance": {
+                                            "type": "integer",
+                                            "minimum": -9007199254740991,
+                                            "maximum": 9007199254740991
+                                          },
+                                          "history_shallow": {
+                                            "type": "integer",
+                                            "minimum": -9007199254740991,
+                                            "maximum": 9007199254740991
+                                          }
+                                        },
+                                        "required": [
+                                          "enabled",
+                                          "covered",
+                                          "missing_rate",
+                                          "no_balance",
+                                          "history_shallow"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      "assetsMinor": {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      "liabilitiesMinor": {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      "netWorthMinor": {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      "groups": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "object",
+                                          "properties": {
+                                            "assetsMinor": {
+                                              "type": "integer",
+                                              "minimum": -9007199254740991,
+                                              "maximum": 9007199254740991
+                                            },
+                                            "liabilitiesMinor": {
+                                              "type": "integer",
+                                              "minimum": -9007199254740991,
+                                              "maximum": 9007199254740991
+                                            },
+                                            "netWorthMinor": {
+                                              "type": "integer",
+                                              "minimum": -9007199254740991,
+                                              "maximum": 9007199254740991
+                                            },
+                                            "group": {
+                                              "type": "string"
+                                            },
+                                            "liquidity": {
+                                              "anyOf": [
+                                                {
+                                                  "type": "string",
+                                                  "enum": ["instant", "notice", "locked"]
+                                                },
+                                                {
+                                                  "type": "null"
+                                                }
+                                              ]
+                                            },
+                                            "covered": {
+                                              "type": "integer",
+                                              "minimum": -9007199254740991,
+                                              "maximum": 9007199254740991
+                                            }
+                                          },
+                                          "required": [
+                                            "assetsMinor",
+                                            "liabilitiesMinor",
+                                            "netWorthMinor",
+                                            "group",
+                                            "liquidity",
+                                            "covered"
+                                          ],
+                                          "additionalProperties": false
+                                        }
+                                      },
+                                      "sources": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string",
+                                          "enum": [
+                                            "provider",
+                                            "derived",
+                                            "reverse_derived",
+                                            "valuation",
+                                            "adjustment",
+                                            "current"
+                                          ]
+                                        }
+                                      },
+                                      "rates": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "object",
+                                          "properties": {
+                                            "currency": {
+                                              "type": "string"
+                                            },
+                                            "rateDate": {
+                                              "type": "string",
+                                              "format": "date",
+                                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                            },
+                                            "rate": {
+                                              "type": "string"
+                                            }
+                                          },
+                                          "required": ["currency", "rateDate", "rate"],
+                                          "additionalProperties": false
+                                        }
+                                      },
+                                      "accounts": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "object",
+                                          "properties": {
+                                            "accountId": {
+                                              "type": "string",
+                                              "format": "uuid",
+                                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+                                            },
+                                            "name": {
+                                              "type": "string"
+                                            },
+                                            "wrapperCode": {
+                                              "type": ["string", "null"]
+                                            },
+                                            "group": {
+                                              "type": "string"
+                                            },
+                                            "source": {
+                                              "type": "string",
+                                              "enum": [
+                                                "provider",
+                                                "derived",
+                                                "reverse_derived",
+                                                "valuation",
+                                                "adjustment",
+                                                "current"
+                                              ]
+                                            },
+                                            "amountMinor": {
+                                              "type": "integer",
+                                              "minimum": -9007199254740991,
+                                              "maximum": 9007199254740991
+                                            }
+                                          },
+                                          "required": [
+                                            "accountId",
+                                            "name",
+                                            "wrapperCode",
+                                            "group",
+                                            "source",
+                                            "amountMinor"
+                                          ],
+                                          "additionalProperties": false
+                                        }
+                                      },
+                                      "state": {
+                                        "type": "string",
+                                        "const": "partial"
+                                      },
+                                      "reason": {
+                                        "type": "string",
+                                        "enum": ["missing_rate", "no_balance", "history_shallow"]
+                                      }
+                                    },
+                                    "required": [
+                                      "date",
+                                      "coverage",
+                                      "assetsMinor",
+                                      "liabilitiesMinor",
+                                      "netWorthMinor",
+                                      "groups",
+                                      "sources",
+                                      "rates",
+                                      "state",
+                                      "reason"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                ]
+                              }
+                            },
+                            "change": {
+                              "oneOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "state": {
+                                      "type": "string",
+                                      "const": "ready"
+                                    },
+                                    "currency": {
+                                      "type": "string"
+                                    },
+                                    "openingMinor": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "closingMinor": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "deltaMinor": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "flowsMinor": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "marketMinor": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "fxMinor": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "adjustmentsMinor": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    }
+                                  },
+                                  "required": [
+                                    "state",
+                                    "currency",
+                                    "openingMinor",
+                                    "closingMinor",
+                                    "deltaMinor",
+                                    "flowsMinor",
+                                    "marketMinor",
+                                    "fxMinor",
+                                    "adjustmentsMinor"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "state": {
+                                      "type": "string",
+                                      "const": "not_available"
+                                    },
+                                    "reason": {
+                                      "type": "string",
+                                      "enum": [
+                                        "missing_rate",
+                                        "no_balance",
+                                        "history_shallow",
+                                        "onboarding_incomplete",
+                                        "invalid_range",
+                                        "invalid_currency",
+                                        "coverage_changed",
+                                        "ambiguous_balance",
+                                        "unexplained",
+                                        "missing_price"
+                                      ]
+                                    }
+                                  },
+                                  "required": ["state", "reason"],
+                                  "additionalProperties": false
+                                }
+                              ]
                             }
                           },
                           "required": ["asOf", "from", "total"],
@@ -9720,6 +11304,20 @@
                         },
                         "detail": {
                           "type": "string"
+                        },
+                        "currencySwitch": {
+                          "type": "object",
+                          "properties": {
+                            "status": {
+                              "type": "string",
+                              "enum": ["updating", "failed"]
+                            },
+                            "to": {
+                              "type": "string"
+                            }
+                          },
+                          "required": ["status", "to"],
+                          "additionalProperties": false
                         }
                       },
                       "required": ["state", "reason"],
@@ -9731,6 +11329,20 @@
                         "state": {
                           "type": "string",
                           "const": "empty"
+                        },
+                        "currencySwitch": {
+                          "type": "object",
+                          "properties": {
+                            "status": {
+                              "type": "string",
+                              "enum": ["updating", "failed"]
+                            },
+                            "to": {
+                              "type": "string"
+                            }
+                          },
+                          "required": ["status", "to"],
+                          "additionalProperties": false
                         }
                       },
                       "required": ["state"],

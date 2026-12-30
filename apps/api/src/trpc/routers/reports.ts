@@ -1,5 +1,5 @@
 import { doorError } from "../../api/errors";
-import { requireScope } from "../../api/scope";
+import { holdsScope, requireScope } from "../../api/scope";
 import { NET_WORTH_QUERY, NET_WORTH_READ, readNetWorth } from "../../services/insights/net-worth";
 import {
   CASH_FLOW,
@@ -154,7 +154,7 @@ export const reportsRouter = router({
         tool: "reports_net_worth",
         title: "Read the net worth of the Space",
         description:
-          "Adds the current balance of every enabled asset Account, subtracts that of every enabled liability Account, and gives the total in the Base currency on asOf. Amounts are integers in minor units beside their currency. The reason of a partial answer is missing_rate or no_balance when the total leaves an Account out, because its currency has no exchange rate or its balance is not known. It is history_shallow when the total counts every Account, but the complete history of one starts after from or has no known start. Repeat the reason before you give a partial total. A total that is not known reads not_available, never 0.",
+          "Read current net worth and daily history for 1M, 3M, 1Y (default) or All. State coverage, currency switch status and report-date basis before amounts. Values are minor units in the Base currency. The date and through fields mark the first and last days of a gap. Never infer a balance for a gap. Groups use the confirmed Wrapper or Account kind. Account details require accounts.read. Change separates flows, market, FX and adjustments. If meta.truncated is true, report that the series is incomplete.",
         readOnlyHint: true,
         destructiveHint: false,
         idempotentHint: true,
@@ -163,5 +163,12 @@ export const reportsRouter = router({
     })
     .input(NET_WORTH_QUERY.default({ range: "1Y" }))
     .output(NET_WORTH_READ)
-    .query(({ ctx, input }) => readNetWorth(ctx.db, ctx.principal.spaceId, input)),
+    .query(({ ctx, input }) =>
+      readNetWorth(
+        ctx.db,
+        ctx.principal.spaceId,
+        input,
+        holdsScope(ctx.principal, "accounts.read"),
+      ),
+    ),
 });

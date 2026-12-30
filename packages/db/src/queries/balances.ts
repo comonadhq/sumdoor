@@ -31,6 +31,11 @@ export type RollAccountRow = {
   readonly historyCompleteFrom: string | null;
 };
 
+type BalanceRange = {
+  readonly from: string;
+  readonly to: string;
+  readonly accountIds: readonly string[];
+};
 type AccountDay = { readonly accountId: string; readonly date: string };
 type AccountDayAmount = AccountDay & { readonly amountMinor: number };
 
@@ -90,6 +95,7 @@ export async function lockAccountsToRoll(
 export async function listSpaceValuations(
   db: Db,
   spaceId: string,
+  range?: BalanceRange,
 ): Promise<readonly AccountDayAmount[]> {
   return db
     .select({
@@ -98,7 +104,14 @@ export async function listSpaceValuations(
       amountMinor: valuations.valueMinor,
     })
     .from(valuations)
-    .where(eq(valuations.spaceId, spaceId));
+    .where(
+      and(
+        eq(valuations.spaceId, spaceId),
+        range && inArray(valuations.accountId, [...range.accountIds]),
+        range && gte(valuations.date, range.from),
+        range && lte(valuations.date, range.to),
+      ),
+    );
 }
 
 /**
@@ -109,6 +122,7 @@ export async function listDailyFlows(
   db: Db,
   spaceId: string,
   to: string,
+  range?: Pick<BalanceRange, "accountIds" | "from">,
 ): Promise<readonly AccountDayAmount[]> {
   return db
     .select({
@@ -122,6 +136,8 @@ export async function listDailyFlows(
         eq(transactions.spaceId, spaceId),
         eq(transactions.status, "posted"),
         lte(transactions.effectiveDate, to),
+        range && gte(transactions.effectiveDate, range.from),
+        range && inArray(transactions.accountId, [...range.accountIds]),
         visibleTransactionsWhere(),
       ),
     )
@@ -242,11 +258,11 @@ export async function hasDailyBalance(
   return found.length > 0;
 }
 
-/** Lists the Daily balances of one Account from one day to another, both included, in date order. */
+/** Lists the Daily balances of the selected Accounts from one day to another, both included, in date order. */
 export async function listAccountBalances(
   db: Db,
   spaceId: string,
-  accountId: string,
+  accountId: string | readonly string[],
   range: { readonly from: string; readonly to: string },
 ): Promise<readonly DailyBalanceRow[]> {
   return db
@@ -255,7 +271,10 @@ export async function listAccountBalances(
     .where(
       and(
         eq(accountBalancesDaily.spaceId, spaceId),
-        eq(accountBalancesDaily.accountId, accountId),
+        inArray(
+          accountBalancesDaily.accountId,
+          typeof accountId === "string" ? [accountId] : [...accountId],
+        ),
         gte(accountBalancesDaily.date, range.from),
         lte(accountBalancesDaily.date, range.to),
       ),

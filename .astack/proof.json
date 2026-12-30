@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "B20/S4 Only eligible bills produce a reminder three days before the due date",
-  "base": "1c5bc0f3b3096cc60c1f4f006ced7946435ce23c",
+  "base": "6bbd6e94daecf566b00aa1a19a1a0e659b5494b6",
   "scope": [
     {
       "path": ".astack/proof.json",
