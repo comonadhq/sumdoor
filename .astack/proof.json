@@ -1,207 +1,132 @@
 {
   "version": 1,
-  "change": "B25/S2 The owner can change disabled tools on an existing API key",
-  "base": "eba102411d1b97d63a4316d7ef889f97a49f482b",
+  "change": "B25/S7 MCP resources and prompts follow the caller's visible tools",
+  "base": "27fff509729f663735b3e6fc653166a2d1431fff",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "KEY-SAVE",
-      "modelRefs": ["TypeOK", "Owned", "Preserved", "Visible", "Notice"]
+      "obligation": "S7-VIEW",
+      "modelRefs": ["TypeOK", "Visible", "Guarded", "ReadOnly", "Isolated"]
     },
     {
-      "path": "apps/api/src/__tests__/api-key-tools.test.ts",
-      "obligation": "KEY-SCOPE",
-      "modelRefs": ["TypeOK", "Owned", "Preserved", "Visible", "Notice"]
+      "path": "apps/api/src/mcp/catalogue.test.ts",
+      "obligation": "S7-DATA",
+      "modelRefs": ["TypeOK", "Visible", "Guarded", "ReadOnly", "Isolated"]
     },
     {
-      "path": "apps/api/src/__tests__/api-keys.test.ts",
-      "obligation": "KEY-OWNER",
-      "modelRefs": ["Owned", "Preserved"]
+      "path": "apps/api/src/mcp/merchant-resource.test.ts",
+      "obligation": "S7-DATA",
+      "modelRefs": ["Visible", "Guarded", "Isolated"]
     },
     {
-      "path": "apps/api/src/api/resolve-principal.ts",
-      "obligation": "KEY-MCP",
-      "modelRefs": ["Visible", "Preserved"]
+      "path": "apps/api/src/mcp/report-doors.test.ts",
+      "obligation": "S7-CALL",
+      "modelRefs": ["Visible", "Guarded"]
     },
     {
-      "path": "apps/api/src/app.ts",
-      "obligation": "KEY-MCP",
-      "modelRefs": ["Visible", "Preserved"]
+      "path": "apps/api/src/mcp/server.ts",
+      "obligation": "S7-DATA",
+      "modelRefs": ["ReadOnly", "Isolated"]
     },
     {
-      "path": "apps/api/src/services/access/api-keys.test.ts",
-      "obligation": "KEY-SAVE",
-      "modelRefs": ["Owned", "Preserved"]
-    },
-    {
-      "path": "apps/api/src/services/access/api-keys.ts",
-      "obligation": "KEY-SAVE",
-      "modelRefs": ["TypeOK", "Owned", "Preserved", "Visible", "Notice"]
-    },
-    {
-      "path": "apps/api/src/services/access/events.ts",
-      "obligation": "KEY-EMAIL",
-      "modelRefs": ["Notice", "Owned"]
-    },
-    {
-      "path": "apps/api/src/trpc/routers/developer.ts",
-      "obligation": "KEY-OWNER",
-      "modelRefs": ["Owned", "Preserved"]
-    },
-    {
-      "path": "apps/dashboard/e2e/developer.spec.ts",
-      "obligation": "KEY-UI",
-      "modelRefs": ["Owned", "Visible"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/settings-developer--edit__dark__1440.png",
-      "obligation": "KEY-UI",
-      "modelRefs": ["Owned", "Visible"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/settings-developer--edit__dark__390.png",
-      "obligation": "KEY-UI",
-      "modelRefs": ["Owned", "Visible"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/settings-developer--edit__light__1440.png",
-      "obligation": "KEY-UI",
-      "modelRefs": ["Owned", "Visible"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/settings-developer--edit__light__390.png",
-      "obligation": "KEY-UI",
-      "modelRefs": ["Owned", "Visible"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/settings-developer__dark__1440.png",
-      "obligation": "KEY-UI",
-      "modelRefs": ["Owned", "Visible"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/settings-developer__dark__390.png",
-      "obligation": "KEY-UI",
-      "modelRefs": ["Owned", "Visible"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/settings-developer__light__1440.png",
-      "obligation": "KEY-UI",
-      "modelRefs": ["Owned", "Visible"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/settings-developer__light__390.png",
-      "obligation": "KEY-UI",
-      "modelRefs": ["Owned", "Visible"]
-    },
-    {
-      "path": "apps/dashboard/src/components/developer/developer-settings.tsx",
-      "obligation": "KEY-UI",
-      "modelRefs": ["Owned", "Visible"]
-    },
-    {
-      "path": "apps/dashboard/src/components/developer/disabled-tools.tsx",
-      "obligation": "KEY-UI",
-      "modelRefs": ["Owned", "Visible"]
-    },
-    {
-      "path": "docs/adr/0006-one-annotated-procedure-four-doors-registry-is-the-only-openapi-generator.md",
-      "obligation": "KEY-OWNER",
-      "modelRefs": ["Owned", "Preserved"]
+      "path": "apps/api/src/rest/routers/mcp.ts",
+      "obligation": "S7-CALL",
+      "modelRefs": ["Guarded", "ReadOnly"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "KEY-SAVE",
-      "modelRefs": ["TypeOK", "Owned", "Preserved", "Visible", "Notice"]
+      "obligation": "S7-VIEW",
+      "modelRefs": ["TypeOK", "Visible", "Guarded", "ReadOnly", "Isolated"]
     },
     {
       "path": "docs/adr/0011-mcp-sdk-v2-in-hono-descriptors-oauth-contract-test.md",
-      "obligation": "KEY-MCP",
-      "modelRefs": ["Visible", "Preserved"]
+      "obligation": "S7-VIEW",
+      "modelRefs": ["TypeOK", "Visible", "Guarded", "ReadOnly", "Isolated"]
     },
     {
       "path": "docs/product/blocks/B25.md",
-      "obligation": "KEY-SAVE",
-      "modelRefs": ["TypeOK", "Owned", "Preserved", "Visible", "Notice"]
+      "obligation": "S7-VIEW",
+      "modelRefs": ["TypeOK", "Visible", "Guarded", "ReadOnly", "Isolated"]
     },
     {
-      "path": "docs/product/domain/events.md",
-      "obligation": "KEY-EMAIL",
-      "modelRefs": ["Notice", "Owned"]
+      "path": "docs/product/pending/alex-b25-s7-mcp-resources-prompts.md",
+      "obligation": "S7-VIEW",
+      "modelRefs": ["TypeOK", "Visible", "Guarded", "ReadOnly", "Isolated"]
     },
     {
-      "path": "docs/product/pending/alex-b25-s2-api-keys-polish.md",
-      "obligation": "KEY-MCP",
-      "modelRefs": ["Visible", "Preserved"]
+      "path": "formal/b25-s7-mcp-resources-prompts/Catalogue.cfg",
+      "obligation": "S7-VIEW",
+      "modelRefs": ["TypeOK", "Visible", "Guarded", "ReadOnly", "Isolated"]
     },
     {
-      "path": "formal/b25-s2-api-keys-polish/KeyTools.cfg",
-      "obligation": "KEY-SAVE",
-      "modelRefs": ["TypeOK", "Owned", "Preserved", "Visible", "Notice"]
+      "path": "formal/b25-s7-mcp-resources-prompts/Catalogue.tla",
+      "obligation": "S7-VIEW",
+      "modelRefs": ["TypeOK", "Visible", "Guarded", "ReadOnly", "Isolated"]
     },
     {
-      "path": "formal/b25-s2-api-keys-polish/KeyTools.tla",
-      "obligation": "KEY-SAVE",
-      "modelRefs": ["TypeOK", "Owned", "Preserved", "Visible", "Notice"]
+      "path": "formal/b25-s7-mcp-resources-prompts/contract.md",
+      "obligation": "S7-VIEW",
+      "modelRefs": ["TypeOK", "Visible", "Guarded", "ReadOnly", "Isolated"]
     },
     {
-      "path": "formal/b25-s2-api-keys-polish/contract.md",
-      "obligation": "KEY-SAVE",
-      "modelRefs": ["TypeOK", "Owned", "Preserved", "Visible", "Notice"]
+      "path": "formal/b25-s7-mcp-resources-prompts/spec-drift.json",
+      "obligation": "S7-VIEW",
+      "modelRefs": ["TypeOK", "Visible", "Guarded", "ReadOnly", "Isolated"]
     },
     {
-      "path": "formal/b25-s2-api-keys-polish/spec-drift.json",
-      "obligation": "KEY-SAVE",
-      "modelRefs": ["TypeOK", "Owned", "Preserved", "Visible", "Notice"]
+      "path": "packages/mcp/conformance.test.ts",
+      "obligation": "S7-WIRE",
+      "modelRefs": ["Visible", "Guarded", "ReadOnly"]
     },
     {
-      "path": "packages/db/src/vocabularies.test.ts",
-      "obligation": "KEY-EMAIL",
-      "modelRefs": ["Notice", "Owned"]
+      "path": "packages/mcp/src/guard.ts",
+      "obligation": "S7-READ",
+      "modelRefs": ["Visible", "ReadOnly"]
     },
     {
-      "path": "packages/db/src/vocabularies.ts",
-      "obligation": "KEY-EMAIL",
-      "modelRefs": ["Notice", "Owned"]
+      "path": "packages/mcp/src/index.ts",
+      "obligation": "S7-CALL",
+      "modelRefs": ["Guarded"]
     },
     {
-      "path": "packages/i18n/messages/en-GB/settings.json",
-      "obligation": "KEY-UI",
-      "modelRefs": ["Owned", "Visible"]
+      "path": "packages/mcp/src/resources.ts",
+      "obligation": "S7-READ",
+      "modelRefs": ["TypeOK", "Visible", "Guarded", "ReadOnly", "Isolated"]
     },
     {
-      "path": "tooling/parity/report.md",
-      "obligation": "KEY-OWNER",
-      "modelRefs": ["Owned", "Preserved"]
+      "path": "packages/mcp/src/server.ts",
+      "obligation": "S7-VIEW",
+      "modelRefs": ["Visible", "Isolated"]
     }
   ],
   "domain": {
     "context": "Agentic surface",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "apps/api/src/services/access/api-keys.ts",
-      "symbol": "updateDisabledTools"
+      "path": "packages/mcp/src/resources.ts",
+      "symbol": "visibleCatalogue"
     },
-    "terms": ["User", "Space", "API key", "Scope", "Activity"],
+    "terms": ["Space", "User", "Door", "Scope", "API key", "MCP tool", "MCP resource / prompt"],
     "invariants": [
       {
         "name": "TypeOK",
         "modelRef": "TypeOK"
       },
       {
-        "name": "Owned",
-        "modelRef": "Owned"
-      },
-      {
-        "name": "Preserved",
-        "modelRef": "Preserved"
-      },
-      {
         "name": "Visible",
         "modelRef": "Visible"
       },
       {
-        "name": "Notice",
-        "modelRef": "Notice"
+        "name": "Guarded",
+        "modelRef": "Guarded"
+      },
+      {
+        "name": "ReadOnly",
+        "modelRef": "ReadOnly"
+      },
+      {
+        "name": "Isolated",
+        "modelRef": "Isolated"
       }
     ],
     "adrs": [
@@ -211,8 +136,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b25-s2-api-keys-polish/spec-drift.json",
-      "criteria": ["KEY-OWNER", "KEY-SAVE", "KEY-SCOPE", "KEY-MCP", "KEY-EMAIL", "KEY-UI"]
+      "matrix": "formal/b25-s7-mcp-resources-prompts/spec-drift.json",
+      "criteria": ["S7-READ", "S7-VIEW", "S7-CALL", "S7-DATA", "S7-WIRE"]
     }
   },
   "category": {
@@ -221,150 +146,150 @@
     },
     "objects": [
       {
-        "name": "RequestedTools",
+        "name": "CatalogueRequest",
         "link": {
-          "path": "apps/api/src/services/access/api-keys.ts",
-          "symbol": "validateDisabledTools"
+          "path": "packages/mcp/src/resources.ts",
+          "symbol": "catalogueDependencies"
         }
       },
       {
-        "name": "ValidatedSelection",
+        "name": "RequiredReads",
         "link": {
-          "path": "apps/api/src/services/access/api-keys.ts",
-          "symbol": "validateDisabledTools"
+          "path": "packages/mcp/src/resources.ts",
+          "symbol": "catalogueDependencies"
         }
       }
     ],
     "arrows": [
       {
-        "name": "validateDisabledTools",
+        "name": "catalogueDependencies",
         "link": {
-          "path": "apps/api/src/services/access/api-keys.ts",
-          "symbol": "validateDisabledTools"
+          "path": "packages/mcp/src/resources.ts",
+          "symbol": "catalogueDependencies"
         },
         "effects": [],
-        "from": "RequestedTools",
-        "to": "ValidatedSelection"
+        "from": "CatalogueRequest",
+        "to": "RequiredReads"
       }
     ],
     "composites": [],
-    "equality": "The same names and registry give the same refusal or the same ordered list of unique names.",
+    "equality": "Equal request parameters, method and report registry give the same ordered read names.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "Tool validation defines no custom composition, functor or monad."
+        "reason": "Dependency lookup defines no custom composition, functor or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "Tool validation defines no custom composition, functor or monad."
+        "reason": "Dependency lookup defines no custom composition, functor or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "Tool validation defines no custom composition, functor or monad."
+        "reason": "Dependency lookup defines no custom composition, functor or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "Tool validation defines no custom composition, functor or monad."
+        "reason": "Dependency lookup defines no custom composition, functor or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "Tool validation defines no custom composition, functor or monad."
+        "reason": "Dependency lookup defines no custom composition, functor or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "Tool validation defines no custom composition, functor or monad."
+        "reason": "Dependency lookup defines no custom composition, functor or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "Tool validation defines no custom composition, functor or monad."
+        "reason": "Dependency lookup defines no custom composition, functor or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "Tool validation defines no custom composition, functor or monad."
+        "reason": "Dependency lookup defines no custom composition, functor or monad."
       }
     ],
-    "typedWitness": "apps/api/src/services/access/api-keys.test.ts"
+    "typedWitness": "packages/mcp/conformance.test.ts"
   },
   "abstraction": {
-    "hides": "Access locks the active key, validates the selection and clears cached permissions after commit.",
+    "hides": "Registration and batch admission use the same read dependencies, including the secondary read of a prompt.",
     "callersKnow": [
-      "Supply the key ID and the complete list of disabled tool names.",
-      "An empty list removes all tool restrictions within the existing Scopes."
+      "Supply the current principal and the registered descriptors for each request.",
+      "A read requires its Scope and must be enabled on the key."
     ],
-    "deletionTest": "Every caller would have to enforce ownership, check the registry and distinguish an edit from creation.",
+    "deletionTest": "Without the catalogue each handler would have to repeat the dependency check for discovery and direct calls.",
     "alternatives": [
       {
-        "name": "Evict only on the local process",
-        "rejectedBecause": "Another API process could still allow a disabled tool until the cache expires."
+        "name": "One global registration",
+        "rejectedBecause": "A subsequent caller could discover a read that only a previous caller could use."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "apps/api/src/services/access/api-keys.ts",
-          "symbol": "createApiKey"
+          "path": "packages/mcp/src/resources.ts",
+          "symbol": "visibleCatalogue"
         },
-        "modelAction": "Create"
+        "modelAction": "Discover"
       },
       {
         "concrete": {
-          "path": "apps/api/src/services/access/api-keys.ts",
-          "symbol": "updateDisabledTools"
+          "path": "apps/api/src/rest/routers/mcp.ts",
+          "symbol": "hiddenToolRefusal"
         },
-        "modelAction": "Edit"
+        "modelAction": "Dispatch"
       },
       {
         "concrete": {
-          "path": "apps/api/src/services/access/api-keys.ts",
-          "symbol": "revokeApiKey"
+          "path": "packages/mcp/src/resources.ts",
+          "symbol": "registerCatalogue"
         },
-        "modelAction": "Deactivate"
+        "modelAction": "Dispatch"
       },
       {
         "concrete": {
-          "path": "apps/api/src/api/resolve-principal.ts",
-          "symbol": "createPrincipalResolver"
+          "path": "apps/api/src/mcp/server.ts",
+          "symbol": "handleRequest"
         },
-        "modelAction": "Read"
+        "modelAction": "Finish"
       }
     ],
     "omitted": [
-      "The API tests cover hash and expiry preservation, the email text and the complete Door inventory."
+      "Tests cover both revisions, Zod parsing, response sizes, the Merchant projection and database isolation."
     ]
   },
   "model": {
-    "module": "formal/b25-s2-api-keys-polish/KeyTools.tla",
-    "config": "formal/b25-s2-api-keys-polish/KeyTools.cfg",
+    "module": "formal/b25-s7-mcp-resources-prompts/Catalogue.tla",
+    "config": "formal/b25-s7-mcp-resources-prompts/Catalogue.cfg",
     "dependencies": [],
     "bounds": [
-      "One key, two Scope presets, two registered tools and six selections.",
-      "Six callers, three states after creation and a second process with a cached view."
+      "Two Spaces, two reads, one write and every subset of available, granted and disabled reads.",
+      "Three surfaces, four request sets and three target ID cases."
     ],
     "fairness": [],
-    "invariants": ["TypeOK", "Owned", "Preserved", "Visible", "Notice"],
+    "invariants": ["TypeOK", "Visible", "Guarded", "ReadOnly", "Isolated"],
     "properties": []
   },
   "negative": {
-    "file": "formal/b25-s2-api-keys-polish/KeyTools.tla",
-    "action": "Read",
-    "original": "     IN /\\ listed' = current",
-    "replacement": "     IN /\\ listed' = peer",
-    "defect": "Discovery returns a stale view from another API process.",
+    "file": "formal/b25-s7-mcp-resources-prompts/Catalogue.tla",
+    "action": "Dispatch",
+    "original": "Required(request') \\subseteq Allowed",
+    "replacement": "Required(request') \\subseteq (installed \\cap granted \\cap Reads)",
+    "defect": "Dispatch ignores disabled tools and can run a read absent from discovery.",
     "expect": {
       "kind": "invariant",
-      "name": "Visible"
+      "name": "Guarded"
     }
   },
   "limits": [
-    "The model treats a locked edit as a single transaction and represents expiry as a state change.",
-    "The model counts the security email at creation. The outbox test exercises delivery and retry with a simulated provider."
+    "The model represents a batch by the union of its dependencies. HTTP tests exercise dispatch order and the refusal body.",
+    "The model abstracts RLS to a comparison of Spaces. API tests use the database and two Users."
   ]
 }

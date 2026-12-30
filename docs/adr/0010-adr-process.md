@@ -206,6 +206,9 @@ For B25/S2 (#745), `formal/b25-s2-api-keys-polish/KeyTools.tla` and `formal/b25-
 Only an owner with AAL2 can edit an active key in the same Space. Each MCP request uses the current selection.
 Creation sends one security email. An edit cannot change the Scopes or send a second email.
 
+For B25/S7 (#750), `formal/b25-s7-mcp-resources-prompts/Catalogue.tla` and `formal/b25-s7-mcp-resources-prompts/Catalogue.cfg` model two Spaces, two reads and one write.
+A resource needs one read. A prompt needs both reads. Each request uses the current Scopes and disabled tools.
+
 #### Category composition
 
 For Session bookkeeping, `checkSessionLog` maps parsed documents and readonly commit history to ordered diagnostics without effects.
@@ -1032,6 +1035,11 @@ They use structural equality and introduce no custom composition, functor, or mo
 > Equal inputs give the same list or the same refusal. This function defines no custom composition, functor or monad.
 > The typed witness is `apps/api/src/services/access/api-keys.test.ts`.
 
+> **Note 2026-12-30, B25/S7, read dependencies (#750)**
+> In `packages/mcp/src/resources.ts`, `catalogueDependencies` maps a request and the report registry to the names of the required reads.
+> Equal inputs give the same ordered names. The function defines no custom composition, functor or monad.
+> The typed witness is `packages/mcp/conformance.test.ts`.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
@@ -1742,6 +1750,11 @@ ADR 0026 remains Proposed. Its planned procedure is a checked candidate rather t
 > `Deactivate` represents revocation or expiry. `Read` represents the current permissions from `createPrincipalResolver` for MCP.
 > See `formal/b25-s2-api-keys-polish/contract.md` for the bounds.
 
+> **Note 2026-12-30, B25/S7, catalogue visibility (#750)**
+> `Discover` represents `visibleCatalogue`. `Dispatch` represents `hiddenToolRefusal` and the guarded read in `registerCatalogue`.
+> `Finish` represents disposal of the request binding in `handleRequest`.
+> See `formal/b25-s7-mcp-resources-prompts/contract.md` for the bounds.
+
 #### Verification
 
 Run the three adoption controls through the tooling test script.
@@ -1816,6 +1829,9 @@ Restore the count and compare the two positive runs.
 For B25/S2 (#745), `formal/b25-s2-api-keys-polish/spec-drift.json` links the criteria to the API and dashboard tests.
 Let discovery return the previous view from another process. This must violate `Visible`.
 Restore the current lookup. Compare both positive runs.
+
+For B25/S7 (#750), `formal/b25-s7-mcp-resources-prompts/spec-drift.json` links the criteria to the MCP tests.
+Let dispatch ignore disabled tools. This must violate `Guarded`. Restore the guard and compare both positive runs.
 
 ### D5 — Landed ledgers
 
