@@ -60,7 +60,8 @@ Backfill ==
 
 Move ==
   /\ committed /\ status \in Paid /\ link' = "survivor"
-  /\ UNCHANGED <<calendar, evidence>>
+  /\ status' \in Paid
+  /\ UNCHANGED <<calendar, sources, count, amount, committed, notices>>
 
 Edit ==
   /\ Due /\ amount' = 1

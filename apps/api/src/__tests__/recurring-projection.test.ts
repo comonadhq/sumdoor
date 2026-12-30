@@ -24,6 +24,7 @@ import { setRecurringDetection } from "../services/access/write-contracts";
 import { dispatchConsumers, type DomainEvent, emit } from "../services/emission";
 import { createJobDispatcher } from "../services/jobs/dispatch";
 import { confirmMerge, previewMerge } from "../services/ledger/duplicates";
+import { postedPayment } from "../services/ledger/read-contracts";
 import { defaultActivityRegistry } from "../services/notifications/registry";
 import { undoActivity } from "../services/notifications/undo";
 import { detectSeries } from "../services/recurring/detection";
@@ -2488,4 +2489,102 @@ test.each(["delete", "undo", "exclude", "pending", "merge", "detach", "replace"]
         }
       });
     }),
+);
+
+async function moveChangedAmount(db: Db, spaceId: string, loserId: string, canonicalId: string) {
+  async function move(undo: boolean) {
+    await db
+      .update(transactions)
+      .set({ mergedIntoId: undo ? null : canonicalId })
+      .where(eq(transactions.id, loserId));
+    const from = undo ? canonicalId : loserId;
+    const to = undo ? loserId : canonicalId;
+    await db
+      .update(attachments)
+      .set({ transactionId: to })
+      .where(eq(attachments.transactionId, from));
+    await deliverHistory(db, spaceId, "transaction.canonical_moved", {
+      loserId: from,
+      canonicalId: to,
+      direction: undo ? "undo" : "forward",
+    });
+  }
+  await move(false);
+  return () => move(true);
+}
+
+const onTime = { date: rentDates.posted, amount: -50_000, status: "paid" };
+const late = { ...onTime, date: september.asOf, status: "late" };
+const different = { ...onTime, amount: -55_000, status: "paid_different" };
+
+test.each([
+  { source: "series", before: onTime, after: late },
+  { source: "series", before: late, after: onTime },
+  { source: "series", before: onTime, after: different },
+  { source: "series", before: different, after: onTime },
+  { source: "series", before: onTime, after: { ...late, amount: -55_000 } },
+  {
+    source: "series",
+    before: { ...onTime, status: "paid_different" },
+    after: { ...onTime, amount: -54_000 },
+    override: 55_000,
+  },
+  { source: "invoice", before: onTime, after: late },
+  { source: "invoice", before: onTime, after: { ...different, amount: -50_001 } },
+])(
+  "[control:B20-CANONICAL] $source uses the surviving payment on merge and the original on undo (%#)",
+  ({ source, before, after, override }) =>
+    withProjection(async (db, spaceId, userId) =>
+      withPinnedDay(september.asOf, async () => {
+        const post = await checking(db, spaceId);
+        if (source === "series") {
+          for (const date of monthlyHistory) await post("Rent", date, -50_000);
+          await detectSeries(db, spaceId, rentDates.reminder);
+          await reminderEvents(db, spaceId, rentDates.reminder);
+          if (override)
+            await db
+              .update(billOccurrences)
+              .set({ overrideAmountMinor: override })
+              .where(eq(billOccurrences.spaceId, spaceId));
+        }
+        const { transactionId: loser } = await post("Rent", before.date, before.amount);
+        if (source === "invoice") await confirmInvoice(db, spaceId, loser);
+        else {
+          const events = await detectSeries(db, spaceId, september.asOf, { transactionId: loser });
+          await emit(
+            db,
+            { spaceId, actorKind: "system", door: null, correlationId: uuid() },
+            events,
+          );
+        }
+        const { transactionId: survivor } = await post("Rent", after.date, after.amount);
+        async function check(transactionId: string, { status, date, amount }: typeof onTime) {
+          const bills = await db
+            .select()
+            .from(billOccurrences)
+            .where(eq(billOccurrences.spaceId, spaceId));
+          expect(bills).toMatchObject([
+            { source, expectedDate: rentDates.posted, transactionId, status },
+          ]);
+          expect(await postedPayment(db, spaceId, transactionId)).toMatchObject({
+            effectiveDate: date,
+            amountMinor: BigInt(amount),
+          });
+          const projection = await recurringProjection(db, spaceId, september);
+          expect(projection.rows).toMatchObject([
+            { source, dueDate: rentDates.posted, transactionId, status, cashMinor: null },
+          ]);
+          const audit = await db.select().from(activities).where(eq(activities.spaceId, spaceId));
+          expect(audit.filter((a) => a.type === "bill_paid")).toHaveLength(1);
+        }
+        await check(loser, before);
+        const undo =
+          before.amount === after.amount
+            ? await mergePayments(db, spaceId, userId, loser, survivor)
+            : await moveChangedAmount(db, spaceId, loser, survivor);
+        await check(survivor, after);
+        await undo();
+        await check(loser, before);
+      }),
+    ),
 );

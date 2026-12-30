@@ -77,6 +77,7 @@
         "B20-SETTLE",
         "B20-PAYMENT-OWNER",
         "B20-PAYMENT-OWNER-RACE",
+        "B20-CANONICAL",
         "B20-CLAIM-INVOICES",
         "B20-CLAIM-SERIES",
         "B20-CLAIM-REMOVAL",

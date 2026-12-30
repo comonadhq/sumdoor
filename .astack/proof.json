@@ -658,7 +658,7 @@
       "One or two minor units of balance and obligation. A bill or Transfer takes one of seven states. An unmatch permits another link.",
       "One calendar rule for the first, the last or two days. February and March have 28 and 31 days here. The payer is a current Account or a card.",
       "A linked payment can fall after the balance date. The projection must still debit the amount.",
-      "One eligible payment arrives on admission or confirmation. History can settle an open bill with or without a schedule. The match sends no notice. An available survivor replaces the evidence. Removal or another invoice's claim reopens the date.",
+      "One eligible payment arrives on admission or confirmation. History can settle an open bill with or without a schedule. The match sends no notice. An available survivor replaces the evidence and can change the payment status. Removal or another invoice's claim reopens the date.",
       "The current Account has complete history. The card has unknown history with or without a current Account in the Space."
     ],
     "fairness": [],

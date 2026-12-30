@@ -52,6 +52,7 @@ export async function syncInvoice(
     if (bill.transactionId) await reopenBill(db, spaceId, bill, bill.transactionId, asOf);
     return [];
   }
+  if (bill.transactionId) return [];
   const envelope = { spaceId, actorKind: "system" as const, door: null, correlationId: bill.id };
   const [audit] = await emit(db, envelope, [event]);
   return audit?.written ? [{ envelope, events: [event] }] : [];

@@ -13,11 +13,7 @@ import {
 import { and, eq, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 
 import type { DomainEvent } from "../emission";
-import {
-  canonicalRecurringMembers,
-  postedPayment,
-  type RecurringMember,
-} from "../ledger/read-contracts";
+import { canonicalRecurringMembers, postedPayment } from "../ledger/read-contracts";
 import { calendarSeries } from "./read-contracts";
 import { withRecurringWrite } from "./write";
 
@@ -65,6 +61,19 @@ export async function reopenBill(
     );
 }
 
+function settlementStatus(bill: Bill, payment: Payment, tolerancePct: number) {
+  const amount = bill.overrideAmountMinor ?? bill.expectedMinor;
+  return paymentStatus(
+    {
+      expectedMinor: amount === null ? null : BigInt(amount),
+      dueDate: bill.expectedDate,
+      currency: bill.currency,
+      tolerancePct,
+    },
+    payment,
+  );
+}
+
 async function linkPayment(
   db: Db,
   bill: Bill,
@@ -80,16 +89,7 @@ async function linkPayment(
   )
     return null;
   for (const owner of owners) await reopenBill(db, bill.spaceId, owner, payment.id, asOf);
-  const amount = bill.overrideAmountMinor ?? bill.expectedMinor;
-  const status = paymentStatus(
-    {
-      expectedMinor: amount === null ? null : BigInt(amount),
-      dueDate: bill.expectedDate,
-      currency: bill.currency,
-      tolerancePct,
-    },
-    payment,
-  );
+  const status = settlementStatus(bill, payment, tolerancePct);
   const [linked] = await db
     .update(bills)
     .set({ transactionId: payment.id, status })
@@ -324,7 +324,7 @@ export async function reconcileSeriesPayments(
     memberTransactionIds: string[];
     lastSeen: string | null;
   }[],
-  canonical: ReadonlyMap<string, RecurringMember>,
+  canonical: Awaited<ReturnType<typeof canonicalRecurringMembers>>,
   affected: string[] | undefined,
 ) {
   const bySeries = new Map(changes.map((change) => [change.previous.id, change]));
@@ -377,23 +377,28 @@ export async function reconcileSeriesPayments(
     let candidate = bill;
     if (bill.transactionId) {
       const current = canonical.get(bill.transactionId) ?? otherLinks.get(bill.transactionId);
-      let transactionId =
-        current && (!change || change.memberTransactionIds.includes(current.id))
-          ? current.id
+      let payment =
+        current &&
+        current.amountMinor !== null &&
+        (!change || change.memberTransactionIds.includes(current.id))
+          ? { ...current, amountMinor: current.amountMinor }
           : null;
       if (
-        transactionId &&
-        transactionId !== bill.transactionId &&
-        (linked.has(transactionId) || (await lockOtherOwners(db, bill, transactionId)).length)
+        payment &&
+        payment.id !== bill.transactionId &&
+        (linked.has(payment.id) || (await lockOtherOwners(db, bill, payment.id)).length)
       )
-        transactionId = null;
-      if (transactionId) {
-        linked.add(transactionId);
-        if (seriesId && current?.effectiveDate === change?.lastSeen)
+        payment = null;
+      if (payment) {
+        linked.add(payment.id);
+        if (seriesId && payment.effectiveDate === change?.lastSeen)
           lastDue.set(seriesId, bill.expectedDate);
       }
+      const transactionId = payment?.id ?? null;
       if (transactionId === bill.transactionId) continue;
-      const status = transactionId ? bill.status : openStatus(bill.expectedDate, asOf);
+      const status = payment
+        ? settlementStatus(bill, payment, change?.previous.expectedTolerancePct ?? 0)
+        : openStatus(bill.expectedDate, asOf);
       await db
         .update(bills)
         .set({ transactionId, status })
