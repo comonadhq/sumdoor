@@ -23,6 +23,13 @@
       ]
     },
     {
+      "criterion": "NOISE-LEVEL",
+      "controls": [
+        "NOISE-LEVEL",
+        "CI-BUDGET-EVAL"
+      ]
+    },
+    {
       "criterion": "NOISE-LIMIT",
       "controls": [
         "NOISE-LIMIT",

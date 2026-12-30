@@ -21,6 +21,7 @@
     { "control": "NOISE-REPLAY", "kind": "shared", "reason": "formal/s0-ci-noise links this control." },
     { "control": "NOISE-WORK", "kind": "shared", "reason": "formal/s0-ci-noise links this control." },
     { "control": "NOISE-SETUP", "kind": "shared", "reason": "formal/s0-ci-noise links this control." },
+    { "control": "NOISE-LEVEL", "kind": "shared", "reason": "formal/s0-ci-noise links this control." },
     { "control": "NOISE-LIMIT", "kind": "shared", "reason": "formal/s0-ci-noise links this control." }
   ]
 }

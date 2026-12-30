@@ -83,12 +83,12 @@ function measuredFullRunJobs(): readonly ObservedJob[] {
   ];
 }
 
-function violationsOf(
-  jobs: readonly ObservedJob[],
-  mode: "full" | "affected" = "full",
-): readonly string[] {
+function judge(jobs: readonly ObservedJob[], mode: "full" | "affected" = "full") {
   const verdict = evaluateRunBudgets({ config: loadRepoBudgets(), mode, jobs });
-  return verdict.kind === "fail" ? verdict.violations : [];
+  return {
+    violations: verdict.kind === "fail" ? verdict.violations : [],
+    warnings: verdict.warnings,
+  };
 }
 
 function sampledRuns(csv: string) {
@@ -152,12 +152,12 @@ describe("CI duration budgets", () => {
   });
 
   test.each([
-    [90, 115, "pass"],
-    [91, 115, "fail"],
-    [90, 116, "fail"],
+    [90, 115, "pass", 0],
+    [91, 115, "fail", 0],
+    [90, 116, "pass", 1],
   ] as const)(
-    "[control:DS408-BUDGET] checks DB shard 8 at %i seconds and the work of a full run at %i seconds",
-    (step, wall, expected) => {
+    "[control:DS408-BUDGET] checks DB shard 8 at %i seconds and the work of a full run at %i seconds: %s with %i warnings",
+    (step, wall, expected, warnings) => {
       const planSeconds = 10;
       const verdict = evaluateRunBudgets({
         config: loadRepoBudgets(),
@@ -168,10 +168,11 @@ describe("CI duration budgets", () => {
         ],
       });
       expect(verdict.kind).toBe(expected);
+      expect(verdict.warnings).toHaveLength(warnings);
     },
   );
 
-  test("[control:CI-BUDGET-EVAL] admits measured compliant runs and fails on exceeded job, step, wall, or empty runs", () => {
+  test("[control:CI-BUDGET-EVAL] admits measured compliant runs, warns on an exceeded job or wall, and fails on an exceeded step or an empty run", () => {
     const config = loadRepoBudgets();
 
     const fullPass = evaluateRunBudgets({ config, mode: "full", jobs: measuredFullRunJobs() });
@@ -200,15 +201,11 @@ describe("CI duration budgets", () => {
         job.name === "db-test (4)" ? { ...job, durationSeconds: 265 } : job,
       ),
     });
-    expect(slowDbShard.kind).toBe("fail");
-    if (slowDbShard.kind === "fail") {
-      expect(slowDbShard.violations).toContain(
-        "job db-test (4) worked 190.0s, exceeding 110s budget",
-      );
-      expect(slowDbShard.violations).toContain(
-        "effective critical-path work time 196.0s exceeded 115s (full) budget",
-      );
-    }
+    expect(slowDbShard.kind).toBe("pass");
+    expect(slowDbShard.warnings).toEqual([
+      "job db-test (4) worked 190.0s, exceeding 110s budget",
+      "effective critical-path work time 196.0s exceeded 115s (full) budget",
+    ]);
 
     const affectedNonDb = evaluateRunBudgets({
       config,
@@ -278,28 +275,18 @@ describe("CI duration budgets", () => {
       ],
     ]);
     const partialRerun = evaluateRunBudgets({ config, mode: "full", jobs: merged });
-    expect(partialRerun.kind).toBe("fail");
-    if (partialRerun.kind === "fail") {
-      expect(partialRerun.checkedJobs.some((job) => job.name === "static")).toBe(true);
-      expect(partialRerun.violations).toContain("job unit (1) worked 130.0s, exceeding 80s budget");
-    }
+    expect(partialRerun.checkedJobs.some((job) => job.name === "static")).toBe(true);
+    expect(partialRerun.warnings).toContain("job unit (1) worked 130.0s, exceeding 80s budget");
   });
 
-  test("[control:NOISE-REPLAY] the ten recorded red runs fail only for the work steps that were over their limit", () => {
+  test("[control:NOISE-REPLAY] the eleven recorded red runs fail only for the work steps that were over their limit", () => {
     const { runs } = recordedRuns.parse(readJson("tooling/ci/fixtures/red-budget-runs.json"));
-    expect(
-      runs.map(({ commit, jobs }) => [
-        commit.slice(0, 9),
-        violationsOf(jobs.map((recorded) => job(recorded.name, recorded.seconds, recorded.steps))),
-      ]),
-    ).toEqual([
-      [
-        "2168585bd",
-        [
-          "job db-integrity worked 84.0s, exceeding 40s budget",
-          "step db-integrity/pgTAP took 79.0s, exceeding 30s budget",
-        ],
-      ],
+    const verdicts = runs.map(({ commit, jobs }) => ({
+      commit: commit.slice(0, 9),
+      ...judge(jobs.map((recorded) => job(recorded.name, recorded.seconds, recorded.steps))),
+    }));
+    expect(verdicts.map(({ commit, violations }) => [commit, violations])).toEqual([
+      ["2168585bd", ["step db-integrity/pgTAP took 79.0s, exceeding 30s budget"]],
       ["88e28c491", []],
       ["620b6bac6", []],
       ["0f9e2033c", []],
@@ -307,34 +294,37 @@ describe("CI duration budgets", () => {
       ["1f883566b", []],
       ["6cb125a23", []],
       ["d73b36fe7", []],
-      [
-        "90daa1a0a",
-        [
-          "job db-integrity worked 71.0s, exceeding 40s budget",
-          "step db-integrity/pgTAP took 68.0s, exceeding 30s budget",
-        ],
-      ],
+      ["90daa1a0a", ["step db-integrity/pgTAP took 68.0s, exceeding 30s budget"]],
       ["92d7071ec", []],
+      ["c1bd7eab1", []],
     ]);
+    expect(verdicts.at(-1)?.warnings).toEqual(["job static worked 53.0s, exceeding 50s budget"]);
   });
 
   test("[control:NOISE-WORK] a slow test step, an unknown step and a job with no recorded step count as work", () => {
-    const slowed = (extra: Readonly<Record<string, number>>) =>
-      violationsOf([
+    const slowSetup = "job db-test (1) spent 270.0s on setup, over the 145s warning level";
+    const shardOf = (seconds: number) =>
+      judge([
         job("plan", 6),
-        job("db-test (1)", 330, { [CHECKOUT]: 196, [STACK]: 74, ...extra }),
+        job("db-test (1)", 270 + seconds, {
+          [CHECKOUT]: 196,
+          [STACK]: 74,
+          "db test shard": seconds,
+        }),
       ]);
-    expect(slowed({ "db test shard": 60 })).toEqual([]);
-    expect(
-      violationsOf([
-        job("plan", 6),
-        job("db-test (1)", 400, { [CHECKOUT]: 196, [STACK]: 74, "db test shard": 130 }),
-      ]),
-    ).toEqual([
-      "job db-test (1) worked 130.0s, exceeding 110s budget",
-      "step db-test (1)/db test shard took 130.0s, exceeding 90s budget",
-      "effective critical-path work time 136.0s exceeded 115s (full) budget",
-    ]);
+    expect(shardOf(60)).toEqual({ violations: [], warnings: [slowSetup] });
+    expect(shardOf(130)).toEqual({
+      violations: ["step db-test (1)/db test shard took 130.0s, exceeding 90s budget"],
+      warnings: [
+        slowSetup,
+        "job db-test (1) worked 130.0s, exceeding 110s budget",
+        "effective critical-path work time 136.0s exceeded 115s (full) budget",
+      ],
+    });
+    const slowStatic = {
+      violations: [],
+      warnings: ["job static worked 60.0s, exceeding 50s budget"],
+    };
     for (const unknown of [
       "warm the search index",
       "Run ./.github/actions/setup-search",
@@ -342,18 +332,12 @@ describe("CI duration budgets", () => {
       "Post the coverage report",
       "setup-supabase",
     ]) {
-      expect(violationsOf([job("static", 60, { [unknown]: 60 })])).toEqual([
-        "job static worked 60.0s, exceeding 50s budget",
-      ]);
+      expect(judge([job("static", 60, { [unknown]: 60 })])).toEqual(slowStatic);
     }
     for (const main of ["change-proof", "cache licenses tarball metadata"]) {
-      expect(violationsOf([job("static", 60, { [main]: 2, [`Post ${main}`]: 58 })])).toEqual([
-        "job static worked 60.0s, exceeding 50s budget",
-      ]);
+      expect(judge([job("static", 60, { [main]: 2, [`Post ${main}`]: 58 })])).toEqual(slowStatic);
     }
-    expect(violationsOf([job("static", 60)])).toEqual([
-      "job static worked 60.0s, exceeding 50s budget",
-    ]);
+    expect(judge([job("static", 60)])).toEqual(slowStatic);
   });
 
   test("[control:NOISE-SETUP] slow setup warns, never fails, and stays in the summary beside the whole duration", () => {
@@ -383,10 +367,26 @@ describe("CI duration budgets", () => {
     expect(summary).toContain(
       "| `db-test (3)` | 337.0 s | 282.0 s (slow) | 55.0 s | 110 s | pass |",
     );
-    expect(
-      evaluateRunBudgets({ config: loadRepoBudgets(), mode: "full", jobs: measuredFullRunJobs() })
-        .warnings,
-    ).toEqual([]);
+    expect(judge(measuredFullRunJobs()).warnings).toEqual([]);
+  });
+
+  test("[control:NOISE-LEVEL] a slow job and a slow critical path are marked in the summary, warn and never fail", () => {
+    const jobs = [job("plan", 6), job("build", 900)];
+    for (const [mode, budget] of [
+      ["full", 115],
+      ["affected", 90],
+    ] as const) {
+      const verdict = evaluateRunBudgets({ config: loadRepoBudgets(), mode, jobs });
+      expect(verdict.kind).toBe("pass");
+      expect(verdict.warnings).toEqual([
+        "job build worked 900.0s, exceeding 90s budget",
+        `effective critical-path work time 900.0s exceeded ${budget}s (${mode}) budget`,
+      ]);
+      const summary = formatSummaryMarkdown(verdict, mode);
+      expect(summary).toContain(`**900.0 s** / ${budget} s budget (WARN)`);
+      expect(summary).toContain("| `build` | 900.0 s | 0.0 s | 900.0 s | 90 s | WARN |");
+      expect(summary).toContain("| `plan` | 6.0 s | 0.0 s | 6.0 s | 20 s | pass |");
+    }
   });
 
   test("[control:NOISE-LIMIT] the recorded sample gives each work limit, and no wall limit is lower than a job that each run does in full", () => {
@@ -411,10 +411,10 @@ describe("CI duration budgets", () => {
       "setupWarningSeconds must define static",
     );
     const withoutDbJobs = (planSeconds: number, unitSeconds: number, buildSeconds: number) =>
-      violationsOf(
+      judge(
         [job("plan", planSeconds), job("unit (1)", unitSeconds), job("build", buildSeconds)],
         "affected",
-      );
+      ).warnings;
     expect(withoutDbJobs(5, 11, 79)).toEqual([]);
     expect(withoutDbJobs(15, 80, 51)).toEqual([
       "effective critical-path work time 95.0s exceeded 90s (affected) budget",

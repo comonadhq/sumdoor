@@ -232,7 +232,7 @@ export function evaluateRunBudgets(input: BudgetEvaluationInput): BudgetEvaluati
       );
     }
     if (workSeconds > jobBudget) {
-      violations.push(
+      warnings.push(
         `job ${job.name} worked ${workSeconds.toFixed(1)}s, exceeding ${jobBudget}s budget`,
       );
     }
@@ -287,7 +287,7 @@ export function evaluateRunBudgets(input: BudgetEvaluationInput): BudgetEvaluati
   }
 
   if (effectiveWallSeconds > wallBudgetSeconds) {
-    violations.push(
+    warnings.push(
       `effective critical-path work time ${effectiveWallSeconds.toFixed(1)}s exceeded ${wallBudgetSeconds}s (${input.mode}) budget`,
     );
   }
@@ -376,18 +376,19 @@ async function fetchRunJobs(
 }
 
 export function formatSummaryMarkdown(verdict: BudgetEvaluationVerdict, mode: string): string {
+  const slowPath = verdict.effectiveWallSeconds > verdict.wallBudgetSeconds ? " (WARN)" : "";
   const lines = [
     `## CI Duration Budgets (${mode} mode)`,
     "",
-    `Effective critical path of work: **${verdict.effectiveWallSeconds.toFixed(1)} s** / ${verdict.wallBudgetSeconds} s budget`,
+    `Effective critical path of work: **${verdict.effectiveWallSeconds.toFixed(1)} s** / ${verdict.wallBudgetSeconds} s budget${slowPath}`,
     "",
-    "Work is the whole job less checkout, tool, dependency and Supabase setup and the runner's own steps. Only work has a budget.",
+    "Work is the whole job less checkout, tool, dependency and Supabase setup and the runner's own steps. A job or a critical path over its budget gives a warning. Only a step over its budget fails the run.",
     "",
     "| Job | Whole job | Setup | Work | Work budget | Status |",
     "|---|---:|---:|---:|---:|---|",
   ];
   for (const job of verdict.checkedJobs) {
-    const status = job.workSeconds <= job.budgetSeconds ? "pass" : "FAIL";
+    const status = job.workSeconds <= job.budgetSeconds ? "pass" : "WARN";
     const setup = `${job.setupSeconds.toFixed(1)} s${job.slowSetup ? " (slow)" : ""}`;
     lines.push(
       `| \`${job.name}\` | ${job.durationSeconds.toFixed(1)} s | ${setup} | ${job.workSeconds.toFixed(1)} s | ${job.budgetSeconds} s | ${status} |`,
@@ -443,7 +444,7 @@ async function main(): Promise<void> {
   }
 
   for (const warning of verdict.warnings) {
-    console.log(`::warning::CI setup time: ${warning}`);
+    console.log(`::warning::CI duration: ${warning}`);
   }
   if (verdict.kind === "fail") {
     for (const violation of verdict.violations) {

@@ -198,6 +198,7 @@
       "criteria": [
         "NOISE-WORK",
         "NOISE-SETUP",
+        "NOISE-LEVEL",
         "NOISE-LIMIT",
         "NOISE-REPLAY",
         "NOISE-PORT",
