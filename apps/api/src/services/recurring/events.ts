@@ -84,6 +84,7 @@ const change = z.discriminatedUnion("event", [
     payload: z.object({ loserId: guid, winnerId: guid }),
   }),
   z.object({ event: z.literal("duplicate.merged"), payload: pair }),
+  z.object({ event: z.literal("duplicate.unmerged"), payload: pair }),
   z.object({ event: z.literal("transaction.canonical_moved"), payload: pair }),
   z.object({
     event: z.literal("transaction.updated"),
@@ -134,6 +135,7 @@ for (const schema of change.options) {
             case "transaction.updated":
               return recheck([input.payload.transactionId], input.payload.transactionId);
             case "duplicate.merged":
+            case "duplicate.unmerged":
             case "transaction.canonical_moved":
               return recheck([input.payload.loserId, input.payload.canonicalId]);
             case "import.undone":

@@ -37,7 +37,7 @@ export async function syncInvoice(
   if (!bill) return [];
   const link = await inboxLink(db, spaceId, inboxItemId);
   const payment = link ? await postedPayment(db, spaceId, link.transactionId) : null;
-  if (bill.transactionId === payment?.id || (!payment && !bill.transactionId)) return [];
+  if (!payment && !bill.transactionId) return [];
   if (
     !link &&
     unmatchedId &&
@@ -49,7 +49,8 @@ export async function syncInvoice(
   const asOf = today(await timeZone(db, spaceId));
   const event = payment ? await settlePayment(db, bill, payment, 0, asOf) : null;
   if (!event) {
-    if (bill.transactionId) await reopenBill(db, spaceId, bill, bill.transactionId, asOf);
+    if (bill.transactionId && bill.transactionId !== payment?.id)
+      await reopenBill(db, spaceId, bill, bill.transactionId, asOf);
     return [];
   }
   if (bill.transactionId) return [];

@@ -83,7 +83,23 @@ async function linkPayment(
   tolerancePct: number,
   asOf: string,
 ) {
-  if (bill.transactionId === payment.id || bill.status === "skipped") return null;
+  if (bill.status === "skipped") return null;
+  const status = settlementStatus(bill, payment, tolerancePct);
+  if (bill.transactionId === payment.id) {
+    if (status !== bill.status)
+      await db
+        .update(bills)
+        .set({ status })
+        .where(
+          and(
+            eq(bills.spaceId, bill.spaceId),
+            eq(bills.id, bill.id),
+            eq(bills.transactionId, payment.id),
+            eq(bills.status, bill.status),
+          ),
+        );
+    return null;
+  }
   const owners = await lockOtherOwners(db, bill, payment.id);
   if (
     owners.length &&
@@ -91,7 +107,6 @@ async function linkPayment(
   )
     return null;
   for (const owner of owners) await reopenBill(db, bill.spaceId, owner, payment.id, asOf);
-  const status = settlementStatus(bill, payment, tolerancePct);
   const [linked] = await db
     .update(bills)
     .set({ transactionId: payment.id, status })
@@ -364,7 +379,8 @@ export async function reconcileSeriesPayments(
   db: Db,
   spaceId: string,
   asOf: string,
-  changes: readonly {
+  histories: readonly {
+    changed: boolean;
     previous: typeof recurringSeries.$inferSelect;
     memberTransactionIds: string[];
     lastSeen: string | null;
@@ -372,7 +388,8 @@ export async function reconcileSeriesPayments(
   canonical: Awaited<ReturnType<typeof canonicalRecurringMembers>>,
   affected: string[] | undefined,
 ) {
-  const bySeries = new Map(changes.map((change) => [change.previous.id, change]));
+  const changes = histories.filter(({ changed }) => changed);
+  const bySeries = new Map(histories.map((history) => [history.previous.id, history]));
   const rows = await db
     .select()
     .from(bills)
@@ -415,7 +432,7 @@ export async function reconcileSeriesPayments(
   for (const bill of rows) {
     const change = bill.seriesId
       ? bySeries.get(bill.seriesId)
-      : changes.find(
+      : histories.find(
           ({ previous }) =>
             bill.targetAccountId &&
             previous.targetAccountId === bill.targetAccountId &&
@@ -431,7 +448,7 @@ export async function reconcileSeriesPayments(
       let payment =
         current &&
         current.amountMinor !== null &&
-        (!change || change.memberTransactionIds.includes(current.id))
+        (!change?.changed || change.memberTransactionIds.includes(current.id))
           ? { ...current, amountMinor: current.amountMinor }
           : null;
       if (
@@ -446,10 +463,10 @@ export async function reconcileSeriesPayments(
           lastDue.set(seriesId, bill.expectedDate);
       }
       const transactionId = payment?.id ?? null;
-      if (transactionId === bill.transactionId) continue;
       const status = payment
         ? settlementStatus(bill, payment, change?.previous.expectedTolerancePct ?? 0)
         : openStatus(bill.expectedDate, asOf);
+      if (transactionId === bill.transactionId && status === bill.status) continue;
       await db
         .update(bills)
         .set({ transactionId, status })

@@ -281,25 +281,24 @@ export async function recheckHistory(db: Db, spaceId: string, transactionId?: st
     spaceId,
     rows.flatMap((row) => [...row.evidenceIds, ...row.memberTransactionIds]),
   );
-  const changes = rows.flatMap((previous) => {
+  const histories = rows.map((previous) => {
     const current = members(previous.evidenceIds, canonical);
-    if (
-      current.lastSeen === previous.lastSeen &&
-      sameIds(previous.memberTransactionIds, current.memberTransactionIds)
-    )
-      return [];
-    return [{ previous, ...current }];
+    const changed =
+      current.lastSeen !== previous.lastSeen ||
+      !sameIds(previous.memberTransactionIds, current.memberTransactionIds);
+    return { previous, ...current, changed };
   });
   const asOf = today(await timeZone(db, spaceId));
   const { decisions, lastDue } = await reconcileSeriesPayments(
     db,
     spaceId,
     asOf,
-    changes,
+    histories,
     canonical,
     affected,
   );
-  for (const { previous, memberTransactionIds, dates, lastSeen } of changes) {
+  for (const { previous, memberTransactionIds, dates, lastSeen, changed } of histories) {
+    if (!changed) continue;
     let nextExpected = previous.nextExpected;
     if (lastSeen && lastSeen !== previous.lastSeen) {
       const due = lastDue.get(previous.id);
