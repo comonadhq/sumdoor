@@ -8,6 +8,7 @@ import { openRecomputeStores } from "../services/ledger/__tests__/recompute-comm
 import { insertInBase } from "../services/ledger/__tests__/recompute-fixture";
 import { mintAccount } from "../services/ledger/__tests__/snapshot-fixture";
 import { detectDuplicates } from "../services/ledger/duplicates";
+import { reviewVersion } from "../services/ledger/review";
 import { dataOf, DOORS, type FourDoors, openFourDoors, refusalOf } from "./four-doors";
 import { openDatabase } from "./harness";
 
@@ -434,4 +435,24 @@ test("[control:B21-RACE] opposite selection orders acquire the same locks and on
   } finally {
     await owner.user.drop();
   }
+});
+
+test("[control:B21-VERSION] reviewVersion binds the evidence and both ordered Transaction versions", () => {
+  const pair = {
+    id: "candidate",
+    aId: "first",
+    bId: "second",
+    tier: 4,
+    score: 1,
+    evidence: { sameAmount: true, daysApart: 1, descriptorSimilarity: 1 },
+    updatedAt: "2026-10-31T12:00:00Z",
+  };
+  const version = reviewVersion(pair, "10", "11");
+  expect(reviewVersion({ ...pair }, "10", "11")).toBe(version);
+  expect(
+    reviewVersion({ ...pair, evidence: { ...pair.evidence, daysApart: 2 } }, "10", "11"),
+  ).not.toBe(version);
+  expect(reviewVersion(pair, "12", "11")).not.toBe(version);
+  expect(reviewVersion(pair, "10", "12")).not.toBe(version);
+  expect(reviewVersion(pair, "11", "10")).not.toBe(version);
 });
