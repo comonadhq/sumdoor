@@ -1,141 +1,392 @@
 {
   "version": 1,
-  "change": "B20/S2 A price or paying Account change keeps the series history",
-  "base": "561a977f7870cc3ff097479848bb3ee35452d082",
+  "change": "B20/S3 Series, invoices and dismissals survive replay and Merchant merges",
+  "base": "863694cd55dafab8a17be8df0c2c3d5c100bfdfb",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "I8-EVENTS",
-      "modelRefs": ["TypeOK", "Membership", "Variation", "Calendar", "Transitions", "Once"]
+      "obligation": "B20-CURRENT",
+      "modelRefs": [
+        "TypeOK",
+        "Isolation",
+        "Target",
+        "TwoRules",
+        "Current",
+        "PaidStaysPaid",
+        "ConfirmedOnly"
+      ]
+    },
+    {
+      "path": "apps/api/package.json",
+      "obligation": "B20-CURRENT",
+      "modelRefs": ["TypeOK", "Current"]
+    },
+    {
+      "path": "apps/api/src/__tests__/recurring-storage.test.ts",
+      "obligation": "B20-CURRENT",
+      "modelRefs": [
+        "TypeOK",
+        "Isolation",
+        "Target",
+        "TwoRules",
+        "Current",
+        "PaidStaysPaid",
+        "ConfirmedOnly"
+      ]
+    },
+    {
+      "path": "apps/api/src/services/emission.ts",
+      "obligation": "B20-CURRENT",
+      "modelRefs": ["TypeOK", "Current"]
+    },
+    {
+      "path": "apps/api/src/services/enrichment/enrich.ts",
+      "obligation": "B20-FLOW",
+      "modelRefs": ["TypeOK", "ConfirmedOnly"]
+    },
+    {
+      "path": "apps/api/src/services/inbox/read-contracts.ts",
+      "obligation": "B20-PAID",
+      "modelRefs": ["TypeOK", "Isolation", "PaidStaysPaid"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/classification.ts",
+      "obligation": "B20-FLOW",
+      "modelRefs": ["TypeOK", "ConfirmedOnly"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/duplicate-merge.ts",
+      "obligation": "B20-FLOW",
+      "modelRefs": ["TypeOK", "ConfirmedOnly"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/read-contracts.ts",
+      "obligation": "B20-CURRENT",
+      "modelRefs": ["TypeOK", "Current"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/refunds.ts",
+      "obligation": "B20-FLOW",
+      "modelRefs": ["TypeOK", "ConfirmedOnly"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/rule-projection.ts",
+      "obligation": "B20-FLOW",
+      "modelRefs": ["TypeOK", "ConfirmedOnly"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/transactions.ts",
+      "obligation": "B20-FLOW",
+      "modelRefs": ["TypeOK", "ConfirmedOnly"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/transfers.ts",
+      "obligation": "B20-FLOW",
+      "modelRefs": ["TypeOK", "ConfirmedOnly"]
+    },
+    {
+      "path": "apps/api/src/services/platform/merchants.ts",
+      "obligation": "B20-RULES",
+      "modelRefs": ["Isolation", "TwoRules"]
+    },
+    {
+      "path": "apps/api/src/services/recurring/events.ts",
+      "obligation": "B20-CURRENT",
+      "modelRefs": [
+        "TypeOK",
+        "Isolation",
+        "Target",
+        "TwoRules",
+        "Current",
+        "PaidStaysPaid",
+        "ConfirmedOnly"
+      ]
+    },
+    {
+      "path": "apps/api/src/services/recurring/invoices.ts",
+      "obligation": "B20-PAID",
+      "modelRefs": ["TypeOK", "Isolation", "PaidStaysPaid"]
+    },
+    {
+      "path": "apps/api/src/services/recurring/read-contracts.ts",
+      "obligation": "B20-CURRENT",
+      "modelRefs": ["TypeOK", "Current"]
+    },
+    {
+      "path": "apps/api/src/services/recurring/series.ts",
+      "obligation": "B20-TARGET",
+      "modelRefs": ["TypeOK", "Current", "Target", "TwoRules"]
+    },
+    {
+      "path": "apps/api/src/services/recurring/write.ts",
+      "obligation": "B20-SPACE",
+      "modelRefs": ["TypeOK", "Isolation"]
     },
     {
       "path": "bun.lock",
-      "obligation": "I8-REPEAT",
-      "modelRefs": ["Once", "TypeOK"]
+      "obligation": "B20-CURRENT",
+      "modelRefs": ["TypeOK", "Current"]
+    },
+    {
+      "path": "docs/PRIVACY.md",
+      "obligation": "B20-SPACE",
+      "modelRefs": ["TypeOK", "Isolation"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "I8-EVENTS",
-      "modelRefs": ["TypeOK", "Membership", "Variation", "Calendar", "Transitions", "Once"]
+      "obligation": "B20-CURRENT",
+      "modelRefs": ["TypeOK", "Current"]
     },
     {
       "path": "docs/product/blocks/B20.md",
-      "obligation": "I8-EVENTS",
-      "modelRefs": ["TypeOK", "Membership", "Variation", "Calendar", "Transitions", "Once"]
+      "obligation": "B20-CURRENT",
+      "modelRefs": [
+        "TypeOK",
+        "Isolation",
+        "Target",
+        "TwoRules",
+        "Current",
+        "PaidStaysPaid",
+        "ConfirmedOnly"
+      ]
     },
     {
-      "path": "docs/product/pending/alex-b20-s2-events-tolerances.md",
-      "obligation": "I8-EVENTS",
-      "modelRefs": ["TypeOK", "Membership", "Variation", "Calendar", "Transitions", "Once"]
+      "path": "docs/product/domain/events.md",
+      "obligation": "B20-CURRENT",
+      "modelRefs": ["TypeOK", "Current"]
     },
     {
-      "path": "formal/b20-s2-events-tolerances/Lifecycle.cfg",
-      "obligation": "I8-EVENTS",
-      "modelRefs": ["TypeOK", "Membership", "Variation", "Calendar", "Transitions", "Once"]
+      "path": "docs/product/pending/alex-b20-s3-recurring-storage.md",
+      "obligation": "B20-CURRENT",
+      "modelRefs": ["TypeOK", "Current"]
     },
     {
-      "path": "formal/b20-s2-events-tolerances/Lifecycle.tla",
-      "obligation": "I8-EVENTS",
-      "modelRefs": ["TypeOK", "Membership", "Variation", "Calendar", "Transitions", "Once"]
+      "path": "formal/b20-s3-recurring-storage/Storage.cfg",
+      "obligation": "B20-CURRENT",
+      "modelRefs": [
+        "TypeOK",
+        "Isolation",
+        "Target",
+        "TwoRules",
+        "Current",
+        "PaidStaysPaid",
+        "ConfirmedOnly"
+      ]
     },
     {
-      "path": "formal/b20-s2-events-tolerances/contract.md",
-      "obligation": "I8-EVENTS",
-      "modelRefs": ["TypeOK", "Membership", "Variation", "Calendar", "Transitions", "Once"]
+      "path": "formal/b20-s3-recurring-storage/Storage.tla",
+      "obligation": "B20-CURRENT",
+      "modelRefs": [
+        "TypeOK",
+        "Isolation",
+        "Target",
+        "TwoRules",
+        "Current",
+        "PaidStaysPaid",
+        "ConfirmedOnly"
+      ]
     },
     {
-      "path": "formal/b20-s2-events-tolerances/spec-drift.json",
-      "obligation": "I8-EVENTS",
-      "modelRefs": ["TypeOK", "Membership", "Variation", "Calendar", "Transitions", "Once"]
+      "path": "formal/b20-s3-recurring-storage/contract.md",
+      "obligation": "B20-CURRENT",
+      "modelRefs": [
+        "TypeOK",
+        "Isolation",
+        "Target",
+        "TwoRules",
+        "Current",
+        "PaidStaysPaid",
+        "ConfirmedOnly"
+      ]
     },
     {
-      "path": "packages/recurring/goldens/lifecycle.json",
-      "obligation": "I8-EVENTS",
-      "modelRefs": ["TypeOK", "Membership", "Variation", "Calendar", "Transitions", "Once"]
+      "path": "formal/b20-s3-recurring-storage/spec-drift.json",
+      "obligation": "B20-CURRENT",
+      "modelRefs": [
+        "TypeOK",
+        "Isolation",
+        "Target",
+        "TwoRules",
+        "Current",
+        "PaidStaysPaid",
+        "ConfirmedOnly"
+      ]
     },
     {
-      "path": "packages/recurring/package.json",
-      "obligation": "I8-REPEAT",
-      "modelRefs": ["Once", "TypeOK"]
+      "path": "packages/categories/src/flow-type.test.ts",
+      "obligation": "B20-FLOW",
+      "modelRefs": ["TypeOK", "ConfirmedOnly"]
     },
     {
-      "path": "packages/recurring/src/amounts.ts",
-      "obligation": "I8-VARIATION",
-      "modelRefs": ["Variation", "Membership"]
+      "path": "packages/categories/src/flow-type.ts",
+      "obligation": "B20-FLOW",
+      "modelRefs": ["TypeOK", "ConfirmedOnly"]
     },
     {
-      "path": "packages/recurring/src/cadence.ts",
-      "obligation": "I8-SCHEDULE",
-      "modelRefs": ["Calendar", "Transitions"]
+      "path": "packages/categories/src/index.ts",
+      "obligation": "B20-FLOW",
+      "modelRefs": ["TypeOK", "ConfirmedOnly"]
     },
     {
-      "path": "packages/recurring/src/detect.test.ts",
-      "obligation": "I8-EVENTS",
-      "modelRefs": ["TypeOK", "Membership", "Variation", "Calendar", "Transitions", "Once"]
+      "path": "packages/db/src/queries/recurring.ts",
+      "obligation": "B20-PAID",
+      "modelRefs": ["TypeOK", "Isolation", "PaidStaysPaid"]
     },
     {
-      "path": "packages/recurring/src/detect.ts",
-      "obligation": "I8-EVENTS",
-      "modelRefs": ["TypeOK", "Membership", "Variation", "Calendar", "Transitions", "Once"]
+      "path": "packages/db/src/schema/bill_occurrences.ts",
+      "obligation": "B20-PAID",
+      "modelRefs": ["TypeOK", "Isolation", "PaidStaysPaid"]
     },
     {
-      "path": "packages/recurring/src/index.ts",
-      "obligation": "I8-MEMBERSHIP",
-      "modelRefs": ["TypeOK", "Membership", "Transitions"]
+      "path": "packages/db/src/schema/index.ts",
+      "obligation": "B20-SPACE",
+      "modelRefs": ["TypeOK", "Isolation"]
     },
     {
-      "path": "packages/recurring/src/purity.test.ts",
-      "obligation": "I8-REPEAT",
-      "modelRefs": ["Once", "TypeOK"]
+      "path": "packages/db/src/schema/recurring_events.ts",
+      "obligation": "B20-CURRENT",
+      "modelRefs": ["TypeOK", "Current", "Isolation"]
     },
     {
-      "path": "packages/recurring/src/types.ts",
-      "obligation": "I8-MEMBERSHIP",
-      "modelRefs": ["TypeOK", "Membership", "Transitions"]
+      "path": "packages/db/src/schema/recurring_rejections.ts",
+      "obligation": "B20-TARGET",
+      "modelRefs": ["TypeOK", "Current", "Target", "TwoRules"]
     },
     {
-      "path": "tooling/eval/recurring.test.ts",
-      "obligation": "I8-REPEAT",
-      "modelRefs": ["Once", "TypeOK"]
+      "path": "packages/db/src/schema/recurring_series.ts",
+      "obligation": "B20-CURRENT",
+      "modelRefs": ["Current", "Isolation", "ConfirmedOnly", "TwoRules"]
     },
     {
-      "path": "tooling/eval/recurring.ts",
-      "obligation": "I8-REPEAT",
-      "modelRefs": ["Once", "TypeOK"]
+      "path": "packages/db/src/vocabularies.test.ts",
+      "obligation": "B20-FLOW",
+      "modelRefs": ["TypeOK", "ConfirmedOnly"]
+    },
+    {
+      "path": "packages/db/src/vocabularies.ts",
+      "obligation": "B20-FLOW",
+      "modelRefs": ["TypeOK", "ConfirmedOnly"]
+    },
+    {
+      "path": "packages/supabase/src/types/db.generated.ts",
+      "obligation": "B20-SPACE",
+      "modelRefs": ["TypeOK", "Isolation"]
+    },
+    {
+      "path": "packages/supabase/supabase/migrations/20261230001000_recurring_series.sql",
+      "obligation": "B20-CURRENT",
+      "modelRefs": ["Current", "Isolation", "ConfirmedOnly", "TwoRules"]
+    },
+    {
+      "path": "packages/supabase/supabase/migrations/20261230001100_recurring_events.sql",
+      "obligation": "B20-CURRENT",
+      "modelRefs": ["TypeOK", "Current", "Isolation"]
+    },
+    {
+      "path": "packages/supabase/supabase/migrations/20261230001200_bill_occurrences.sql",
+      "obligation": "B20-PAID",
+      "modelRefs": ["TypeOK", "Isolation", "PaidStaysPaid"]
+    },
+    {
+      "path": "packages/supabase/supabase/migrations/20261230001300_recurring_rejections.sql",
+      "obligation": "B20-TARGET",
+      "modelRefs": ["TypeOK", "Current", "Target", "TwoRules"]
+    },
+    {
+      "path": "packages/supabase/supabase/schemas/40_recurring_series.sql",
+      "obligation": "B20-CURRENT",
+      "modelRefs": ["Current", "Isolation", "ConfirmedOnly", "TwoRules"]
+    },
+    {
+      "path": "packages/supabase/supabase/schemas/41_recurring_events.sql",
+      "obligation": "B20-CURRENT",
+      "modelRefs": ["TypeOK", "Current", "Isolation"]
+    },
+    {
+      "path": "packages/supabase/supabase/schemas/42_bill_occurrences.sql",
+      "obligation": "B20-PAID",
+      "modelRefs": ["TypeOK", "Isolation", "PaidStaysPaid"]
+    },
+    {
+      "path": "packages/supabase/supabase/schemas/43_recurring_rejections.sql",
+      "obligation": "B20-TARGET",
+      "modelRefs": ["TypeOK", "Current", "Target", "TwoRules"]
+    },
+    {
+      "path": "packages/supabase/supabase/seed/lanes/a.sql",
+      "obligation": "B20-SPACE",
+      "modelRefs": ["TypeOK", "Isolation"]
+    },
+    {
+      "path": "packages/supabase/supabase/tests/personas_private.test.sql",
+      "obligation": "B20-SPACE",
+      "modelRefs": ["TypeOK", "Isolation"]
+    },
+    {
+      "path": "packages/supabase/supabase/tests/recurring.test.sql",
+      "obligation": "B20-SPACE",
+      "modelRefs": ["TypeOK", "Isolation"]
+    },
+    {
+      "path": "packages/supabase/supabase/tests/roles.test.sql",
+      "obligation": "B20-SPACE",
+      "modelRefs": ["TypeOK", "Isolation"]
+    },
+    {
+      "path": "packages/supabase/supabase/tests/space_fk_cascade.test.sql",
+      "obligation": "B20-SPACE",
+      "modelRefs": ["TypeOK", "Isolation"]
+    },
+    {
+      "path": "tooling/boundaries.test.ts",
+      "obligation": "B20-SPACE",
+      "modelRefs": ["TypeOK", "Isolation"]
     }
   ],
   "domain": {
     "context": "Recurring and calendar",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "packages/recurring/src/detect.ts",
-      "symbol": "detect"
+      "path": "apps/api/src/services/recurring/series.ts",
+      "symbol": "recordSeries"
     },
-    "terms": ["Space", "Transaction", "Transfer", "Merchant", "Account", "Recurring series"],
+    "terms": [
+      "Space",
+      "Transaction",
+      "Account",
+      "Merchant",
+      "Recurring series",
+      "Bill occurrence",
+      "Inbox item"
+    ],
     "invariants": [
       {
         "name": "TypeOK",
         "modelRef": "TypeOK"
       },
       {
-        "name": "Membership",
-        "modelRef": "Membership"
+        "name": "Isolation",
+        "modelRef": "Isolation"
       },
       {
-        "name": "Variation",
-        "modelRef": "Variation"
+        "name": "Target",
+        "modelRef": "Target"
       },
       {
-        "name": "Calendar",
-        "modelRef": "Calendar"
+        "name": "TwoRules",
+        "modelRef": "TwoRules"
       },
       {
-        "name": "Transitions",
-        "modelRef": "Transitions"
+        "name": "Current",
+        "modelRef": "Current"
       },
       {
-        "name": "Once",
-        "modelRef": "Once"
+        "name": "PaidStaysPaid",
+        "modelRef": "PaidStaysPaid"
+      },
+      {
+        "name": "ConfirmedOnly",
+        "modelRef": "ConfirmedOnly"
       }
     ],
     "adrs": [
@@ -145,8 +396,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b20-s2-events-tolerances/spec-drift.json",
-      "criteria": ["I8-MEMBERSHIP", "I8-VARIATION", "I8-SCHEDULE", "I8-EVENTS", "I8-REPEAT"]
+      "matrix": "formal/b20-s3-recurring-storage/spec-drift.json",
+      "criteria": ["B20-SPACE", "B20-TARGET", "B20-CURRENT", "B20-RULES", "B20-PAID", "B20-FLOW"]
     }
   },
   "category": {
@@ -155,172 +406,208 @@
     },
     "objects": [
       {
-        "name": "DetectionInput",
+        "name": "OriginalEvidence",
         "link": {
-          "path": "packages/recurring/src/types.ts",
-          "symbol": "DetectionInput"
+          "path": "apps/api/src/services/recurring/series.ts",
+          "symbol": "members"
         }
       },
       {
-        "name": "Series",
+        "name": "CurrentMembers",
         "link": {
-          "path": "packages/recurring/src/types.ts",
-          "symbol": "Series"
+          "path": "apps/api/src/services/recurring/series.ts",
+          "symbol": "members"
         }
       }
     ],
     "arrows": [
       {
-        "name": "detect",
+        "name": "members",
         "link": {
-          "path": "packages/recurring/src/detect.ts",
-          "symbol": "detect"
+          "path": "apps/api/src/services/recurring/series.ts",
+          "symbol": "members"
         },
         "effects": [],
-        "from": "DetectionInput",
-        "to": "Series"
+        "from": "OriginalEvidence",
+        "to": "CurrentMembers"
       }
     ],
     "composites": [],
-    "equality": "The same canonical IDs, amounts, Category data, date and decisions give the same series, match rules and ordered events on replay.",
+    "equality": "The same original IDs and canonical map give the same ordered set of visible members.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "The detector defines no custom composition, functor or monad."
+        "reason": "The membership projection defines no custom composition, functor or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "The detector defines no custom composition, functor or monad."
+        "reason": "The membership projection defines no custom composition, functor or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "The detector defines no custom composition, functor or monad."
+        "reason": "The membership projection defines no custom composition, functor or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "The detector defines no custom composition, functor or monad."
+        "reason": "The membership projection defines no custom composition, functor or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "The detector defines no custom composition, functor or monad."
+        "reason": "The membership projection defines no custom composition, functor or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "The detector defines no custom composition, functor or monad."
+        "reason": "The membership projection defines no custom composition, functor or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "The detector defines no custom composition, functor or monad."
+        "reason": "The membership projection defines no custom composition, functor or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "The detector defines no custom composition, functor or monad."
+        "reason": "The membership projection defines no custom composition, functor or monad."
       }
     ],
-    "typedWitness": "packages/recurring/src/detect.test.ts"
+    "typedWitness": "apps/api/src/__tests__/recurring-storage.test.ts"
   },
   "abstraction": {
-    "hides": "The detector keeps seasonal bills together, separates membership from expected variation and dates each transition.",
+    "hides": "The storage code follows the original evidence to current members and keeps payment decisions during replay.",
     "callersKnow": [
-      "Supply the evaluation date, the Category hints and the variable payment flag.",
-      "Store a change by Transaction ID and a miss by expected date within each series."
+      "Use the current Space and transaction.",
+      "A dismissed proposal returns no series ID. Delivery and backfill use the same invoice key."
     ],
-    "deletionTest": "Each caller would have to repeat the price and calendar rules to preserve history.",
+    "deletionTest": "Each caller would have to recover original IDs after Undo and check the current invoice link.",
     "alternatives": [
       {
-        "name": "One tolerance for alerts and membership",
-        "rejectedBecause": "A small price rise would disappear or a variable bill would split."
+        "name": "Replace the original evidence",
+        "rejectedBecause": "Undo could not distinguish a former member from an independent payment on the winner."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "packages/recurring/src/cadence.ts",
-          "symbol": "calendarSlot"
+          "path": "apps/api/src/services/recurring/series.ts",
+          "symbol": "recordSeries"
         },
-        "modelAction": "Schedule"
+        "modelAction": "Record"
       },
       {
         "concrete": {
-          "path": "packages/recurring/src/cadence.ts",
-          "symbol": "forecast"
+          "path": "apps/api/src/services/recurring/series.ts",
+          "symbol": "members"
         },
-        "modelAction": "Schedule"
+        "modelAction": "Recheck"
       },
       {
         "concrete": {
-          "path": "packages/recurring/src/detect.ts",
-          "symbol": "lifecycle"
+          "path": "apps/api/src/services/recurring/series.ts",
+          "symbol": "recheckHistory"
         },
-        "modelAction": "Advance"
+        "modelAction": "Recheck"
       },
       {
         "concrete": {
-          "path": "packages/recurring/src/detect.ts",
-          "symbol": "clusterAmounts"
+          "path": "apps/api/src/services/recurring/series.ts",
+          "symbol": "recordSeries"
+        },
+        "modelAction": "Propose"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/recurring/series.ts",
+          "symbol": "dismissSeries"
+        },
+        "modelAction": "Dismiss"
+      },
+      {
+        "concrete": {
+          "path": "packages/db/src/queries/recurring.ts",
+          "symbol": "upsertInvoice"
         },
         "modelAction": "Receive"
       },
       {
         "concrete": {
-          "path": "packages/recurring/src/detect.ts",
-          "symbol": "changes"
+          "path": "packages/db/src/queries/recurring.ts",
+          "symbol": "upsertInvoice"
         },
-        "modelAction": "Receive"
+        "modelAction": "Match"
       },
       {
         "concrete": {
-          "path": "packages/recurring/src/amounts.ts",
-          "symbol": "tolerancePct"
+          "path": "packages/db/src/queries/recurring.ts",
+          "symbol": "upsertInvoice"
         },
-        "modelAction": "Receive"
+        "modelAction": "Unmatch"
       },
       {
         "concrete": {
-          "path": "packages/recurring/src/detect.ts",
-          "symbol": "evidence"
+          "path": "packages/db/src/queries/recurring.ts",
+          "symbol": "rekeyMerchant"
         },
-        "modelAction": "Receive"
+        "modelAction": "Rekey"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/recurring/read-contracts.ts",
+          "symbol": "confirmedMemberships"
+        },
+        "modelAction": "ClassifyMember"
+      },
+      {
+        "concrete": {
+          "path": "packages/categories/src/flow-type.ts",
+          "symbol": "deriveFlowType"
+        },
+        "modelAction": "ClassifyMember"
       }
     ],
     "omitted": [
-      "Tests cover the full calendar, the cadence histogram, several targets and the contents of match rules."
+      "Database tests check grants, references, erasure and retention. API tests exercise the complete Ledger chain and invoice pages."
     ]
   },
   "model": {
-    "module": "formal/b20-s2-events-tolerances/Lifecycle.tla",
-    "config": "formal/b20-s2-events-tolerances/Lifecycle.cfg",
+    "module": "formal/b20-s3-recurring-storage/Storage.tla",
+    "config": "formal/b20-s3-recurring-storage/Storage.cfg",
     "dependencies": [],
     "bounds": [
-      "Two monthly payments of 100, one possible payment at nine prices, two payers and a repeat of the third ID.",
-      "Three price patterns, two choices for mute and a 30-day due month with or without a pause over February and March.",
-      "Days and month lengths from 28 to 31, steps of three and twelve months and grace windows at 45, 46, 120 and 121 days."
+      "One active Space and one protected Space, two Merchant rules, two targets and two payers.",
+      "Two detection dates can arrive in either order. One original Transaction can disappear, return or move twice. One invoice can have a link or a manual payment.",
+      "One confirmed classification competes with one structural Kind."
     ],
     "fairness": [],
-    "invariants": ["TypeOK", "Membership", "Variation", "Calendar", "Transitions", "Once"],
+    "invariants": [
+      "TypeOK",
+      "Isolation",
+      "Target",
+      "TwoRules",
+      "Current",
+      "PaidStaysPaid",
+      "ConfirmedOnly"
+    ],
     "properties": []
   },
   "negative": {
-    "file": "formal/b20-s2-events-tolerances/Lifecycle.tla",
-    "action": "Schedule",
-    "original": "  /\\ due' = IF hinted THEN Lengths[1] + Lengths[2] + Period ELSE Period",
-    "replacement": "  /\\ due' = Period",
-    "defect": "A skipped month causes a false miss.",
+    "file": "formal/b20-s3-recurring-storage/Storage.tla",
+    "action": "Receive",
+    "original": "  /\\ invoice' = IF paid \\/ link THEN \"paid\" ELSE \"expected\"",
+    "replacement": "  /\\ invoice' = IF link THEN \"paid\" ELSE \"expected\"",
+    "defect": "An invoice replay forgets a payment without a link.",
     "expect": {
       "kind": "invariant",
-      "name": "Calendar"
+      "name": "PaidStaysPaid"
     }
   },
   "limits": [
-    "The model checks one series through its third payment and a repeat. Tests use longer histories, real calendar dates and all cadences.",
-    "The model checks event order and membership. Tests cover event payloads, currency, direction, match rules and input order."
+    "The model uses a single invoice key. SQL and API tests check multiple pages, null amounts and file groups.",
+    "The model treats a canonical read as one step. Integration tests cover the recursive read and actual role grants."
   ]
 }

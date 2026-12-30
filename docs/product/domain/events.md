@@ -143,7 +143,7 @@ A Category restore leaves matching Rules inactive.
 
 | Event | Producer | Payload | Consumers | Activity | Key |
 |---|---|---|---|---|---|
-| `series.detected` | Recurring · `recurring.detect` (`early_detection`) · B20 | `seriesId`, `merchantId` \| `nameKey`, `cadence`, `expected {amountMinor, currency}`, `evidenceIds[]` | UI → suggestions tab (3-dot evidence timeline); nothing notifies | `series_detected` (audit) | `seriesId` |
+| `series.detected` | Recurring · `recurring.detect` (`early_detection`) · B20 | `seriesId`, `merchantId` \| `nameKey` \| `targetAccountId`, `cadence`, `expected {amountMinor, currency}`, `evidenceIds[]` | UI → suggestions tab (3-dot evidence timeline); nothing notifies | `series_detected` (audit) | `seriesId` |
 | `series.matured` | Recurring · `recurring.detect` (≥3, I8) · B20 | `seriesId`, `importance`, `nextExpected` | Enrichment → `importance` enters flow-type precedence once `user_confirmed`; Insights → committed monthly spend; Budgets → Envelope target hint | `series_matured` (audit) | `seriesId` + `matured` |
 | `series.confirmed` / `series.muted` | Recurring · `recurring.confirm` / `mute` · B20 | `seriesId`, `importance`, `flowTypeOverride?` | Enrichment → flow type re-derived for members (I6, `model.md` §4.2 step 5); Insights; Notifications → audit | `series_confirmed`, `series_muted` (audit; `undo`) | `seriesId` + event |
 | `series.amount_changed` / `series.account_changed` | Recurring · `recurring.detect` (`recurring_events`) · B20 | `seriesId`, `eventId`, `from`, `to` | Notifications → owner ("Netflix went from £10.99 to £12.99"); Budgets → target hint | `series_amount_changed`, `series_account_changed` (notify · 3; owner) | `eventId` |

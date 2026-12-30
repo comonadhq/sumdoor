@@ -107,7 +107,7 @@ select throws_ok($$update bill_occurrences set status='paid',transaction_id=(sel
 reset role;
 set local role authenticated;
 select set_config('request.jwt.claims',(select claims from people where n=1),true);
-select is((select count(*) from recurring_series),1::bigint,'owner sees only their series');
+select is((select count(*) from recurring_series),1::bigint,'[control:B20-ACCESS] owner sees only their series');
 select is((select count(*) from recurring_events),1::bigint,'owner sees only their changes');
 select is((select count(*) from recurring_rejections),1::bigint,'owner sees only their refusals');
 select is((select count(*) from bill_occurrences),2::bigint,'owner sees only their bills');

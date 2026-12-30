@@ -1,0 +1,121 @@
+---- MODULE Storage ----
+EXTENDS Naturals, FiniteSets
+
+VARIABLES latest, stored, refused, proposed, merchant, remembered, original, canonical, active, memory,
+          invoice, paid, link, confirmed, structural, signal, foreign
+
+history == <<original, canonical, active, memory, latest, stored>>
+decisions == <<refused, proposed, merchant, remembered>>
+settlement == <<invoice, paid, link>>
+classification == <<confirmed, structural, signal>>
+vars == <<history, decisions, settlement, classification, foreign>>
+
+Targets == {1, 2}
+Payers == {3, 4}
+Streams == {"rent", "phone"}
+Winners == {"old", "winner"}
+ForeignRow == <<"old", "paid", {1}>>
+RekeyOwner(rowSpace, name) == IF rowSpace = 1 /\ name = "old" THEN "winner" ELSE name
+Resolve(id) == IF id = 0 THEN {} ELSE {id}
+Classify(c, k) == IF k THEN "transfer" ELSE IF c THEN "essential_regular" ELSE "uncategorised"
+
+Init ==
+  /\ latest = 1 /\ stored = 1
+  /\ original = 1
+  /\ canonical = 1
+  /\ active = {1}
+  /\ memory = {1}
+  /\ refused = {}
+  /\ proposed = {}
+  /\ merchant = [s \in Streams |-> IF s = "rent" THEN "old" ELSE "winner"]
+  /\ remembered = "old"
+  /\ invoice = "absent"
+  /\ link = FALSE
+  /\ paid = FALSE
+  /\ confirmed = FALSE
+  /\ structural = FALSE
+  /\ signal = "uncategorised"
+  /\ foreign = ForeignRow
+
+Dismiss ==
+  /\ refused' = refused \cup {1}
+  /\ proposed' = proposed \ {1}
+  /\ UNCHANGED <<merchant, remembered, history, settlement, classification, foreign>>
+
+Propose ==
+  /\ \E payer \in Payers, target \in Targets :
+       /\ payer # target
+       /\ proposed' = IF target \in refused THEN proposed ELSE proposed \cup {target}
+  /\ UNCHANGED <<refused, merchant, remembered, history, settlement, classification, foreign>>
+
+Rekey ==
+  /\ merchant' = [s \in Streams |-> RekeyOwner(1, merchant[s])]
+  /\ remembered' = RekeyOwner(1, remembered)
+  /\ foreign' = [foreign EXCEPT ![1] = RekeyOwner(2, @)]
+  /\ UNCHANGED <<refused, proposed, history, settlement, classification>>
+
+Recheck ==
+  /\ canonical' \in {0, original, 2, 3}
+  /\ active' = Resolve(canonical')
+  /\ memory' = Resolve(canonical')
+  /\ UNCHANGED <<original, decisions, settlement, classification, foreign, latest, stored>>
+
+Record ==
+  /\ \E day \in {1,2} :
+       /\ latest' = IF day > latest THEN day ELSE latest
+       /\ stored' = IF day >= stored THEN day ELSE stored
+  /\ UNCHANGED <<original, canonical, active, memory, decisions, settlement, classification, foreign>>
+
+Receive ==
+  /\ invoice' = IF paid \/ link THEN "paid" ELSE "expected"
+  /\ paid' = (paid \/ link)
+  /\ UNCHANGED <<link, history, decisions, classification, foreign>>
+
+Match ==
+  /\ link' = TRUE
+  /\ invoice' = "paid"
+  /\ paid' = TRUE
+  /\ UNCHANGED <<history, decisions, classification, foreign>>
+
+Unmatch ==
+  /\ link
+  /\ link' = FALSE
+  /\ invoice' = "expected"
+  /\ paid' = FALSE
+  /\ UNCHANGED <<history, decisions, classification, foreign>>
+
+ManualPayment ==
+  /\ invoice # "absent"
+  /\ ~link
+  /\ paid' = TRUE
+  /\ invoice' = "paid"
+  /\ UNCHANGED <<link, history, decisions, classification, foreign>>
+
+ClassifyMember ==
+  /\ confirmed' \in BOOLEAN
+  /\ structural' \in BOOLEAN
+  /\ signal' = Classify(confirmed', structural')
+  /\ UNCHANGED <<history, decisions, settlement, foreign>>
+
+Next == Record \/ Dismiss \/ Propose \/ Rekey \/ Recheck \/ Receive \/ Match \/ Unmatch \/ ManualPayment \/ ClassifyMember
+Spec == Init /\ [][Next]_vars
+
+TypeOK ==
+  /\ refused \subseteq {1}
+  /\ proposed \subseteq Targets
+  /\ merchant \in [Streams -> Winners]
+  /\ remembered \in Winners
+  /\ original = 1
+  /\ canonical \in 0..3
+  /\ active \subseteq 1..3 /\ memory \subseteq 1..3
+  /\ invoice \in {"absent", "paid", "expected"}
+  /\ paid \in BOOLEAN /\ link \in BOOLEAN
+  /\ confirmed \in BOOLEAN /\ structural \in BOOLEAN
+  /\ signal \in {"essential_regular", "transfer", "uncategorised"}
+Isolation == foreign = ForeignRow
+Target == refused \cap proposed = {} /\ 2 \notin refused
+TwoRules == Cardinality(DOMAIN merchant) = 2 /\ merchant["phone"] = "winner" /\ merchant["rent"] = remembered
+Current == active = Resolve(canonical) /\ memory = active /\ stored = latest
+PaidStaysPaid == (paid <=> invoice = "paid") /\ (link => paid)
+ConfirmedOnly == (signal = "essential_regular" <=> (confirmed /\ ~structural)) /\ (structural <=> signal = "transfer")
+====

@@ -32,7 +32,7 @@ function evidence(spaceId: string, proposal: Series) {
   };
 }
 
-function members(ids: string[], canonical: ReadonlyMap<string, string>) {
+export function members(ids: readonly string[], canonical: ReadonlyMap<string, string>) {
   return [...new Set(ids.flatMap((id) => canonical.get(id) ?? []))];
 }
 
@@ -135,25 +135,36 @@ export async function recordSeries(db: Db, spaceId: string, proposal: Series) {
       amountAgnostic: proposal.amountAgnostic,
       status: proposal.status,
     };
+    const amountClusterId = previous?.amountClusterId ?? first;
     const [saved] = await write
       .insert(series)
       .values({
         ...row,
         ...timeline,
-        amountClusterId: previous?.amountClusterId ?? first,
+        amountClusterId,
         nameKey: proposal.identity.kind === "name" ? proposal.identity.nameKey : null,
         dayRule: { day: Number(proposal.lastSeen.slice(-2)) },
         membershipTolerancePct: proposal.membershipTolerancePct,
       })
       .onConflictDoUpdate({
         target: [series.spaceId, series.amountClusterId],
+        setWhere: sql`(excluded.last_seen, cardinality(excluded.member_transaction_ids))
+          >= (${series.lastSeen}, cardinality(${series.memberTransactionIds}))`,
         set: {
           ...timeline,
           status: sql`case when ${series.status} = 'muted' then 'muted' else excluded.status end`,
         },
       })
       .returning({ id: series.id });
-    if (!saved) throw new Error("Missing Recurring series");
+    if (!saved) {
+      if (previous) return previous.id;
+      const [current] = await write
+        .select({ id: series.id })
+        .from(series)
+        .where(and(eq(series.spaceId, spaceId), eq(series.amountClusterId, amountClusterId)));
+      if (!current) throw new Error("Missing Recurring series");
+      return current.id;
+    }
     if (proposal.events.length)
       await write
         .insert(recurringEvents)

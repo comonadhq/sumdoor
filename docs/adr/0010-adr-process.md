@@ -215,6 +215,9 @@ The matrix in `formal/b21-s5-review-queue/spec-drift.json` links each criterion 
 For B20/S2 (#757), `formal/b20-s2-events-tolerances/Lifecycle.tla` and `formal/b20-s2-events-tolerances/Lifecycle.cfg` check I8.
 The matrix in `formal/b20-s2-events-tolerances/spec-drift.json` links the rules to tests.
 
+For B20/S3 (#758), `formal/b20-s3-recurring-storage/Storage.tla` and `formal/b20-s3-recurring-storage/Storage.cfg` check replay.
+The matrix in `formal/b20-s3-recurring-storage/spec-drift.json` links the checks to the Space, invoice and membership rules.
+
 #### Category composition
 
 For Session bookkeeping, `checkSessionLog` maps parsed documents and readonly commit history to ordered diagnostics without effects.
@@ -1056,6 +1059,11 @@ They use structural equality and introduce no custom composition, functor, or mo
 > The typed witness in `packages/recurring/src/detect.test.ts` checks the order and the dates on replay.
 > The function defines no custom composition, functor or monad.
 
+> **Note 2026-12-30, B20/S3, canonical membership (#758)**
+> `members` in `apps/api/src/services/recurring/series.ts` maps original IDs and current Ledger facts to distinct visible members.
+> The typed witness in `apps/api/src/__tests__/recurring-storage.test.ts` checks replay after Undo.
+> The function defines no custom composition, functor or monad.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
@@ -1780,6 +1788,11 @@ ADR 0026 remains Proposed. Its planned procedure is a checked candidate rather t
 > `Receive` covers `clusterAmounts`, `changes`, `tolerancePct` and the repeated ID check in `evidence`.
 > See `formal/b20-s2-events-tolerances/contract.md` for the bounds.
 
+> **Note 2026-12-30, B20/S3, stored decisions (#758)**
+> `Recheck` represents `recheckHistory`. `Dismiss` and `Propose` cover `dismissSeries` and `recordSeries`.
+> `Rekey` models `rekeyMerchant`. `Receive`, `Match` and `Unmatch` check `upsertInvoice`.
+> `ClassifyMember` covers the confirmed signal in `confirmedMemberships` and `deriveFlowType`.
+
 #### Verification
 
 Run the three adoption controls through the tooling test script.
@@ -1860,6 +1873,8 @@ Let dispatch ignore disabled tools. This must violate `Guarded`. Restore the gua
 
 For B20/S2 (#757), let `Schedule` ignore the two months without payments. This must violate `Calendar`.
 Restore the month check. Compare the two positive runs.
+
+For B20/S3 (#758), let `Receive` forget a payment without a link. This must violate `PaidStaysPaid`.
 
 ### D5 — Landed ledgers
 

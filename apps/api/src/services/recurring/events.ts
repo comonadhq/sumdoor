@@ -1,10 +1,19 @@
 import { rekeyMerchant } from "@sumdoor/db/queries/recurring";
+import { LANE_A_ACTIVITY_TYPES } from "@sumdoor/db/vocabularies";
 import { z } from "zod";
 
-import { registerActivityConsumer } from "../notifications/events";
+import { registerActivityConsumer, registerActivityEvents } from "../notifications/events";
 import { recheckInvoiceLinks, syncInvoice } from "./invoices";
 import { recheckHistory } from "./series";
 import { withRecurringWrite } from "./write";
+
+registerActivityEvents(LANE_A_ACTIVITY_TYPES, [
+  {
+    event: "series.detected",
+    activities: [{ type: "series_detected", band: "audit", priority: 4 }],
+  },
+  { event: "bill.paid", activities: [{ type: "bill_paid", band: "audit", priority: 4 }] },
+]);
 
 const guid = z.guid();
 const pair = z.object({ canonicalId: guid, loserId: guid });

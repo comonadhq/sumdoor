@@ -28,7 +28,7 @@ import {
   invoiceFiles,
   recurringMerchantSpaces,
 } from "../services/recurring/read-contracts";
-import { dismissSeries, recordSeries } from "../services/recurring/series";
+import { dismissSeries, members, recordSeries } from "../services/recurring/series";
 
 const store = await openOwnerTestDb();
 afterAll(() => store.close());
@@ -394,4 +394,54 @@ test("[control:B20-SIGNAL] Ledger and Enrichment read confirmed membership and p
       const [row] = await db.select().from(transactions).where(eq(transactions.id, first));
       expect(row).toMatchObject({ kind: "standard", flowType });
     }
+  }));
+
+test("[control:B20-REGISTRY] the invoice payment and new series have audit registrations", () => {
+  for (const [name, type] of [
+    ["bill.paid", "bill_paid"],
+    ["series.detected", "series_detected"],
+  ] as const)
+    expect(defaultActivityRegistry.get(name)?.activities).toEqual([
+      { type, band: "audit", priority: 4 },
+    ]);
+});
+
+test("[control:B20-MEMBERS] projection removes hidden and repeated IDs without changing history", () => {
+  const original = ["old", "winner", "removed", "next", "old"];
+  const canonical = new Map([
+    ["old", "winner"],
+    ["winner", "winner"],
+    ["next", "next"],
+  ]);
+  const active = members(original, canonical);
+  expect(active).toEqual(["winner", "next"]);
+  expect(members(active, canonical)).toEqual(active);
+  expect(original).toEqual(["old", "winner", "removed", "next", "old"]);
+  expect(members(original, new Map())).toEqual([]);
+});
+
+test("[control:B20-REPLAY] an older detection cannot shorten history or replace a newer payment", () =>
+  store.withRolledBackTransaction(async (db) => {
+    const { candidate, target, second, replacement, first, next } = await fixture(db);
+    const earlier = candidate(target);
+    const id = await recordSeries(db, spaceId, earlier);
+    if (!id) throw new Error("Missing Recurring series");
+    const newer: Series = {
+      ...candidate(target, second),
+      memberIds: [first, next, replacement],
+      status: "mature",
+      lastSeen: "2026-03-01",
+      nextExpected: "2026-04-01",
+      expectedMinor: 510n,
+    };
+    expect(await recordSeries(db, spaceId, newer)).toBe(id);
+    expect(await recordSeries(db, spaceId, earlier)).toBe(id);
+    const [saved] = await db.select().from(recurringSeries).where(eq(recurringSeries.id, id));
+    expect(saved).toMatchObject({
+      memberTransactionIds: newer.memberIds,
+      primaryAccountId: second,
+      status: "mature",
+      expectedMinor: 510,
+      lastSeen: "2026-03-01",
+    });
   }));
