@@ -182,6 +182,10 @@ export const LEDGER_LANE_B_EVENT_REGISTRATIONS = [
     activities: [{ type: "duplicate_merged", band: "audit", priority: 4 }],
   },
   {
+    event: "reconciliation.started",
+    activities: [{ type: "reconciliation_started", band: "audit", priority: 4 }],
+  },
+  {
     event: "duplicate.dismissed",
     activities: [{ type: "duplicate_dismissed", band: "audit", priority: 4 }],
   },

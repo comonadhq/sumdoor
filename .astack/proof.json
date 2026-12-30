@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "B20/S4 Only eligible bills produce a reminder three days before the due date",
-  "base": "3864dacaa4fb6dd0c0d22d732b04b06a86d3a15e",
+  "base": "e2683592f0516454d027c5588558ffc8da118490",
   "scope": [
     {
       "path": ".astack/proof.json",
@@ -400,7 +400,7 @@
     "hides": "Notifications receives current expected occurrences without reading the series or rejection tables.",
     "callersKnow": [
       "Use the assigned Space and its local date.",
-      "Dispatch after commit. Retain the delivery ID and test relevance for each payment before sending."
+      "Dispatch after commit. Check each payment before the first attempt. Keep the same delivery ID and notices for retries."
     ],
     "deletionTest": "A second eligibility rule in the sender could keep a bill after the User mutes its series.",
     "alternatives": [
@@ -472,7 +472,7 @@
     "bounds": [
       "One assigned Space and one foreign Space. One series and one invoice share a date.",
       "Three settings, two confirmation states, five series states, live and historical sources, and two to four calendar days before payment.",
-      "Any subset can be cancelled during the hold. Each group can issue at most one logical email."
+      "A series has zero, two or three canonical payments. Either payment can leave before or after the first attempt. A retry keeps the first selection."
     ],
     "fairness": [],
     "invariants": ["TypeOK", "Isolation", "Admission", "Timing", "Quiet", "Current", "OneEmail"],
@@ -491,7 +491,7 @@
   },
   "limits": [
     "The model checks one due date and one channel. Tests verify both channel defaults and cross-Space isolation.",
-    "Provider retries share a delivery ID. The model checks the logical send decision and assumes no external delivery guarantee.",
+    "The model checks the selected notices across retries. The tests compare the delivery ID, headers and request bytes. Delivery depends on the provider.",
     "The model treats the time zone calculation and history detector as inputs. Integration tests exercise those rules."
   ]
 }

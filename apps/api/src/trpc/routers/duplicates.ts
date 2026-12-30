@@ -12,7 +12,7 @@ import {
   mergeSelection,
   previewMerge,
 } from "../../services/ledger/duplicates";
-import { FIND, findReview, REVIEW } from "../../services/ledger/review";
+import { FIND, findReview, readReviewSummary, REVIEW, SUMMARY } from "../../services/ledger/review";
 import { router, spaceProcedure } from "../init";
 
 const id = z.guid().toLowerCase();
@@ -89,6 +89,23 @@ export const duplicatesRouter = router({
         input,
       ),
     ),
+  summary: spaceProcedure
+    .meta({
+      rest: { method: "GET", path: "/duplicates/summary", summary: "Count open review cards" },
+      mcp: {
+        tool: "duplicates_summary",
+        title: "Count open review cards",
+        description:
+          "Read counts by kind and the oldest open card time before pagination. Receipt and Recurring suggestions do not affect figures.",
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+      },
+      scope: "transactions.read",
+    })
+    .input(z.strictObject({}).default({}))
+    .output(SUMMARY)
+    .query(({ ctx }) => readReviewSummary(ctx.db, ctx.principal.spaceId)),
   merge: spaceProcedure
     .meta({
       rest: { method: "POST", path: "/duplicates/merge", summary: "Merge a Duplicate candidate" },
