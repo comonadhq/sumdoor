@@ -292,11 +292,19 @@ export async function recheckHistory(db: Db, spaceId: string, transactionId?: st
     return [{ previous, ...current }];
   });
   const asOf = today(await timeZone(db, spaceId));
-  const reopened = await reconcileSeriesPayments(db, spaceId, asOf, changes, canonical, affected);
+  const { reopened, lastDue } = await reconcileSeriesPayments(
+    db,
+    spaceId,
+    asOf,
+    changes,
+    canonical,
+    affected,
+  );
   for (const { previous, memberTransactionIds, lastSeen } of changes) {
     const nextExpected =
       lastSeen && lastSeen !== previous.lastSeen
-        ? (reopened.get(previous.id) ?? nextDueDate(calendarSeries(previous), lastSeen))
+        ? (reopened.get(previous.id) ??
+          nextDueDate(calendarSeries(previous), lastDue.get(previous.id) ?? lastSeen))
         : previous.nextExpected;
     await db
       .update(series)

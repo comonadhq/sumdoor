@@ -287,6 +287,7 @@ export async function reconcileSeriesPayments(
   );
   const outstanding = new Map<string, Bill[]>();
   const reopened = new Map<string, string>();
+  const lastDue = new Map<string, string>();
   const linked = new Set<string>();
   for (const bill of rows) {
     const change = bill.seriesId
@@ -306,7 +307,11 @@ export async function reconcileSeriesPayments(
         current && (!change || change.memberTransactionIds.includes(current.id))
           ? current.id
           : null;
-      if (transactionId) linked.add(transactionId);
+      if (transactionId) {
+        linked.add(transactionId);
+        if (seriesId && current?.effectiveDate === change?.lastSeen)
+          lastDue.set(seriesId, bill.expectedDate);
+      }
       if (transactionId === bill.transactionId) continue;
       const status = transactionId
         ? bill.status
@@ -334,7 +339,7 @@ export async function reconcileSeriesPayments(
     open.push(candidate);
     outstanding.set(seriesId, open);
   }
-  for (const { previous, memberTransactionIds } of changes) {
+  for (const { previous, memberTransactionIds, lastSeen } of changes) {
     const open = outstanding.get(previous.id);
     const first = open?.[0];
     if (!open || !first) continue;
@@ -345,11 +350,11 @@ export async function reconcileSeriesPayments(
       if (payment) restored.push(payment);
     }
     const rule = { ...calendarSeries(previous), nextExpected: first.expectedDate };
-    const { day_window } = paymentRule.parse(previous.matchRule);
-    for (const { dueDate, payment } of paymentDates(rule, restored, day_window)) {
+    for (const { dueDate, payment } of paymentDates(rule, restored, rule.dayWindow)) {
       const bill = open.find((b) => b.expectedDate === dueDate);
-      if (bill) await linkPayment(db, bill, payment, previous.expectedTolerancePct);
+      if (!bill || !(await linkPayment(db, bill, payment, previous.expectedTolerancePct))) continue;
+      if (payment.effectiveDate === lastSeen) lastDue.set(previous.id, dueDate);
     }
   }
-  return reopened;
+  return { reopened, lastDue };
 }
