@@ -5,11 +5,12 @@ This contract keeps each gate and removes the runner from what it measures.
 
 ## Duration budget
 
-Source: the jobs of 421 green first attempts and of the ten red runs in `tooling/ci/fixtures/red-budget-runs.json`, read from the GitHub jobs API on 2026-12-30.
+Source: the jobs of the 421 green first attempts in `tooling/ci/fixtures/green-budget-runs.csv` and of the ten red runs in `tooling/ci/fixtures/red-budget-runs.json`, read from the GitHub jobs API on 2026-12-30.
+The green runs are 326 full runs, 52 affected runs with DB jobs and 43 affected runs without DB jobs.
 
 - [criterion:NOISE-WORK] A budget limits the work of a job. Work is the whole job less checkout, Bun setup, dependency setup, `setup-supabase` and the runner's own steps. The critical path uses the same measure. A step that `splitJobTime` does not know counts as work, and so does time that no step holds.
 - [criterion:NOISE-SETUP] The summary shows the whole duration, the setup time and the work of each job. Setup over its warning level prints a warning and never fails the run.
-- [criterion:NOISE-LIMIT] Each job and wall limit is the sample maximum plus 10 seconds, rounded up to 5 seconds. The step limits do not change.
+- [criterion:NOISE-LIMIT] Each job and wall limit is the sample maximum plus 10 seconds, rounded up to 5 seconds. Each wall limit uses only the runs that `evaluateRunBudgets` measures against it. The test calculates the sample from the recorded runs. The step limits do not change.
 - [criterion:NOISE-REPLAY] Seven of the ten recorded red runs pass. The other three still fail, each for one work step over its own limit: pgTAP at 79 and 68 seconds, and a DB shard at 92 seconds.
 
 `Judge` represents `evaluateRunBudgets`. The model gives setup, known work and unknown work small integers.
@@ -41,4 +42,5 @@ The earlier CLI, `0c930d747`, took `--base` only when it equalled the base in th
 
 `setup-supabase` replays the migrations and the seed. A migration that becomes slow now gives a warning and no failure.
 The sample holds only green runs, so the old limits cut its tail.
+Only 43 runs give the wall limit of a run without DB jobs.
 A connection that an earlier step opened can still hold a stack port when the reservation starts. The model has no such connection.

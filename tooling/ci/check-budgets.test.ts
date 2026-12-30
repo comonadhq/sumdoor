@@ -18,14 +18,7 @@ import {
 
 const ROOT = resolve(import.meta.dir, "../..");
 
-const seconds = z.object({ median: z.number(), max: z.number() });
-const budgetsJson = z.looseObject({
-  sample: z.object({
-    runs: z.string(),
-    jobs: z.record(z.string(), seconds),
-    effectiveWallSeconds: z.record(z.string(), seconds),
-  }),
-});
+const sampledMode = z.enum(["full", "affected"]);
 const recordedJob = z.object({
   name: z.string(),
   seconds: z.number(),
@@ -86,9 +79,61 @@ function measuredFullRunJobs(): readonly ObservedJob[] {
   ];
 }
 
-function violationsOf(jobs: readonly ObservedJob[]): readonly string[] {
-  const verdict = evaluateRunBudgets({ config: loadRepoBudgets(), mode: "full", jobs });
+function violationsOf(
+  jobs: readonly ObservedJob[],
+  mode: "full" | "affected" = "full",
+): readonly string[] {
+  const verdict = evaluateRunBudgets({ config: loadRepoBudgets(), mode, jobs });
   return verdict.kind === "fail" ? verdict.violations : [];
+}
+
+function sampledRuns() {
+  const csv = readFileSync(resolve(ROOT, "tooling/ci/fixtures/green-budget-runs.csv"), "utf8");
+  const [header = "", ...rows] = csv.trimEnd().split("\n");
+  const jobKeys = header.split(",").slice(2);
+  return rows.map((row) => {
+    const [, mode, ...cells] = row.split(",");
+    const jobs = jobKeys.flatMap((key, column) =>
+      (cells[column] ?? "")
+        .split(" ")
+        .filter((work) => work !== "")
+        .map((work, shard) => job(`${key} (${shard + 1})`, Number(work))),
+    );
+    return { mode: sampledMode.parse(mode), jobs };
+  });
+}
+
+function spread(values: readonly number[]) {
+  const sorted = [...values].sort((a, b) => a - b);
+  const at = (index: number) => sorted[Math.floor(index)] ?? Number.NaN;
+  const middle = (sorted.length - 1) / 2;
+  return { median: (at(middle) + at(middle + 0.5)) / 2, max: at(sorted.length - 1) };
+}
+
+function measureSample() {
+  const walls = ["full", "affectedWithDb", "affectedNoDb"] as const;
+  const config = {
+    ...loadRepoBudgets(),
+    effectiveWallSeconds: { full: 0, affectedWithDb: 1, affectedNoDb: 2 },
+  };
+  const verdicts = sampledRuns().map((run) => evaluateRunBudgets({ config, ...run }));
+  const checkedJobs = verdicts.flatMap((verdict) => verdict.checkedJobs);
+  return {
+    jobs: Object.fromEntries(
+      Object.keys(config.jobs).map((key) => [
+        key,
+        spread(checkedJobs.filter((it) => it.budgetKey === key).map((it) => it.workSeconds)),
+      ]),
+    ),
+    effectiveWallSeconds: Object.fromEntries(
+      walls.map((wall, index) => {
+        const seconds = verdicts
+          .filter((verdict) => verdict.wallBudgetSeconds === index)
+          .map((verdict) => verdict.effectiveWallSeconds);
+        return [wall, { runs: seconds.length, ...spread(seconds) }];
+      }),
+    ),
+  };
 }
 
 describe("CI duration budgets", () => {
@@ -206,7 +251,7 @@ describe("CI duration budgets", () => {
       ],
     });
     expect(affectedNonDb.kind).toBe("pass");
-    expect(affectedNonDb.wallBudgetSeconds).toBe(90);
+    expect(affectedNonDb.wallBudgetSeconds).toBe(65);
 
     const emptyRun = evaluateRunBudgets({ config, mode: "full", jobs: [] });
     expect(emptyRun.kind).toBe("fail");
@@ -337,18 +382,25 @@ describe("CI duration budgets", () => {
     ).toEqual([]);
   });
 
-  test("[control:NOISE-LIMIT] each work limit is the sample maximum plus 10 seconds, rounded up to 5 seconds", () => {
-    const budgets = budgetsJson.parse(readJson("tooling/ci/budgets.json"));
+  test("[control:NOISE-LIMIT] the recorded sample gives each work limit: the maximum plus 10 seconds, rounded up to 5 seconds", () => {
+    const sample = measureSample();
     const config = loadRepoBudgets();
+    expect(readJson("tooling/ci/budgets.json")).toMatchObject({ sample });
     const limits = (measured: Readonly<Record<string, { readonly max: number }>>) =>
       Object.fromEntries(
         Object.entries(measured).map(([key, { max }]) => [key, Math.ceil((max + 10) / 5) * 5]),
       );
-    expect(limits(budgets.sample.jobs)).toEqual({ ...config.jobs });
-    expect(limits(budgets.sample.effectiveWallSeconds)).toEqual({ ...config.effectiveWallSeconds });
-    expect(() => parseBudgetConfig({ ...budgets, setupWarningSeconds: { plan: 20 } })).toThrow(
+    expect(limits(sample.jobs)).toEqual({ ...config.jobs });
+    expect(limits(sample.effectiveWallSeconds)).toEqual({ ...config.effectiveWallSeconds });
+    expect(() => parseBudgetConfig({ ...config, setupWarningSeconds: { plan: 20 } })).toThrow(
       "setupWarningSeconds must define static",
     );
+    const withoutDbJobs = (unitSeconds: number) =>
+      violationsOf([job("plan", 5), job("unit (1)", unitSeconds)], "affected");
+    expect(withoutDbJobs(60)).toEqual([]);
+    expect(withoutDbJobs(79)).toEqual([
+      "effective critical-path work time 84.0s exceeded 65s (affected) budget",
+    ]);
   });
 
   test("[control:CI-BUDGET-WORKFLOW] parses GitHub jobs API timestamps and verifies check.yml wires budget-check into check", () => {

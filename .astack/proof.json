@@ -106,6 +106,11 @@
       "modelRefs": ["SetupNeverFails", "SlowWorkFails", "SlowSetupWarns", "Judge"]
     },
     {
+      "path": "tooling/ci/fixtures/green-budget-runs.csv",
+      "obligation": "NOISE-LIMIT",
+      "modelRefs": ["SetupNeverFails", "SlowWorkFails", "SlowSetupWarns", "Judge"]
+    },
+    {
       "path": "tooling/ci/fixtures/red-budget-runs.json",
       "obligation": "NOISE-REPLAY",
       "modelRefs": ["SetupNeverFails", "SlowWorkFails", "SlowSetupWarns", "Judge"]
