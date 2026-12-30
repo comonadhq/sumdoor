@@ -19,6 +19,7 @@ import { ACCOUNTS_TABLE_DEFAULTS } from "./accounts-table-config";
 import { AccountsView } from "./accounts-view";
 import type { Account, NetWorth, NetWorthRead } from "./door-types";
 import { MoneyOrNa } from "./money-or-na";
+import { Change } from "./net-worth-heading";
 import { NET_WORTH_INPUT } from "./net-worth-input";
 import { datedSeries, hatchedShare } from "./net-worth-series";
 import { NetWorthWidgetContent } from "./net-worth-widget-view";
@@ -422,6 +423,33 @@ const explained: NetWorthRead = {
     },
   },
 };
+
+test.each([
+  [50_000, "+£500.00"],
+  [-50_000, "-£500.00"],
+  [0, "£0.00"],
+] as const)("only a positive delta uses inflow ink (%i)", (deltaMinor, amount) => {
+  const change = {
+    state: "ready",
+    openingMinor: 0,
+    closingMinor: deltaMinor,
+    deltaMinor,
+    flowsMinor: deltaMinor,
+    fxMinor: 0,
+    marketMinor: 0,
+    adjustmentsMinor: 0,
+    currency: "GBP",
+  } as const;
+  const html = htmlOf(<Change data={{ ...DATA, change }} format={FORMAT} />);
+  expect(html).toContain(`aria-hidden="true">${amount}</span>`);
+  const ink = html.match(/data-slot="amount" class="([^"]+)"/)?.[1];
+  if (deltaMinor > 0) {
+    expect(ink).toContain("text-inflow");
+    expect(ink).not.toContain("text-foreground");
+  } else {
+    expect(ink).not.toContain("text-inflow");
+  }
+});
 
 test("[control:S3-MASK] masked figures stay out of the chart, disclosure, change, strip and Account rows", () => {
   const html = pageOf([ACCOUNT], explained, ACCOUNT_PLACES, "?mask=true");

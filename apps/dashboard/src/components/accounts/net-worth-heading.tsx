@@ -164,7 +164,6 @@ export function Change({ data, format }: { data: NetWorth; format: MoneyFormat }
             ? { mask: true, maskedLabel: t("reports.sankey.hidden") }
             : { mask: false })}
           signedLabel={(value) => t("ui.amount.signed", value)}
-          className="text-foreground"
         />
       ) : (
         t("reports.netWorth.comparison")
