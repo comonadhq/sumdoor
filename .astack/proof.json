@@ -139,6 +139,11 @@
       "modelRefs": ["TypeOK", "Isolation", "Timing"]
     },
     {
+      "path": "docs/adr/0010-adr-process.md",
+      "obligation": "B20-TIMING",
+      "modelRefs": ["Timing", "Quiet", "Current", "OneEmail"]
+    },
+    {
       "path": "docs/adr/0019-notifications-are-a-matrix-as-data-over-an-outbox-service-mail-sent-only-by-the-api.md",
       "obligation": "B20-CURRENT",
       "modelRefs": ["Quiet", "Current", "OneEmail"]

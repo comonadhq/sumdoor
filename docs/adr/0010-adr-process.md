@@ -1070,6 +1070,13 @@ They use structural equality and introduce no custom composition, functor, or mo
 > The typed witness in `apps/api/src/__tests__/recurring-storage.test.ts` checks replay after Undo.
 > The function defines no custom composition, functor or monad.
 
+> **Landed:** B20/S4 (#759) checks reminders three calendar days before payment.
+> `reminderDate` in `apps/api/src/services/recurring/reminders.ts` maps the Space date to the due date without effects.
+> Equal dates give the same result. The function defines no custom composition, functor or monad.
+> `Enqueue` in `formal/b20-s4-detection-reminders/Reminders.tla` checks the date. `Deliver` checks the remaining payments after quiet hours.
+> `formal/b20-s4-detection-reminders/Reminders.cfg` selects the invariants. Sending a cancelled payment violates `Current`.
+> `formal/b20-s4-detection-reminders/spec-drift.json` links the contract to the typed witness in `apps/api/src/__tests__/recurring-reminders.test.ts`.
+
 > **Note 2026-12-30, B23/S1, Net worth (#778, DS-385)**
 > `decomposeNetWorth` in `packages/ledger/src/net-worth.ts` maps Daily balances to four signed changes or a gap.
 > `Observe` in `formal/b23-s1-net-worth-decomposition/NetWorth.tla` models the two daily changes.
