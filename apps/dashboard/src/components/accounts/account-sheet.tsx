@@ -13,7 +13,7 @@ import { LoadFailed } from "./load-failed";
 import { PlaceSlot } from "./place-slot";
 import { isNoSuchAccount } from "./refusal";
 import { ACCOUNT_PLACES } from "./registry";
-import { useMoneyFormat } from "./use-money-format";
+import { useAccountFormat } from "./use-money-format";
 import { ValuationSection } from "./valuation-section";
 
 const MAX_RETRIES = 2;
@@ -27,7 +27,7 @@ export function AccountSheet({ id }: SheetProps) {
   });
   const wallets = useQuery(trpc.wallets.list.queryOptions());
   const kinds = useQuery(trpc.accounts.kinds.queryOptions());
-  const { format, queries: formatQueries } = useMoneyFormat();
+  const { format, queries: formatQueries } = useAccountFormat();
   const queries = [account, wallets, kinds, ...formatQueries];
 
   if (id === null || isNoSuchAccount(account.error)) {

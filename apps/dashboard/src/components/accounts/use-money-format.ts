@@ -2,11 +2,14 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { useLocale } from "next-intl";
+import { useQueryState } from "nuqs";
 import { useMemo } from "react";
 
+import { NET_WORTH_PARAMS } from "../../lib/search-params/accounts";
 import { useTRPC } from "../../trpc/client";
 
 export interface MoneyFormat {
+  readonly mask?: boolean;
   readonly locale: string;
   readonly currencyOf: (code: string) => { readonly code: string; readonly exponent: number };
 }
@@ -32,4 +35,10 @@ export function useMoneyFormat() {
   }, [copyLocale, options.data, profile.data]);
 
   return { format, queries: [profile, options] as const };
+}
+
+export function useAccountFormat() {
+  const [mask] = useQueryState("mask", NET_WORTH_PARAMS.mask);
+  const { format, queries } = useMoneyFormat();
+  return { format: useMemo(() => format && { ...format, mask }, [format, mask]), queries };
 }

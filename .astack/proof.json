@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "B21/S9 All four Doors agree on review counts and Reconciliation status",
-  "base": "a2aaddb3d0b265a7c242504b5b61f63c74c773c1",
+  "base": "3864dacaa4fb6dd0c0d22d732b04b06a86d3a15e",
   "scope": [
     {
       "path": ".astack/proof.json",

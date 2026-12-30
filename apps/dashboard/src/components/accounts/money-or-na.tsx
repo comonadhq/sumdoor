@@ -13,7 +13,7 @@ import type { MoneyFormat } from "./use-money-format";
 type ShownFigure = Extract<Figure, { state: "ready" }> | { readonly state: "not_available" };
 
 export function balanceDigitsAfterUnits(figure: Figure, format: MoneyFormat): number {
-  if (figure.state !== "ready") return 0;
+  if (format.mask || figure.state !== "ready") return 0;
   const { amountMinor, currency } = figure.data;
   return formatAmount({ amountMinor, currency: format.currencyOf(currency), locale: format.locale })
     .trailingDigits;
@@ -43,6 +43,9 @@ export function MoneyOrNa({
         amountMinor={amountMinor}
         currency={format.currencyOf(currency)}
         locale={format.locale}
+        {...(format.mask
+          ? { mask: true, maskedLabel: t("reports.sankey.hidden") }
+          : { mask: false })}
         sign="negative"
         signedLabel={(value) => t("ui.amount.signed", value)}
         trailingDigits={trailingDigits}
