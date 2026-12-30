@@ -32,6 +32,7 @@ import {
   type JobChildWaiter,
 } from "../services/jobs/context";
 import { createJobDispatcher, withAfterCommitWindow } from "../services/jobs/dispatch";
+import { recurringHistory } from "../services/ledger/read-contracts";
 import { send } from "../services/notifications/send";
 import { detectSeries } from "../services/recurring/detection";
 import { remind, remindSpace } from "../services/recurring/jobs";
@@ -238,6 +239,98 @@ test("[control:B20-HISTORY-EVENTS] history records each transition once without 
       "series.matured",
     ]);
     expect((await detectSeries(db, spaceId, asOf)).filter(forSeries)).toEqual([]);
+  }));
+
+test("an unrelated payment leaves a saved series untouched but still records a new miss", () =>
+  store.withRolledBackTransaction(async (db) => {
+    const { accountId } = await history(db, spaceId, "2009-06-01");
+    const {
+      ids: [transactionId],
+    } = await history(db, spaceId, "2009-06-01", 1);
+    if (!transactionId) throw new Error("Missing trigger");
+    const run = (day: string) => detectSeries(db, spaceId, day, { transactionId });
+    const read = async () => {
+      const [row] = await db
+        .select({
+          id: recurringSeries.id,
+          version: sql<string>`ctid::text`,
+          status: recurringSeries.status,
+        })
+        .from(recurringSeries)
+        .where(eq(recurringSeries.primaryAccountId, accountId));
+      if (!row) throw new Error("Missing series");
+      return row;
+    };
+    await run("2009-05-31");
+    const saved = await read();
+    expect(saved.status).toBe("mature");
+    expect(await run("2009-05-31")).toEqual([]);
+    expect(await read()).toEqual(saved);
+    await run("2009-06-06");
+    const events = await db
+      .select({ kind: recurringEvents.kind })
+      .from(recurringEvents)
+      .where(eq(recurringEvents.seriesId, saved.id))
+      .orderBy(recurringEvents.at);
+    expect(events.map(({ kind }) => kind)).toEqual(["matured", "missed"]);
+    expect((await run("2009-06-20")).map(({ event }) => event)).toEqual(["series.tombstoned"]);
+    expect((await read()).status).toBe("tombstoned");
+  }));
+
+test("recurring history batches Transfer destinations and skips the lookup without Transfers", () =>
+  store.withRolledBackTransaction(async (db) => {
+    const date = "2009-06-01";
+    const {
+      ids: [first, second, pending, unpaired],
+    } = await history(db, spaceId, date, 4);
+    if (!first || !second || !pending || !unpaired) throw new Error("Missing debits");
+    const read = () => store.countStatements(() => recurringHistory(db, spaceId, date));
+    const { result: plain, plans } = await store.capturePlans(db, read);
+    expect(plain.statements).toBe(1);
+    expect(plans.join(" ")).toContain('"Relation Name": "transactions"');
+    expect(plans.join(" ")).not.toContain('"Parent Relationship": "SubPlan"');
+    expect(plain.result.find((row) => row.id === unpaired)?.destination).toBeNull();
+
+    const pair = async (outflowTxnId: string, status: "posted" | "pending") => {
+      const {
+        accountId,
+        ids: [inflowTxnId],
+      } = await history(db, spaceId, date, 1);
+      if (!inflowTxnId) throw new Error("Missing credit");
+      const transferId = uuid();
+      const kind = "transfer";
+      await db
+        .update(transactions)
+        .set({ transferId, kind })
+        .where(eq(transactions.id, outflowTxnId));
+      await db
+        .update(transactions)
+        .set({ transferId, kind, amountMinor: 500, status })
+        .where(eq(transactions.id, inflowTxnId));
+      await db.insert(transfers).values({
+        id: transferId,
+        spaceId,
+        kind,
+        outflowTxnId,
+        inflowTxnId,
+        status: "confirmed",
+        score: "1",
+      });
+      return { accountId, inflowTxnId };
+    };
+    const firstCredit = await pair(first, "posted");
+    const secondCredit = await pair(second, "posted");
+    const pendingCredit = await pair(pending, "pending");
+    const { result, statements } = await read();
+    const destinations = new Map(result.map((row) => [row.id, row.destination]));
+    expect(destinations.get(first)).toBe(firstCredit.accountId);
+    expect(destinations.get(second)).toBe(secondCredit.accountId);
+    expect(destinations.get(pending)).toBeNull();
+    expect(destinations.get(unpaired)).toBeNull();
+    expect(destinations.get(firstCredit.inflowTxnId)).toBeNull();
+    expect(destinations.get(secondCredit.inflowTxnId)).toBeNull();
+    expect(destinations.has(pendingCredit.inflowTxnId)).toBe(false);
+    expect(statements).toBe(2);
   }));
 
 test.each(["live", "import"] as const)(

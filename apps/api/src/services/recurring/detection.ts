@@ -17,6 +17,113 @@ import { withRecurringWrite } from "./write";
 
 type Source = { transactionId: string } | { importBatchId: string } | "daily" | "history";
 
+async function lockedSchedules(db: Db, spaceId: string) {
+  return withRecurringWrite(db, spaceId, (write) =>
+    write
+      .select({
+        id: recurringSeries.id,
+        amountClusterId: recurringSeries.amountClusterId,
+        primaryAccountId: recurringSeries.primaryAccountId,
+        cadence: recurringSeries.cadence,
+        expectedMinor: recurringSeries.expectedMinor,
+        expectedTolerancePct: recurringSeries.expectedTolerancePct,
+        amountAgnostic: recurringSeries.amountAgnostic,
+        day: sql<unknown>`${recurringSeries.dayRule}->'day'`,
+        status: recurringSeries.status,
+        currency: recurringSeries.currency,
+        direction: recurringSeries.direction,
+        merchantId: recurringSeries.merchantId,
+        targetAccountId: recurringSeries.targetAccountId,
+        nameKey: recurringSeries.nameKey,
+        memberIds: recurringSeries.memberTransactionIds,
+        lastSeen: recurringSeries.lastSeen,
+        nextExpected: recurringSeries.nextExpected,
+        hint: sql<unknown>`${recurringSeries.dayRule}->'cadence_hint'`,
+      })
+      .from(recurringSeries)
+      .where(eq(recurringSeries.spaceId, spaceId))
+      .orderBy(recurringSeries.id)
+      .for("update"),
+  );
+}
+
+type Schedule = Awaited<ReturnType<typeof lockedSchedules>>[number];
+
+async function replayedSeries(
+  db: Db,
+  spaceId: string,
+  proposals: readonly Series[],
+  schedules: readonly Schedule[],
+  cadenceHints: ReadonlyMap<string, NonNullable<HistoryRow["cadenceHint"]>>,
+  triggerId: string,
+) {
+  const byMember = new Map<string, Schedule>();
+  for (const schedule of schedules) {
+    for (const id of [schedule.amountClusterId, ...schedule.memberIds]) {
+      if (!byMember.has(id)) byMember.set(id, schedule);
+    }
+  }
+  const replayed = new Set<Series>();
+  const matching = new Map<string, Series>();
+  for (const proposal of proposals) {
+    const last = proposal.memberIds.at(-1);
+    if (!last) continue;
+    const stored = byMember.get(last);
+    if (
+      !stored ||
+      stored.amountClusterId !== proposal.memberIds[0] ||
+      !proposal.memberIds.every(
+        (id, i) => stored.memberIds[i] === id && byMember.get(id) === stored,
+      )
+    )
+      continue;
+    if (stored.lastSeen && stored.lastSeen > proposal.lastSeen) {
+      replayed.add(proposal);
+      continue;
+    }
+    if (
+      stored.memberIds.length === proposal.memberIds.length &&
+      stored.status === proposal.status &&
+      stored.lastSeen === proposal.lastSeen &&
+      stored.nextExpected === proposal.nextExpected &&
+      stored.day === Number(proposal.lastSeen.slice(-2)) &&
+      isDeepStrictEqual(stored.hint, cadenceHints.get(last) ?? null) &&
+      stored.primaryAccountId === proposal.primaryAccountId &&
+      stored.cadence === proposal.cadence &&
+      stored.expectedMinor === minorUnitsFromDriver(proposal.expectedMinor) &&
+      stored.expectedTolerancePct === proposal.expectedTolerancePct &&
+      stored.amountAgnostic === proposal.amountAgnostic &&
+      !proposal.events.some(
+        ({ kind, payload }) =>
+          (kind === "amount_changed" || kind === "account_changed") &&
+          payload.transactionId === triggerId,
+      )
+    )
+      matching.set(stored.id, proposal);
+  }
+  const transitions = [...matching].flatMap(([id, proposal]) =>
+    proposal.events.map(({ kind, at, payload }) => ({
+      id,
+      kind,
+      at,
+      subject: "transactionId" in payload ? payload.transactionId : payload.expectedDate,
+    })),
+  );
+  if (transitions.length) {
+    const missing = await db.execute(sql`
+      select distinct t.id from jsonb_to_recordset(${JSON.stringify(transitions)}::jsonb)
+        t(id uuid, kind text, at timestamptz, subject text)
+      where not exists (
+        select 1 from public.recurring_events e
+        where e.space_id = ${spaceId} and e.series_id = t.id and e.kind = t.kind and e.at = t.at
+          and coalesce(e.payload->>'transactionId', e.payload->>'expectedDate', '') = t.subject
+      )`);
+    for (const row of missing) matching.delete(z.guid().parse(row.id));
+  }
+  for (const proposal of matching.values()) replayed.add(proposal);
+  return replayed;
+}
+
 export async function detectSeries(
   db: Db,
   spaceId: string,
@@ -37,11 +144,8 @@ export async function detectSeries(
     const last = page.at(-1);
     if (!last) break;
     after = last.id;
-    const categories = await categoriesByIds(
-      db,
-      spaceId,
-      page.flatMap((row) => (row.categoryId ? [row.categoryId] : [])),
-    );
+    const categoryIds = page.flatMap((row) => (row.categoryId ? [row.categoryId] : []));
+    const categories = categoryIds.length ? await categoriesByIds(db, spaceId, categoryIds) : [];
     const hints = new Map(categories.map((c) => [c.id, c]));
     for (const { destination, transferId, categoryId, amountMinor, ...row } of page) {
       if (amountMinor === null) continue;
@@ -76,25 +180,7 @@ export async function detectSeries(
         )
       : undefined;
   if (typeof source === "object" && !trigger) return [];
-  const schedules = await withRecurringWrite(db, spaceId, (write) =>
-    write
-      .select({
-        status: recurringSeries.status,
-        currency: recurringSeries.currency,
-        direction: recurringSeries.direction,
-        merchantId: recurringSeries.merchantId,
-        targetAccountId: recurringSeries.targetAccountId,
-        nameKey: recurringSeries.nameKey,
-        memberIds: recurringSeries.memberTransactionIds,
-        lastSeen: recurringSeries.lastSeen,
-        nextExpected: recurringSeries.nextExpected,
-        hint: sql<unknown>`${recurringSeries.dayRule}->'cadence_hint'`,
-      })
-      .from(recurringSeries)
-      .where(eq(recurringSeries.spaceId, spaceId))
-      .orderBy(recurringSeries.id)
-      .for("update"),
-  );
+  const schedules = await lockedSchedules(db, spaceId);
   const expectedByLastPayment = new Map<
     string,
     Pick<Series, "spaceId" | "lastSeen" | "memberIds" | "nextExpected">
@@ -116,15 +202,17 @@ export async function detectSeries(
     if (last && lastSeen && isDeepStrictEqual(hint, cadenceHints.get(last) ?? null))
       expectedByLastPayment.set(last, { spaceId, memberIds, lastSeen, nextExpected });
   }
+  const proposals = detect({ history, asOf, expectedByLastPayment, decisions });
+  const replayed =
+    trigger && schedules.length
+      ? await replayedSeries(db, spaceId, proposals, schedules, cadenceHints, trigger.id)
+      : new Set<Series>();
   const events: DomainEvent[] = [];
-  for (const proposal of detect({ history, asOf, expectedByLastPayment, decisions })) {
+  for (const proposal of proposals) {
+    if (replayed.has(proposal)) continue;
     const last = proposal.memberIds.at(-1);
-    const result = await saveSeries(
-      db,
-      spaceId,
-      proposal,
-      last ? cadenceHints.get(last) : undefined,
-    );
+    const hint = last ? cadenceHints.get(last) : undefined;
+    const result = await saveSeries(db, spaceId, proposal, hint);
     if (!result?.change) continue;
     const { created, saved, transitions } = result.change;
     const seriesId = result.id;
