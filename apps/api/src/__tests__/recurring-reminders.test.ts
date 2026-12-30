@@ -2,6 +2,7 @@ import { afterAll, expect, spyOn, test } from "bun:test";
 
 import type { Db } from "@sumdoor/db/queries/db";
 import {
+  accountBalancesDaily,
   accounts,
   activities,
   billOccurrences,
@@ -168,6 +169,184 @@ test("[control:B20-MODE] suggestions stay silent, auto admits maturity and off p
     ).toEqual({ recurring: { detection: "off", keep: true }, unrelated: 42 });
   }));
 
+async function importRent(
+  doors: Awaited<ReturnType<typeof openFourDoors>>,
+  bearer: string,
+  spaceId: string,
+  accountId: string,
+  paths: string[],
+  dates: string[],
+  day: string,
+) {
+  const file = Buffer.from(
+    ["Day,Memo,Amount,Unit", ...dates.map((date) => date + ",Rent,-500,EUR")].join("\n"),
+  ).toString("base64");
+  const [batch] = CREATED.parse(
+    dataOf(
+      await doors.call("trpc", {
+        bearer,
+        procedure: "imports.create",
+        input: {
+          file,
+          mapping: { date: "Day", description: "Memo", amount: "Amount", currency: "Unit" },
+          signage: "outflow_negative",
+          targets: [{ accountId, currency: "EUR" }],
+        },
+      }),
+    ),
+  ).batches;
+  if (!batch) throw new Error("Missing Import batch");
+  paths.push(importPath(spaceId, batch.id));
+  await withPinnedDay(day, async () => {
+    expect(
+      dataOf(
+        await doors.call("trpc", {
+          bearer,
+          procedure: "imports.confirm",
+          input: { id: batch.id },
+        }),
+      ),
+    ).toEqual({ id: batch.id });
+  });
+  return batch;
+}
+
+test.each(["delete", "exclude", "undo"] as const)(
+  "[control:B20-REOPEN] %s of the latest payment restores the October commitment",
+  async (operation) => {
+    const database = openDatabase();
+    const doors = await openFourDoors(database);
+    const person = await doors.mintPerson("reopen", { homeCountry: "DE", baseCurrency: "EUR" });
+    const { spaceId, jwt: bearer } = person;
+    const paths: string[] = [];
+    try {
+      const db = store.db;
+      const accountId = uuid();
+      await db.insert(accounts).values({
+        id: accountId,
+        spaceId,
+        name: "Rent",
+        kind: "checking",
+        classification: "asset",
+        currency: "EUR",
+      });
+      await setRecurringDetection(db, spaceId, "auto");
+      const day = operation === "exclude" ? "2026-10-10" : "2026-10-11";
+      const period = { asOf: day, from: "2026-10-01", to: "2026-10-31" };
+      await importRent(
+        doors,
+        bearer,
+        spaceId,
+        accountId,
+        paths,
+        ["2026-07-10", "2026-08-10", "2026-09-10"],
+        "2026-09-11",
+      );
+      await reminderEvents(db, spaceId, "2026-10-07");
+      await db
+        .update(billOccurrences)
+        .set({ overrideAmountMinor: 55000 })
+        .where(
+          and(eq(billOccurrences.spaceId, spaceId), eq(billOccurrences.expectedDate, "2026-10-10")),
+        );
+      const batch = await importRent(
+        doors,
+        bearer,
+        spaceId,
+        accountId,
+        paths,
+        [operation === "delete" ? "2026-10-11" : "2026-10-10"],
+        day,
+      );
+      const read = () => recurringProjection(db, spaceId, period);
+      const [paid] = (await read()).rows;
+      if (!paid?.transactionId) throw new Error("Missing October payment");
+      expect(paid.status).toBe(operation === "delete" ? "late" : "paid_different");
+      const ids = [paid.transactionId];
+      const request =
+        operation === "undo"
+          ? { procedure: "imports.undo", input: { id: batch.id } }
+          : operation === "delete"
+            ? { procedure: "transactions.delete", input: { ids } }
+            : { procedure: "transactions.exclude", input: { ids, excluded: true } };
+      const outcome = dataOf(
+        await withPinnedDay(day, () => doors.confirmed("trpc", { bearer, ...request })),
+      );
+      if (operation === "undo") expect(IMPORT_UNDONE.parse(outcome).softDeletedIds).toEqual(ids);
+      const series = () =>
+        db.select().from(recurringSeries).where(eq(recurringSeries.spaceId, spaceId));
+      await db
+        .insert(accountBalancesDaily)
+        .values({
+          spaceId,
+          accountId,
+          date: day,
+          balanceMinor: 40_000,
+          currency: "EUR",
+          source: "derived",
+        })
+        .onConflictDoUpdate({
+          target: [
+            accountBalancesDaily.spaceId,
+            accountBalancesDaily.accountId,
+            accountBalancesDaily.date,
+          ],
+          set: { balanceMinor: 40_000 },
+        });
+      const open = await read();
+      expect(open.rows).toMatchObject([
+        {
+          dueDate: "2026-10-10",
+          status: operation === "exclude" ? "expected" : "overdue",
+          transactionId: null,
+          projectedBalanceMinor: -15_000,
+          mayNotBeCovered: true,
+          cashMinor: -55000,
+          committedMinor: 55000,
+        },
+      ]);
+      expect(open.committed).toEqual([{ currency: "EUR", amountMinor: 55000 }]);
+      expect(await series()).toMatchObject([
+        { userConfirmed: false, lastSeen: "2026-09-10", nextExpected: "2026-10-10" },
+      ]);
+      if (operation !== "undo") return;
+      const [undo] = await db
+        .select()
+        .from(activities)
+        .where(and(eq(activities.spaceId, spaceId), eq(activities.type, "import_undone")));
+      if (!undo) throw new Error("Missing Import Undo");
+      dataOf(
+        await withPinnedDay(day, () =>
+          doors.confirmed("trpc", { bearer, procedure: "activities.undo", input: { id: undo.id } }),
+        ),
+      );
+      expect(await series()).toMatchObject([
+        { lastSeen: "2026-10-10", nextExpected: "2026-11-10" },
+      ]);
+      expect((await read()).rows).toMatchObject([
+        {
+          occurrenceId: paid.occurrenceId,
+          status: "paid_different",
+          transactionId: paid.transactionId,
+          cashMinor: null,
+        },
+      ]);
+      expect(await detectSeries(db, spaceId, day, { importBatchId: batch.id })).toEqual([]);
+      expect(
+        await db
+          .select()
+          .from(activities)
+          .where(and(eq(activities.spaceId, spaceId), eq(activities.type, "bill_paid"))),
+      ).toHaveLength(2);
+    } finally {
+      await removeImports(paths);
+      await person.user.drop();
+      await doors.close();
+      await database.$client.end();
+    }
+  },
+);
+
 test.each(["undo", "exclude", "confirmed"] as const)(
   "[control:B20-EVIDENCE] automatic reminders follow canonical CSV payments after %s",
   async (scenario) => {
@@ -189,41 +368,15 @@ test.each(["undo", "exclude", "confirmed"] as const)(
         currency: "EUR",
       });
       await setRecurringDetection(db, spaceId, "auto");
-      const file = Buffer.from(
-        [
-          "Day,Memo,Amount,Unit",
-          "2026-07-28,Rent,-500,EUR",
-          "2026-08-28,Rent,-500,EUR",
-          "2026-09-28,Rent,-500,EUR",
-        ].join("\n"),
-      ).toString("base64");
-      const [batch] = CREATED.parse(
-        dataOf(
-          await doors.call("trpc", {
-            bearer,
-            procedure: "imports.create",
-            input: {
-              file,
-              mapping: { date: "Day", description: "Memo", amount: "Amount", currency: "Unit" },
-              signage: "outflow_negative",
-              targets: [{ accountId, currency: "EUR" }],
-            },
-          }),
-        ),
-      ).batches;
-      if (!batch) throw new Error("Missing Import batch");
-      paths.push(importPath(spaceId, batch.id));
-      await withPinnedDay(asOf, async () => {
-        expect(
-          dataOf(
-            await doors.call("trpc", {
-              bearer,
-              procedure: "imports.confirm",
-              input: { id: batch.id },
-            }),
-          ),
-        ).toEqual({ id: batch.id });
-      });
+      const batch = await importRent(
+        doors,
+        bearer,
+        spaceId,
+        accountId,
+        paths,
+        ["2026-07-28", "2026-08-28", "2026-09-28"],
+        asOf,
+      );
       const read = async () => {
         const [series] = await db
           .select()

@@ -6,14 +6,18 @@ import {
   recurringSeries as series,
 } from "@sumdoor/db/schema";
 import { minorUnitsFromDriver as minor } from "@sumdoor/db/types";
-import type { Series, SeriesEvent } from "@sumdoor/recurring";
+import { nextDueDate, type Series, type SeriesEvent } from "@sumdoor/recurring";
 import { and, arrayOverlaps, eq, isNull, or, sql } from "drizzle-orm";
 
+import { today } from "../../api/today";
+import { timeZone } from "../access/read-contracts";
 import {
   canonicalRecurringMembers,
   recurringEvidenceIds,
   type RecurringMember,
 } from "../ledger/read-contracts";
+import { reconcileSeriesPayments } from "./payments";
+import { calendarSeries } from "./read-contracts";
 import { withRecurringWrite } from "./write";
 
 function evidence(spaceId: string, proposal: Series) {
@@ -265,37 +269,65 @@ export async function recheckHistory(db: Db, spaceId: string, transactionId?: st
     ? await recurringEvidenceIds(db, spaceId, transactionId)
     : undefined;
   if (affected?.length === 0) return;
-  for (const table of [series, refusals]) {
-    const rows = await db
-      .select({
-        id: table.id,
-        original: table.evidenceIds,
-        active: table.memberTransactionIds,
-        lastSeen: table === series ? series.lastSeen : sql<null>`null`,
-      })
-      .from(table)
-      .where(
-        and(eq(table.spaceId, spaceId), affected && arrayOverlaps(table.evidenceIds, affected)),
-      )
-      .orderBy(table.id)
-      .for("update");
-    const canonical = await canonicalRecurringMembers(
-      db,
-      spaceId,
-      rows.flatMap((r) => r.original),
-    );
-    for (const row of rows) {
-      const { memberTransactionIds: ids, lastSeen } = members(row.original, canonical);
-      if (
-        (table !== series || row.lastSeen === lastSeen) &&
-        ids.length === row.active.length &&
-        ids.every((id, i) => id === row.active[i])
-      )
-        continue;
+  const rows = await db
+    .select()
+    .from(series)
+    .where(
+      and(eq(series.spaceId, spaceId), affected && arrayOverlaps(series.evidenceIds, affected)),
+    )
+    .orderBy(series.id)
+    .for("update");
+  const canonical = await canonicalRecurringMembers(
+    db,
+    spaceId,
+    rows.flatMap((row) => [...row.evidenceIds, ...row.memberTransactionIds]),
+  );
+  const changes = rows.flatMap((previous) => {
+    const current = members(previous.evidenceIds, canonical);
+    if (
+      current.lastSeen === previous.lastSeen &&
+      sameIds(previous.memberTransactionIds, current.memberTransactionIds)
+    )
+      return [];
+    return [{ previous, ...current }];
+  });
+  if (changes.length) {
+    const asOf = today(await timeZone(db, spaceId));
+    const reopened = await reconcileSeriesPayments(db, spaceId, asOf, changes, canonical);
+    for (const { previous, memberTransactionIds, lastSeen } of changes) {
+      const nextExpected =
+        lastSeen && lastSeen !== previous.lastSeen
+          ? (reopened.get(previous.id) ?? nextDueDate(calendarSeries(previous), lastSeen))
+          : previous.nextExpected;
       await db
-        .update(table)
-        .set({ memberTransactionIds: ids, ...(table === series ? { lastSeen } : {}) })
-        .where(and(eq(table.spaceId, spaceId), eq(table.id, row.id)));
+        .update(series)
+        .set({ memberTransactionIds, lastSeen, nextExpected })
+        .where(and(eq(series.spaceId, spaceId), eq(series.id, previous.id)));
     }
   }
+  const rejected = await db
+    .select()
+    .from(refusals)
+    .where(
+      and(eq(refusals.spaceId, spaceId), affected && arrayOverlaps(refusals.evidenceIds, affected)),
+    )
+    .orderBy(refusals.id)
+    .for("update");
+  const survivors = await canonicalRecurringMembers(
+    db,
+    spaceId,
+    rejected.flatMap((row) => row.evidenceIds),
+  );
+  for (const row of rejected) {
+    const { memberTransactionIds } = members(row.evidenceIds, survivors);
+    if (sameIds(row.memberTransactionIds, memberTransactionIds)) continue;
+    await db
+      .update(refusals)
+      .set({ memberTransactionIds })
+      .where(and(eq(refusals.spaceId, spaceId), eq(refusals.id, row.id)));
+  }
+}
+
+function sameIds(left: readonly string[], right: readonly string[]) {
+  return left.length === right.length && left.every((id, i) => right[i] === id);
 }

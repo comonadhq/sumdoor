@@ -302,8 +302,28 @@ test("[control:B20-HISTORY] supersession, merge, import removal, restore and Und
     const { candidate, target, first, next, survivor, replacement } = await fixture(db);
     const row = candidate(target);
     const id = await recordSeries(db, spaceId, row);
+    if (!id) throw new Error("Missing series");
+    await db.insert(billOccurrences).values({
+      spaceId,
+      seriesId: id,
+      source: "series",
+      expectedDate: "2026-01-01",
+      expectedMinor: 500,
+      currency: "EUR",
+      transactionId: first,
+      status: "paid",
+    });
     await dismissSeries(db, spaceId, row);
-    async function check(expected: string[]) {
+    const check = async (expected: string[]) => {
+      const [bill] = await db
+        .select()
+        .from(billOccurrences)
+        .where(eq(billOccurrences.seriesId, id));
+      expect(bill).toMatchObject(
+        expected[0] === next
+          ? { status: "overdue", transactionId: null }
+          : { status: "paid", transactionId: expected[0] },
+      );
       for (const table of [recurringSeries, recurringRejections]) {
         const rows = await db
           .select({ ids: table.memberTransactionIds })
@@ -311,10 +331,11 @@ test("[control:B20-HISTORY] supersession, merge, import removal, restore and Und
           .where(eq(table.targetAccountId, target));
         expect(rows).toEqual([{ ids: expected }]);
       }
-    }
+    };
     await db.update(transactions).set({ mergedIntoId: survivor }).where(eq(transactions.id, first));
     const move = { canonicalId: survivor, loserId: first };
     await deliver(db, "duplicate.merged", move);
+    await check([survivor, next]);
     await deliver(db, "transaction.canonical_moved", { ...move, direction: "forward" });
     await check([survivor, next]);
     await db
