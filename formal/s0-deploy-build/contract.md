@@ -25,7 +25,7 @@ The job `deploy-build` of `check.yml` runs both builds and deploys nothing. The 
 
 ## Timezones
 
-Source: `isValidScheduleTimezone` in `apps/webapp/app/utils/timezones.server.ts` of `triggerdotdev/trigger.dev`, read on 2026-12-30.
+Source: the schedule check of the Trigger.dev service, read on 2026-12-30.
 
 The service accepts `UTC`, the list of Node and 19 newer names, such as `Asia/Kolkata`. The check and `gatedCron` refuse those 19 names. `gatedCron` stops a bad name first, when a test imports the task. The check reads the index that the service receives.
 

@@ -169,7 +169,7 @@ export const parseTriggerIndex = (raw: unknown): TriggerIndex => triggerIndex.pa
 /** The schedules whose timezone is not UTC or in the list of Node, from the index that the CLI builds. */
 export function judgeTriggerIndex({ tasks, zones }: TriggerIndex): readonly string[] {
   if (tasks.length === 0) return ["the Trigger index holds no task"];
-  // Source: isValidScheduleTimezone in triggerdotdev/trigger.dev, UTC and the list of Node.
+  // Source: the schedule check of Trigger.dev, read on 2026-12-30: UTC and the list of Node.
   const accepted = new Set(["UTC", ...zones]);
   return tasks.flatMap(({ id, schedule }) =>
     schedule?.timezone === undefined || accepted.has(schedule.timezone)
