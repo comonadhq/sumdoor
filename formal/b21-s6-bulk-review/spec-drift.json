@@ -3,7 +3,7 @@
  "specs":["formal/b21-s6-bulk-review/contract.md"],
  "tests":["apps/api/src/__tests__/review-doors.test.ts","apps/dashboard/e2e/review.spec.ts"],
  "links":[
- {"criterion":"B21-LOCK","controls":["B21-SELECTION","B21-RACE","B21-VERSION","B21-SHARED-TRANSFER"]},
+ {"criterion":"B21-LOCK","controls":["B21-SELECTION","B21-RACE","B21-VERSION","B21-SHARED-TRANSFER","B21-REFUND-PAIR","B21-SHARED-CREDIT"]},
  {"criterion":"B21-BIND","controls":["B21-SELECTION","B21-BAR","B21-REVIEW"]},
  {"criterion":"B21-AUDIT","controls":["B21-BULK","B21-RACE"]},
  {"criterion":"B21-DISPLAY","controls":["B21-BAR","B21-QUEUE","B21-SOURCE"]}

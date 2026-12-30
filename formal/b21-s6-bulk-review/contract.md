@@ -9,5 +9,7 @@ The model selects two pairs. A third card can remain open outside the selection.
 Each request has two attempts. The owner can try to undo the first merge twice.
 A dismissal needs write access and current versions. Only a merge needs a Confirm token.
 The model marks pairs as linked when they share a Transfer, rejection or suggestion.
+Pairs also count as linked if either merge can reclassify a credit in the other pair
+or both merges can reclassify the same credit. Check the original and proposed dates and Merchants.
 Refuse a linked merge before confirmation so each Undo can restore its own rows.
 The tests check the actual locks, Scopes, effect values and keyboard focus.

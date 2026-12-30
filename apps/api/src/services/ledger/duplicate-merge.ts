@@ -1,5 +1,6 @@
 import { isDeepStrictEqual } from "node:util";
 
+import { REFUND_WINDOW_DAYS } from "@sumdoor/categories";
 import { getAccountById } from "@sumdoor/db/queries/accounts";
 import type { Db } from "@sumdoor/db/queries/db";
 import {
@@ -25,7 +26,7 @@ import {
   TRANSACTION_KINDS,
   TRANSACTION_MERCHANT_SOURCES,
 } from "@sumdoor/db/vocabularies";
-import { orderedIds } from "@sumdoor/ledger/candidates";
+import { calendarDay, orderedIds } from "@sumdoor/ledger/candidates";
 import { mergeConflicts, mergeFields, type MergeRow, planMerge } from "@sumdoor/matching";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -33,6 +34,7 @@ import { z } from "zod";
 import { databaseRefusalOf } from "../../api/sqlstate";
 import { categoriesByIds } from "../enrichment/read-contracts";
 import { CREATION_DIGEST, creationDigest } from "../notifications/events";
+import { mergedMerchantWinners } from "../notifications/read-contracts";
 import { UNDO_STALE } from "./accounts";
 import { derivedFlow, refundKind } from "./classification";
 import { previewSnapshot } from "./fx";
@@ -408,6 +410,52 @@ export const dismissSelection = withRefundRefusal(
   },
 );
 
+type MergePlan = { state: MergeState; result: Preview };
+
+async function sharesRefundInputs(db: Db, spaceId: string, plans: MergePlan[]) {
+  if (plans.length < 2) return false;
+  const purchases = [];
+  const selectedCredits = [];
+  for (const {
+    state,
+    result: { canonicalId, survivingFields },
+  } of plans) {
+    const keep = state.rows.find(({ id }) => id === canonicalId);
+    const effectiveDate = survivingFields.authorizedDate ?? survivingFields.bookedDate;
+    if (!keep || !effectiveDate || keep.amountMinor === null) return true;
+    const projected = {
+      ...keep,
+      merchantId: survivingFields.merchantId,
+      effectiveDate,
+      kind: survivingFields.kind,
+    };
+    if (keep.amountMinor < 0) purchases.push([...state.rows, projected]);
+    if (keep.amountMinor > 0) selectedCredits.push(...state.rows, projected);
+  }
+  const sources = purchases.flat();
+  const merchants = sources.flatMap((row) => row.merchantId ?? []);
+  if (!merchants.length) return false;
+  const credits = [...(await creditsAfter(db, spaceId, sources, "classify")), ...selectedCredits];
+  const winners = await mergedMerchantWinners(db, spaceId, merchants, "equivalents");
+  const resolve = (id: string) => winners.get(id) ?? id;
+  const touched = new Set(selectedCredits.map(({ id }) => id));
+  for (const rows of purchases) {
+    const ids = new Set(rows.flatMap((row) => (row.merchantId ? [resolve(row.merchantId)] : [])));
+    const days = rows.map((row) => calendarDay(row.effectiveDate));
+    const from = Math.min(...days);
+    const to = Math.max(...days) + REFUND_WINDOW_DAYS;
+    for (const credit of credits) {
+      if (!credit.merchantId || !ids.has(resolve(credit.merchantId))) continue;
+      if (credit.kind !== "standard" && credit.kind !== "refund") continue;
+      const day = calendarDay(credit.effectiveDate);
+      if (day < from || day > to) continue;
+      if (touched.has(credit.id)) return true;
+      touched.add(credit.id);
+    }
+  }
+  return false;
+}
+
 export const mergeSelection = withRefundRefusal(
   async (
     db: Db,
@@ -422,7 +470,7 @@ export const mergeSelection = withRefundRefusal(
       const ids = checked.pairs.flatMap(({ state }) => state[links].map(({ id }) => id));
       if (new Set(ids).size !== ids.length) return conflict;
     }
-    const plans: { state: MergeState; result: Preview }[] = [];
+    const plans: MergePlan[] = [];
     for (const { input, candidate, state } of checked.pairs) {
       const plan = await preview(db, spaceId, state, candidate, input.choice);
       if (!plan.ok) return plan;
@@ -438,6 +486,7 @@ export const mergeSelection = withRefundRefusal(
         return conflict;
       plans.push({ state, result: plan.result });
     }
+    if (await sharesRefundInputs(db, spaceId, plans)) return conflict;
     const effects = [];
     const decisions = [];
     for (const {

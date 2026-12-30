@@ -1,8 +1,14 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 
 import { mergeState } from "@sumdoor/db/queries/duplicates";
-import { duplicateCandidates, rejectedTransfers, transferSuggestions } from "@sumdoor/db/schema";
+import {
+  duplicateCandidates,
+  rejectedTransfers,
+  transactions,
+  transferSuggestions,
+} from "@sumdoor/db/schema";
 import { orderedIds } from "@sumdoor/ledger/candidates";
+import { eq } from "drizzle-orm";
 import { z } from "zod";
 
 import { openRecomputeStores } from "../services/ledger/__tests__/recompute-commits";
@@ -217,8 +223,13 @@ async function bulkMerge(bearer: string, pairs: ProposedPair[]) {
   return { bearer, procedure: "duplicates.merge", input: { selection } };
 }
 
-async function expectCoupledRefusal(spaceId: string, bearer: string, pairs: ProposedPair[]) {
-  const ids = pairs.flatMap(({ choice, loserId }) => [choice, loserId]);
+async function expectCoupledRefusal(
+  spaceId: string,
+  bearer: string,
+  pairs: ProposedPair[],
+  extra: string[] = [],
+) {
+  const ids = [...pairs.flatMap(({ choice, loserId }) => [choice, loserId]), ...extra];
   const call = await bulkMerge(bearer, pairs);
   const snapshot = async () => ({
     state: await mergeState(db, spaceId, ids),
@@ -266,6 +277,79 @@ test.each(["transfers", "rejected_transfers", "transfer_suggestions"])(
     }
   },
 );
+
+const merchant = {
+  merchantId: "b1800000-0000-4000-8000-000000000001",
+  merchantSource: "exact" as const,
+  merchantConfidence: 100,
+};
+
+test.each(["purchase first", "refund first", "projected date"])(
+  "[control:B21-REFUND-PAIR] bulk merge refuses refund coupling (%s)",
+  async (order) => {
+    const owner = await doors.mintPerson("refund", home);
+    try {
+      const { spaceId, jwt } = owner;
+      const account = await mintAccount(db, spaceId, "EUR");
+      const purchase = await proposePair(spaceId, account, "Purchase", {
+        bookedDate: "2026-10-29",
+      });
+      await db.update(transactions).set(merchant).where(eq(transactions.id, purchase.loserId));
+      await db
+        .update(transactions)
+        .set({ lockedFields: ["merchant_id"] })
+        .where(eq(transactions.id, purchase.choice));
+      const refund = await proposePair(spaceId, account, "Refund", {
+        ...merchant,
+        amountMinor: 1000,
+        kind: "refund",
+      });
+      if (order === "projected date") {
+        await db
+          .update(transactions)
+          .set({ authorizedDate: "2026-10-27" })
+          .where(eq(transactions.id, refund.choice));
+        await db
+          .update(transactions)
+          .set({ bookedDate: "2026-10-28", lockedFields: ["authorized_date"] })
+          .where(eq(transactions.id, refund.loserId));
+      }
+      await expectCoupledRefusal(
+        spaceId,
+        jwt,
+        order === "refund first" ? [refund, purchase] : [purchase, refund],
+      );
+    } finally {
+      await owner.user.drop();
+    }
+  },
+);
+
+test("[control:B21-SHARED-CREDIT] bulk merge refuses two purchases that reclassify one locked credit", async () => {
+  const owner = await doors.mintPerson("purchases", home);
+  try {
+    const { spaceId, jwt } = owner;
+    const accountId = await mintAccount(db, spaceId, "EUR");
+    const first = await proposePair(spaceId, accountId, "First", merchant);
+    const second = await proposePair(spaceId, accountId, "Second", merchant);
+    const pairs = [first, second];
+    const independent = await doors.call("rest", await bulkMerge(jwt, pairs));
+    expect(refusalOf(independent).code).toBe("CONFIRM_REQUIRED");
+    const credit = await insertInBase(
+      db,
+      { spaceId, accountId, currency: "EUR" },
+      {
+        ...merchant,
+        amountMinor: 500,
+        kind: "refund",
+        lockedFields: ["kind"],
+      },
+    );
+    await expectCoupledRefusal(spaceId, jwt, pairs, [credit]);
+  } finally {
+    await owner.user.drop();
+  }
+});
 
 for (const door of DOORS)
   test(`[control:B21-BULK] ${door} confirms exactly two pairs and audits and restores each once`, async () => {
