@@ -1,12 +1,14 @@
 import { isDeepStrictEqual } from "node:util";
 
+import { parseCadenceHint } from "@sumdoor/categories";
 import { z } from "zod";
 
+import lifecycle from "../../packages/recurring/goldens/lifecycle.json";
 import merchants from "../../packages/recurring/goldens/merchants.json";
 import migration from "../../packages/recurring/goldens/migration.json";
 import { detect, type HistoryRow, type Series } from "../../packages/recurring/src";
 
-const caseId = z.string().regex(/^[MT][0-9]{2}$/);
+const caseId = z.string().regex(/^[MTL][0-9]{2}$/);
 const date = z.iso.date().refine((value) => value <= "2026-10-31");
 const target = z.enum(["loan", "credit_card", "savings"]);
 const subject = z.union([target, z.string().regex(/^m[0-9]+$/)]);
@@ -21,6 +23,9 @@ const example = z.strictObject({
       amountMinor: z.string().regex(/^-?[1-9][0-9]*$/),
       dates: z.array(date).min(1),
       changePayer: z.boolean(),
+      amountAgnostic: z.boolean().optional(),
+      variableAmount: z.boolean().optional(),
+      cadenceHint: z.unknown().optional(),
     }),
   ),
   hints: z.array(
@@ -38,6 +43,23 @@ const example = z.strictObject({
       count: z.int().min(2),
       payer: z.enum(["a1", "a2"]),
       corroborated: z.boolean(),
+      nextExpected: date.nullable().optional(),
+      expectedTolerancePct: z.int().min(2).max(40).optional(),
+      events: z
+        .array(
+          z.strictObject({
+            kind: z.enum([
+              "amount_changed",
+              "account_changed",
+              "missed",
+              "resumed",
+              "matured",
+              "tombstoned",
+            ]),
+            at: date,
+          }),
+        )
+        .optional(),
     }),
   ),
 });
@@ -48,9 +70,14 @@ const scope = { spaceId: "s1", currency: "EUR" };
 function payments({ streams }: Example) {
   const history: HistoryRow[] = [];
   for (const stream of streams) {
+    const hint = stream.cadenceHint === undefined ? null : parseCadenceHint(stream.cadenceHint);
+    if (hint && !hint.ok) return;
     for (const [i, bookedDate] of stream.dates.entries()) {
       const row = {
         ...scope,
+        cadenceHint: hint?.value ?? null,
+        amountAgnostic: stream.amountAgnostic ?? false,
+        variableAmount: stream.variableAmount ?? false,
         id: stream.id + "-" + i,
         bookedDate,
         authorizedDate: null,
@@ -86,7 +113,8 @@ function payments({ streams }: Example) {
   return history;
 }
 
-function outcome({ identity, cadence, status, memberIds, primaryAccountId, corroborated }: Series) {
+function outcome(series: Series, checkLifecycle: boolean) {
+  const { identity, cadence, status, memberIds, primaryAccountId, corroborated } = series;
   const key =
     identity.kind === "target"
       ? identity.targetAccountId
@@ -100,14 +128,23 @@ function outcome({ identity, cadence, status, memberIds, primaryAccountId, corro
     count: memberIds.length,
     payer: primaryAccountId,
     corroborated,
+    ...(checkLifecycle
+      ? {
+          nextExpected: series.nextExpected,
+          expectedTolerancePct: series.expectedTolerancePct,
+          events: series.events.map(({ kind, at }) => ({ kind, at })),
+        }
+      : {}),
   };
 }
 
 function replay(fixture: Example) {
   const history = payments(fixture);
+  if (!history) return false;
   const input = { asOf: fixture.asOf, hints: fixture.hints.map((hint) => ({ ...scope, ...hint })) };
   const baseline = detect({ ...input, history });
-  if (!isDeepStrictEqual(baseline.map(outcome), fixture.expected)) return false;
+  const actual = baseline.map((series) => outcome(series, fixture.id.startsWith("L")));
+  if (!isDeepStrictEqual(actual, fixture.expected)) return false;
   const reversed = [...history].reverse();
   const shuffled = [
     ...history.filter((_, i) => i % 2 === 1),
@@ -140,7 +177,7 @@ export function evaluate(
 }
 
 if (import.meta.main) {
-  const result = evaluate([...merchants, ...migration]);
+  const result = evaluate([...merchants, ...migration, ...lifecycle]);
   if (result.ok) console.log(result.lines.join("\n"));
   else {
     console.error(result.id);

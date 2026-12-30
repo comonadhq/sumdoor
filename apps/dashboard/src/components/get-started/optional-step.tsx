@@ -14,12 +14,13 @@ import { API_URL } from "../../trpc/links";
 import { LoadFailed } from "../accounts/load-failed";
 import { ADD_DATA_OPTIONS } from "../add-data/registry";
 import { OnboardingAddress } from "../inbox/address";
+import type { AI_CLIENT_LINKS } from "../onboarding/registry";
 
 const MCP_URL = new URL("/mcp", API_URL).href;
-const CONNECTOR_HELP =
-  "https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp";
 
-function AiClient() {
+type AiClientProps = { readonly links: typeof AI_CLIENT_LINKS };
+
+function AiClient({ links }: AiClientProps) {
   const t = useTranslations("onboarding.aiClient");
   const [copy, setCopy] = useState<"idle" | "copied" | "failed">("idle");
   async function copyUrl() {
@@ -41,15 +42,23 @@ function AiClient() {
           </Button>
         </div>
         {copy === "failed" ? <p role="alert">{t("copyFailed")}</p> : null}
-        <Button
-          variant="link"
-          className="h-auto whitespace-normal p-0 text-left underline"
-          render={
-            <a aria-label={t("help")} href={CONNECTOR_HELP} target="_blank" rel="noreferrer" />
-          }
-        >
-          {t("help")}
-        </Button>
+        <div className="flex flex-col items-start gap-2">
+          {[
+            { href: links.claude, title: t("help") },
+            { href: links.chatgpt, title: t("chatgpt") },
+          ].map(({ href, title }) => (
+            <Button
+              key={href}
+              variant="link"
+              className="h-auto whitespace-normal p-0 text-left"
+              render={<a aria-label={title} href={href} target="_blank" rel="noreferrer" />}
+            >
+              {title}
+            </Button>
+          ))}
+        </div>
+        <p className="text-muted-foreground">{t("chatgptSetup")}</p>
+        <p className="text-muted-foreground">{t("returnAfterConsent")}</p>
       </div>
       <div className="space-y-2">
         <h2 className="font-medium">{t("claudeCode")}</h2>
@@ -78,9 +87,10 @@ function FirstData({ detail }: { readonly detail: string | undefined }) {
   );
 }
 
-export type StepProps = { readonly id: "first_data" | "ai_client" | "inbox_address" };
+export type StepProps =
+  { readonly id: "first_data" | "inbox_address" } | ({ readonly id: "ai_client" } & AiClientProps);
 
-function NextStep({ id, done }: StepProps & { readonly done: boolean }) {
+function NextStep({ id, done }: { readonly id: StepProps["id"]; readonly done: boolean }) {
   const t = useTranslations("onboarding");
   const next = {
     first_data: "/onboarding?step=ai_client",
@@ -94,7 +104,8 @@ function NextStep({ id, done }: StepProps & { readonly done: boolean }) {
   );
 }
 
-export function OptionalStep({ id }: StepProps) {
+export function OptionalStep(step: StepProps) {
+  const { id } = step;
   const t = useTranslations("onboarding");
   const trpc = useTRPC();
   const first = id === "first_data";
@@ -146,10 +157,10 @@ export function OptionalStep({ id }: StepProps) {
           <Skeleton className="h-36" />
         ) : first ? (
           <FirstData detail={bank?.state === "not_enabled" ? bank.detail : undefined} />
-        ) : id === "inbox_address" ? (
-          <OnboardingAddress />
+        ) : step.id === "ai_client" ? (
+          <AiClient links={step.links} />
         ) : (
-          <AiClient />
+          <OnboardingAddress />
         )}
         <div className="flex justify-end">
           <NextStep id={id} done={done} />

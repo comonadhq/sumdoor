@@ -1,0 +1,123 @@
+{
+  "version": 1,
+  "specs": [
+    "formal/b20-s2-events-tolerances/contract.md"
+  ],
+  "tests": [
+    "packages/recurring/src/detect.test.ts",
+    "packages/recurring/src/purity.test.ts",
+    "tooling/eval/recurring.test.ts"
+  ],
+  "links": [
+    {
+      "criterion": "I8-MEMBERSHIP",
+      "controls": [
+        "I8-GROUP",
+        "I8-TARGET",
+        "I8-SELF",
+        "I8-REQUIRED",
+        "I8-NAME",
+        "I8-DESTINATION",
+        "I8-TRIM",
+        "I8-TRIM-TARGET",
+        "I8-AMOUNT",
+        "I8-SEASON",
+        "I8-BOUNDARY",
+        "I8-SPLIT",
+        "I8-CLOSEST",
+        "I8-PRICE",
+        "I8-RULE"
+      ]
+    },
+    {
+      "criterion": "I8-VARIATION",
+      "controls": [
+        "I8-PRICE",
+        "I8-CV",
+        "I8-VARIABLE",
+        "I8-SEASON",
+        "I8-BOUNDARY",
+        "I8-UTILITY",
+        "I8-SEEDS",
+        "I8-SPLIT"
+      ]
+    },
+    {
+      "criterion": "I8-SCHEDULE",
+      "controls": [
+        "I8-GRACE",
+        "I8-UNSCHEDULED",
+        "I8-STEPS",
+        "I8-WRAP",
+        "I8-SLOTS",
+        "I8-PAUSE",
+        "I8-GAPS",
+        "I8-MAJORITY",
+        "I8-CALENDAR",
+        "I8-FEBRUARY",
+        "I8-CLAMP",
+        "I8-SEMIMONTHLY",
+        "I8-SEMIMONTHLY-WINDOW",
+        "I8-YEAR",
+        "I8-PERIOD",
+        "I8-ANCHOR",
+        "I8-DUE",
+        "I8-DEADLINE",
+        "I8-EXPIRY",
+        "I8-EXPIRY-PAUSE",
+        "I8-EXPIRY-SHIFT",
+        "I8-SKIP",
+        "I8-APRIL",
+        "I8-MISS",
+        "I8-SHIFT",
+        "I8-ROLLOVER",
+        "I8-JITTER",
+        "I8-GRID",
+        "I8-FORTNIGHT",
+        "I8-PAIR",
+        "I8-TIE",
+        "I8-MONTHS",
+        "I8-DATES"
+      ]
+    },
+    {
+      "criterion": "I8-EVENTS",
+      "controls": [
+        "I8-ORDER",
+        "I8-TARGET",
+        "I8-PRICE",
+        "I8-UTILITY",
+        "I8-DATES",
+        "I8-MONTHS",
+        "I8-GRACE",
+        "I8-SEMIMONTHLY-WINDOW",
+        "I8-DUE",
+        "I8-DEADLINE",
+        "I8-EXPIRY",
+        "I8-EXPIRY-PAUSE",
+        "I8-EXPIRY-SHIFT",
+        "I8-SKIP",
+        "I8-APRIL",
+        "I8-ONCE",
+        "I8-LATE",
+        "I8-STATUS",
+        "I8-HINT"
+      ]
+    },
+    {
+      "criterion": "I8-REPEAT",
+      "controls": [
+        "I8-EVIDENCE",
+        "I8-REPLAY",
+        "I8-SEMIMONTHLY",
+        "I8-ORDER",
+        "I8-HINT",
+        "I8-GOLDEN",
+        "I8-PRIVATE",
+        "I8-DRIFT",
+        "I8-PURE"
+      ]
+    }
+  ],
+  "exemptions": []
+}

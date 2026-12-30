@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "B21/S6 Bulk review acts only on the selected pairs",
-  "base": "561a977f7870cc3ff097479848bb3ee35452d082",
+  "base": "8c0956350463ce5e6c303b482501230e438f26b8",
   "scope": [
     {
       "path": ".astack/proof.json",

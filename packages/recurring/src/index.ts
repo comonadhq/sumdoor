@@ -4,7 +4,9 @@ export type {
   DetectionInput,
   HistoryRow,
   Identity,
+  MatchRule,
   MigrationHint,
   Series,
+  SeriesEvent,
   SeriesStatus,
 } from "./types";
