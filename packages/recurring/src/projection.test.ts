@@ -10,6 +10,7 @@ import {
   nextAfterMembers,
   nextDueDate,
   type Occurrence,
+  openOccurrences,
   paymentStatus,
   projectBills,
   type ProjectionInput,
@@ -1581,4 +1582,66 @@ test("[control:B20-LOOKAHEAD-EMPTY] an October schedule without a payer adds no 
   const base = { ...september, series: [], accounts: [payer], occurrences: [] };
   const later = { ...schedule, currency: "USD", dueDate: "2026-10-05", payingAccountId: "unknown" };
   expect(projectBills({ ...base, schedules: [later] })).toEqual(projectBills(base));
+});
+
+for (const source of ["loan_payment", "card_due"] as const) {
+  test.each(["skipped", "expected"] as const)(
+    `[control:B20-SAME-DATE-CURRENCY] a USD ${source} marked %s stays separate from the EUR bill`,
+    (status) => {
+      const paid = status === "expected";
+      const dueDate = septemberBill.expectedDate;
+      const result = projectBills({
+        ...backfilled("loan"),
+        asOf: dueDate,
+        series: [{ ...nextPayment, nextExpected: paid ? "2026-10-10" : dueDate }],
+        occurrences: [{ ...septemberBill, seriesId: null, source, currency: "USD", status }],
+        schedules: paid ? [septemberSchedule] : [],
+      });
+      expect(result).toMatchObject({
+        rows: [
+          {
+            dueDate,
+            currency: "EUR",
+            seriesId: "series",
+            status: paid ? "paid" : "expected",
+            transactionId: paid ? payment.id : null,
+          },
+          {
+            dueDate,
+            currency: "USD",
+            status,
+            seriesId: null,
+            payingAccountId: null,
+            transactionId: null,
+          },
+        ],
+        committed: [{ currency: paid ? "USD" : "EUR", amountMinor: 50_000n }],
+      });
+    },
+  );
+}
+
+test("[control:B20-SAME-DATE-CURRENCY-ID] a stored series ID cannot supply a payer in another currency", () => {
+  const usd = { ...septemberBill, currency: "USD" };
+  const loan = { ...nextPayment, nextExpected: usd.expectedDate };
+  const feed = { ...septemberSchedule, currency: "USD", payingAccountId: "usd" };
+  expect(openOccurrences([usd])(loan)).toEqual([]);
+  expect(
+    projectBills({
+      ...backfilled("loan"),
+      asOf: usd.expectedDate,
+      series: [loan],
+      schedules: [feed],
+      occurrences: [usd],
+    }).rows,
+  ).toMatchObject([
+    { currency: "EUR", payingAccountId: "payer", seriesId: loan.id, status: "expected" },
+    {
+      currency: "USD",
+      payingAccountId: "usd",
+      seriesId: null,
+      status: "expected",
+      transactionId: null,
+    },
+  ]);
 });

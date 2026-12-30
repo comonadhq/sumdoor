@@ -4794,3 +4794,65 @@ test("[control:B20-LOOKAHEAD-EMPTY-DB] a later USD schedule leaves September rat
       expect(await recurringProjection(db, spaceId, september, [later])).toEqual(before);
     }
   }));
+
+for (const source of ["loan_payment", "card_due"] as const) {
+  test.each(["skipped", "expected"] as const)(
+    `[control:B20-SAME-DATE-CURRENCY-DB] a USD ${source} marked %s stays separate from the EUR bill`,
+    (status) =>
+      withProjection(async (db, spaceId) => {
+        const { schedule, pay } = await loan(db, spaceId);
+        for (const date of monthlyHistory) await pay(date);
+        const dueDate = rentDates.posted;
+        const transactionId = status === "expected" ? await pay(dueDate) : null;
+        await detectSeries(db, spaceId, dueDate, "history");
+        const [series] = await db
+          .update(recurringSeries)
+          .set({ importance: "essential" })
+          .where(eq(recurringSeries.spaceId, spaceId))
+          .returning();
+        if (!series) throw new Error("Missing loan series");
+        expect(series).toMatchObject({
+          currency: "EUR",
+          cadence: "monthly",
+          nextExpected: transactionId ? octoberPayment : dueDate,
+        });
+        if (transactionId) expect(series.memberTransactionIds).toContain(transactionId);
+        await db.insert(billOccurrences).values({
+          spaceId,
+          source,
+          status,
+          targetAccountId: schedule.targetAccountId,
+          cadence: schedule.cadence,
+          expectedDate: dueDate,
+          currency: "USD",
+          expectedMinor: 50_000,
+        });
+        const result = await recurringProjection(
+          db,
+          spaceId,
+          { ...september, asOf: dueDate },
+          transactionId ? [{ ...schedule, dueDate }] : [],
+        );
+        expect(result).toMatchObject({
+          rows: [
+            {
+              dueDate,
+              currency: "EUR",
+              seriesId: series.id,
+              status: transactionId ? "paid" : "expected",
+              transactionId,
+            },
+            {
+              dueDate,
+              currency: "USD",
+              status,
+              seriesId: null,
+              payingAccountId: null,
+              transactionId: null,
+            },
+          ],
+          committed: transactionId ? [{ currency: "USD", amountMinor: 50_000 }] : committedPayment,
+        });
+      }),
+  );
+}

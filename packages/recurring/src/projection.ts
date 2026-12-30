@@ -143,7 +143,7 @@ function occurrencesBySeries<T extends SeriesOccurrence>(rows: readonly T[]) {
       add(byTarget, targetKey(row.targetAccountId, row.cadence, row.currency), row);
   }
   return (series: Pick<CalendarSeries, "id" | "targetAccountId" | "cadence" | "currency">) => {
-    const own = bySeries.get(series.id) ?? [];
+    const own = (bySeries.get(series.id) ?? []).filter((row) => row.currency === series.currency);
     if (!series.targetAccountId) return own;
     const target =
       byTarget.get(targetKey(series.targetAccountId, series.cadence, series.currency)) ?? [];
@@ -152,15 +152,15 @@ function occurrencesBySeries<T extends SeriesOccurrence>(rows: readonly T[]) {
 }
 
 function key(
-  bill: Pick<Bill, "targetAccountId" | "cadence" | "seriesId" | "dueDate"> & {
+  bill: Pick<Bill, "targetAccountId" | "cadence" | "seriesId" | "dueDate" | "currency"> & {
     occurrenceId?: string | null;
   },
 ) {
-  const { targetAccountId, cadence, seriesId, occurrenceId, dueDate } = bill;
+  const { targetAccountId, cadence, seriesId, occurrenceId, dueDate, currency } = bill;
   return JSON.stringify([
     dueDate,
     ...(targetAccountId
-      ? ["target", targetAccountId, cadence]
+      ? ["target", targetAccountId, cadence, currency ?? ""]
       : seriesId
         ? ["series", seriesId]
         : ["occurrence", occurrenceId]),
@@ -185,6 +185,10 @@ function orderedBills(input: ProjectionInput) {
   const endDay = calendarDay(to);
   const bills = new Map<string, Bill>();
   const byId = new Map(input.series.filter((s) => s.spaceId === spaceId).map((s) => [s.id, s]));
+  function directSeries(row: Occurrence) {
+    const series = row.seriesId ? byId.get(row.seriesId) : undefined;
+    return series?.currency === row.currency ? series : undefined;
+  }
   const byTarget = new Map<string, CalendarSeries | null>();
   const slots = new Map<string, Set<string>>();
   function addSlot(target: string, cadence: Cadence, currency: string, date: string) {
@@ -197,7 +201,7 @@ function orderedBills(input: ProjectionInput) {
   const stored = occurrencesBySeries(occurrences);
   if (input.schedules?.length) {
     for (const row of occurrences) {
-      const direct = row.seriesId ? byId.get(row.seriesId) : undefined;
+      const direct = directSeries(row);
       const target = row.targetAccountId ?? direct?.targetAccountId;
       const cadence = row.cadence ?? direct?.cadence;
       if (target && cadence && row.currency)
@@ -293,16 +297,18 @@ function orderedBills(input: ProjectionInput) {
     candidates.set(id, selected);
   }
   for (const row of occurrences) {
-    const direct = row.seriesId ? byId.get(row.seriesId) : undefined;
+    const direct = directSeries(row);
     const identity = {
       occurrenceId: row.id,
       seriesId: row.seriesId,
       dueDate: row.expectedDate,
+      currency: row.currency,
       targetAccountId: row.targetAccountId ?? direct?.targetAccountId ?? null,
       cadence: row.cadence ?? direct?.cadence ?? null,
     };
     const id = key(identity);
-    const previous = direct ? undefined : bills.get(id);
+    const existing = direct ? undefined : bills.get(id);
+    const previous = existing?.currency === row.currency ? existing : undefined;
     if (row.seriesId && !direct && !previous) continue;
     const series =
       !row.seriesId && !previous && row.targetAccountId && row.cadence && row.currency
@@ -325,7 +331,6 @@ function orderedBills(input: ProjectionInput) {
         series?.primaryAccountId ?? previous?.payingAccountId ?? row.paymentAccountId ?? null,
       importance: series?.importance ?? previous?.importance ?? "other",
       direction: series?.direction ?? previous?.direction ?? "outflow",
-      currency: row.currency,
       amountMinor: row.overrideAmountMinor ?? row.expectedMinor,
     };
     candidates.set(id, bill);
