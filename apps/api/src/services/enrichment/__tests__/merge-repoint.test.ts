@@ -5,6 +5,7 @@ import type { Db } from "@sumdoor/db/queries/db";
 import { listRollups } from "@sumdoor/db/queries/rollups";
 import {
   activities,
+  duplicateCandidates,
   inboxItems,
   matchSuggestions,
   merchantAliases,
@@ -30,7 +31,7 @@ import { withLocalTotpUser } from "../../../__tests__/local-totp";
 import { rlsContextStatement } from "../../../api/roles";
 import { router, superAdminProcedure } from "../../../trpc/init";
 import { rulesRouter } from "../../../trpc/routers/rules";
-import { ActivityConsumerFailureError } from "../../emission";
+import { ActivityConsumerFailureError, emit } from "../../emission";
 import { createInlineExplicitContext } from "../../jobs/context";
 import { callInline, jobDispatcherOf } from "../../jobs/dispatcher-of";
 import { runMerge } from "../../jobs/enrichment";
@@ -41,6 +42,7 @@ import {
   type MintedSpace,
   mintSpace,
 } from "../../ledger/__tests__/snapshot-fixture";
+import { confirmMerge, previewMerge } from "../../ledger/duplicates";
 import { CREATED } from "../../ledger/import-contract";
 import { importPath, removeImports } from "../../ledger/import-storage";
 import { budgetRows, mergeTransactions } from "../../ledger/read-contracts";
@@ -507,6 +509,7 @@ async function doorFixture(
     spaceId: string,
     call: RuleCall,
     otherId: ReturnType<typeof crypto.randomUUID>,
+    userId: string,
   ) => Promise<void>,
 ) {
   const input = pair();
@@ -527,6 +530,7 @@ async function doorFixture(
           requestId: crypto.randomUUID(),
         }),
       otherId,
+      owner.user.id,
     );
   } finally {
     await owner.user.drop();
@@ -1477,3 +1481,148 @@ test("[control:B18-ROLLUP] retry repairs a failed rollup after the last merge pa
     expect(deliveries[1]).toEqual(deliveries[0]);
   });
 }, 15000);
+
+async function mergeDuplicate(userId: string, spaceId: string, choice: string, id: string) {
+  const [aId, bId] = choice < id ? [choice, id] : [id, choice];
+  const candidateId = crypto.randomUUID();
+  await admin.insert(duplicateCandidates).values({
+    id: candidateId,
+    spaceId,
+    aId,
+    bId,
+    status: "open",
+    tier: 4,
+    score: 1,
+    evidence: {},
+  });
+  return api.transaction(async (write) => {
+    await write.execute(rlsContextStatement(userPrincipal(userId, spaceId)));
+    const seen = await previewMerge(write, spaceId, { candidateId, choice });
+    if (!seen.ok) throw new Error("Missing duplicate preview");
+    const requestId = crypto.randomUUID();
+    const result = await confirmMerge(
+      write,
+      spaceId,
+      { candidateId, choice, effect: seen.result.effect },
+      { requestId, triggerAfterCommit: () => {} },
+    );
+    if (!result.ok) throw new Error("Merge refused");
+    const [audit] = await emit(
+      write,
+      { spaceId, actorKind: "user", actorId: userId, door: "trpc", correlationId: requestId },
+      result.events,
+    );
+    if (!audit?.activityId) throw new Error("Missing duplicate audit");
+    return audit.activityId;
+  });
+}
+
+test.each(["a locked peer", "only the saved rows"])(
+  "duplicate Undo resolves the canonical Merchant when %s retained the retired ID",
+  async (source) => {
+    await doorFixture(async (input, spaceId, call, otherId, userId) => {
+      const { loserId, winnerId } = input;
+      await admin
+        .update(merchants)
+        .set({ canonicalName: "Winning Bakery" })
+        .where(eq(merchants.id, winnerId));
+      const accountId = await mintAccount(admin, spaceId, "EUR");
+      await admin.execute(
+        sql`update public.accounts set history_complete_from = '2026-01-01' where id = ${accountId}`,
+      );
+      const account = { accountId, spaceId, currency: "EUR" };
+      const payment = (merchantId: string, lockedFields: string[]) =>
+        insertInBase(admin, account, {
+          merchantId,
+          merchantSource: "exact",
+          merchantConfidence: 100,
+          displayName: merchantId === loserId ? "Old Bakery" : "Other Bakery",
+          lockedFields,
+        });
+      const canonicalId = await payment(loserId, []);
+      const duplicateId = await payment(otherId, ["merchant_id"]);
+      const peerId = source === "a locked peer" ? await payment(loserId, ["merchant_id"]) : null;
+      const activityId = await mergeDuplicate(userId, spaceId, canonicalId, duplicateId);
+      const rows = await merchantRows(spaceId);
+      expect(rows.find((row) => row.id === canonicalId)).toMatchObject({ merchantId: otherId });
+      expect(rows.filter((row) => row.merchantId === loserId).map((row) => row.id)).toEqual(
+        peerId ? [peerId] : [],
+      );
+      expect(await mergeTransactions(admin, loserId)).toEqual([
+        { spaceId, count: peerId ? 1 : 0, lockedIds: peerId ? [peerId] : [] },
+      ]);
+      await retireAndQueue(input);
+      await jobs.dispatchNow("merchants.apply_merge", input);
+      expect(dataOf(await call("activities.undo", { id: activityId }))).toMatchObject({
+        type: "duplicate_merged",
+      });
+      const winner = { merchantId: winnerId, displayName: "Winning Bakery" };
+      const restored = await merchantRows(spaceId);
+      expect(restored.find((row) => row.id === canonicalId)).toMatchObject(winner);
+      expect(dataOf(await call("transactions.get", { id: canonicalId }))).toMatchObject(winner);
+      expect(restored.find((row) => row.id === duplicateId)).toMatchObject({
+        merchantId: otherId,
+        lockedFields: ["merchant_id"],
+      });
+      if (peerId)
+        expect(restored.find((row) => row.id === peerId)).toMatchObject({
+          merchantId: loserId,
+          displayName: "Old Bakery",
+          lockedFields: ["merchant_id"],
+        });
+      expect(await mergedSpaces(loserId)).toEqual([spaceId]);
+      const groups = (await listRollups(admin, spaceId)).map((row) => row.merchantId).sort();
+      const expected = peerId ? [winnerId, otherId, loserId] : [winnerId, otherId];
+      expect(groups).toEqual([...expected, ...expected].sort());
+    });
+  },
+  15000,
+);
+
+test.each(["unlocked", "merchant_id", "display_name"])(
+  "duplicate Undo respects the restored Merchant lock (%s)",
+  async (mode) => {
+    await doorFixture(async (input, spaceId, call, otherId, userId) => {
+      const accountId = await mintAccount(admin, spaceId, "EUR");
+      await admin.execute(
+        sql`update public.accounts set history_complete_from = '2026-01-01' where id = ${accountId}`,
+      );
+      const account = { accountId, spaceId, currency: "EUR" };
+      const assignment = { merchantSource: "exact" as const, merchantConfidence: 100 };
+      const choice = await insertInBase(admin, account, {
+        ...assignment,
+        merchantId: otherId,
+        lockedFields: ["merchant_id", "display_name"],
+      });
+      const id = await insertInBase(admin, account, {
+        ...assignment,
+        merchantId: input.loserId,
+        displayName: "Old Orchard",
+        lockedFields: mode === "unlocked" ? [] : [mode],
+      });
+      const activityId = await mergeDuplicate(userId, spaceId, choice, id);
+      await retireAndQueue(input);
+      await jobs.dispatchNow("merchants.apply_merge", input);
+      const restored = async () => (await merchantRows(spaceId)).find((row) => row.id === id);
+      expect(await restored()).toMatchObject({ merchantId: input.loserId });
+      expect(dataOf(await call("activities.undo", { id: activityId }))).toMatchObject({
+        type: "duplicate_merged",
+      });
+      const locked = mode === "merchant_id";
+      const expected = {
+        merchantId: locked ? input.loserId : input.winnerId,
+        displayName: mode === "unlocked" ? "Synthetic Orchard" : "Old Orchard",
+      };
+      expect(await restored()).toMatchObject(expected);
+      if (!locked) expect(dataOf(await call("transactions.get", { id }))).toMatchObject(expected);
+      const enriched = await admin
+        .select({ payload: activities.payload })
+        .from(activities)
+        .where(and(eq(activities.spaceId, spaceId), eq(activities.type, "transactions_enriched")));
+      expect(enriched).toMatchObject(locked ? [] : [{ payload: { transactionIds: [id] } }]);
+      const groups = (await listRollups(admin, spaceId)).map((row) => row.merchantId);
+      expect(groups).toContain(expected.merchantId);
+    });
+  },
+  15000,
+);

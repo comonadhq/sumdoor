@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "B25/S1 Registration enforces client expiry and validated redirects",
-  "base": "8159e93e0c191d2cfb2d0a88b671b60b5123f5d0",
+  "base": "540ec1ff342a06ef01536972c17dda560dfceba3",
   "scope": [
     {
       "path": ".astack/proof.json",

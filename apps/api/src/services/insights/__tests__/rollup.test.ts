@@ -5,15 +5,17 @@ import { inRole } from "@sumdoor/db/test/roles";
 import { type ChildSpec, TASK_PAYLOADS, type TaskPayload } from "@sumdoor/jobs";
 import { sql } from "drizzle-orm";
 
-import { openDatabase, OTHER_ID } from "../../../__tests__/harness";
+import { openDatabase, OTHER_ID, userPrincipal } from "../../../__tests__/harness";
 import { dispatchConsumers } from "../../emission";
 import { runInlineAmbientBody } from "../../jobs/context";
 import { INLINE_BODIES } from "../../jobs/inline-bodies";
+import { mergeReceipt } from "../../ledger/__tests__/confirmed-merge";
 import { openRecomputeStores } from "../../ledger/__tests__/recompute-commits";
 import { insertInBase, type MintedAccount } from "../../ledger/__tests__/recompute-fixture";
 import { insertRow } from "../../ledger/__tests__/snapshot-fixture";
 import { reportRows } from "../../ledger/read-contracts";
 import { defaultActivityRegistry } from "../../notifications/registry";
+import { undoActivity } from "../../notifications/undo";
 import { run } from "../jobs/rollup";
 import { monthGroups } from "../monthly";
 import { readSankey } from "../read-contracts";
@@ -384,6 +386,7 @@ test("[control:B15-REGISTRY] the real consumers dispatch only source IDs and kee
     );
   for (const event of [
     "transaction.updated",
+    "transaction.canonical_moved",
     "transfer.linked",
     "rule.applied",
     "transaction.enriched",
@@ -417,3 +420,49 @@ test("[control:B15-REGISTRY] the real consumers dispatch only source IDs and kee
   expect(runs[1]?.idempotencyKey).toEqual(runs[2]?.idempotencyKey);
   expect(new Set(runs.map((c) => c.idempotencyKey)).size).toBe(4);
 });
+
+test("canonical moves rebuild both report months on merge and Undo", () =>
+  fixture(async (space) => {
+    const { spaceId, userId } = space;
+    const loser = await insertInBase(stores.owner, space, { bookedDate: september.to });
+    const survivor = await insertInBase(stores.owner, space, { bookedDate: october.from });
+    const months = async () =>
+      (await listRollups(stores.jobs, spaceId, { basis: "accrual" }))
+        .map((row) => row.month)
+        .sort();
+    await routed({ spaceId });
+    expect(await months()).toEqual([september.from, october.from]);
+    const confirmed = await mergeReceipt(
+      api,
+      stores.owner,
+      { spaceId, user: { id: userId } },
+      loser,
+      survivor,
+    );
+    expect(await confirmed.deliver()).toEqual([]);
+    expect(await months()).toEqual([october.from]);
+    await compare(space, true);
+    const correlationId = crypto.randomUUID();
+    const { events } = await api.transaction((tx) =>
+      inRole(tx, { role: "authenticated", userId }, (db) =>
+        undoActivity(db, userPrincipal(userId, spaceId), confirmed.id, () => {}, {
+          requestId: correlationId,
+          triggerAfterCommit: () => {},
+        }),
+      ),
+    );
+    expect(
+      await dispatchConsumers(
+        { spaceId, actorId: userId, actorKind: "user", door: "trpc", correlationId },
+        events,
+        {
+          transact: (work) => stores.owner.transaction(work),
+          triggerChildrenAndWait: stores.jobContext(correlationId).triggerChildrenAndWait,
+          log: { info: () => {}, error: () => {} },
+        },
+      ),
+    ).toEqual([]);
+    expect(await months()).toEqual([september.from, october.from]);
+    await compare(space, true, september);
+    await compare(space, true);
+  }));

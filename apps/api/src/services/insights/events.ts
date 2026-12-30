@@ -46,6 +46,7 @@ function payload({ envelope: { spaceId }, event }: ConsumerInput) {
 for (const event of [
   "transaction.posted",
   "transaction.updated",
+  "transaction.canonical_moved",
   "transfer.linked",
   "rule.applied",
   "transaction.enriched",

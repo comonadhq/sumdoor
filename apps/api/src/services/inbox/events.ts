@@ -10,7 +10,7 @@ import {
   registerActivityEvents,
 } from "../notifications/events";
 import { matchUndo } from "./decisions";
-import { expireImport, match, withInboxWrite } from "./match";
+import { expireCanonicalSuggestions, expireImport, match, withInboxWrite } from "./match";
 
 export const MATCH_ACTIVITY_COPY = {
   inbox_deleted: "inbox.activity.deleted",
@@ -155,5 +155,27 @@ registerActivityConsumer({
       await runtime.transact(async (db) => {
         for (const notice of notices) await emitNotice(db, notice);
       });
+  },
+});
+
+registerActivityConsumer({
+  event: "transaction.canonical_moved",
+  id: "inbox.match",
+  kind: "inline",
+  async run({ envelope, event }, runtime) {
+    const { canonicalId, loserId } = z
+      .object({ canonicalId: z.guid(), loserId: z.guid() })
+      .parse(event.payload);
+    await runtime.transact((db) =>
+      withInboxWrite(db, envelope.spaceId, async (write) => {
+        const expired = await expireCanonicalSuggestions(
+          write,
+          envelope.spaceId,
+          canonicalId,
+          loserId,
+        );
+        if (expired.length) await emit(write, envelope, expired);
+      }),
+    );
   },
 });

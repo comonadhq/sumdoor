@@ -289,7 +289,8 @@ async function checkInverse(
     suggestion.transactionId !== change.transactionId ||
     z.object({ decisionId: z.guid() }).safeParse(suggestion.evidence).data?.decisionId !==
       change.decisionId ||
-    (change.op === "confirm" && link?.attachmentId !== change.attachmentId)
+    (change.op === "confirm" &&
+      (link?.transactionId !== change.transactionId || link.attachmentId !== change.attachmentId))
   )
     return undoStale;
   return locked;

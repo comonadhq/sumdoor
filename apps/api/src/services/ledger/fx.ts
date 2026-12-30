@@ -254,6 +254,16 @@ async function refundInputs(
   });
 }
 
+export async function previewSnapshot(db: Db, spaceId: string, row: SnapshotInputs) {
+  if (!isSnapshotUnlocked(row)) return;
+  const base = await baseCurrency(db, spaceId);
+  const inputs = await refundInputs(db, spaceId, base, [row], "edit");
+  const [outcome] = await snapshotOutcomes(db, base, inputs);
+  if (!outcome) throw new Error("Missing preview snapshot");
+  if (outcome.kind === "unconvertible") throw outcome.error;
+  return outcome.snapshot;
+}
+
 async function writeConverted(
   db: Db,
   spaceId: string,

@@ -30,6 +30,7 @@ import { openDatabase, userPrincipal } from "../../../__tests__/harness";
 import { asService, rlsContextStatement } from "../../../api/roles";
 import { dispatchConsumers, type DomainEvent } from "../../emission";
 import { jobDispatcherOf } from "../../jobs/dispatcher-of";
+import { mergeReceipt } from "../../ledger/__tests__/confirmed-merge";
 import { importJobContext } from "../../ledger/__tests__/import-context";
 import { receiptPdf } from "../../ledger/__tests__/pdf-fixture";
 import { openRecomputeStores } from "../../ledger/__tests__/recompute-commits";
@@ -1164,7 +1165,7 @@ test("[control:MATCH-INSTANT] calibration uses the latest instant across offsets
 });
 
 test("[control:inbox_match_audit] unmatch keeps the old evidence and Undo restores the survivor", async () => {
-  const { spaceId, add, document } = await fixture();
+  const { add, document } = await fixture();
   const id = await document({ date: "2026-10-01", merchantGuess: "Amazon" });
   const from = await add({ bookedDate: "2026-10-01", rawDescription: "PENDING - AMAZON" });
   const search = async () => MATCH_READ.parse(dataOf(await doors.call("rest", start(id))));
@@ -1177,10 +1178,13 @@ test("[control:inbox_match_audit] unmatch keeps the old evidence and Undo restor
     );
   const confirmed = await one(id, "receipt_matched");
   const to = await add({ bookedDate: "2026-10-03", rawDescription: "AMAZON UK MARKETPLACE" });
-  await stores.jobs.transaction((tx) => moveCanonical(tx, spaceId, from, to, "merge"));
+  const merged = await mergeReceipt(api, db, owner, from, to);
+  expect(await merged.deliver()).toEqual([]);
+  expect(refusalOf(await undo(confirmed.id)).reason).toBe("undo_stale");
 
   const result = dataOf(await doors.call("rest", call("inbox.unmatch", { id })));
   const removed = await one(id, "receipt_unmatched");
+  expect(refusalOf(await undo(merged.id)).reason).toBe("undo_stale");
   const history = await db.select().from(suggestions).where(eq(suggestions.id, first.id));
   const fresh = await search();
   const restored = await undo(removed.id);
@@ -1401,4 +1405,39 @@ test("[control:inbox_match_audit] concurrent confirmation, decline and creation 
       suggestions: [],
     });
   }
+}, 30000);
+
+test("[control:B21-RECEIPT] a confirmed move expires a competing proposal once and Undo restores the original", async () => {
+  const { spaceId, id, suggestionId, transactionId: from, add, document } = await proposedReceipt();
+  dataOf(await doors.call("rest", call("inbox.confirmMatch", { id, suggestionId })));
+  const old = await one(id, "receipt_matched");
+  const to = await add();
+  const competitor = await document();
+  expect(
+    MATCH_READ.parse(dataOf(await doors.call("rest", start(competitor)))).suggestions,
+  ).toMatchObject([{ transactionId: to }]);
+  const links = () => db.select().from(attachments).where(eq(attachments.inboxItemId, id));
+  const [original] = await links();
+  if (!original) throw new Error("Missing file");
+  const merged = await mergeReceipt(api, db, owner, from, to);
+  expect(await links()).toEqual([{ ...original, transactionId: to }]);
+  const state = async () => (await getInboxItem(db, spaceId, competitor))?.status;
+  expect(await state()).toBe("suggested");
+  expect(await merged.deliver()).toEqual([]);
+  expect(await state()).toBe("pending");
+  expect(await merged.deliver()).toEqual([]);
+  expect(await audit(competitor, "receipt_match_expired")).toHaveLength(1);
+  expect(refusalOf(await undo(old.id)).reason).toBe("undo_stale");
+  for (const [token, requiredScope] of [
+    [reader, "notifications.write"],
+    [await doors.mintKey(owner, ["notifications.write"]), "transactions.write"],
+  ] as const) {
+    expect(refusalOf(await undo(merged.id, token))).toMatchObject({
+      code: "SCOPE_REQUIRED",
+      requiredScope,
+    });
+  }
+  dataOf(await undo(merged.id));
+  expect(await links()).toEqual([original]);
+  expect(refusalOf(await undo(merged.id)).reason).toBe("already_undone");
 }, 30000);

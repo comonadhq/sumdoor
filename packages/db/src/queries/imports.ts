@@ -176,9 +176,12 @@ export async function markImportRows(db: Db, spaceId: string, batchId: string, u
         when exists (select from public.transaction_tags where transaction_id = t.id and space_id = t.space_id) then 'tags'
         when exists (select from public.attachments where transaction_id = t.id and space_id = t.space_id) then 'attachments'
         when exists (select from public.transaction_splits where transaction_id = t.id and space_id = t.space_id) then 'splits'
-        when t.transfer_id is not null then 'transfer_id'
+        when t.transfer_id is not null or exists (
+          select from public.transfers p where p.space_id = t.space_id and p.fee_txn_ids @> array[t.id]
+        ) then 'transfer_id'
         when t.merged_into_id is not null then 'merged_into_id'
-        when exists (select from public.transactions m where m.merged_into_id = t.id and m.space_id = t.space_id) then 'canonical'
+        when exists (select from public.transactions m where m.space_id = t.space_id
+          and (m.merged_into_id = t.id or m.superseded_by_id = t.id)) then 'canonical'
       end as reason
       from public.transactions t where ${live}
     ), marked as (

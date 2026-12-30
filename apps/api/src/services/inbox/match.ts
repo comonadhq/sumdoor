@@ -18,7 +18,7 @@ import {
   normaliseMatchName,
   rankMatches,
 } from "@sumdoor/inbox";
-import { and, eq, inArray, or, sql } from "drizzle-orm";
+import { and, eq, inArray, or, type SQL, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { serviceContextStatement } from "../../api/roles";
@@ -271,6 +271,24 @@ async function expireStaleSuggestions(
       ? inArray(suggestions.transactionId, inboxTransactionsForRecheck(db, spaceId, scope))
       : undefined,
   );
+  return expireOpen(db, spaceId, affected);
+}
+
+export async function expireCanonicalSuggestions(
+  db: Db,
+  spaceId: string,
+  canonicalId: string,
+  loserId: string,
+) {
+  await lockMatching(db, spaceId);
+  return expireOpen(db, spaceId, inArray(suggestions.transactionId, [canonicalId, loserId]));
+}
+
+async function expireOpen(
+  db: Db,
+  spaceId: string,
+  affected: SQL | undefined,
+): Promise<DomainEvent[]> {
   const open = await db
     .select({ item: inboxItems, suggestion: suggestions })
     .from(suggestions)

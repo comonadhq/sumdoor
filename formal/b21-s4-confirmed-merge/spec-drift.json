@@ -1,0 +1,12 @@
+{
+ "version":1,
+ "specs":["formal/b21-s4-confirmed-merge/contract.md"],
+ "tests":["packages/matching/src/merge-precedence.test.ts","apps/api/src/services/ledger/__tests__/merge.test.ts","packages/supabase/supabase/tests/duplicate_candidates.test.sql"],
+ "links":[
+ {"criterion":"B21-FIELDS","controls":["B21-PLAN","B21-SUM","B21-INVERSE"]},
+ {"criterion":"B21-ACCESS","controls":["B21-OWNER","B21-REPLAY","B21-PAIR","B21-GRANTS","B21-SEED"]},
+ {"criterion":"B21-MOVE","controls":["B21-ATOMIC","B21-FILE","B21-LINK","B21-SUGGESTIONS"]},
+ {"criterion":"B21-UNDO","controls":["B21-INVERSE","B21-LINK","B21-SUGGESTIONS"]}
+ ],
+ "exemptions":[]
+}

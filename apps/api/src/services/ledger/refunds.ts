@@ -169,9 +169,10 @@ export async function refreshPurchaseCredits(
   spaceId: string,
   ids: readonly string[],
   locked: RefundLocks,
+  previous: Parameters<typeof creditsAfter>[2] = [],
 ) {
   const sources = await purchaseInputs(db, spaceId, ids);
-  const credits = await creditsAfter(db, spaceId, sources, "classify");
+  const credits = await creditsAfter(db, spaceId, [...sources, ...previous], "classify");
   if (!credits.length) return [];
   const changes = await classifyTransactions(
     db,

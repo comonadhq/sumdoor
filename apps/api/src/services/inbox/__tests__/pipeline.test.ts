@@ -2,7 +2,13 @@ import { afterAll, expect, test } from "bun:test";
 import { createHmac } from "node:crypto";
 
 import { createAccount } from "@sumdoor/db/queries/accounts";
-import { activities, inboxItems, providerWebhooksInPrivate } from "@sumdoor/db/schema";
+import {
+  activities,
+  attachments,
+  inboxItems,
+  providerWebhooksInPrivate,
+  transactions,
+} from "@sumdoor/db/schema";
 import { classifyRequest, extractRequest } from "@sumdoor/documents";
 import { smartRequest } from "@sumdoor/documents/merge";
 import { TASK_PAYLOADS, triggerChildrenAndWaitOnTrigger } from "@sumdoor/jobs";
@@ -23,8 +29,10 @@ import { createApp } from "../../../app";
 import { createApiLogger } from "../../../logger";
 import { appRouter } from "../../../trpc/routers/_app";
 import { currentInboxAddress } from "../../access/read-contracts";
+import { mergeReceipt } from "../../ledger/__tests__/confirmed-merge";
 import { receiptPdf } from "../../ledger/__tests__/pdf-fixture";
 import { openRecomputeStores } from "../../ledger/__tests__/recompute-commits";
+import { insertInBase } from "../../ledger/__tests__/recompute-fixture";
 import { checkAttachment, MAX_ATTACHMENT_BYTES } from "../../ledger/attachment-file";
 import { attachmentStorage } from "../../ledger/transaction-attachments";
 import { registerActivityConsumer } from "../../notifications/events";
@@ -298,6 +306,19 @@ async function undoDecision(doors: FourDoors, owner: Person, id: string, type: s
   );
 }
 
+async function mergePurchase(owner: Person, from: string) {
+  const [row] = await db.select().from(transactions).where(eq(transactions.id, from));
+  if (!row || row.amountMinor === null) throw new Error("Missing purchase");
+  const to = await insertInBase(db, row, {
+    rawDescription: row.rawDescription,
+    amountMinor: row.amountMinor,
+    bookedDate: row.bookedDate,
+  });
+  const merged = await mergeReceipt(api, db, owner, from, to);
+  expect(await merged.deliver()).toEqual([]);
+  return to;
+}
+
 test.each(["receipt", "transaction"] as const)(
   "[control:inbox_webhook_replay] [control:inbox_extraction_accuracy] signed pair with %s first",
   async (first) => {
@@ -328,7 +349,10 @@ test.each(["receipt", "transaction"] as const)(
         db.select().from(inboxItems).where(eq(inboxItems.spaceId, spaceId)).orderBy(inboxItems.id);
       await send(timestamp - 1);
       expect(await documents()).toEqual([]);
-      const initial = first === "transaction" ? await postPurchase(doors, owner) : null;
+      const initial =
+        first === "transaction"
+          ? await mergePurchase(owner, await postPurchase(doors, owner))
+          : null;
       const started = performance.now();
       await send();
       const received = await documents();
@@ -337,7 +361,7 @@ test.each(["receipt", "transaction"] as const)(
       const invoice = received.find((row) => row.type === "invoice");
       if (!receipt || !invoice) throw new Error("Missing recorded pair");
       if (!initial) expect(receipt.status).toBe("pending");
-      const transactionId = initial ?? (await postPurchase(doors, owner));
+      let transactionId = initial ?? (await postPurchase(doors, owner));
       const id = receipt.id;
       const due = { date: "2026-10-02", dueDate: "2026-10-20" };
       const read = async (door: (typeof DOORS)[number], id: string) =>
@@ -415,6 +439,17 @@ test.each(["receipt", "transaction"] as const)(
         }),
       );
       const { attachmentId } = z.object({ attachmentId: z.guid() }).parse(decision);
+      const linked = () => db.select().from(attachments).where(eq(attachments.inboxItemId, id));
+      const [file] = await linked();
+      if (!file) throw new Error("Missing original receipt");
+      expect(file).toMatchObject({
+        id: attachmentId,
+        inboxItemId: id,
+        transactionId,
+        path: receipt.filePaths[0],
+      });
+      if (first === "receipt") transactionId = await mergePurchase(owner, transactionId);
+      expect(await linked()).toEqual([{ ...file, transactionId }]);
       const saved = await documents();
       await send();
       expect(
