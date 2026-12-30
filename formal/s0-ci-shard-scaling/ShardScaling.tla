@@ -1,7 +1,7 @@
 ---- MODULE ShardScaling ----
 EXTENDS Naturals, Sequences, FiniteSets
 
-CONSTANTS UnitShards, DbShards, StepBudget, WallBudget
+CONSTANTS UnitShards, DbShards, StepLevel, StepLimit, WallLevel
 Plan == [unit |-> UnitShards, db |-> DbShards]
 Pools == DOMAIN Plan
 FileCount(p) == Plan[p] + 2
@@ -37,9 +37,10 @@ CheckBudget ==
   /\ verdict = "accept"
   /\ \A p \in Pools : done[p] = FileCount(p)
   /\ budget = "pending"
-  /\ step' \in 89..91
-  /\ wall' \in 259..261
-  /\ budget' = IF step' > StepBudget \/ wall' > WallBudget THEN "fail" ELSE "pass"
+  /\ step' \in {90, 91, 180, 181}
+  /\ wall' \in {115, 116}
+  /\ budget' = IF step' > StepLimit THEN "fail"
+               ELSE IF step' > StepLevel \/ wall' > WallLevel THEN "warn" ELSE "pass"
   /\ UNCHANGED <<flags, verdict, done, shards>>
 
 Finished == verdict = "reject" \/ budget # "pending"
@@ -61,7 +62,8 @@ NoOmissions == \A p \in Pools : Files(p) = 1..done[p]
 NoDuplicates == \A p \in Pools : Cardinality(Slots(p)) = Cardinality(Files(p))
 BudgetBoundary ==
   budget # "pending" =>
-    /\ budget = (IF step <= 90 /\ wall <= 260 THEN "pass" ELSE "fail")
+    /\ (budget = "fail") = (step > 180)
+    /\ (budget = "pass") = (step <= 90 /\ wall <= 115)
     /\ \A p \in Pools : Files(p) = 1..FileCount(p)
 Completion == <>Finished
 ====

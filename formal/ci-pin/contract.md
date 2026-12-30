@@ -7,6 +7,8 @@ Their Proposed statuses remain unchanged. ADR 0010 remains Accepted.
 All complete authority records remain byte-identical at integration, base, and candidate.
 The current proof manifest explicitly records this ratification and this separate proof record.
 
+Note 2026-12-30: this record describes the transition of 2026-11-04. The pin moved again, and `formal/s0-ci-noise/contract.md` holds the reason.
+
 ### Formal claim
 
 The selected procedure compares generated settings, preserves selected older components, copies the committed action, and permits only a fresh review after independent checks.

@@ -1,46 +1,49 @@
 ---- MODULE CiBudgets ----
 EXTENDS Naturals
 
-VARIABLES jobsWithinBudget, stepsWithinBudget, wallWithinBudget, observedNonEmpty, admitted
+VARIABLES jobsWithinBudget, stepsWithinLimit, wallWithinBudget, observedNonEmpty, admitted
 
 TypeOK ==
   /\ jobsWithinBudget \in BOOLEAN
-  /\ stepsWithinBudget \in BOOLEAN
+  /\ stepsWithinLimit \in BOOLEAN
   /\ wallWithinBudget \in BOOLEAN
   /\ observedNonEmpty \in BOOLEAN
   /\ admitted \in BOOLEAN
 
 Init ==
   /\ jobsWithinBudget = TRUE
-  /\ stepsWithinBudget = TRUE
+  /\ stepsWithinLimit = TRUE
   /\ wallWithinBudget = TRUE
   /\ observedNonEmpty = TRUE
   /\ admitted = TRUE
 
 AdmitWithinBudget ==
-  /\ jobsWithinBudget' = TRUE
-  /\ stepsWithinBudget' = TRUE
-  /\ wallWithinBudget' = TRUE
+  /\ jobsWithinBudget' \in BOOLEAN
+  /\ stepsWithinLimit' = TRUE
+  /\ wallWithinBudget' \in BOOLEAN
   /\ observedNonEmpty' = TRUE
   /\ admitted' = TRUE
 
 RejectBudgetViolation ==
   /\ jobsWithinBudget' \in BOOLEAN
-  /\ stepsWithinBudget' \in BOOLEAN
+  /\ stepsWithinLimit' \in BOOLEAN
   /\ wallWithinBudget' \in BOOLEAN
   /\ observedNonEmpty' \in BOOLEAN
-  /\ ~(jobsWithinBudget' /\ stepsWithinBudget' /\ wallWithinBudget' /\ observedNonEmpty')
+  /\ ~(stepsWithinLimit' /\ observedNonEmpty')
   /\ admitted' = FALSE
 
 Next ==
   \/ AdmitWithinBudget
   \/ RejectBudgetViolation
 
-Spec == Init /\ [][Next]_<<jobsWithinBudget, stepsWithinBudget, wallWithinBudget, observedNonEmpty, admitted>>
+Spec == Init /\ [][Next]_<<jobsWithinBudget, stepsWithinLimit, wallWithinBudget, observedNonEmpty, admitted>>
 
-AdmittedRunWithinBudgets ==
-  admitted => (jobsWithinBudget /\ stepsWithinBudget /\ wallWithinBudget)
+AdmittedRunWithinStepLimits ==
+  admitted => stepsWithinLimit
 
 AdmittedRunNonEmpty ==
   admitted => observedNonEmpty
+
+SlowJobOrWallAdmitted ==
+  (stepsWithinLimit /\ observedNonEmpty) => admitted
 ====

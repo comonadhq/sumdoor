@@ -12,3 +12,5 @@ runs:
       run: bun tooling/proof-scope.ts "$EVENT" "$BEFORE"
     - if: ${{ !cancelled() && steps.scope.outputs.required == 'true' }}
       uses: ./.astack/actions/proof
+      with:
+        base: ${{ steps.scope.outputs.base }}

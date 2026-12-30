@@ -100,7 +100,8 @@ function main(event: string, before: string): number {
   console.log(report(scope, base.ref, changed.length).join("\n"));
   const output = process.env.GITHUB_OUTPUT;
   if (output !== undefined && output !== "") {
-    appendFileSync(output, `required=${scope.kind === "required"}\n`);
+    const commit = git(["rev-parse", "--verify", `${base.ref}^{commit}`]).trim();
+    appendFileSync(output, `required=${scope.kind === "required"}\nbase=${commit}\n`);
   }
   return 0;
 }
