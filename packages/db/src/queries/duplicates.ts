@@ -235,13 +235,7 @@ export async function mergeState(db: Db, spaceId: string, ids: string[], lock = 
     .where(and(eq(attachments.spaceId, spaceId), inArray(attachments.transactionId, ids)))
     .orderBy(asc(attachments.id));
   const documents = await (lock ? files.for("update") : files);
-  const d = duplicateCandidates;
-  const related = db
-    .select()
-    .from(d)
-    .where(and(eq(d.spaceId, spaceId), or(inArray(d.aId, ids), inArray(d.bId, ids))))
-    .orderBy(asc(d.id));
-  const decisions = await (lock ? related.for("update") : related);
+  const decisions = await relatedDecisions(db, spaceId, ids, lock);
   const r = rejectedTransfers;
   const refusals = db
     .select()
@@ -260,3 +254,13 @@ export async function mergeState(db: Db, spaceId: string, ids: string[], lock = 
 }
 
 export type MergeState = Awaited<ReturnType<typeof mergeState>>;
+
+export function relatedDecisions(db: Db, spaceId: string, ids: string[], lock = false) {
+  const d = duplicateCandidates;
+  const related = db
+    .select()
+    .from(d)
+    .where(and(eq(d.spaceId, spaceId), or(inArray(d.aId, ids), inArray(d.bId, ids))))
+    .orderBy(asc(d.id));
+  return lock ? related.for("update") : related;
+}

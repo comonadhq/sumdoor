@@ -52,6 +52,17 @@ export async function statementBalances(db: Db, { id, spaceId }: AccountRow) {
   return { anchors, reported };
 }
 
+function statementScope(spaceId: string, accountId: string, start: string | null, end: string) {
+  return and(
+    eq(t.spaceId, spaceId),
+    eq(t.accountId, accountId),
+    visibleTransactionsWhere(),
+    eq(t.synthetic, false),
+    start ? gte(t.effectiveDate, start) : undefined,
+    lte(t.effectiveDate, end),
+  );
+}
+
 export async function statementTransactions(
   db: Db,
   { id, spaceId, historyCompleteFrom }: AccountRow,
@@ -67,13 +78,8 @@ export async function statementTransactions(
     .from(t)
     .where(
       and(
-        eq(t.spaceId, spaceId),
-        eq(t.accountId, id),
-        visibleTransactionsWhere(),
-        eq(t.synthetic, false),
+        statementScope(spaceId, id, historyCompleteFrom, end),
         inArray(t.status, ["posted", "needs_review"]),
-        historyCompleteFrom ? gte(t.effectiveDate, historyCompleteFrom) : undefined,
-        lte(t.effectiveDate, end),
       ),
     )
     .orderBy(asc(t.id))
@@ -96,8 +102,8 @@ export async function saveReconciliation(
       .set({ reconciledAt: sql`now()` })
       .where(
         and(
-          eq(t.spaceId, row.spaceId),
-          eq(t.accountId, row.accountId),
+          statementScope(row.spaceId, row.accountId, row.completeFrom, row.statementDate),
+          eq(t.status, "posted"),
           isNull(t.reconciledAt),
           sql`${t.id} = any(${sql.param(covered)}::uuid[])`,
         ),

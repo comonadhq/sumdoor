@@ -140,7 +140,12 @@ export function compareStatement(
       differenceMinor,
       reason: null,
     },
-    covered: rows.filter((r) => r.date >= first && r.date <= statementDate).map((r) => r.id),
+    covered:
+      differenceMinor === 0
+        ? rows
+            .filter((r) => r.status === "posted" && r.date >= first && r.date <= statementDate)
+            .map((r) => r.id)
+        : [],
   };
 }
 

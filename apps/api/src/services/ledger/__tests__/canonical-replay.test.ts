@@ -1,14 +1,26 @@
 import { afterAll, expect, test } from "bun:test";
 
 import { getTransactionById, listTransactions } from "@sumdoor/db/queries/transactions";
-import { duplicateCandidates, transactions as t, transactionSplits } from "@sumdoor/db/schema";
+import {
+  duplicateCandidates,
+  rejectedTransfers,
+  transactions as t,
+  transactionSplits,
+} from "@sumdoor/db/schema";
 import { orderedIds } from "@sumdoor/ledger/candidates";
 import { eq, sql } from "drizzle-orm";
 
 import { openDatabase, userPrincipal } from "../../../__tests__/harness";
 import { rlsContextStatement } from "../../../api/roles";
-import { confirmMerge, eligibleForSaltEdgeDuplicate, previewMerge } from "../duplicates";
+import {
+  confirmMerge,
+  detectDuplicates,
+  eligibleForSaltEdgeDuplicate,
+  previewMerge,
+} from "../duplicates";
 import { applyPending } from "../pending";
+import { openSuggestions } from "../transfer-reads";
+import { detectTransfers, moveCanonical } from "../transfers";
 import { mergeReceipt } from "./confirmed-merge";
 import { openRecomputeStores } from "./recompute-commits";
 import { insertInBase, type MintedAccount } from "./recompute-fixture";
@@ -425,3 +437,76 @@ test.each([
   const loser = { ...row, id: "second", providerTxnId: "p2", mergedIntoId: "first", ...second };
   expect(eligibleForSaltEdgeDuplicate(decision, canonical, loser)).toBe(false);
 });
+
+for (const change of ["merge", "supersession", "relink"] as const) {
+  test.each([-1000, 1000])(
+    `I5 [control:S10-REFUSAL] ${change} keeps both refusals after replay of %i`,
+    async (amountMinor) => {
+      await stores.withCommittedSpace("EUR", "EUR", async (space) => {
+        const { spaceId, accountId, userId } = space;
+        const payment = { amountMinor, rawDescription: "Station" };
+        const to = await insertInBase(db, space, { ...payment, providerTxnId: "current" });
+        const counter = await insertInBase(
+          db,
+          { ...space, accountId: await mintAccount(db, spaceId, "EUR") },
+          { amountMinor: -amountMinor },
+        );
+        const transfers = (transactionId: string) =>
+          stores.jobs.transaction((tx) => detectTransfers(tx, spaceId, { transactionId }));
+        expect((await transfers(to)).events).toMatchObject([{ event: "transfer.suggested" }]);
+        const from = await insertInBase(db, space, {
+          ...payment,
+          providerTxnId: "prior",
+          status: change === "supersession" ? "pending" : "posted",
+        });
+        const peer = await insertInBase(db, space, payment);
+        const pair = (one: string, two: string) => {
+          const [aId, bId] = orderedIds(one, two);
+          return { spaceId, aId, bId };
+        };
+        await db.insert(rejectedTransfers).values(pair(from, counter));
+        await db.insert(duplicateCandidates).values({
+          ...pair(from, peer),
+          tier: 4,
+          score: 1,
+          evidence: { sameAmount: true },
+          status: "dismissed",
+        });
+        if (change === "merge") {
+          await mergeReceipt(api, db, { spaceId, user: { id: userId } }, from, to);
+        } else if (change === "supersession") {
+          const result = await applyPending(stores.jobContext(crypto.randomUUID()), {
+            spaceId,
+            accountId,
+            provider: "plaid",
+            kind: "link",
+            source: { origin: "live" },
+          });
+          expect(result.moved).toEqual([to]);
+        } else {
+          await stores.jobs.transaction((tx) => moveCanonical(tx, spaceId, from, to, change));
+        }
+        for (const transactionId of [from, to, peer, to]) {
+          expect(
+            await stores.jobs.transaction((tx) => detectDuplicates(tx, spaceId, { transactionId })),
+          ).toEqual([]);
+        }
+        for (const id of [from, to, to]) expect((await transfers(id)).events).toEqual([]);
+        expect(
+          await db.select().from(rejectedTransfers).where(eq(rejectedTransfers.spaceId, spaceId)),
+        ).toMatchObject([pair(to, counter)]);
+        expect(
+          await db
+            .select()
+            .from(duplicateCandidates)
+            .where(eq(duplicateCandidates.spaceId, spaceId)),
+        ).toContainEqual(expect.objectContaining({ ...pair(to, peer), status: "dismissed" }));
+        expect(await openSuggestions(db, spaceId)).toEqual([]);
+        expect(await getTransactionById(db, spaceId, from)).toBeNull();
+        expect(await stored(from)).toMatchObject(
+          change === "supersession" ? { supersededById: to } : { mergedIntoId: to },
+        );
+      });
+    },
+  );
+}

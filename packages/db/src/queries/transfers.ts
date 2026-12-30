@@ -253,6 +253,19 @@ export async function moveRejections(db: Db, spaceId: string, fromId: string, to
         .set(other < to ? { aId: other, bId: to } : { aId: to, bId: other })
         .where(where);
   }
+  const s = transferSuggestions;
+  await db
+    .update(s)
+    .set({ status: "rejected" })
+    .where(
+      and(
+        eq(s.spaceId, spaceId),
+        eq(s.status, "open"),
+        or(eq(s.aId, to), eq(s.bId, to)),
+        sql`exists (select from public.rejected_transfers r
+      where r.space_id = ${s.spaceId} and r.a_id = ${s.aId} and r.b_id = ${s.bId})`,
+      ),
+    );
 }
 
 export async function closeSuggestions(db: Db, spaceId: string, aId: string, bId?: string) {

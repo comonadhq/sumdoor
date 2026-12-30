@@ -29,6 +29,7 @@ import { restoreImport, reviewImportRows } from "../import-undo";
 import { TRANSACTIONS_READ } from "../transactions";
 import { linkPair } from "../transfers";
 import { openRecomputeStores } from "./recompute-commits";
+import { confirmedSeries } from "./series-fixture";
 import { insertRow } from "./snapshot-fixture";
 
 const database = openDatabase();
@@ -625,4 +626,66 @@ test("I19_import_undo_scope [control:B21-IMPORT] protects Transfer fees and cano
     [fee]: "transfer_id",
     [outflowId]: "transfer_id",
   });
+});
+
+test("I19_import_undo_scope [control:S10-KEEP] reports linked rows and restores only the untouched payment", async () => {
+  const { spaceId } = owner;
+  const { id, accountId, insert } = await batch("completed");
+  const survivor = await insert();
+  const otherBatch = await batch("completed");
+  const predecessor = await otherBatch.insert({ accountId, mergedIntoId: survivor });
+  const pending = await insert({ status: "pending", supersededById: survivor });
+  const agreed = await insert({ reconciledAt: created });
+  const member = await insert();
+  const recurringSeriesId = await confirmedSeries(db, spaceId, accountId, member);
+  const linked = await insert({ recurringSeriesId });
+  const receipt = await insert();
+  const document = crypto.randomUUID();
+  const path = spaceId + "/inbox/" + document + ".pdf";
+  await query`insert into inbox_items(id,space_id,file_paths,source,type,status)
+    values (${document},${spaceId},array[${path}],'upload','receipt','matched')`;
+  await db
+    .insert(attachments)
+    .values({ spaceId, transactionId: receipt, inboxItemId: document, path, kind: "receipt" });
+  const original = await rows(id);
+  const untouched = await insert();
+  const result = IMPORT_UNDONE.parse(dataOf(await doors.confirmed("rest", undo(id))));
+  expect(result.softDeletedIds).toEqual([untouched]);
+  const kept: typeof result.keptForReview = [
+    { id: survivor, reason: "canonical" },
+    { id: pending, reason: "merged_into_id", protectedBy: "superseded_by_id" },
+    { id: agreed, reason: "locked_fields", protectedBy: "reconciled_at" },
+    { id: member, reason: "locked_fields", protectedBy: "recurring_membership" },
+    { id: linked, reason: "locked_fields", protectedBy: "recurring_series_id" },
+    { id: receipt, reason: "attachments" },
+  ];
+  expect(result.keptForReview).toEqual(kept.sort((a, b) => a.id.localeCompare(b.id)));
+  expect(await rows(id)).toEqual(expect.arrayContaining(original));
+  const [event] = await audit(id);
+  if (!event) throw new Error("Missing undo Activity");
+  dataOf(await doors.confirmed("trpc", restore(event.id)));
+  expect(await rows(id)).toEqual(expect.arrayContaining(original));
+  expect(await visible(id)).toEqual([survivor, agreed, member, linked, receipt, untouched].sort());
+  expect(
+    await query`select merged_into_id from transactions where id=${predecessor}`,
+  ).toMatchObject([{ merged_into_id: survivor }]);
+});
+
+test("I19_import_undo_scope [control:S10-RESTORE] a later canonical move retires the import mark", async () => {
+  const { id, insert } = await batch("completed");
+  const loser = await insert();
+  const winner = await insert({ notes: "Keep" });
+  const result = IMPORT_UNDONE.parse(dataOf(await doors.confirmed("rest", undo(id))));
+  expect(result.softDeletedIds).toEqual([loser]);
+  await query`update transactions set merged_into_id=${winner} where id=${loser}`;
+  const [event] = await audit(id);
+  if (!event) throw new Error("Missing undo Activity");
+  dataOf(await doors.confirmed("rest", restore(event.id)));
+  expect((await audit(id)).find((row) => row.type === "import_restored")?.payload).toMatchObject({
+    restoredIds: [],
+  });
+  expect(await visible(id)).toEqual([winner]);
+  expect(
+    await query`select merged_into_id, removed_at=${result.undone_at} as kept from transactions where id=${loser}`,
+  ).toMatchObject([{ merged_into_id: winner, kept: true }]);
 });

@@ -26613,6 +26613,15 @@
                               "merged_into_id",
                               "canonical"
                             ]
+                          },
+                          "protectedBy": {
+                            "type": "string",
+                            "enum": [
+                              "superseded_by_id",
+                              "reconciled_at",
+                              "recurring_series_id",
+                              "recurring_membership"
+                            ]
                           }
                         },
                         "required": ["id", "reason"],

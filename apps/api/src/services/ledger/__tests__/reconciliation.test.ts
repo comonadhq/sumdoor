@@ -1,6 +1,8 @@
 import { afterAll, expect, test } from "bun:test";
 
-import { startReconciliation } from "../reconcile";
+import { getAccountById } from "@sumdoor/db/queries/accounts";
+
+import { compareStatement, startReconciliation } from "../reconcile";
 import { reviewSummary } from "../review";
 import { openRecomputeStores } from "./recompute-commits";
 import { insertInBase, type MintedAccount } from "./recompute-fixture";
@@ -141,5 +143,31 @@ test("[control:S9-REVERSE] reverse I7 stops on an unresolved amount and honours 
     expect(
       await sql`select id from transactions where space_id=${account.spaceId} and reconciled_at is not null`,
     ).toMatchObject([{ id: purchase }]);
+  });
+});
+
+test("[control:S10-ELIGIBLE] a mismatch has no mark targets even before storage", async () => {
+  await stores.withCommittedSpace("EUR", "EUR", async ({ spaceId, accountId, currency }) => {
+    const account = await getAccountById(db, spaceId, accountId);
+    if (!account) throw new Error("Missing Account");
+    const date = "2026-10-29";
+    const id = crypto.randomUUID();
+    const compare = (statementBalanceMinor: number) =>
+      compareStatement(
+        { ...account, historyCompleteFrom: date },
+        { accountId, currency, statementBalanceMinor, statementDate },
+        {
+          anchors: [{ date, amountMinor: 100 }],
+          reported: [],
+          rollTo: statementDate,
+          hasAnyBalance: true,
+          rows: [{ id, date: statementDate, amountMinor: -101, status: "posted" }],
+        },
+      );
+    expect(compare(-1).covered).toEqual([id]);
+    expect(compare(0)).toMatchObject({
+      comparison: { status: "mismatch", differenceMinor: 1 },
+      covered: [],
+    });
   });
 });
