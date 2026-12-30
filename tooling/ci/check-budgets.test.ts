@@ -37,7 +37,14 @@ const workflow = z.object({
   jobs: z.record(
     z.string(),
     z.object({
-      steps: z.array(z.object({ name: z.string().optional(), uses: z.string().optional() })),
+      name: z.string().optional(),
+      steps: z.array(
+        z.object({
+          name: z.string().optional(),
+          uses: z.string().optional(),
+          run: z.string().optional(),
+        }),
+      ),
     }),
   ),
 });
@@ -629,6 +636,14 @@ describe("CI duration budgets", () => {
     expect(checkYaml).toContain("check_job budget-check true");
 
     const { jobs } = workflow.parse(Bun.YAML.parse(checkYaml));
+    const displayNames = Object.keys(loadRepoBudgets().jobs).flatMap(
+      (key) => jobs[key]?.name ?? [],
+    );
+    expect(displayNames).toEqual([]);
+    const commands = (jobs["budget-check"]?.steps ?? []).flatMap(({ run }) => run ?? []);
+    expect(commands).toEqual([
+      'bun tooling/ci/check-budgets.ts --repo "$REPO" --run-id "$RUN_ID" --attempt "$RUN_ATTEMPT" --mode "$PLAN_MODE"',
+    ]);
     const workflowSteps = Object.entries(jobs).flatMap(([key, { steps }]) =>
       steps.map(({ name }) => `${key}/${name}`),
     );
