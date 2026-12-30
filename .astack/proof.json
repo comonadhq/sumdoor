@@ -24,6 +24,46 @@
       "modelRefs": ["TypeOK", "SameReport", "Private", "DatedOnly", "AccessTerms"]
     },
     {
+      "path": "apps/dashboard/e2e/screens/accounts__dark__1440.png",
+      "obligation": "S3-REPORT",
+      "modelRefs": ["TypeOK", "SameReport", "Private", "DatedOnly", "AccessTerms"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/accounts__dark__390.png",
+      "obligation": "S3-REPORT",
+      "modelRefs": ["TypeOK", "SameReport", "Private", "DatedOnly", "AccessTerms"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/accounts__light__1440.png",
+      "obligation": "S3-REPORT",
+      "modelRefs": ["TypeOK", "SameReport", "Private", "DatedOnly", "AccessTerms"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/accounts__light__390.png",
+      "obligation": "S3-REPORT",
+      "modelRefs": ["TypeOK", "SameReport", "Private", "DatedOnly", "AccessTerms"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/home__dark__1440.png",
+      "obligation": "S3-REPORT",
+      "modelRefs": ["TypeOK", "SameReport", "Private", "DatedOnly", "AccessTerms"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/home__dark__390.png",
+      "obligation": "S3-REPORT",
+      "modelRefs": ["TypeOK", "SameReport", "Private", "DatedOnly", "AccessTerms"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/home__light__1440.png",
+      "obligation": "S3-REPORT",
+      "modelRefs": ["TypeOK", "SameReport", "Private", "DatedOnly", "AccessTerms"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/home__light__390.png",
+      "obligation": "S3-REPORT",
+      "modelRefs": ["TypeOK", "SameReport", "Private", "DatedOnly", "AccessTerms"]
+    },
+    {
       "path": "apps/dashboard/package.json",
       "obligation": "S3-REPORT",
       "modelRefs": ["TypeOK", "SameReport", "Private", "DatedOnly", "AccessTerms"]
