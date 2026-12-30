@@ -4,6 +4,7 @@ EXTENDS Integers
 Moves == {<<0, 0, 0>>, <<1, 0, 0>>, <<-1, 0, 0>>, <<2, 2, 2>>, <<-2, 2, -2>>}
 RatePaths == {<<2, 1, 3>>, <<3, 2, 1>>, <<1, 1, 1>>, <<2, 2, 2>>}
 Gaps == {<<3, "none">>, <<0, "history_shallow">>, <<1, "no_balance">>,
+         <<0, "invalid_range">>, <<0, "invalid_currency">>,
          <<1, "missing_price">>, <<2, "coverage_changed">>, <<2, "unexplained">>}
         \cup {<<d, "missing_rate">> : d \in 0..2}
 

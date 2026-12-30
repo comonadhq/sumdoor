@@ -187,6 +187,7 @@
     "hides": "Ledger signs each rolled balance, then takes differences between rounded positions in a fixed order.",
     "callersKnow": [
       "Supply posted flows and one Daily balance per Account and date. Resolve rates into the same Base currency for all dates.",
+      "Use calendar dates and one exponent per currency code. Supply an explicit amount only for an adjustment.",
       "A gap has a reason and no amount. The snapshot job owns all writes."
     ],
     "deletionTest": "Rounding individual changes can lose a minor unit and break the identity across adjacent ranges.",
@@ -206,7 +207,7 @@
       }
     ],
     "omitted": [
-      "The tests cover decimal rates and exponents, safe integer bounds, the two directions of the roll, replay and detection of missing evidence."
+      "The tests check dates, adjustment sources, currency codes and exponents before valuation. They cover decimal rates, safe integer bounds, both roll directions and replay."
     ]
   },
   "model": {
@@ -215,7 +216,7 @@
     "dependencies": [],
     "bounds": [
       "One Account, two signs, three opening balances and two days of changes. Five moves per day and four paths of rates in half units.",
-      "One of eight gaps or complete evidence. The model checks a missing rate at each date."
+      "One of ten gaps or complete evidence. Invalid dates and currencies can block the opening. The model checks a missing rate at each date."
     ],
     "fairness": [],
     "invariants": ["TypeOK", "SignedChange", "RangeAdditive", "ExplicitGap", "MissingRateBlocks"],

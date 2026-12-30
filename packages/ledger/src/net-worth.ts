@@ -2,7 +2,8 @@ import { type AccountToRoll, flowsFactor, type RolledDay as BalanceDay } from ".
 import { calendarDay } from "./candidates";
 import { type DatedRate, type MoneyCurrency, nextDay } from "./fx";
 import { convert } from "./money";
-import { assertSafeInteger, bigintToSafeNumber as safe } from "./money/errors";
+import { assertExponent, assertSafeInteger, bigintToSafeNumber as safe } from "./money/errors";
+import { validCurrency } from "./sankey-contract";
 
 type RolledDay = {
   readonly source: Exclude<BalanceDay["source"], "valuation">;
@@ -39,6 +40,7 @@ type Gap = {
   readonly reason:
     | "onboarding_incomplete"
     | "invalid_range"
+    | "invalid_currency"
     | "coverage_changed"
     | "history_shallow"
     | "no_balance"
@@ -61,6 +63,17 @@ export type NetWorthChange =
       readonly fxMinor: number;
       readonly adjustmentsMinor: number;
     };
+
+function validCurrencies(base: MoneyCurrency, accounts: readonly NetWorthAccount[]) {
+  if (!validCurrency(base.code)) return false;
+  const exponents = new Map([[base.code, assertExponent(base.exponent)]]);
+  for (const { currency } of accounts) {
+    const { code, exponent } = currency;
+    if (!validCurrency(code) || (exponents.get(code) ?? exponent) !== exponent) return false;
+    exponents.set(code, assertExponent(exponent));
+  }
+  return true;
+}
 
 function validAccountDates({ historyCompleteFrom, closedOn, flows }: NetWorthAccount) {
   return (
@@ -107,7 +120,12 @@ type Position = { readonly balance: bigint; readonly worth: bigint };
 
 function rateFor(day: NetWorthDay, currency: MoneyCurrency, base: MoneyCurrency) {
   const { rate } = day;
-  if (rate != null && !Number.isFinite(calendarDay(rate.rateDate))) return null;
+  if (
+    rate != null &&
+    (!validCurrency(rate.baseCurrency) || !Number.isFinite(calendarDay(rate.rateDate)))
+  ) {
+    return null;
+  }
   if (currency.code === base.code) return "1";
   return rate?.baseCurrency === base.code && rate.rateDate <= day.date ? rate.rate : null;
 }
@@ -122,6 +140,9 @@ export function decomposeNetWorth({ from, asOf, base, accounts }: NetWorthRange)
   if (base === null) return { state: "not_available", reason: "onboarding_incomplete" };
   if (!(calendarDay(from) <= calendarDay(asOf)) || !accounts.every(validAccountDates)) {
     return { state: "not_available", reason: "invalid_range" };
+  }
+  if (!validCurrencies(base, accounts)) {
+    return { state: "not_available", reason: "invalid_currency" };
   }
   const active = accounts.filter(({ closedOn }) => closedOn == null || closedOn >= from);
   if (active.length === 0) return { state: "not_available", reason: "no_balance" };

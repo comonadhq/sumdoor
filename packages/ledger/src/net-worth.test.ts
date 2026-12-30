@@ -143,7 +143,7 @@ function changeOnSecondDay(day: NetWorthDay) {
 }
 
 test.each(["provider", "derived", "reverse_derived"] as const)(
-  "a stray adjustment cannot explain a %s balance",
+  "[control:S1-ROLLED] a stray adjustment cannot explain a %s balance",
   (source) => {
     const day = { date: second.date, source, balanceMinor: 500 };
     Reflect.set(day, "adjustmentMinor", 500);
@@ -151,13 +151,13 @@ test.each(["provider", "derived", "reverse_derived"] as const)(
   },
 );
 
-test("a Valuation cannot also supply an explicit adjustment", () => {
+test("[control:S1-ANCHOR] a Valuation cannot also supply an explicit adjustment", () => {
   const day = { date: second.date, source: "valuation", balanceMinor: 500 } as const;
   Reflect.set(day, "adjustmentMinor", 999);
   expect(changeOnSecondDay(day)).toEqual({ state: "not_available", reason: "unexplained" });
 });
 
-test("even a flat balance needs an explicit adjustment amount", () => {
+test("[control:S1-AMOUNT] even a flat balance needs an explicit adjustment amount", () => {
   const day = {
     date: second.date,
     source: "adjustment",
@@ -171,33 +171,42 @@ test("even a flat balance needs an explicit adjustment amount", () => {
 
 const invalidDates = ["", "2026-02-30"];
 
-test.each(invalidDates)("a rate dated '%s' cannot price a balance", (rateDate) => {
-  const rate = { baseCurrency: "EUR", rate: "1.0", rateDate };
-  expect(changeFor([{ ...first, rate }, second, third])).toEqual({
-    state: "not_available",
-    reason: "missing_rate",
-  });
-});
+test.each(invalidDates)(
+  "[control:S1-RATE-DATE] a rate dated '%s' cannot price a balance",
+  (rateDate) => {
+    const rate = { baseCurrency: "EUR", rate: "1.0", rateDate };
+    expect(changeFor([{ ...first, rate }, second, third])).toEqual({
+      state: "not_available",
+      reason: "missing_rate",
+    });
+  },
+);
 
-test.each(invalidDates)("history cannot start on '%s'", (historyCompleteFrom) => {
-  expect(
-    decomposeNetWorth({
-      ...PRICED_HISTORY,
-      accounts: [{ ...PRICED_ACCOUNT, historyCompleteFrom }],
-    }),
-  ).toEqual({ state: "not_available", reason: "invalid_range" });
-});
+test.each(invalidDates)(
+  "[control:S1-HISTORY] history cannot start on '%s'",
+  (historyCompleteFrom) => {
+    expect(
+      decomposeNetWorth({
+        ...PRICED_HISTORY,
+        accounts: [{ ...PRICED_ACCOUNT, historyCompleteFrom }],
+      }),
+    ).toEqual({ state: "not_available", reason: "invalid_range" });
+  },
+);
 
-test.each(invalidDates)("a closing date of '%s' cannot remove an Account", (closedOn) => {
-  expect(
-    decomposeNetWorth({
-      ...PRICED_HISTORY,
-      accounts: [emptyAccount, { ...PRICED_ACCOUNT, closedOn }],
-    }),
-  ).toEqual({ state: "not_available", reason: "invalid_range" });
-});
+test.each(invalidDates)(
+  "[control:S1-CLOSURE] a closing date of '%s' cannot remove an Account",
+  (closedOn) => {
+    expect(
+      decomposeNetWorth({
+        ...PRICED_HISTORY,
+        accounts: [emptyAccount, { ...PRICED_ACCOUNT, closedOn }],
+      }),
+    ).toEqual({ state: "not_available", reason: "invalid_range" });
+  },
+);
 
-test("a flow with a timestamp cannot become a Valuation adjustment", () => {
+test("[control:S1-FLOW-DATE] a flow with a timestamp cannot become a Valuation adjustment", () => {
   const flows = [{ date: `${third.date}T12:00:00Z`, amountMinor: -2 }];
   expect(
     decomposeNetWorth({
@@ -206,6 +215,106 @@ test("a flow with a timestamp cannot become a Valuation adjustment", () => {
       accounts: [{ ...PRICED_ACCOUNT, flows }],
     }),
   ).toEqual({ state: "not_available", reason: "invalid_range" });
+});
+
+const invalidCodes = ["XXX", "eur", "E1R"];
+
+test.each(invalidCodes)(
+  "[control:S1-BASE-CODE] reject Base currency '%s' before pricing",
+  (code) => {
+    expect(decomposeNetWorth({ ...PRICED_HISTORY, base: { code, exponent: 0 } })).toEqual({
+      state: "not_available",
+      reason: "invalid_currency",
+    });
+  },
+);
+
+test.each(invalidCodes)(
+  "[control:S1-ACCOUNT-CODE] reject Account currency '%s' even with rates",
+  (code) => {
+    const account = { ...PRICED_ACCOUNT, currency: { code, exponent: 0 } };
+    expect(decomposeNetWorth({ ...PRICED_HISTORY, accounts: [account] })).toEqual({
+      state: "not_available",
+      reason: "invalid_currency",
+    });
+  },
+);
+
+test.each(invalidCodes)(
+  "[control:S1-RATE-CODE] reject a supplied rate in '%s' even on a same-currency day",
+  (baseCurrency) => {
+    const rate = { ...second.rate, baseCurrency };
+    expect(
+      changeOnSecondDay({ date: second.date, source: "derived", balanceMinor: 0, rate }),
+    ).toEqual({
+      state: "not_available",
+      reason: "missing_rate",
+    });
+  },
+);
+
+test("[control:S1-CURRENCY] matching unknown codes cannot establish a currency", () => {
+  const currency = { code: "XXX", exponent: 0 };
+  expect(
+    decomposeNetWorth({
+      ...PRICED_HISTORY,
+      base: currency,
+      accounts: [{ ...emptyAccount, currency }],
+    }),
+  ).toEqual({ state: "not_available", reason: "invalid_currency" });
+});
+
+test("[control:S1-SCALE] the Base currency and an Account must agree on the exponent", () => {
+  const account = {
+    ...emptyAccount,
+    currency: { code: "EUR", exponent: 0 },
+    days: emptyAccount.days.map((day) => ({ ...day, balanceMinor: 100 })),
+  };
+  expect(decomposeNetWorth({ ...PRICED_HISTORY, accounts: [account] })).toEqual({
+    state: "not_available",
+    reason: "invalid_currency",
+  });
+});
+
+const usdDebt = {
+  ...emptyAccount,
+  classification: "liability",
+  currency: { code: "USD", exponent: 2 },
+  days: [
+    {
+      date: first.date,
+      source: "provider",
+      balanceMinor: 100_000,
+      rate: { baseCurrency: "EUR", rateDate: first.date, rate: "1.00" },
+    },
+    {
+      date: second.date,
+      source: "derived",
+      balanceMinor: 100_000,
+      rate: { baseCurrency: "EUR", rateDate: second.date, rate: "0.80" },
+    },
+  ],
+} satisfies NetWorthAccount;
+
+test("[control:S1-EXPONENT] two USD Accounts must agree on the exponent", () => {
+  const other = { ...usdDebt, currency: { code: "USD", exponent: 0 } };
+  expect(
+    decomposeNetWorth({ ...PRICED_HISTORY, asOf: second.date, accounts: [usdDebt, other] }),
+  ).toEqual({ state: "not_available", reason: "invalid_currency" });
+});
+
+test("[control:S1-DEBT-FX] a weaker dollar reduces the EUR value of a USD liability", () => {
+  expect(decomposeNetWorth({ ...PRICED_HISTORY, asOf: second.date, accounts: [usdDebt] })).toEqual({
+    state: "ready",
+    currency: "EUR",
+    openingMinor: -100_000,
+    closingMinor: -80_000,
+    deltaMinor: 20_000,
+    flowsMinor: 0,
+    marketMinor: 0,
+    fxMinor: 20_000,
+    adjustmentsMinor: 0,
+  });
 });
 
 test("[control:S1-ZERO] a true 0 remains a figure and a day before history has no figure", () => {

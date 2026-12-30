@@ -12,12 +12,20 @@ Supply one roll for each enabled Account. An opening anchor starts the compariso
 Use the previous Base currency until recompute commits. Then price the entire range again from Account currency.
 B12 selects the rate for each date, including carry. A rate for a different Base currency cannot supply that conversion.
 
+Ledger validates each history start, Account closure date and flow date before it selects Accounts and flows.
+If a date is invalid, Ledger returns `invalid_range`. An invalid date or currency code on a rate gives `missing_rate`.
+
+Currency codes require three uppercase letters. Ledger rejects `XXX`.
+Each code must have one exponent across the Base currency and all Accounts.
+If a code is invalid or the exponents differ, Ledger returns `invalid_currency`.
+
 Let `v0` be the signed value at yesterday's close. Reprice the same balance today to get `v1`.
 Apply the posted flows with `flowsFactor` to get the position worth `v2`.
 Apply the market move to get the position worth `v3`. The observed close gives `v4`.
 
 Each value uses the currency exponents and half-even rounding.
-An explicit adjustment changes the expected close. A later Valuation accounts for any remaining difference.
+Only a day with source `adjustment` takes an explicit amount. It requires a safe integer, even for a change of 0.
+A later Valuation explains the difference from the expected close. An explicit amount on any other source gives `unexplained`.
 Only `ledger.snapshot_balances` writes Daily balances.
 
 ```text
@@ -38,4 +46,5 @@ A gap marks the first date without sufficient evidence. The rate can be missing 
 The negative control subtracts the daily FX change. This breaks `SignedChange`.
 
 The tests cover both directions of the actual roll, multiple Accounts, decimal rates, currency exponents and safe integer bounds.
-They also cover the rules that identify a gap in the supplied rows.
+They also cover how dates, sources and currencies determine the gap.
+For a debt of 1,000 USD, a fall from 1.00 to 0.80 EUR per USD adds 20,000 minor units to Net worth through FX.
