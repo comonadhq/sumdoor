@@ -80,6 +80,15 @@ function RowDetails({
   );
 }
 
+function ActionFailed() {
+  const t = useTranslations("ledger.review");
+  return (
+    <p role="alert" className="text-destructive">
+      {t("actionFailed")}
+    </p>
+  );
+}
+
 function Duplicate({ pair, format, action }: { pair: Pair; format: MoneyFormat; action: Actions }) {
   const t = useTranslations("ledger.review");
   const trpc = useTRPC();
@@ -116,7 +125,7 @@ function Duplicate({ pair, format, action }: { pair: Pair; format: MoneyFormat; 
           </div>
         ))}
       </div>
-      {dismiss.isError && <p role="alert">{t("actionFailed")}</p>}
+      {dismiss.isError && <ActionFailed />}
       <div className="flex flex-wrap justify-end gap-2">
         <Button
           size="sm"
@@ -156,7 +165,7 @@ function Receipt({ card, format }: { card: ReceiptMatch; format: MoneyFormat }) 
         <RowDetails row={receipt} format={format} heading={t("receiptTitle")} />
         <RowDetails row={card.transaction} format={format} heading={t("transaction")} />
       </div>
-      {(decline.isError || accept.isError) && <p role="alert">{t("actionFailed")}</p>}
+      {(decline.isError || accept.isError) && <ActionFailed />}
       <div className="flex flex-wrap justify-end gap-2">
         <Button
           size="sm"
@@ -292,11 +301,7 @@ function DecisionStatus({ action }: { action: Actions }) {
   const { lastMerge, failed, busy, previewUndo } = action;
   return (
     <>
-      {failed && (
-        <p role="alert" className="text-destructive">
-          {t("actionFailed")}
-        </p>
-      )}
+      {failed && <ActionFailed />}
       {lastMerge && (
         <div
           role="status"
@@ -405,7 +410,7 @@ export function ReviewQueue() {
       <footer className="flex flex-wrap gap-x-4 gap-y-2 text-xs text-muted-foreground">
         {keys.map(([key, label]) => (
           <span key={key} className="inline-flex items-center gap-1">
-            <Kbd label={translate(label)}>{key}</Kbd>
+            <Kbd label={key}>{key}</Kbd>
             {translate(label)}
           </span>
         ))}

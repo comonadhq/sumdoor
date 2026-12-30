@@ -176,6 +176,11 @@
       "modelRefs": ["CountBeforePage", "ReadOnly", "Isolation"]
     },
     {
+      "path": "apps/dashboard/src/components/import/import.test.tsx",
+      "obligation": "B21-EVIDENCE",
+      "modelRefs": ["ReadOnly", "Isolation"]
+    },
+    {
       "path": "apps/dashboard/src/components/import/preview.tsx",
       "obligation": "B21-EVIDENCE",
       "modelRefs": ["ReadOnly", "Isolation"]

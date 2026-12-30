@@ -1627,6 +1627,36 @@ test("the empty review queue shows the last check in the profile locale and time
   }
 });
 
+test("review shortcuts announce the key and its action once", () => {
+  const html = pageOf([], TRANSACTION_PLACES, "?view=review", {
+    suggestions: { items: [], unallocated: null },
+  });
+  const hints = [...html.matchAll(/<kbd ([^>]*)>([^<]+)<\/kbd>([^<]+)/g)];
+  expect(
+    hints.map(([, attributes, key]) => attributes?.match(/aria-label="([^"]+)"/)?.[1] ?? key),
+  ).toEqual(["j", "k", "m", "l", "d", "u"]);
+  expect(Object.fromEntries(hints.map(([, , key, action]) => [key, action]))).toEqual(
+    enGB.ledger.review.key,
+  );
+});
+
+test.each([
+  { card: duplicate, button: enGB.ledger.review.dismiss },
+  { card: receiptMatch, button: enGB.ledger.review.accept },
+  { card: receiptMatch, button: enGB.ledger.review.decline },
+])("review shows a destructive alert when $button fails", async ({ card, button }) => {
+  const { queryClient, api, render, click, mutation, checkAlert, close } = actionDialog();
+  try {
+    queryClient.setQueryData(api.duplicates.find.queryKey({ offset: 0 }), reviewQueue([card]));
+    mutation.mockRejectedValueOnce(new Error("offline"));
+    await render(<ReviewQueue />);
+    await click(button);
+    checkAlert(enGB.ledger.review.actionFailed);
+  } finally {
+    await close();
+  }
+});
+
 test("a completed similar Rule refreshes Transactions once after the pending run", async () => {
   const {
     queryClient,
