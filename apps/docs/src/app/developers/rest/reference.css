@@ -6,7 +6,9 @@
 }
 
 .rest-reference .sidebar-search-placeholder,
-.rest-reference .hljs-number {
+.rest-reference .hljs-number,
+.rest-reference .hljs-literal,
+.rest-reference .hljs-symbol {
   color: var(--scalar-color-2);
 }
 

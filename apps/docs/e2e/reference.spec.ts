@@ -15,7 +15,30 @@ const operations = Object.entries(openapi.paths).flatMap(([path, methods]) =>
   })),
 );
 
-async function checkPage(page: Page, name: string) {
+async function watchErrors(page: Page) {
+  const errors: string[] = [];
+  page.on("pageerror", (err) => errors.push(err.message));
+  page.on("console", (msg) => {
+    if (msg.type() === "error" || /hydration|hydrated/i.test(msg.text())) errors.push(msg.text());
+  });
+  page.on("response", (response) => {
+    if (response.status() >= 400) errors.push(String(response.status()) + " " + response.url());
+  });
+  await page.route("**/*", (route) => {
+    if (
+      route
+        .request()
+        .url()
+        .startsWith(origin + "/")
+    )
+      return route.continue();
+    errors.push("Unexpected request " + route.request().url());
+    return route.abort();
+  });
+  return errors;
+}
+
+async function checkPage(page: Page, name?: string) {
   for (const frame of page.frames()) {
     await expect
       .poll(() =>
@@ -49,7 +72,7 @@ async function checkPage(page: Page, name: string) {
   expect(violations.map((v) => [v.id, v.nodes.map((n) => [n.target, n.failureSummary])])).toEqual(
     [],
   );
-  if (process.env.DOCS_CAPTURE === "1") {
+  if (name && process.env.DOCS_CAPTURE === "1") {
     expect(process.env.SUMDOOR_TODAY).toBe("2026-10-31");
     const path = join(import.meta.dirname, "../../dashboard/e2e/screens", name + ".png");
     await page.screenshot({ path, animations: "disabled" });
@@ -63,26 +86,7 @@ for (const width of [1440, 390]) {
       page,
     }) => {
       test.setTimeout(90000);
-      const errors: string[] = [];
-      page.on("pageerror", (err) => errors.push(err.message));
-      page.on("console", (msg) => {
-        if (msg.type() === "error" || /hydration|hydrated/i.test(msg.text()))
-          errors.push(msg.text());
-      });
-      page.on("response", (response) => {
-        if (response.status() >= 400) errors.push(String(response.status()) + " " + response.url());
-      });
-      await page.route("**/*", (route) => {
-        if (
-          route
-            .request()
-            .url()
-            .startsWith(origin + "/")
-        )
-          return route.continue();
-        errors.push("Unexpected request " + route.request().url());
-        return route.abort();
-      });
+      const errors = await watchErrors(page);
       const capture = (name: string) => checkPage(page, `${name}__${theme}__${width}`);
       await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
       await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
@@ -166,6 +170,24 @@ for (const width of [1440, 390]) {
       await expect(heading).toHaveAttribute("aria-level", "2");
       await expect(operation).toContainText("Sumdoor-Confirm-Token");
       await capture("developers-rest");
+      expect(errors).toEqual([]);
+    });
+  }
+}
+
+for (const theme of ["light", "dark"] as const) {
+  for (const id of ["reports.sankey", "profile.get"]) {
+    test(`@lane:c [control:S9-CONTRAST] Scalar renders ${id} in ${theme}`, async ({ page }) => {
+      const errors = await watchErrors(page);
+      await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.goto(`${origin}/developers/rest#v1/${id}`);
+      const operation = page.locator(`section[id="v1/${id}"]`);
+      await expect(operation.locator("h3")).toBeInViewport({ timeout: 10000 });
+      await expect(page.locator("body")).toHaveClass(new RegExp(theme + "-mode"));
+      const highlight = id === "profile.get" ? ".hljs-literal" : ".hljs-number";
+      await expect(operation.locator(highlight).first()).toBeVisible();
+      await checkPage(page);
       expect(errors).toEqual([]);
     });
   }
