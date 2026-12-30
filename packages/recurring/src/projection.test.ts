@@ -340,3 +340,27 @@ test("[control:B20-PERIODS] biweekly, twice-monthly, quarterly and annual dates 
   expect(dates("weekly", 8).slice(0, 3)).toEqual(["2026-04-15", "2026-04-22", "2026-04-29"]);
   expect(dates("irregular", 1)).toEqual(["2026-04-15"]);
 });
+
+test("[control:B20-ANCHOR] a twice-monthly bill starting on the first anchor retains both dates", () => {
+  const result = projectBills({
+    ...input,
+    series: [
+      {
+        ...monthly(),
+        cadence: "semi_monthly",
+        day: 15,
+        days: [15, 31],
+        nextExpected: "2026-04-15",
+      },
+    ],
+    schedules: [],
+    occurrences: [],
+    to: "2026-05-31",
+  });
+  expect(result.rows.map((r) => r.dueDate)).toEqual([
+    "2026-04-15",
+    "2026-04-30",
+    "2026-05-15",
+    "2026-05-31",
+  ]);
+});

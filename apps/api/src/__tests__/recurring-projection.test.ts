@@ -11,6 +11,7 @@ import {
   recurringSeries,
   spaces,
   transactions,
+  transfers,
 } from "@sumdoor/db/schema";
 import { eq } from "drizzle-orm";
 
@@ -293,4 +294,194 @@ test.each([
       await database.$client.end();
     }
   },
+);
+
+async function withProjection(run: (db: Db, spaceId: string) => Promise<void>) {
+  const database = openDatabase();
+  const owner = await mintUser("projection-" + uuid() + "@sumdoor.localhost");
+  try {
+    const spaceId = await spaceIdOf(database, owner.id);
+    await asService(database, "read write", async (db) => {
+      await db.update(spaces).set({ baseCurrency: "EUR" }).where(eq(spaces.id, spaceId));
+      await setRecurringDetection(db, spaceId, "auto");
+      await run(db, spaceId);
+    });
+  } finally {
+    await owner.drop();
+    await database.$client.end();
+  }
+}
+
+async function loan(db: Db, spaceId: string) {
+  const payingAccountId = uuid();
+  const targetAccountId = uuid();
+  const account = { spaceId, currency: "EUR", historyCompleteFrom: "2025-01-01" };
+  await db.insert(accounts).values([
+    { ...account, id: payingAccountId, name: "Current", kind: "checking", classification: "asset" },
+    { ...account, id: targetAccountId, name: "Loan", kind: "loan", classification: "liability" },
+  ]);
+  const schedule = {
+    spaceId,
+    payingAccountId,
+    targetAccountId,
+    source: "loan_payment",
+    cadence: "monthly",
+    amountMinor: 50_000n,
+    currency: "EUR",
+    importance: "essential",
+  } as const;
+  async function pay(bookedDate: string) {
+    const transferId = uuid();
+    const outflowTxnId = uuid();
+    const inflowTxnId = uuid();
+    const payment = {
+      spaceId,
+      transferId,
+      bookedDate,
+      currency: "EUR",
+      kind: "loan_payment",
+      status: "posted",
+    } as const;
+    await db.insert(transactions).values([
+      { ...payment, id: outflowTxnId, accountId: payingAccountId, amountMinor: -50_000 },
+      { ...payment, id: inflowTxnId, accountId: targetAccountId, amountMinor: 50_000 },
+    ]);
+    await db.insert(transfers).values({
+      spaceId,
+      id: transferId,
+      outflowTxnId,
+      inflowTxnId,
+      kind: "loan_payment",
+      status: "confirmed",
+      score: "1",
+    });
+    return outflowTxnId;
+  }
+  return { schedule, pay };
+}
+
+test("[control:B20-ANCHOR] the 31st survives February in loan projections and payment links", () =>
+  withProjection(async (db, spaceId) => {
+    const { schedule, pay } = await loan(db, spaceId);
+    for (const day of ["2025-12-31", "2026-01-31", "2026-02-28"]) await pay(day);
+    const year = { asOf: "2026-03-01", from: "2026-03-01", to: "2027-02-28" };
+    await detectSeries(db, spaceId, year.asOf);
+    const [series] = await db
+      .select()
+      .from(recurringSeries)
+      .where(eq(recurringSeries.spaceId, spaceId));
+    const dates = [
+      "2026-03-31",
+      "2026-04-30",
+      "2026-05-31",
+      "2026-06-30",
+      "2026-07-31",
+      "2026-08-31",
+      "2026-09-30",
+      "2026-10-31",
+      "2026-11-30",
+      "2026-12-31",
+      "2027-01-31",
+      "2027-02-28",
+    ];
+    const schedules = dates.map((dueDate) => ({ ...schedule, dueDate }));
+    const forecast = await recurringProjection(db, spaceId, year, schedules);
+    const march = await pay("2026-03-31");
+    const april = await pay("2026-04-30");
+    await detectSeries(db, spaceId, "2026-05-01", { transactionId: april });
+    const paid = await recurringProjection(
+      db,
+      spaceId,
+      { ...year, asOf: "2026-05-01", to: "2026-04-30" },
+      schedules,
+    );
+    expect({
+      dayRule: series?.dayRule,
+      dates: forecast.rows.map((row) => row.dueDate),
+      cash: forecast.rows.reduce((sum, row) => sum + (row.cashMinor ?? 0), 0),
+      paid: paid.rows.map(({ dueDate, status, transactionId }) => [dueDate, status, transactionId]),
+    }).toEqual({
+      dayRule: { day: 31 },
+      dates,
+      cash: -600_000,
+      paid: [
+        ["2026-03-31", "paid", march],
+        ["2026-04-30", "paid", april],
+      ],
+    });
+  }));
+
+test.each([
+  {
+    dates: ["2026-07-01", "2026-08-01", "2026-09-01", "2026-09-30"],
+    asOf: "2026-10-01",
+    to: "2027-01-31",
+    dayRule: { day: 1 },
+    expected: ["2026-11-01", "2026-12-01", "2027-01-01"],
+  },
+  {
+    dates: ["2026-07-31", "2026-08-31", "2026-09-30", "2026-11-01"],
+    asOf: "2026-11-02",
+    to: "2026-12-31",
+    dayRule: { day: 31 },
+    expected: ["2026-11-30", "2026-12-31"],
+  },
+  {
+    dates: ["2025-12-31", "2026-01-15", "2026-01-31", "2026-02-15"],
+    asOf: "2026-02-16",
+    to: "2026-04-30",
+    dayRule: { day: 15, days: [15, 31] },
+    expected: ["2026-02-28", "2026-03-15", "2026-03-31", "2026-04-15", "2026-04-30"],
+  },
+  {
+    dates: ["2025-12-31", "2026-01-15", "2026-01-31", "2026-02-15", "2026-02-28"],
+    asOf: "2026-03-01",
+    to: "2026-04-30",
+    dayRule: { day: 31, days: [15, 31] },
+    expected: ["2026-03-15", "2026-03-31", "2026-04-15", "2026-04-30"],
+  },
+])(
+  "[control:B20-ANCHOR] detection preserves the calendar rule on $asOf",
+  ({ dates, asOf, to, dayRule, expected }) =>
+    withProjection(async (db, spaceId) => {
+      const accountId = uuid();
+      await db.insert(accounts).values({
+        id: accountId,
+        spaceId,
+        name: "Current",
+        kind: "checking",
+        classification: "asset",
+        currency: "EUR",
+      });
+      await db.insert(transactions).values(
+        dates.map((bookedDate) => ({
+          accountId,
+          spaceId,
+          bookedDate,
+          manual: true,
+          displayName: "Rent",
+          currency: "EUR",
+          amountMinor: -50_000,
+          status: "posted" as const,
+        })),
+      );
+      await detectSeries(db, spaceId, asOf);
+      const [legacy] = await db
+        .update(recurringSeries)
+        .set({ dayRule: { day: Number(dates.at(-1)?.slice(-2)) } })
+        .where(eq(recurringSeries.spaceId, spaceId))
+        .returning();
+      const transactionId = legacy?.memberTransactionIds.at(-1);
+      if (!transactionId) throw new Error("Missing payment");
+      await detectSeries(db, spaceId, asOf, { transactionId });
+      const [series] = await db
+        .select()
+        .from(recurringSeries)
+        .where(eq(recurringSeries.spaceId, spaceId));
+      const result = await recurringProjection(db, spaceId, { from: asOf, asOf, to });
+      expect({ dayRule: series?.dayRule, dates: result.rows.map((r) => r.dueDate) }).toEqual({
+        dayRule,
+        dates: [...expected],
+      });
+    }),
 );

@@ -1,6 +1,6 @@
 import { calendarDay } from "@sumdoor/ledger/candidates";
 
-import type { Cadence, HistoryRow } from "./types";
+import type { Cadence, HistoryRow, Series } from "./types";
 
 interface Observation {
   date: string;
@@ -185,11 +185,18 @@ function votePairs(
   return best;
 }
 
-export function inferCadence(members: readonly Observation[]) {
+export function inferCadence({
+  first,
+  members,
+}: {
+  first: Observation;
+  members: readonly Observation[];
+}) {
   const gaps: number[] = [];
   const cadences: Cadence[] = ["irregular"];
   const schedules: (Schedule | undefined)[] = [undefined];
-  let slot: CalendarSlot | undefined;
+  let slot: CalendarSlot = { ...first, anchor: dayOfMonth(first) };
+  let rule: Pick<Series, "anchor" | "days"> = { anchor: slot.anchor };
   const histogram = new Map<GapCadence, number>();
   const grids = new Map<string, number>();
   const pairs = new Map<string, AnchorPair>();
@@ -197,10 +204,7 @@ export function inferCadence(members: readonly Observation[]) {
   let bestPair: AnchorPair | undefined;
   for (const [i, current] of members.entries()) {
     const previous = members[i - 1];
-    if (!previous || !slot) {
-      slot = { ...current, anchor: dayOfMonth(current) };
-      continue;
-    }
+    if (!previous) continue;
     const gap = current.day - previous.day;
     gaps.push(gap);
     const binName = bin(slot, current.day, gap, cadences[i - 1] ?? "irregular");
@@ -228,19 +232,19 @@ export function inferCadence(members: readonly Observation[]) {
       bestPair.gaps > bestGrid
     ) {
       cadences.push("semi_monthly");
-      schedules.push(semiMonthly(slot, bestPair));
+      const schedule = semiMonthly(slot, bestPair);
+      schedules.push(schedule);
+      rule = { anchor: schedule.previousAnchor, days: [bestPair.first, bestPair.second] };
     } else {
       cadences.push(cadence);
       schedules.push(forecast(cadence, slot));
+      rule = { anchor: slot.anchor };
     }
   }
-  return { gaps, cadences, schedules };
+  return { gaps, cadences, schedules, ...rule };
 }
 
-function semiMonthly(
-  last: Observation,
-  { first, second }: Pick<AnchorPair, "first" | "second">,
-): Schedule {
+function semiMonthly(last: Observation, { first, second }: Pick<AnchorPair, "first" | "second">) {
   const dayWindow = dayWindows.semi_monthly;
   const through = last.day + dayWindow;
   const month = through < monthStart(last, 1) ? 0 : 1;
@@ -250,7 +254,10 @@ function semiMonthly(
   const due = anniversary(last, dueMonth, anchor);
   const next =
     anchor === first ? anniversary(last, dueMonth, second) : anniversary(last, dueMonth + 1, first);
-  return scheduled(due, next - due, dayWindow);
+  return {
+    ...scheduled(due, next - due, dayWindow),
+    previousAnchor: anchor === first ? second : first,
+  };
 }
 
 function withinMonths(last: Observation, slot: number, step: number) {
@@ -310,6 +317,7 @@ export function* dueDates(
     nextExpected: string | null;
     cadence: Cadence;
     day: number;
+    days?: Series["days"];
     cadenceHint?: HistoryRow["cadenceHint"];
   },
   through: string,
@@ -317,12 +325,13 @@ export function* dueDates(
   const { cadence, day: anchor, cadenceHint } = rule;
   if (!rule.nextExpected) return;
   const other = Number(rule.nextExpected.slice(-2));
-  const pair = { first: Math.min(anchor, other), second: Math.max(anchor, other) };
+  const [first, second] = rule.days ?? [Math.min(anchor, other), Math.max(anchor, other)];
   let date = rule.nextExpected;
   while (date && date <= through) {
     yield date;
     const slot = { date, day: calendarDay(date), anchor, cadenceHint };
-    const next = cadence === "semi_monthly" ? semiMonthly(slot, pair) : forecast(cadence, slot);
+    const next =
+      cadence === "semi_monthly" ? semiMonthly(slot, { first, second }) : forecast(cadence, slot);
     if (!next || !(next.due > slot.day)) break;
     date = dateAt(slot, next.due);
   }

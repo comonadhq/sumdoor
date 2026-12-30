@@ -195,19 +195,25 @@ export async function reminderSpaces(db: Db, after?: string) {
 const projectionRange = z
   .object({ from: z.iso.date(), to: z.iso.date(), asOf: z.iso.date().optional() })
   .refine(({ from, to }) => from <= to);
+const dayOfMonth = z.int().min(1).max(31);
 const rule = z.object({
-  day: z.int().min(1).max(31).optional(),
+  day: dayOfMonth.optional(),
+  days: z
+    .tuple([dayOfMonth, dayOfMonth])
+    .refine(([first, second]) => first < second)
+    .optional(),
   cadence_hint: z.unknown().optional(),
 });
 
 export function calendarSeries(row: typeof series.$inferSelect) {
-  const { day, cadence_hint } = rule.parse(row.dayRule);
+  const { day, days, cadence_hint } = rule.parse(row.dayRule);
   const hint = cadence_hint == null ? null : parseCadenceHint(cadence_hint);
   if (hint && !hint.ok) throw new Error(hint.problem);
   return {
     ...row,
     expectedMinor: BigInt(row.expectedMinor),
     day: day ?? Number(row.nextExpected?.slice(-2) ?? 1),
+    days,
     cadenceHint: hint?.value,
   };
 }

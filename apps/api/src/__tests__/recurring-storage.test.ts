@@ -116,6 +116,7 @@ async function fixture(db: Db, fixtureSpaceId = spaceId) {
       amountAgnostic: false,
       memberIds: [first, next],
       gaps: [31],
+      anchor: 1,
       cadence: "monthly",
       status: "early_detection",
       corroborated: false,

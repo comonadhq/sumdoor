@@ -30,6 +30,7 @@ async function lockedSchedules(db: Db, spaceId: string) {
         expectedTolerancePct: recurringSeries.expectedTolerancePct,
         amountAgnostic: recurringSeries.amountAgnostic,
         day: sql<unknown>`${recurringSeries.dayRule}->'day'`,
+        days: sql<unknown>`${recurringSeries.dayRule}->'days'`,
         status: recurringSeries.status,
         currency: recurringSeries.currency,
         direction: recurringSeries.direction,
@@ -87,7 +88,8 @@ async function replayedSeries(
       stored.status === proposal.status &&
       stored.lastSeen === proposal.lastSeen &&
       stored.nextExpected === proposal.nextExpected &&
-      stored.day === Number(proposal.lastSeen.slice(-2)) &&
+      stored.day === proposal.anchor &&
+      isDeepStrictEqual(stored.days, proposal.days ?? null) &&
       isDeepStrictEqual(stored.hint, cadenceHints.get(last) ?? null) &&
       stored.primaryAccountId === proposal.primaryAccountId &&
       stored.cadence === proposal.cadence &&

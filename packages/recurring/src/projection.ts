@@ -13,6 +13,7 @@ export interface CalendarSeries extends Pick<
   | "spaceId"
   | "primaryAccountId"
   | "cadence"
+  | "days"
   | "currency"
   | "expectedMinor"
   | "direction"

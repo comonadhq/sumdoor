@@ -167,7 +167,11 @@ export async function saveSeries(db: Db, spaceId: string, proposal: Series, hint
     if (await isDismissed(write, row, memberTransactionIds, previous)) return null;
     if (canonical.size !== row.evidenceIds.length)
       return previous ? { id: previous.id, change: null } : null;
-    const dayRule = { day: Number(lastSeen.slice(-2)), ...(hint && { cadence_hint: hint }) };
+    const dayRule = {
+      day: proposal.anchor,
+      days: proposal.days,
+      ...(hint && { cadence_hint: hint }),
+    };
     const evidenceIds = previous
       ? [
           ...new Set([
@@ -212,7 +216,7 @@ export async function saveSeries(db: Db, spaceId: string, proposal: Series, hint
               end))`,
         set: {
           ...timeline,
-          dayRule: sql`(${series.dayRule} - 'cadence_hint') || excluded.day_rule`,
+          dayRule: sql`(${series.dayRule} - 'cadence_hint' - 'days') || excluded.day_rule`,
           status: sql`case when ${series.status} = 'muted' then 'muted' else excluded.status end`,
         },
       })
