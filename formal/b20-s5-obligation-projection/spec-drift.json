@@ -6,7 +6,8 @@
   "tests": [
     "packages/recurring/src/projection.test.ts",
     "apps/api/src/__tests__/recurring-projection.test.ts",
-    "apps/api/src/__tests__/recurring-reminders.test.ts"
+    "apps/api/src/__tests__/recurring-reminders.test.ts",
+    "apps/api/src/__tests__/recurring-storage.test.ts"
   ],
   "links": [
     {
@@ -18,7 +19,19 @@
         "B20-TRANSFER",
         "B20-ANCHOR",
         "B20-ANCHOR-PAIR",
-        "B20-ANCHOR-REPLAY"
+        "B20-ANCHOR-REPLAY",
+        "B20-REFUSAL",
+        "B20-DISMISS-WINNER",
+        "B20-DISMISS-TARGET",
+        "B20-DISMISS-LOCKED",
+        "B20-DISMISS-UNION",
+        "B20-WINNER",
+        "B20-NEW",
+        "B20-TARGET-UPDATE",
+        "B20-OVERLAP",
+        "B20-ORIGINAL",
+        "B20-LOCKED",
+        "B20-MERGE"
       ]
     },
     {
@@ -40,7 +53,22 @@
         "B20-MATCH",
         "B20-FALLBACK",
         "B20-MATURITY",
-        "B20-MATURITY-GUARDS"
+        "B20-MATURITY-GUARDS",
+        "B20-INITIAL",
+        "B20-FIRST",
+        "B20-REOPEN",
+        "B20-CONFIRMED",
+        "B20-CONFIRMED-TARGET",
+        "B20-HISTORY",
+        "B20-RESTORE",
+        "B20-ELIGIBILITY",
+        "B20-INVOICE",
+        "B20-REPLAY",
+        "B20-REPLACED",
+        "B20-STALE-INSERT",
+        "B20-LIFECYCLE",
+        "B20-MEMBERS",
+        "B20-EMPTY"
       ]
     },
     {
@@ -61,7 +89,9 @@
         "B20-PERSONAS",
         "B20-LOCAL",
         "B20-HISTORY-EVENTS",
-        "B20-MISS"
+        "B20-MISS",
+        "B20-SIGNAL",
+        "B20-REGISTRY"
       ]
     }
   ],

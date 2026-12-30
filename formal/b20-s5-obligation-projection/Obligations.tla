@@ -2,14 +2,14 @@
 EXTENDS Naturals, FiniteSets
 
 VARIABLES owner, transfer, current, available, sources, count, amount, status,
-          committed, notices, stage, cash, spend, short, matured,
+          committed, notices, stage, cash, spend, short, link, checking, shallow,
           anchors, rule, monthEnd, dueDays
 
-inputs == <<owner, transfer, current, available, anchors>>
+inputs == <<owner, transfer, current, available, anchors, checking>>
 evidence == <<sources, count, amount, status, committed, notices>>
 calendar == <<rule, monthEnd>>
-display == <<cash, spend, short, dueDays>>
-vars == <<inputs, evidence, calendar, matured, stage, display>>
+display == <<cash, spend, short, dueDays, shallow>>
+vars == <<inputs, evidence, calendar, link, stage, display>>
 
 Sources == {"history","hint","schedule"}
 Open == {"expected","overdue","missed"}
@@ -22,7 +22,8 @@ Dates(days, last) == {IF day > last THEN last ELSE day : day \in days}
 Init ==
   /\ owner \in BOOLEAN /\ transfer \in BOOLEAN /\ available \in {1,2}
   /\ current \in BOOLEAN /\ anchors \in Rules /\ rule = anchors
-  /\ monthEnd = 28 /\ dueDays = {} /\ matured = FALSE
+  /\ monthEnd = 28 /\ dueDays = {} /\ link = "none"
+  /\ checking \in (IF current THEN {TRUE} ELSE BOOLEAN) /\ shallow = FALSE
   /\ sources = {} /\ count = 0 /\ amount = 2 /\ status \in Open
   /\ committed = FALSE /\ notices = 0
   /\ stage = "read" /\ cash = 0 /\ spend = 0 /\ short = FALSE
@@ -36,13 +37,30 @@ Collect ==
 Advance ==
   /\ monthEnd' = IF monthEnd = 28 THEN 31 ELSE 28
   /\ rule' = rule
-  /\ UNCHANGED <<evidence, matured>>
+  /\ UNCHANGED <<evidence, link>>
 
-Mature ==
+Settle ==
   /\ owner /\ status \in Open
   /\ sources' = sources \cup {"history"} /\ count' = 1
-  /\ matured' = TRUE /\ status' = "paid" /\ committed' = TRUE
+  /\ status' = "paid" /\ committed' = TRUE
   /\ UNCHANGED <<amount, notices, calendar>>
+
+Mature ==
+  /\ Settle
+  /\ link' = "mature"
+
+Confirmed ==
+  /\ Settle
+  /\ link' = "confirmed"
+
+Backfill ==
+  /\ Due /\ ~committed /\ "schedule" \in sources
+  /\ sources' = sources \cup {"history"} /\ status' = "paid" /\ link' = "member"
+  /\ UNCHANGED <<count, amount, notices, committed, calendar>>
+
+Move ==
+  /\ committed /\ status \in Paid /\ link' = "survivor"
+  /\ UNCHANGED <<calendar, evidence>>
 
 Edit ==
   /\ Due /\ amount' = 1
@@ -54,12 +72,12 @@ Skip ==
 
 Link ==
   /\ Due /\ status' \in Paid
-  /\ committed' = TRUE
-  /\ UNCHANGED <<sources, count, amount, notices>>
+  /\ committed' = TRUE /\ link' = "linked"
+  /\ UNCHANGED <<sources, count, amount, notices, calendar>>
 
 Unmatch ==
-  /\ ~matured /\ status \in Paid /\ status' = "overdue"
-  /\ UNCHANGED <<sources, count, amount, committed, notices>>
+  /\ status \in Paid /\ status' \in {"expected","overdue"} /\ link' = "removed"
+  /\ UNCHANGED <<sources, count, amount, committed, notices, calendar>>
 
 Publish ==
   /\ committed
@@ -72,15 +90,16 @@ Project ==
   /\ cash' = IF Due THEN amount ELSE 0
   /\ spend' = IF transfer THEN 0 ELSE cash'
   /\ short' = (current /\ available < cash')
-  /\ UNCHANGED <<inputs, evidence, calendar, matured>>
+  /\ shallow' = (owner /\ ~checking)
+  /\ UNCHANGED <<inputs, evidence, calendar, link>>
 
 Next ==
   \/ Project
   \/ /\ stage = "shown" /\ stage' = "read"
      /\ (\/ Advance
-         \/ Mature
-         \/ /\ (Collect \/ Edit \/ Skip \/ Link \/ Unmatch \/ Publish)
-            /\ UNCHANGED <<calendar, matured>>)
+         \/ Mature \/ Confirmed \/ Backfill \/ Move \/ Link \/ Unmatch
+         \/ /\ (Collect \/ Edit \/ Skip \/ Publish)
+            /\ UNCHANGED <<calendar, link>>)
      /\ UNCHANGED <<inputs, display>>
 
 Spec == Init /\ [][Next]_vars
@@ -88,7 +107,9 @@ Spec == Init /\ [][Next]_vars
 TypeOK ==
   /\ owner \in BOOLEAN /\ transfer \in BOOLEAN /\ available \in {1,2}
   /\ current \in BOOLEAN /\ anchors \in Rules /\ rule \subseteq 1..31
-  /\ monthEnd \in {28,31} /\ dueDays \subseteq 1..31 /\ matured \in BOOLEAN
+  /\ monthEnd \in {28,31} /\ dueDays \subseteq 1..31
+  /\ link \in {"none","mature","confirmed","member","survivor","linked","removed"}
+  /\ checking \in BOOLEAN /\ shallow \in BOOLEAN
   /\ sources \subseteq Sources /\ count \in Nat /\ amount \in {1,2}
   /\ status \in Open \cup Paid \cup {"skipped"}
   /\ committed \in BOOLEAN /\ notices \in Nat /\ stage \in {"read","shown"}
@@ -99,7 +120,14 @@ KeepAnchors ==
   stage = "shown" /\ owner /\ "history" \in sources =>
     dueDays = Dates(anchors, monthEnd)
 PaidAtMaturity ==
-  matured => (committed /\ status \in Paid /\ (stage = "shown" => cash = 0))
+  link \in {"mature","confirmed"} => (committed /\ status \in Paid /\ (stage = "shown" => cash = 0))
+CanonicalPayment ==
+  /\ (link \in {"member","survivor","linked"} => status \in Paid)
+  /\ (link = "member" => (~committed /\ notices = 0))
+  /\ (link = "removed" => status \in Open \cup {"skipped"})
+  /\ (stage = "shown" /\ link = "removed" /\ status # "skipped" => cash = amount)
+HistoryCoverage ==
+  stage = "shown" => (shallow = (owner /\ ~current /\ ~checking))
 Remaining ==
   stage = "shown" =>
     /\ cash = (IF HasTarget /\ status \in Open THEN amount ELSE 0)
@@ -108,5 +136,5 @@ Remaining ==
 OneEvent ==
   /\ notices <= 1
   /\ (notices = 1 => committed)
-  /\ (status \in Paid => committed)
+  /\ (status \in Paid => (committed \/ link = "member"))
 =====================================================================

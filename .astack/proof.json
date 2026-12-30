@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "B20/S5 The projection counts each monthly obligation once",
-  "base": "9b651c32f94528c04b6720e1c041a8c6eb2d6312",
+  "base": "92c0dddded2e404fde4cdd144c9dc7f0fed7b332",
   "scope": [
     {
       "path": ".astack/proof.json",
@@ -13,7 +13,9 @@
         "Remaining",
         "OneEvent",
         "KeepAnchors",
-        "PaidAtMaturity"
+        "PaidAtMaturity",
+        "CanonicalPayment",
+        "HistoryCoverage"
       ]
     },
     {
@@ -26,43 +28,90 @@
         "Remaining",
         "OneEvent",
         "KeepAnchors",
-        "PaidAtMaturity"
+        "PaidAtMaturity",
+        "CanonicalPayment",
+        "HistoryCoverage"
       ]
     },
     {
       "path": "apps/api/src/__tests__/recurring-reminders.test.ts",
       "obligation": "B20-LINK",
-      "modelRefs": ["TypeOK", "Isolation", "Remaining", "OneEvent", "PaidAtMaturity"]
+      "modelRefs": [
+        "TypeOK",
+        "Isolation",
+        "Remaining",
+        "OneEvent",
+        "PaidAtMaturity",
+        "CanonicalPayment"
+      ]
     },
     {
       "path": "apps/api/src/__tests__/recurring-storage.test.ts",
       "obligation": "B20-LINK",
-      "modelRefs": ["TypeOK", "Isolation", "OneDebit", "Remaining", "OneEvent", "PaidAtMaturity"]
+      "modelRefs": [
+        "TypeOK",
+        "Isolation",
+        "OneDebit",
+        "Remaining",
+        "OneEvent",
+        "PaidAtMaturity",
+        "CanonicalPayment"
+      ]
     },
     {
       "path": "apps/api/src/services/ledger/read-contracts.ts",
       "obligation": "B20-SPACE",
-      "modelRefs": ["TypeOK", "Isolation", "OneDebit", "Remaining", "OneEvent"]
+      "modelRefs": ["TypeOK", "Isolation", "OneDebit", "Remaining", "OneEvent", "CanonicalPayment"]
     },
     {
       "path": "apps/api/src/services/recurring/detection.ts",
       "obligation": "B20-LINK",
-      "modelRefs": ["TypeOK", "Isolation", "Remaining", "OneEvent", "KeepAnchors", "PaidAtMaturity"]
+      "modelRefs": [
+        "TypeOK",
+        "Isolation",
+        "Remaining",
+        "OneEvent",
+        "KeepAnchors",
+        "PaidAtMaturity",
+        "CanonicalPayment"
+      ]
     },
     {
       "path": "apps/api/src/services/recurring/events.ts",
       "obligation": "B20-LINK",
-      "modelRefs": ["TypeOK", "Isolation", "Remaining", "OneEvent", "PaidAtMaturity"]
+      "modelRefs": [
+        "TypeOK",
+        "Isolation",
+        "Remaining",
+        "OneEvent",
+        "PaidAtMaturity",
+        "CanonicalPayment"
+      ]
     },
     {
       "path": "apps/api/src/services/recurring/invoices.ts",
       "obligation": "B20-LINK",
-      "modelRefs": ["TypeOK", "Isolation", "Remaining", "OneEvent", "PaidAtMaturity"]
+      "modelRefs": [
+        "TypeOK",
+        "Isolation",
+        "Remaining",
+        "OneEvent",
+        "PaidAtMaturity",
+        "CanonicalPayment"
+      ]
     },
     {
       "path": "apps/api/src/services/recurring/payments.ts",
       "obligation": "B20-LINK",
-      "modelRefs": ["TypeOK", "Isolation", "Remaining", "OneEvent", "KeepAnchors", "PaidAtMaturity"]
+      "modelRefs": [
+        "TypeOK",
+        "Isolation",
+        "Remaining",
+        "OneEvent",
+        "KeepAnchors",
+        "PaidAtMaturity",
+        "CanonicalPayment"
+      ]
     },
     {
       "path": "apps/api/src/services/recurring/read-contracts.ts",
@@ -74,13 +123,22 @@
         "Remaining",
         "OneEvent",
         "KeepAnchors",
-        "PaidAtMaturity"
+        "PaidAtMaturity",
+        "CanonicalPayment"
       ]
     },
     {
       "path": "apps/api/src/services/recurring/series.ts",
       "obligation": "B20-LINK",
-      "modelRefs": ["TypeOK", "Isolation", "Remaining", "OneEvent", "KeepAnchors", "PaidAtMaturity"]
+      "modelRefs": [
+        "TypeOK",
+        "Isolation",
+        "Remaining",
+        "OneEvent",
+        "KeepAnchors",
+        "PaidAtMaturity",
+        "CanonicalPayment"
+      ]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
@@ -95,12 +153,27 @@
     {
       "path": "docs/product/domain/events.md",
       "obligation": "B20-LINK",
-      "modelRefs": ["TypeOK", "Isolation", "Remaining", "OneEvent", "PaidAtMaturity"]
+      "modelRefs": [
+        "TypeOK",
+        "Isolation",
+        "Remaining",
+        "OneEvent",
+        "PaidAtMaturity",
+        "CanonicalPayment"
+      ]
     },
     {
       "path": "docs/product/pending/alex-b20-s5-obligation-projection.md",
       "obligation": "B20-IDENTITY",
-      "modelRefs": ["TypeOK", "Isolation", "OneDebit", "Remaining", "OneEvent"]
+      "modelRefs": [
+        "TypeOK",
+        "Isolation",
+        "OneDebit",
+        "Remaining",
+        "OneEvent",
+        "CanonicalPayment",
+        "HistoryCoverage"
+      ]
     },
     {
       "path": "formal/b20-s5-obligation-projection/Obligations.cfg",
@@ -112,7 +185,9 @@
         "Remaining",
         "OneEvent",
         "KeepAnchors",
-        "PaidAtMaturity"
+        "PaidAtMaturity",
+        "CanonicalPayment",
+        "HistoryCoverage"
       ]
     },
     {
@@ -125,7 +200,9 @@
         "Remaining",
         "OneEvent",
         "KeepAnchors",
-        "PaidAtMaturity"
+        "PaidAtMaturity",
+        "CanonicalPayment",
+        "HistoryCoverage"
       ]
     },
     {
@@ -138,7 +215,9 @@
         "Remaining",
         "OneEvent",
         "KeepAnchors",
-        "PaidAtMaturity"
+        "PaidAtMaturity",
+        "CanonicalPayment",
+        "HistoryCoverage"
       ]
     },
     {
@@ -151,7 +230,9 @@
         "Remaining",
         "OneEvent",
         "KeepAnchors",
-        "PaidAtMaturity"
+        "PaidAtMaturity",
+        "CanonicalPayment",
+        "HistoryCoverage"
       ]
     },
     {
@@ -164,7 +245,8 @@
         "Remaining",
         "OneEvent",
         "KeepAnchors",
-        "PaidAtMaturity"
+        "PaidAtMaturity",
+        "CanonicalPayment"
       ]
     },
     {
@@ -177,7 +259,8 @@
         "Remaining",
         "OneEvent",
         "KeepAnchors",
-        "PaidAtMaturity"
+        "PaidAtMaturity",
+        "CanonicalPayment"
       ]
     },
     {
@@ -190,23 +273,49 @@
         "Remaining",
         "OneEvent",
         "KeepAnchors",
-        "PaidAtMaturity"
+        "PaidAtMaturity",
+        "CanonicalPayment"
       ]
     },
     {
       "path": "packages/recurring/src/payments.ts",
       "obligation": "B20-LINK",
-      "modelRefs": ["TypeOK", "Isolation", "Remaining", "OneEvent", "PaidAtMaturity"]
+      "modelRefs": [
+        "TypeOK",
+        "Isolation",
+        "Remaining",
+        "OneEvent",
+        "PaidAtMaturity",
+        "CanonicalPayment"
+      ]
     },
     {
       "path": "packages/recurring/src/projection.test.ts",
       "obligation": "B20-BALANCE",
-      "modelRefs": ["TypeOK", "Isolation", "OneDebit", "Remaining", "OneEvent", "KeepAnchors"]
+      "modelRefs": [
+        "TypeOK",
+        "Isolation",
+        "OneDebit",
+        "Remaining",
+        "OneEvent",
+        "KeepAnchors",
+        "CanonicalPayment",
+        "HistoryCoverage"
+      ]
     },
     {
       "path": "packages/recurring/src/projection.ts",
       "obligation": "B20-BALANCE",
-      "modelRefs": ["TypeOK", "Isolation", "OneDebit", "Remaining", "OneEvent", "KeepAnchors"]
+      "modelRefs": [
+        "TypeOK",
+        "Isolation",
+        "OneDebit",
+        "Remaining",
+        "OneEvent",
+        "KeepAnchors",
+        "CanonicalPayment",
+        "HistoryCoverage"
+      ]
     },
     {
       "path": "packages/recurring/src/types.ts",
@@ -218,7 +327,8 @@
         "Remaining",
         "OneEvent",
         "KeepAnchors",
-        "PaidAtMaturity"
+        "PaidAtMaturity",
+        "CanonicalPayment"
       ]
     }
   ],
@@ -258,6 +368,14 @@
       {
         "name": "PaidAtMaturity",
         "modelRef": "PaidAtMaturity"
+      },
+      {
+        "name": "CanonicalPayment",
+        "modelRef": "CanonicalPayment"
+      },
+      {
+        "name": "HistoryCoverage",
+        "modelRef": "HistoryCoverage"
       }
     ],
     "adrs": [
@@ -425,6 +543,34 @@
           "symbol": "settleSeries"
         },
         "modelAction": "Mature"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/recurring/payments.ts",
+          "symbol": "settleConfirmed"
+        },
+        "modelAction": "Confirmed"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/recurring/payments.ts",
+          "symbol": "reconcileSeriesPayments"
+        },
+        "modelAction": "Move"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/recurring/series.ts",
+          "symbol": "recheckHistory"
+        },
+        "modelAction": "Unmatch"
+      },
+      {
+        "concrete": {
+          "path": "packages/recurring/src/projection.ts",
+          "symbol": "orderedBills"
+        },
+        "modelAction": "Backfill"
       }
     ],
     "omitted": [
@@ -440,7 +586,8 @@
       "One target and one due date in the assigned or foreign Space. History, a hint and a schedule can repeat in any order.",
       "One or two minor units of balance and obligation. A bill or Transfer takes one of seven states. An unmatch permits another link.",
       "One calendar rule for the first, the last or two days. February and March have 28 and 31 days here. The payer is a current Account or a card.",
-      "One payment can admit a mature series. The model treats the eligibility decision as an input to this step."
+      "One eligible payment arrives on admission or confirmation. A schedule can match a historical member without a notice. A survivor replaces the evidence or removal reopens the date.",
+      "The current Account has complete history. The card has unknown history with or without a current Account in the Space."
     ],
     "fairness": [],
     "invariants": [
@@ -450,7 +597,9 @@
       "Remaining",
       "OneEvent",
       "KeepAnchors",
-      "PaidAtMaturity"
+      "PaidAtMaturity",
+      "CanonicalPayment",
+      "HistoryCoverage"
     ],
     "properties": []
   },
