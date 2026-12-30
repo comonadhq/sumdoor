@@ -1,5 +1,5 @@
 {
-  "source": "Attempt 1 of eleven check.yml runs that failed only budget-check, from the GitHub jobs API. Ten ran on main, and run 52724951796 is of the pull request that made this file. Each value is a duration in seconds.",
+  "source": "Attempt 1 of twelve check.yml runs that failed only budget-check, from the GitHub jobs API. Ten ran on main. Run 52311471411 is of another pull request, and run 52724951796 is of the pull request that made this file. Each value is a duration in seconds.",
   "runs": [
     {
       "run": 52026155421,
@@ -754,6 +754,196 @@
             "unit test shard": 33,
             "upload shard report": 1,
             "Post cache licenses tarball metadata": 0,
+            "Post Run ./.github/actions/setup": 0,
+            "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1": 0,
+            "Complete job": 0
+          }
+        }
+      ]
+    },
+    {
+      "run": 52311471411,
+      "commit": "08e1526ccb9d6bf4974f38374e6aa256aec25b36",
+      "jobs": [
+        {
+          "name": "plan",
+          "seconds": 10,
+          "steps": {
+            "Set up job": 1,
+            "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1": 3,
+            "Run oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6": 1,
+            "restore test timings cache": 1,
+            "select affected tests": 0,
+            "upload test plan": 1,
+            "Post Run oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6": 0,
+            "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1": 0,
+            "Complete job": 0
+          }
+        },
+        {
+          "name": "static",
+          "seconds": 27,
+          "steps": {
+            "Set up job": 0,
+            "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1": 3,
+            "Run ./.github/actions/setup": 8,
+            "typecheck": 5,
+            "change-proof": 5,
+            "lint": 0,
+            "test inventory": 1,
+            "shard completeness": 0,
+            "parity:doors": 0,
+            "Post change-proof": 0,
+            "Post Run ./.github/actions/setup": 1,
+            "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1": 0,
+            "Complete job": 0
+          }
+        },
+        {
+          "name": "build",
+          "seconds": 66,
+          "steps": {
+            "Set up job": 1,
+            "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1": 3,
+            "Run ./.github/actions/setup": 15,
+            "build": 32,
+            "storybook": 9,
+            "Post Run ./.github/actions/setup": 2,
+            "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1": 1,
+            "Complete job": 0
+          }
+        },
+        {
+          "name": "unit (3)",
+          "seconds": 60,
+          "steps": {
+            "Set up job": 2,
+            "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1": 3,
+            "Run ./.github/actions/setup": 11,
+            "download test plan": 2,
+            "cache licenses tarball metadata": 1,
+            "unit test shard": 34,
+            "upload shard report": 2,
+            "Post cache licenses tarball metadata": 0,
+            "Post Run ./.github/actions/setup": 0,
+            "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1": 0,
+            "Complete job": 0
+          }
+        },
+        {
+          "name": "db-integrity",
+          "seconds": 121,
+          "steps": {
+            "Set up job": 0,
+            "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1": 3,
+            "Run ./.github/actions/setup": 9,
+            "Run ./.github/actions/setup-supabase": 99,
+            "runtime roles switch as designed": 0,
+            "seed replays unchanged": 0,
+            "pgTAP": 5,
+            "Post Run ./.github/actions/setup-supabase": 1,
+            "Post Run ./.github/actions/setup": 0,
+            "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1": 0,
+            "Complete job": 0
+          }
+        },
+        {
+          "name": "unit (1)",
+          "seconds": 123,
+          "steps": {
+            "Set up job": 1,
+            "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1": 3,
+            "Run ./.github/actions/setup": 10,
+            "download test plan": 0,
+            "cache licenses tarball metadata": 1,
+            "unit test shard": 104,
+            "upload shard report": 1,
+            "Post cache licenses tarball metadata": 0,
+            "Post Run ./.github/actions/setup": 1,
+            "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1": 0,
+            "Complete job": 0
+          }
+        },
+        {
+          "name": "db-test (3)",
+          "seconds": 158,
+          "steps": {
+            "Set up job": 1,
+            "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1": 3,
+            "Run ./.github/actions/setup": 9,
+            "download test plan": 0,
+            "Run ./.github/actions/setup-supabase": 72,
+            "db test shard": 68,
+            "upload shard report": 1,
+            "Post Run ./.github/actions/setup-supabase": 1,
+            "Post Run ./.github/actions/setup": 0,
+            "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1": 0,
+            "Complete job": 0
+          }
+        },
+        {
+          "name": "unit (2)",
+          "seconds": 61,
+          "steps": {
+            "Set up job": 1,
+            "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1": 3,
+            "Run ./.github/actions/setup": 10,
+            "download test plan": 1,
+            "cache licenses tarball metadata": 0,
+            "unit test shard": 41,
+            "upload shard report": 1,
+            "Post cache licenses tarball metadata": 0,
+            "Post Run ./.github/actions/setup": 1,
+            "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1": 0,
+            "Complete job": 0
+          }
+        },
+        {
+          "name": "db-test (4)",
+          "seconds": 162,
+          "steps": {
+            "Set up job": 1,
+            "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1": 3,
+            "Run ./.github/actions/setup": 10,
+            "download test plan": 1,
+            "Run ./.github/actions/setup-supabase": 77,
+            "db test shard": 65,
+            "upload shard report": 1,
+            "Post Run ./.github/actions/setup-supabase": 1,
+            "Post Run ./.github/actions/setup": 0,
+            "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1": 0,
+            "Complete job": 0
+          }
+        },
+        {
+          "name": "db-test (2)",
+          "seconds": 136,
+          "steps": {
+            "Set up job": 1,
+            "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1": 2,
+            "Run ./.github/actions/setup": 9,
+            "download test plan": 1,
+            "Run ./.github/actions/setup-supabase": 69,
+            "db test shard": 49,
+            "upload shard report": 1,
+            "Post Run ./.github/actions/setup-supabase": 0,
+            "Post Run ./.github/actions/setup": 0,
+            "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1": 1,
+            "Complete job": 0
+          }
+        },
+        {
+          "name": "db-test (1)",
+          "seconds": 181,
+          "steps": {
+            "Set up job": 1,
+            "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1": 2,
+            "Run ./.github/actions/setup": 8,
+            "download test plan": 0,
+            "Run ./.github/actions/setup-supabase": 98,
+            "db test shard": 67,
+            "upload shard report": 1,
+            "Post Run ./.github/actions/setup-supabase": 1,
             "Post Run ./.github/actions/setup": 0,
             "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1": 0,
             "Complete job": 0

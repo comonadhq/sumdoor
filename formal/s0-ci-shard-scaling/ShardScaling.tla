@@ -37,7 +37,7 @@ CheckBudget ==
   /\ verdict = "accept"
   /\ \A p \in Pools : done[p] = FileCount(p)
   /\ budget = "pending"
-  /\ step' \in {90, 91, 125, 126}
+  /\ step' \in {90, 91, 180, 181}
   /\ wall' \in {115, 116}
   /\ budget' = IF step' > StepLimit THEN "fail"
                ELSE IF step' > StepLevel \/ wall' > WallLevel THEN "warn" ELSE "pass"
@@ -62,7 +62,7 @@ NoOmissions == \A p \in Pools : Files(p) = 1..done[p]
 NoDuplicates == \A p \in Pools : Cardinality(Slots(p)) = Cardinality(Files(p))
 BudgetBoundary ==
   budget # "pending" =>
-    /\ (budget = "fail") = (step > 125)
+    /\ (budget = "fail") = (step > 180)
     /\ (budget = "pass") = (step <= 90 /\ wall <= 115)
     /\ \A p \in Pools : Files(p) = 1..FileCount(p)
 Completion == <>Finished

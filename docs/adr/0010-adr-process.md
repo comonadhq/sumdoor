@@ -1678,7 +1678,7 @@ ADR 0026 remains Proposed. Its planned procedure is a checked candidate rather t
 > `Assign` models one append in `assignShards`. Replacing the contents of a used shard loses a file and violates `NoOmissions`.
 > For DS-408, `CheckBudget` models the comparisons in `evaluateRunBudgets` after assignment.
 > `BudgetBoundary` rejects a DB step over 90 seconds or a full run over 260 seconds.
-> Since 2026-12-30 it rejects only a DB step over 125 seconds. A DB step over 90 seconds or a full run over 115 seconds of work gives a warning (`formal/s0-ci-noise/contract.md`).
+> Since 2026-12-30 it rejects only a DB step over 180 seconds. A DB step over 90 seconds or a full run over 115 seconds of work gives a warning (`formal/s0-ci-noise/contract.md`).
 
 > **S0 broadcasts for a Space (#439), 2026-12-29**
 > `CheckLayout` models the owner test in `checkSchemas` and the migration as in `realtimeAmendments`.
@@ -1840,7 +1840,7 @@ ADR 0026 remains Proposed. Its planned procedure is a checked candidate rather t
 > See `formal/b21-s7-pending-carry/contract.md` for the bounds.
 
 > **Note 2026-12-30, S0, CI noise**
-> `Judge` represents `evaluateRunBudgets` with the split of `splitJobTime`. Under DS-408 only a step over its hard limit fails. A slow step, job, critical path or setup warns. So `CheckBudget` in `formal/s0-ci-shard-scaling/ShardScaling.tla` fails a DB step over 125 seconds, and it warns over 90 seconds or over 115 seconds of work.
+> `Judge` represents `evaluateRunBudgets` with the split of `splitJobTime`. Under DS-408 only a step over its hard limit fails. A slow step, job, critical path or setup warns. So `CheckBudget` in `formal/s0-ci-shard-scaling/ShardScaling.tla` fails a DB step over 180 seconds, and it warns over 90 seconds or over 115 seconds of work.
 > `Reserve` represents the step of `.github/actions/setup-supabase/action.yml` that `verifyStackPorts` checks. `Start` represents `supabase start`.
 > `Prove` represents the scope check of the proof command with the base from `baseRef`.
 > See `formal/s0-ci-noise/contract.md` for the measure, the sample and the bounds.

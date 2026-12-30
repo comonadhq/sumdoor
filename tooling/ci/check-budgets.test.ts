@@ -203,8 +203,8 @@ describe("CI duration budgets", () => {
     [90, 115, "pass", 0],
     [91, 115, "pass", 1],
     [90, 116, "pass", 1],
-    [125, 140, "pass", 3],
-    [126, 141, "fail", 2],
+    [180, 195, "pass", 3],
+    [181, 196, "fail", 2],
   ] as const)(
     "[control:DS408-BUDGET] checks DB shard 8 at %i seconds and the work of a full run at %i seconds: %s with %i warnings",
     (step, wall, expected, warnings) => {
@@ -235,14 +235,14 @@ describe("CI duration budgets", () => {
       mode: "full",
       jobs: measuredFullRunJobs().map((job) =>
         job.name === "static"
-          ? { ...job, steps: [{ name: "lint", conclusion: "success", durationSeconds: 16 }] }
+          ? { ...job, steps: [{ name: "lint", conclusion: "success", durationSeconds: 21 }] }
           : job,
       ),
     });
     expect(slowLint.kind).toBe("fail");
     if (slowLint.kind === "fail") {
       expect(slowLint.violations).toEqual([
-        "step static/lint took 16.0s, exceeding 15s hard limit",
+        "step static/lint took 21.0s, exceeding 20s hard limit",
       ]);
     }
 
@@ -331,13 +331,13 @@ describe("CI duration budgets", () => {
     expect(partialRerun.warnings).toContain("job unit (1) worked 130.0s, exceeding 80s budget");
   });
 
-  test("[control:NOISE-REPLAY] each of the eleven recorded red runs passes and keeps the warnings of its slow work", () => {
+  test("[control:NOISE-REPLAY] each of the twelve recorded red runs passes and keeps the warnings of its slow work", () => {
     const { runs } = recordedRuns.parse(readJson("tooling/ci/fixtures/red-budget-runs.json"));
     const verdicts = runs.map(({ commit, jobs }) => ({
       commit: commit.slice(0, 9),
       ...judge(jobs.map((recorded) => job(recorded.name, recorded.seconds, recorded.steps))),
     }));
-    expect(verdicts).toHaveLength(11);
+    expect(verdicts).toHaveLength(12);
     expect(verdicts.flatMap(({ violations }) => violations)).toEqual([]);
     expect(
       verdicts.flatMap(({ commit, warnings }) =>
@@ -346,6 +346,8 @@ describe("CI duration budgets", () => {
     ).toEqual([
       ["2168585bd", "job db-integrity worked 84.0s, exceeding 40s budget"],
       ["2168585bd", "step db-integrity/pgTAP took 79.0s, over the 30s warning level"],
+      ["08e1526cc", "job unit (1) worked 108.0s, exceeding 80s budget"],
+      ["08e1526cc", "step unit (1)/unit test shard took 104.0s, over the 60s warning level"],
       ["be0b27410", "step db-test (4)/db test shard took 92.0s, over the 90s warning level"],
       ["90daa1a0a", "job db-integrity worked 71.0s, exceeding 40s budget"],
       ["90daa1a0a", "step db-integrity/pgTAP took 68.0s, over the 30s warning level"],
@@ -381,8 +383,7 @@ describe("CI duration budgets", () => {
       expect(stepLines(warn)).toEqual({ violations: [], warnings: [] });
       expect(stepLines(fail)).toEqual({
         violations: [],
-        warnings:
-          fail > warn ? [`step ${label} took ${fail}.0s, over the ${warn}s warning level`] : [],
+        warnings: [`step ${label} took ${fail}.0s, over the ${warn}s warning level`],
       });
       expect(stepLines(fail + 1)).toEqual({
         violations: [`step ${label} took ${fail + 1}.0s, exceeding ${fail}s hard limit`],
@@ -403,12 +404,12 @@ describe("CI duration budgets", () => {
         }),
       ]);
     expect(shardOf(60)).toEqual({ violations: [], warnings: [slowSetup] });
-    expect(shardOf(130)).toEqual({
-      violations: ["step db-test (1)/db test shard took 130.0s, exceeding 125s hard limit"],
+    expect(shardOf(190)).toEqual({
+      violations: ["step db-test (1)/db test shard took 190.0s, exceeding 180s hard limit"],
       warnings: [
         slowSetup,
-        "job db-test (1) worked 130.0s, exceeding 110s budget",
-        "effective critical-path work time 136.0s exceeded 115s (full) budget",
+        "job db-test (1) worked 190.0s, exceeding 110s budget",
+        "effective critical-path work time 196.0s exceeded 115s (full) budget",
       ],
     });
     const slowStatic = {
@@ -483,15 +484,15 @@ describe("CI duration budgets", () => {
     const verdict = evaluateRunBudgets({
       config: loadRepoBudgets(),
       mode: "full",
-      jobs: [90, 91, 126].map((seconds, index) =>
+      jobs: [90, 91, 181].map((seconds, index) =>
         stepJob("db-test/db test shard", seconds, index + 1),
       ),
     });
     const summary = formatSummaryMarkdown(verdict, "full");
     expect(summary).toContain("| Step | Duration | Warning level | Hard limit | Status |");
-    expect(summary).toContain("| `db-test (1)/db test shard` | 90.0 s | 90 s | 125 s | pass |");
-    expect(summary).toContain("| `db-test (2)/db test shard` | 91.0 s | 90 s | 125 s | WARN |");
-    expect(summary).toContain("| `db-test (3)/db test shard` | 126.0 s | 90 s | 125 s | FAIL |");
+    expect(summary).toContain("| `db-test (1)/db test shard` | 90.0 s | 90 s | 180 s | pass |");
+    expect(summary).toContain("| `db-test (2)/db test shard` | 91.0 s | 90 s | 180 s | WARN |");
+    expect(summary).toContain("| `db-test (3)/db test shard` | 181.0 s | 90 s | 180 s | FAIL |");
   });
 
   test("[control:NOISE-LIMIT] the recorded samples give each work limit and each hard step limit, and no wall limit is lower than a job that each run does in full", () => {
@@ -513,7 +514,7 @@ describe("CI duration budgets", () => {
     expect(Object.entries(config.steps).map(([key, { fail }]) => [key, fail])).toEqual(
       Object.entries(config.steps).map(([key, { warn }]) => [
         key,
-        Math.max(warn, fromStepSample[key] ?? Number.NaN),
+        Math.max(2 * warn, fromStepSample[key] ?? Number.NaN),
       ]),
     );
     expect(limits(sample.effectiveWallSeconds, Math.max(...inEachRun))).toEqual({
