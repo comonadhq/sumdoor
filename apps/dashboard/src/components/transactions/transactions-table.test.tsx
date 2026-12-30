@@ -1313,13 +1313,14 @@ function actionDialog() {
     act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
-  const click = async (word: string) => {
+  const click = async (word: string, within?: string) => {
+    const scope = within
+      ? dom.doc.querySelector(within)
+      : (dom.doc.querySelector('[role="dialog"]') ?? dom.doc);
     const node =
       word === "checkbox"
         ? dom.doc.querySelector('[role="checkbox"]')
-        : (dom.doc.querySelector('[role="dialog"]') ?? dom.doc)
-            .querySelectorAll("button")
-            .find((button) => button.textContent === word);
+        : scope?.querySelectorAll("button").find((button) => button.textContent === word);
     if (!node) throw new Error("Missing " + word + " in " + dom.doc.body?.textContent);
     await act(async () => {
       node.dispatchEvent(new DomEvent("click", { bubbles: true }));
@@ -1476,6 +1477,32 @@ test("review checks an individual pair and clears the selection without a decisi
     await close();
   }
 });
+
+test.each(["Clear", "checkbox"])(
+  "a failed bulk dismissal clears its alert on %s",
+  async (control) => {
+    const { queryClient, api, render, doc, click, mutation, checkAlert, close } = actionDialog();
+    try {
+      queryClient.setQueryData(
+        api.duplicates.find.queryKey({ offset: 0 }),
+        reviewQueue([duplicate]),
+      );
+      mutation.mockRejectedValueOnce(new Error("offline"));
+      await render(<ReviewQueue />);
+      await click("checkbox");
+      await click(enGB.ledger.review.dismiss, '[data-slot="review-bulk-bar"]');
+      checkAlert(enGB.ledger.review.actionFailed);
+      await click(control);
+      expect(doc.body?.textContent).not.toContain("1 pair selected");
+      expect(doc.querySelector('[role="alert"]')?.textContent).toBeUndefined();
+      await click("checkbox");
+      expect(doc.body?.textContent).toContain("1 pair selected");
+      expect(doc.querySelector('[role="alert"]')?.textContent).toBeUndefined();
+    } finally {
+      await close();
+    }
+  },
+);
 
 test("partial review never reports an empty queue or a last check", async () => {
   const { queryClient, api, render, doc, close } = actionDialog();

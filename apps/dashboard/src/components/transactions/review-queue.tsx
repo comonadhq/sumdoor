@@ -97,7 +97,7 @@ function preferredRows(pair: Pair) {
     : ([pair.a, pair.b] as const);
 }
 
-function usePairSelection(items: ReviewCard[]) {
+function usePairSelection(items: ReviewCard[], onChange: () => void) {
   const pairs = items.filter((card) => card.kind === "duplicate");
   const [choices, prefer] = useState(new Map<string, string>());
   const [selected, setSelected] = useState(new Set<string>());
@@ -105,6 +105,7 @@ function usePairSelection(items: ReviewCard[]) {
   const choice = (pair: Pair) => choices.get(pair.version) ?? preferredRows(pair)[0].id;
   const index = (pair: Pair) => pairs.indexOf(pair);
   function toggle(pair: Pair, checked: boolean, range: boolean) {
+    onChange();
     const start = pairs.findIndex((p) => p.version === anchor.current);
     const end = index(pair);
     const changed =
@@ -118,6 +119,7 @@ function usePairSelection(items: ReviewCard[]) {
     setSelected(next);
   }
   function clear() {
+    onChange();
     setSelected(new Set());
     anchor.current = null;
   }
@@ -398,13 +400,16 @@ export function ReviewQueue() {
   const [offset, setOffset] = useQueryState("reviewOffset", reviewOffset);
   const answer = useQuery(trpc.duplicates.find.queryOptions(reviewInput(offset)));
   const { format, queries } = useMoneyFormat();
-  const selection = usePairSelection(answer.data?.items ?? []);
+  const dismiss = useMutation(trpc.duplicates.dismiss.mutationOptions());
+  function clearDismissError() {
+    if (dismiss.isError) dismiss.reset();
+  }
+  const selection = usePairSelection(answer.data?.items ?? [], clearDismissError);
   const heading = useRef<HTMLHeadingElement>(null);
   function finishSelection() {
     selection.clear();
     requestAnimationFrame(() => heading.current?.focus());
   }
-  const dismiss = useMutation(trpc.duplicates.dismiss.mutationOptions());
   const action = useMerge(finishSelection);
   const { index, list, select } = useCardKeys(answer.data?.items ?? [], action);
   const reads = [answer, ...queries];
@@ -533,7 +538,10 @@ export function ReviewQueue() {
           selection.clear();
           (first ?? heading.current)?.focus();
         }}
-        onMerge={() => action.previewSelection(selection.selection)}
+        onMerge={() => {
+          clearDismissError();
+          action.previewSelection(selection.selection);
+        }}
         onDismiss={() =>
           dismiss.mutate(
             {
