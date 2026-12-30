@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "S0 deploy build: a pull request runs the production build of the api and Trigger deploys",
-  "base": "5b0aef45e80c7efe0b1fa7297b72ab5a92deec46",
+  "base": "58ac07a2e49dfbdfec897314f727c2ce72bf8192",
   "scope": [
     {
       "path": ".astack/proof.json",
