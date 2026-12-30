@@ -559,3 +559,35 @@ describe("[control:B21-ASSIGN] one-to-one assignment", () => {
     ]);
   });
 });
+
+test("[control:B21-RESERVED] a second pending row cannot claim a posted row on replay", () => {
+  const prior = { ...pending, supersededById: posted.id };
+  const late = { ...pending, id: "late" };
+  for (const rows of [
+    [prior, posted, late],
+    [late, posted, prior],
+  ]) {
+    expect(assignPendingLinks(rows, rules)).toEqual({ links: [], review: [] });
+  }
+});
+
+test("[control:B21-PREFIX] a missing booked date and a processor prefix use the Effective date", () => {
+  for (const prefix of ["PENDING ", "PENDING - ", "SQ *", "PAYPAL *", "PENDING - PAYPAL *"]) {
+    const before = { ...pending, description: prefix + "Cafe" };
+    const after = { ...posted, description: "Cafe", amountMinor: -625 };
+    expect(assignPendingLinks([after, before], rules)).toMatchObject({
+      links: [],
+      review: [
+        {
+          tier: "2b",
+          reason: "amount_changed",
+          evidence: { descriptorSimilarity: 1, daysApart: 3 },
+        },
+      ],
+    });
+    expect(assignPendingLinks([before, { ...after, amountMinor: -626 }], rules)).toEqual({
+      links: [],
+      review: [],
+    });
+  }
+});

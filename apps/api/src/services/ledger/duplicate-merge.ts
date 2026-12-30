@@ -59,7 +59,7 @@ const uuid = z.guid();
 const text = z.string().nullable();
 const integer = z.int().nullable();
 const flow = z.enum(FLOW_TYPES).nullable();
-const edits = z.object({
+export const canonicalEdits = z.object({
   authorizedDate: text,
   categoryId: uuid.nullable(),
   notes: text,
@@ -94,7 +94,7 @@ const pair = { id: uuid, aId: uuid, bId: uuid };
 const original = z.object({
   rows: z
     .array(
-      edits.extend({
+      canonicalEdits.extend({
         id: uuid,
         transferId: uuid.nullable(),
         amountMinor: z.int(),
@@ -133,7 +133,7 @@ type Candidate = MergeState["decisions"][number];
 const legIds = (p: MergeState["pairs"][number]) => [p.outflowTxnId, p.inflowTxnId, ...p.feeTxnIds];
 const transaction = (spaceId: string, id: string) => and(eq(t.spaceId, spaceId), eq(t.id, id));
 
-async function lockState(
+export async function lockState(
   db: Db,
   spaceId: string,
   ids: string[],
@@ -184,7 +184,7 @@ async function lockPair(
   return { ...pair, candidate: current };
 }
 
-function mergeRow(state: MergeState, row: MergeState["rows"][number]): MergeRow {
+export function mergeRow(state: MergeState, row: MergeState["rows"][number]): MergeRow {
   const belongs = (entry: { transactionId: string }) => entry.transactionId === row.id;
   return {
     ...row,
@@ -215,7 +215,7 @@ async function preview(
   if (plan.kind === "refusal") return conflict;
   const { canonicalId, loserId, loserValues } = plan;
   const keep = a.id === canonicalId ? a : b;
-  const changes = edits.parse(plan.survivingFields);
+  const changes = canonicalEdits.parse(plan.survivingFields);
   const account = await getAccountById(db, spaceId, keep.accountId);
   if (!account || keep.amountMinor === null) return missing;
   const effectiveDate = changes.authorizedDate ?? keep.bookedDate;
@@ -512,7 +512,10 @@ export const mergeSelection = withRefundRefusal(
   },
 );
 
-function dismissalMoves(decisions: Candidate[], { canonicalId, loserId }: Preview) {
+function dismissalMoves(
+  decisions: Candidate[],
+  { canonicalId, loserId }: Pick<Preview, "canonicalId" | "loserId">,
+) {
   const moves = [];
   for (const row of decisions) {
     if (row.status !== "dismissed" || (row.aId !== loserId && row.bId !== loserId)) continue;
@@ -524,7 +527,12 @@ function dismissalMoves(decisions: Candidate[], { canonicalId, loserId }: Previe
   return moves;
 }
 
-async function followDismissals(db: Db, spaceId: string, decisions: Candidate[], plan: Preview) {
+async function followDismissals(
+  db: Db,
+  spaceId: string,
+  decisions: Candidate[],
+  plan: Pick<Preview, "canonicalId" | "loserId">,
+) {
   for (const { id, aId, bId, existing } of dismissalMoves(decisions, plan)) {
     if (existing) {
       if (existing.status === "open") await decide(db, spaceId, existing, "dismissed");
@@ -535,6 +543,73 @@ async function followDismissals(db: Db, spaceId: string, decisions: Candidate[],
         .where(and(eq(d.spaceId, spaceId), eq(d.id, id), eq(d.status, "dismissed")));
     }
   }
+}
+
+export async function applyCanonicalEdits(
+  db: Db,
+  spaceId: string,
+  state: MergeState,
+  plan: Pick<Preview, "canonicalId" | "loserId" | "loserValues"> & {
+    survivingFields: ReturnType<typeof mergeFields>;
+  },
+  locked: RefundLocks,
+  change: "supersession" | "merge",
+) {
+  const { canonicalId, loserId, survivingFields, loserValues } = plan;
+  await db
+    .update(t)
+    .set(canonicalEdits.parse(survivingFields))
+    .where(transaction(spaceId, canonicalId));
+  const outflow = state.pairs.find((pair) => pair.outflowTxnId === canonicalId);
+  const kept = state.rows.find((row) => row.id === canonicalId);
+  if (outflow && kept && kept.effectiveDate !== (survivingFields.authorizedDate ?? kept.bookedDate))
+    await refreshOutflowRate(db, spaceId, outflow, locked);
+  await db.update(t).set({ recurringSeriesId: null }).where(transaction(spaceId, loserId));
+  if (loserValues.tags.length) {
+    await db
+      .insert(transactionTags)
+      .values(loserValues.tags.map((tagId) => ({ spaceId, transactionId: canonicalId, tagId })))
+      .onConflictDoNothing();
+    await db
+      .delete(transactionTags)
+      .where(and(eq(transactionTags.spaceId, spaceId), eq(transactionTags.transactionId, loserId)));
+  }
+  if (
+    loserValues.splits.some((part) => survivingFields.splits.some((kept) => kept.id === part.id))
+  ) {
+    const source = and(
+      eq(transactionSplits.spaceId, spaceId),
+      eq(transactionSplits.transactionId, loserId),
+    );
+    await db.update(transactionSplits).set({ transactionId: canonicalId }).where(source);
+  }
+  const moved = await moveCanonical(
+    db,
+    spaceId,
+    loserId,
+    canonicalId,
+    change,
+    locked,
+    moveLedgerAttachments,
+  );
+  const prior = state.rows.filter(
+    (row) =>
+      row.id === canonicalId &&
+      (row.merchantId !== survivingFields.merchantId ||
+        row.authorizedDate !== survivingFields.authorizedDate),
+  );
+  const credits = await creditsAfter(db, spaceId, prior, "classify");
+  if (credits.length)
+    await classifyTransactions(
+      db,
+      spaceId,
+      credits.map((row) => row.id),
+      { locked },
+    );
+  await withLedgerWrite(db, spaceId, (write) =>
+    followDismissals(write, spaceId, state.decisions, plan),
+  );
+  return moved;
 }
 
 async function applyPlan(
@@ -557,55 +632,10 @@ async function applyPlan(
       .map((row) => row.id),
     attachments: movedLinks.attachments,
   });
-  await db.update(t).set(edits.parse(survivingFields)).where(transaction(spaceId, canonicalId));
-  const outflow = state.pairs.find((pair) => pair.outflowTxnId === canonicalId);
-  const kept = state.rows.find((row) => row.id === canonicalId);
-  if (outflow && kept && kept.effectiveDate !== (survivingFields.authorizedDate ?? kept.bookedDate))
-    await refreshOutflowRate(db, spaceId, outflow, locked);
-  await db.update(t).set({ recurringSeriesId: null }).where(transaction(spaceId, loserId));
-  if (loserValues.tags.length) {
-    await db
-      .insert(transactionTags)
-      .values(loserValues.tags.map((tagId) => ({ spaceId, transactionId: canonicalId, tagId })))
-      .onConflictDoNothing();
-    await db
-      .delete(transactionTags)
-      .where(and(eq(transactionTags.spaceId, spaceId), eq(transactionTags.transactionId, loserId)));
-  }
-  if (movedLinks.splits.length) {
-    const source = and(
-      eq(transactionSplits.spaceId, spaceId),
-      eq(transactionSplits.transactionId, loserId),
-    );
-    await db.update(transactionSplits).set({ transactionId: canonicalId }).where(source);
-  }
-  const moved = await moveCanonical(
-    db,
-    spaceId,
-    loserId,
-    canonicalId,
-    "merge",
-    locked,
-    moveLedgerAttachments,
-  );
-  const prior = state.rows.filter(
-    (row) =>
-      row.id === canonicalId &&
-      (row.merchantId !== survivingFields.merchantId ||
-        row.authorizedDate !== survivingFields.authorizedDate),
-  );
-  const credits = await creditsAfter(db, spaceId, prior, "classify");
-  if (credits.length)
-    await classifyTransactions(
-      db,
-      spaceId,
-      credits.map((row) => row.id),
-      { locked },
-    );
+  const moved = await applyCanonicalEdits(db, spaceId, state, plan, locked, "merge");
   const candidate = state.decisions.find((row) => row.id === plan.candidateId);
   if (!candidate) throw new Error("Missing decision");
   await withLedgerWrite(db, spaceId, async (write) => {
-    await followDismissals(write, spaceId, state.decisions, plan);
     await decide(write, spaceId, candidate, "merged", {
       ...z.record(z.string(), z.json()).parse(candidate.evidence),
       merge: { canonicalId, loserId, before, loserValues, conflicts: plan.conflicts },
@@ -710,7 +740,7 @@ async function restoreMergeState(
   for (const { id, transferId, ...values } of before.rows)
     await db
       .update(t)
-      .set({ ...edits.parse(values), transferId, mergedIntoId: null })
+      .set({ ...canonicalEdits.parse(values), transferId, mergedIntoId: null })
       .where(transaction(spaceId, id));
   for (const { id, ...values } of before.pairs)
     await db

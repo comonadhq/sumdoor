@@ -140,6 +140,38 @@ export function planMerge(a: MergeRow, b: MergeRow, choice: string) {
     return { kind: "refusal", reason: "invalid_pair" } as const;
   const keep = preferred(a, b) || (!preferred(b, a) && choice === a.id) ? a : b;
   const other = keep === a ? b : a;
+  return combineFields(keep, other);
+}
+
+export function planSupersession(pending: MergeRow, posted: MergeRow) {
+  if (
+    !isCandidate(pending) ||
+    pending.status !== "pending" ||
+    pending.splitsStale ||
+    !valid(posted) ||
+    pending.id === posted.id ||
+    pending.accountId !== posted.accountId ||
+    pending.spaceId !== posted.spaceId ||
+    pending.currency !== posted.currency
+  )
+    return { kind: "refusal", reason: "invalid_pair" } as const;
+  const plan = combineFields(posted, pending);
+  if (plan.kind === "refusal") return plan;
+  const splitsStale = pending.amountMinor !== posted.amountMinor;
+  return {
+    kind: "supersession",
+    canonicalId: posted.id,
+    loserId: pending.id,
+    survivingFields: {
+      ...plan.survivingFields,
+      splits: splitsStale ? posted.splits : plan.survivingFields.splits,
+    },
+    loserValues: plan.loserValues,
+    splitsStale,
+  } as const;
+}
+
+function combineFields(keep: MergeRow, other: MergeRow) {
   const survivor = mergeFields(keep);
   const loserValues = mergeFields(other);
   if (

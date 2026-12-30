@@ -321,7 +321,8 @@ function byId(a: DuplicateRow, b: DuplicateRow) {
  * and no competing match of the same rank can carry edits without review. */
 export function assignPendingLinks(rows: readonly DuplicateRow[], rules: DuplicateRules) {
   const pending = rows.filter((row) => row.status === "pending").sort(byId);
-  const posted = rows.filter((row) => row.status === "posted").sort(byId);
+  const claimed = new Set(rows.flatMap((row) => row.supersededById ?? []));
+  const posted = rows.filter((row) => row.status === "posted" && !claimed.has(row.id)).sort(byId);
   const matches: PendingMatch[] = [];
   for (const a of pending) {
     for (const b of posted) {

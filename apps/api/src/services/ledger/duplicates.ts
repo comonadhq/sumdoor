@@ -15,7 +15,7 @@ import { z } from "zod";
 
 import type { DomainEvent } from "../emission";
 
-const rules = z
+export const duplicateRules = z
   .object({
     windowDays: z.int().positive(),
     minDescriptorSimilarity: z.number().positive().max(1),
@@ -39,7 +39,7 @@ async function proposals(
   rows: readonly DuplicateRow[],
   lookup: DuplicateLookup,
 ) {
-  const matches = await duplicateWindow(db, spaceId, rows, rules.windowDays, lookup);
+  const matches = await duplicateWindow(db, spaceId, rows, duplicateRules.windowDays, lookup);
   return scoreOverlaps(rows, matches);
 }
 
@@ -50,7 +50,7 @@ export function scoreOverlaps(
   return matches.flatMap((match) => {
     const source = rows[match.position];
     if (!source) throw new Error("Missing statement row");
-    const result = scoreDuplicateCandidate(source, ledgerRow(match), rules);
+    const result = scoreDuplicateCandidate(source, ledgerRow(match), duplicateRules);
     return result.kind === "proposal"
       ? [{ position: match.position, transactionId: match.id, result }]
       : [];
@@ -85,7 +85,12 @@ export async function detectDuplicates(
   spaceId: string,
   source: DuplicateSource,
 ): Promise<DomainEvent[]> {
-  const { rows, lockedIds } = await lockDuplicateWindow(db, spaceId, source, rules.windowDays);
+  const { rows, lockedIds } = await lockDuplicateWindow(
+    db,
+    spaceId,
+    source,
+    duplicateRules.windowDays,
+  );
   const batchId =
     "importBatchId" in source ? source.importBatchId : (rows[0]?.importBatchId ?? undefined);
   const matches = await proposals(db, spaceId, rows.map(ledgerRow), {
