@@ -16,6 +16,7 @@
       "controls": [
         "B20-MODE",
         "B20-EVIDENCE",
+        "B20-ANNUAL",
         "B20-MUTED",
         "B20-OFF",
         "B20-HINTS"

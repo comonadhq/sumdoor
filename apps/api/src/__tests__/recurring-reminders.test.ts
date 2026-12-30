@@ -330,6 +330,112 @@ test.each(["undo", "exclude", "confirmed"] as const)(
   },
 );
 
+test.each(["intact", "excluded", "restored"])(
+  "[control:B20-ANNUAL] auto admits two canonical annual payments with the first payment %s",
+  async (scenario) => {
+    const database = openDatabase();
+    const doors = await openFourDoors(database);
+    const person = await doors.mintPerson("annual", { homeCountry: "DE", baseCurrency: "EUR" });
+    const { spaceId, jwt: bearer } = person;
+    const job = reminderJob();
+    try {
+      const db = store.db;
+      const accountId = uuid();
+      await setRecurringDetection(db, spaceId, "auto");
+      await db.insert(accounts).values({
+        id: accountId,
+        spaceId,
+        name: "Bills",
+        kind: "checking",
+        classification: "asset",
+        currency: "EUR",
+      });
+      const first = uuid();
+      const second = uuid();
+      const payment = {
+        accountId,
+        spaceId,
+        manual: true,
+        displayName: "Annual insurance",
+        currency: "EUR",
+        amountMinor: -60_000,
+      };
+      await db.insert(transactions).values([
+        { ...payment, id: first, status: "posted", bookedDate: "2024-10-28" },
+        { ...payment, id: second, status: "posted", bookedDate: "2025-10-28" },
+      ]);
+      await detectSeries(db, spaceId, "2025-10-29");
+      const [annual] = await db
+        .update(recurringSeries)
+        .set({ importance: "essential" })
+        .where(eq(recurringSeries.primaryAccountId, accountId))
+        .returning();
+      if (!annual) throw new Error("Missing annual series");
+      const dueDate = "2026-10-28";
+      expect(annual).toMatchObject({
+        cadence: "annual",
+        status: "mature",
+        userConfirmed: false,
+        importance: "essential",
+        nextExpected: dueDate,
+        memberTransactionIds: [first, second],
+      });
+      const members = async () => {
+        const [row] = await db
+          .select({ ids: recurringSeries.memberTransactionIds })
+          .from(recurringSeries)
+          .where(eq(recurringSeries.id, annual.id));
+        return row?.ids;
+      };
+      if (scenario !== "intact") {
+        dataOf(
+          await doors.confirmed("trpc", {
+            bearer,
+            procedure: "transactions.exclude",
+            input: { ids: [first], excluded: true },
+          }),
+        );
+        expect(await members()).toEqual([second]);
+      }
+      if (scenario === "restored") {
+        dataOf(
+          await doors.call("trpc", {
+            bearer,
+            procedure: "transactions.exclude",
+            input: { ids: [first], excluded: false },
+          }),
+        );
+        expect(await members()).toEqual([first, second]);
+      }
+      await job.run(spaceId, "2026-10-25T12:00Z");
+      const bills = await db
+        .select()
+        .from(billOccurrences)
+        .where(eq(billOccurrences.seriesId, annual.id));
+      const emails = (await emailGroup(database, spaceId)).filter((row) => row.type === "bill_due");
+      const essential = await outstandingEssential(db, spaceId, annual.id, dueDate);
+      const missed = (await detectSeries(db, spaceId, "2026-11-12", "daily")).filter(
+        (event) => event.event === "series.missed" && event.payload.seriesId === annual.id,
+      );
+      expect({
+        bills: bills.length,
+        emails: emails.length,
+        essential,
+        missed: missed.length,
+      }).toEqual(
+        scenario === "excluded"
+          ? { bills: 0, emails: 0, essential: false, missed: 0 }
+          : { bills: 1, emails: 1, essential: true, missed: 1 },
+      );
+    } finally {
+      await job.close();
+      await person.user.drop();
+      await doors.close();
+      await database.$client.end();
+    }
+  },
+);
+
 test("[control:B20-OFF] detection off keeps confirmed and scheduled payments without admitting suggestions", () =>
   store.withRolledBackTransaction(async (db) => {
     const dueDate = "2026-10-28";

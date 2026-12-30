@@ -72,7 +72,7 @@ export function eligibleSeries(db: Db, spaceId: string, mode: DetectionMode) {
       mode === "auto"
         ? and(
             eq(series.status, "mature"),
-            sql`coalesce(array_length(${series.memberTransactionIds}, 1), 0) >= 3`,
+            sql`coalesce(array_length(${series.memberTransactionIds}, 1), 0) >= case when ${series.cadence} = 'annual' then 2 else 3 end`,
           )
         : undefined,
     ),

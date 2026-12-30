@@ -472,7 +472,7 @@
     "bounds": [
       "One assigned Space and one foreign Space. One series and one invoice share a date.",
       "Three settings, two confirmation states, five series states, live and historical sources, and two to four calendar days before payment.",
-      "A series has zero, two or three canonical payments. Either payment can leave before or after the first attempt. A retry keeps the first selection."
+      "Annual and other cadences have zero to three canonical payments. Either payment can leave before or after the first attempt. A retry keeps the first selection."
     ],
     "fairness": [],
     "invariants": ["TypeOK", "Isolation", "Admission", "Timing", "Quiet", "Current", "OneEmail"],
