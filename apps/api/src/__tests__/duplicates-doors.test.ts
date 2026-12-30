@@ -61,7 +61,7 @@ for (const door of DOORS) {
       };
       const start = { bearer, procedure: "reconcile.start", input };
       const audits = () =>
-        sql`select type, band, door, payload from activities where space_id=${spaceId} and type='reconciliation_started'`;
+        sql`select type, band, actor_kind, door, payload from activities where space_id=${spaceId} and type='reconciliation_started'`;
       expect(refusalOf(await doors.call(door, { ...start, bearer: reader })).code).toBe(
         "SCOPE_REQUIRED",
       );
@@ -106,8 +106,10 @@ for (const door of DOORS) {
       expect(
         refusalOf(await doors.call(door, { ...read, input: { id: crypto.randomUUID() } })),
       ).toEqual({ code: "FORBIDDEN" });
-      expect(await audits()).toMatchObject([
-        { band: "audit", payload: { reconciliationId: id, accountId } },
+      const recorded = await audits();
+      expect(recorded).toHaveLength(1);
+      expect(recorded).toMatchObject([
+        { band: "audit", actor_kind: "agent", door, payload: { reconciliationId: id, accountId } },
       ]);
     } finally {
       await owner.user.drop();
