@@ -38,14 +38,18 @@ export const reconcileRouter = router({
       const change = await startReconciliation(ctx.db, ctx.principal.spaceId, input);
       if (!change.ok) throw doorError(change.refusal);
       const { result } = change;
-      if (change.created)
-        afterMutation(ctx, [
-          {
-            event: "reconciliation.started",
-            keyParts: [result.id],
-            payload: { reconciliationId: result.id, accountId: result.accountId },
-          },
-        ]);
+      afterMutation(
+        ctx,
+        change.created
+          ? [
+              {
+                event: "reconciliation.started",
+                keyParts: [result.id],
+                payload: { reconciliationId: result.id, accountId: result.accountId },
+              },
+            ]
+          : [],
+      );
       return result;
     }),
   status: spaceProcedure
