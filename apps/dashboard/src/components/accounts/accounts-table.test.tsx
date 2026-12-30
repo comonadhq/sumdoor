@@ -101,7 +101,8 @@ describe("the places of the accounts page", () => {
     }).map((html) => PLACES.filter((place) => html.includes(`data-planted="${place}"`)));
     expect(rendered).toEqual(PLACES.map((place) => [place]));
 
-    const unfilled = tableOf([account("a")], ACCOUNT_PLACES);
+    const unfilled = tableOf([account("a")], []);
+    expect(tableOf([account("a")], ACCOUNT_PLACES)).toContain('data-column-id="sparkline"');
     expect(unfilled).toContain("Account a");
     for (const place of ["sparkline", "last_synced", "row_signal"]) {
       expect(unfilled).not.toContain(`data-column-id="${place}"`);

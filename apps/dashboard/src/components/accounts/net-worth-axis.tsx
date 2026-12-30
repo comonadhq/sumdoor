@@ -1,97 +1,298 @@
 "use client";
 
+import { READ_REASON_MESSAGE_KEYS } from "@sumdoor/i18n";
 import { DataTableTwin } from "@sumdoor/ui/charts/data-table-twin";
-import { Skeleton } from "@sumdoor/ui/components/skeleton";
+import { cn, focusRing } from "@sumdoor/ui/lib/utils";
 import { useTranslations } from "next-intl";
-import { useSyncExternalStore } from "react";
+import Link from "next/link";
+import { useId, useMemo, useRef, useState } from "react";
 
 import type { NetWorth } from "./door-types";
 import { calendarDate } from "./history-start";
+import { MoneyOrNa } from "./money-or-na";
+import { NetWorthPlot } from "./net-worth-plot";
+import { datedSeries, type Day, hatchedShare, tableSeries } from "./net-worth-series";
 import type { MoneyFormat } from "./use-money-format";
 
-const AXIS_HEIGHT_PX = 40;
+const sourceKeys = {
+  provider: "reports.netWorth.source.provider",
+  current: "reports.netWorth.source.current",
+  valuation: "reports.netWorth.source.valuation",
+  derived: "reports.netWorth.source.derived",
+  reverse_derived: "reports.netWorth.source.reverseDerived",
+  adjustment: "reports.netWorth.source.adjustment",
+} as const;
 
-const subscribeToNothing = () => () => {};
-
-export function hatchedShare({ asOf, from, earliestCompleteFrom }: NetWorth): number {
-  if (earliestCompleteFrom === undefined) return 1;
-  const [start, end, complete] = [from, asOf, earliestCompleteFrom].map(Date.parse);
-  if (start === undefined || end === undefined || complete === undefined) return 1;
-  return Math.min(1, Math.max(0, (complete - start) / (end - start)));
+function DailyComposition({ day, format, code }: { day: Day; format: MoneyFormat; code: string }) {
+  const t = useTranslations();
+  return (
+    <div
+      data-slot="daily-composition"
+      aria-live="polite"
+      className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs"
+    >
+      <time dateTime={day.date}>{calendarDate(day.date, format.locale)}</time>
+      {day.state === "not_available" ? (
+        t(READ_REASON_MESSAGE_KEYS[day.reason])
+      ) : (
+        <>
+          {day.state === "partial" && (
+            <span className="text-warning-ink">{t("reports.netWorth.partial", day.coverage)}</span>
+          )}
+          {(["assetsMinor", "liabilitiesMinor", "netWorthMinor"] as const).map((key) => (
+            <span key={key} className="inline-flex items-center gap-1.5">
+              {key !== "netWorthMinor" && (
+                <span
+                  aria-hidden
+                  className={cn(
+                    "size-2.5",
+                    key === "assetsMinor" ? "bg-band-savings" : "border border-band-debt",
+                  )}
+                  style={
+                    key === "liabilitiesMinor" ? { background: "var(--liability)" } : undefined
+                  }
+                />
+              )}
+              {key === "assetsMinor"
+                ? t("reports.netWorth.assets")
+                : key === "liabilitiesMinor"
+                  ? t("reports.netWorth.liabilities")
+                  : t("ledger.netWorth.title")}
+              <MoneyOrNa
+                figure={{ state: "ready", data: { amountMinor: day[key], currency: code } }}
+                format={format}
+                reason=""
+              />
+            </span>
+          ))}
+        </>
+      )}
+    </div>
+  );
 }
 
-function useAxisSummary(data: NetWorth, locale: string): string {
-  const t = useTranslations("ledger.netWorth.axis");
-  const { asOf, from, earliestCompleteFrom: complete } = data;
-  const range = { from: calendarDate(from, locale), asOf: calendarDate(asOf, locale) };
-  if (complete === undefined) return t("hatchedWhole", range);
-  if (complete <= from) return t("complete", range);
-  return t("hatched", { ...range, date: calendarDate(complete, locale) });
+function DailyPlot({
+  data,
+  format,
+  target,
+}: {
+  data: NetWorth;
+  format: MoneyFormat;
+  target: string;
+}) {
+  const t = useTranslations();
+  const ref = useRef<HTMLAnchorElement>(null);
+  const points = useMemo(() => datedSeries(data), [data]);
+  const days = data.series ?? [];
+  const [index, setIndex] = useState<number | null>(null);
+  const selected = index ?? days.length - 1;
+  const day = days[selected] ?? days.at(-1);
+  if (!day) return null;
+  const start = Date.parse(data.from);
+  const span = Date.parse(data.asOf) - start;
+  const move = (next: number) => setIndex(Math.min(days.length - 1, Math.max(0, next)));
+  return (
+    <div className="space-y-2">
+      <DailyComposition day={day} format={format} code={data.total.currency} />
+      <a
+        href={`#${target}`}
+        ref={ref}
+        aria-label={t("reports.netWorth.instructions")}
+        className={cn("relative block rounded-md", focusRing)}
+        onFocus={() => move(selected)}
+        onBlur={() => setIndex(null)}
+        onPointerLeave={() => {
+          if (document.activeElement !== ref.current) setIndex(null);
+        }}
+        onPointerMove={(event) => {
+          const bounds = event.currentTarget.getBoundingClientRect();
+          const time = start + (span * (event.clientX - bounds.left)) / bounds.width;
+          const next = points.findIndex((point) => point.time > time + 12 * 60 * 60 * 1000);
+          move((next < 0 ? days.length : next) - 1);
+        }}
+        onClick={(event) => {
+          event.preventDefault();
+          const table = document.getElementById(target)?.querySelector("details");
+          if (table) {
+            table.open = true;
+            const region = table.querySelector<HTMLElement>('[data-slot="table-container"]');
+            region?.focus();
+            const row = Array.from(table.querySelectorAll("tbody tr")).find(
+              (row) => row.firstElementChild?.textContent === day.date,
+            );
+            (row ?? table).scrollIntoView({ block: "center" });
+          }
+        }}
+        onKeyDown={(event) => {
+          const next = {
+            ArrowLeft: selected - 1,
+            ArrowRight: selected + 1,
+            Home: 0,
+            End: days.length - 1,
+          };
+          switch (event.key) {
+            case "Home":
+            case "End":
+            case "ArrowLeft":
+            case "ArrowRight":
+              event.preventDefault();
+              move(next[event.key]);
+              break;
+          }
+        }}
+      >
+        <NetWorthPlot
+          points={points}
+          from={data.from}
+          asOf={data.asOf}
+          height={208}
+          compact={false}
+          hatch={hatchedShare(data)}
+        />
+        {index !== null && (
+          <span
+            data-slot="net-worth-crosshair"
+            className="pointer-events-none absolute inset-y-0 border-l border-dashed border-foreground"
+            style={{ left: (span ? ((Date.parse(day.date) - start) / span) * 100 : 50) + "%" }}
+          />
+        )}
+      </a>
+    </div>
+  );
 }
 
 export function NetWorthAxis({
   data,
   format,
+  compact = true,
 }: {
   readonly data: NetWorth;
   readonly format: MoneyFormat;
+  readonly compact?: boolean;
 }) {
   const t = useTranslations();
-  const isHydrated = useSyncExternalStore(
-    subscribeToNothing,
-    () => true,
-    () => false,
-  );
-  const { locale, currencyOf } = format;
+  const target = useId();
+  const { locale, currencyOf, mask } = format;
   const { asOf, from, total } = data;
-  const summary = useAxisSummary(data, locale);
-  const share = hatchedShare(data);
-
+  const currency = currencyOf(total.currency);
+  const dates = { from: calendarDate(from, locale), asOf: calendarDate(asOf, locale) };
+  const axis = !data.earliestCompleteFrom
+    ? t("ledger.netWorth.axis.hatchedWhole", dates)
+    : data.earliestCompleteFrom <= from
+      ? t("ledger.netWorth.axis.complete", dates)
+      : t("ledger.netWorth.axis.hatched", {
+          ...dates,
+          date: calendarDate(data.earliestCompleteFrom, locale),
+        });
+  const summary = [t("reports.netWorth.summary", { ...dates, currency: currency.code }), axis].join(
+    " ",
+  );
+  const series = tableSeries(
+    data,
+    currency,
+    {
+      net: t("ledger.netWorth.title"),
+      assets: t("reports.netWorth.assets"),
+      debt: t("reports.netWorth.liabilities"),
+      current: t("ledger.netWorth.table.basisNow"),
+      accounts: t("ledger.netWorth.table.sourceAccounts"),
+    },
+    (day) => ({
+      basis: [
+        t("reports.netWorth.basis"),
+        ...day.rates
+          .filter((rate) => rate.currency !== currency.code)
+          .map((rate) =>
+            t("reports.netWorth.rate", { currency: rate.currency, date: rate.rateDate }),
+          ),
+      ].join(" · "),
+      source: [
+        ...day.sources.map((source) => t(sourceKeys[source])),
+        ...(day.state === "partial" ? [t("reports.netWorth.partial", day.coverage)] : []),
+      ].join(" · "),
+    }),
+    compact,
+  );
+  const gaps = data.series?.filter((day) => day.state === "not_available") ?? [];
   return (
-    <figure data-slot="net-worth-axis" aria-label={summary} className="space-y-2">
-      <div className="relative border-b border-border" style={{ height: AXIS_HEIGHT_PX }}>
-        {isHydrated ? (
-          share > 0 && (
-            <div
-              data-slot="net-worth-hatch"
-              className="absolute inset-y-0 left-0"
-              style={{ width: `${share * 100}%`, backgroundImage: "var(--hatch)" }}
-            />
-          )
-        ) : (
-          <Skeleton aria-hidden="true" className="absolute inset-0" />
+    <figure data-slot="net-worth-axis" aria-label={summary} className="min-w-0 space-y-2">
+      {mask ? (
+        <p className="text-xs">{t("reports.netWorth.masked")}</p>
+      ) : compact ? (
+        <Link
+          href="/accounts"
+          className={cn("block rounded-md", focusRing)}
+          aria-label={t("reports.netWorth.accounts")}
+        >
+          <NetWorthPlot
+            points={datedSeries(data)}
+            from={from}
+            asOf={asOf}
+            height={40}
+            compact
+            hatch={hatchedShare(data)}
+          />
+        </Link>
+      ) : series.length > 0 ? (
+        <DailyPlot key={from} data={data} format={format} target={target} />
+      ) : (
+        <p className="text-xs">{t("reports.netWorth.noHistory")}</p>
+      )}
+      <div className="flex justify-between font-mono text-2xs text-muted-foreground tabular-nums">
+        <time dateTime={from}>{dates.from}</time>
+        <span>{total.currency}</span>
+        <time dateTime={asOf}>{dates.asOf}</time>
+      </div>
+      {compact && data.liabilitiesMinor !== undefined && data.liabilitiesMinor !== 0 && (
+        <p className="flex items-center gap-1.5 text-xs">
+          <span
+            aria-hidden
+            className="size-2.5 border border-band-debt"
+            style={{ background: "var(--liability)" }}
+          />
+          {t("reports.netWorth.debt")}
+          <MoneyOrNa
+            figure={{
+              state: "ready",
+              data: { amountMinor: data.liabilitiesMinor, currency: total.currency },
+            }}
+            format={format}
+            reason=""
+          />
+        </p>
+      )}
+      <div id={target} className="space-y-1 text-xs text-muted-foreground">
+        {data.coverage && <p>{t("reports.netWorth.coverage", data.coverage)}</p>}
+        {gaps.map((gap) => (
+          <p key={gap.date} data-slot="net-worth-gap">
+            {t("reports.netWorth.gap", {
+              from: calendarDate(gap.date, locale),
+              through: calendarDate(gap.through, locale),
+            })}{" "}
+            {t(READ_REASON_MESSAGE_KEYS[gap.reason])}
+          </p>
+        ))}
+        {series.length > 0 && (
+          <DataTableTwin
+            series={series}
+            locale={locale}
+            summary={summary}
+            mask={mask}
+            maskedLabel={t("reports.sankey.hidden")}
+            sign="negative"
+            signedLabel={(value) => t("ui.amount.signed", value)}
+            heading={t("ledger.netWorth.table.heading")}
+            columns={{
+              date: t("ledger.netWorth.table.date"),
+              series: t("ledger.netWorth.table.series"),
+              value: t("ledger.netWorth.table.value"),
+              currency: t("ledger.netWorth.table.currency"),
+              basis: t("ledger.netWorth.table.basis"),
+              source: t("ledger.netWorth.table.source"),
+            }}
+          />
         )}
       </div>
-      <div className="flex justify-between font-mono text-2xs text-muted-foreground tabular-nums">
-        <time dateTime={from}>{calendarDate(from, locale)}</time>
-        <time dateTime={asOf}>{calendarDate(asOf, locale)}</time>
-      </div>
-      <DataTableTwin
-        series={[
-          {
-            id: "net-worth",
-            date: asOf,
-            name: t("ledger.netWorth.title"),
-            amountMinor: total.amountMinor,
-            currency: currencyOf(total.currency),
-            basis: t("ledger.netWorth.table.basisNow"),
-            source: t("ledger.netWorth.table.sourceAccounts"),
-          },
-        ]}
-        locale={locale}
-        summary={summary}
-        sign="negative"
-        signedLabel={(value) => t("ui.amount.signed", value)}
-        heading={t("ledger.netWorth.table.heading")}
-        columns={{
-          date: t("ledger.netWorth.table.date"),
-          series: t("ledger.netWorth.table.series"),
-          value: t("ledger.netWorth.table.value"),
-          currency: t("ledger.netWorth.table.currency"),
-          basis: t("ledger.netWorth.table.basis"),
-          source: t("ledger.netWorth.table.source"),
-        }}
-      />
     </figure>
   );
 }

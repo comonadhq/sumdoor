@@ -9,15 +9,18 @@ import { useSheet } from "../../hooks/use-sheet";
 import type { NetWorthRead } from "./door-types";
 import { calendarDate } from "./history-start";
 import { MoneyOrNa } from "./money-or-na";
+import { Change, Headline } from "./net-worth-heading";
 import type { MoneyFormat } from "./use-money-format";
 
 type PartialRead = Extract<NetWorthRead, { state: "partial" }>;
 
 export function NetWorthFigure({
   read,
+  compact = true,
   format,
 }: {
   readonly read: Exclude<NetWorthRead, { state: "empty" }>;
+  readonly compact?: boolean;
   readonly format: MoneyFormat;
 }) {
   const t = useTranslations();
@@ -28,12 +31,8 @@ export function NetWorthFigure({
   }
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-      <MoneyOrNa
-        figure={{ state: "ready", data: read.data.total }}
-        reason=""
-        format={format}
-        className="text-xl font-medium"
-      />
+      <Headline data={read.data} format={format} compact={compact} />
+      <Change data={read.data} format={format} />
       {read.state === "partial" ? (
         <StatusChip word={t("status.partial")} variant="warning" />
       ) : null}
@@ -54,7 +53,15 @@ export function PartialBanner({
   const isHistoryIncomplete = completeFrom === undefined || completeFrom > data.from;
   return (
     <div data-slot="partial-banner" className="space-y-1 text-xs text-warning-ink">
-      {reason === "history_shallow" ? null : <p>{t("ledger.netWorth.leftOut")}</p>}
+      {reason === "history_shallow" ? null : (
+        <p>
+          {t(
+            data.coverage && data.coverage.enabled === data.coverage.covered
+              ? "reports.netWorth.missing"
+              : "ledger.netWorth.leftOut",
+          )}
+        </p>
+      )}
       {isHistoryIncomplete ? (
         <p>
           {completeFrom === undefined

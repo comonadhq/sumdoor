@@ -19,8 +19,8 @@ import { ACCOUNTS_TABLE_DEFAULTS } from "./accounts-table-config";
 import { AccountsView } from "./accounts-view";
 import type { Account, NetWorth, NetWorthRead } from "./door-types";
 import { MoneyOrNa } from "./money-or-na";
-import { hatchedShare } from "./net-worth-axis";
 import { NET_WORTH_INPUT } from "./net-worth-input";
+import { datedSeries, hatchedShare } from "./net-worth-series";
 import { NetWorthWidgetContent } from "./net-worth-widget-view";
 import { ACCOUNT_PLACES, type AccountPlaceFiller, fillersOf } from "./registry";
 
@@ -32,12 +32,12 @@ const DATA: NetWorth = {
   earliestCompleteFrom: "2020-01-01",
 };
 
-function htmlOf(node: ReactNode) {
+function htmlOf(node: ReactNode, searchParams = "") {
   const queue = createRefreshQueue(() => {});
   const refresh = spyOn(client, "useRouterRefresh").mockImplementation(() => queue);
   try {
     return renderToStaticMarkup(
-      <NuqsTestingAdapter>
+      <NuqsTestingAdapter searchParams={searchParams}>
         <NextIntlClientProvider locale="en-GB" timeZone="UTC" messages={selectClientMessages(enGB)}>
           {node}
         </NextIntlClientProvider>
@@ -120,6 +120,7 @@ function pageOf(
   accounts: readonly Account[],
   read: NetWorthRead,
   places?: readonly AccountPlaceFiller[],
+  searchParams = "",
 ): string {
   const queryClient = new QueryClient();
   const trpcClient = createTRPCClient<AppRouter>({ links: [] });
@@ -139,6 +140,7 @@ function pageOf(
         />
       </client.TRPCProvider>
     </QueryClientProvider>,
+    searchParams,
   );
 }
 
@@ -274,4 +276,175 @@ test("[control:B08-S4-HATCH] the hatch covers the axis up to the earliest start,
   expect([DATA.from, "2020-01-01", DATA.asOf, "2027-01-01", undefined].map(startingOn)).toEqual([
     0, 0, 1, 1, 1,
   ]);
+});
+
+const coverage = { enabled: 1, covered: 1, history_shallow: 0, no_balance: 0, missing_rate: 0 };
+const history: NetWorth = {
+  ...DATA,
+  from: "2026-10-28",
+  earliestCompleteFrom: "2026-10-30",
+  basis: "report_date",
+  coverage,
+  change: { state: "not_available", reason: "history_shallow" },
+  series: [
+    {
+      state: "not_available",
+      date: "2026-10-28",
+      through: "2026-10-29",
+      reason: "history_shallow",
+      coverage: { ...coverage, covered: 0, history_shallow: 1 },
+    },
+    {
+      state: "ready",
+      date: "2026-10-30",
+      coverage,
+      assetsMinor: 150,
+      liabilitiesMinor: 150,
+      netWorthMinor: 0,
+      groups: [],
+      rates: [],
+      sources: ["valuation"],
+    },
+    {
+      state: "ready",
+      date: "2026-10-31",
+      coverage,
+      assetsMinor: 82550,
+      liabilitiesMinor: 50,
+      netWorthMinor: 82500,
+      groups: [],
+      rates: [],
+      sources: ["derived"],
+    },
+  ],
+};
+const partialRead = {
+  state: "partial",
+  data: history,
+  reason: "history_shallow",
+  detail: "",
+  completeFrom: "2026-10-30",
+} as const;
+
+test("[control:S3-SERIES] both surfaces keep a dated zero and a gap separate from the current figure", () => {
+  for (const html of [widget(partialRead), pageOf([ACCOUNT], partialRead)]) {
+    const table = html.match(/<tbody[^>]*>.*?<\/tbody>/)?.[0];
+    expect(table).toContain("£0.00");
+    expect(table).toContain("£825.00");
+    expect(table).not.toContain("2026-10-29");
+    expect(table).toContain("Valuation");
+    expect(html).toContain("29 Oct 2026");
+    expect(html).toContain("Comparison unavailable");
+    expect(html).toContain("£825.50");
+  }
+  expect(widget(partialRead)).toContain('href="/accounts"');
+});
+
+test("[control:S3-ACCESS] the confirmed Wrapper groups keep locked, notice, instant and unknown balances separate", () => {
+  const groups = (["locked", "notice", "instant", null] as const).map((liquidity, i) => ({
+    group: "investment",
+    liquidity,
+    covered: 1,
+    assetsMinor: (i + 1) * 100,
+    liabilitiesMinor: 0,
+    netWorthMinor: (i + 1) * 100,
+  }));
+  const data = {
+    ...history,
+    groups,
+    accounts: [
+      {
+        accountId: ACCOUNT.id,
+        name: ACCOUNT.name,
+        group: "investment",
+        wrapperCode: "gb.isa.stocks",
+        source: "current" as const,
+        amountMinor: 300,
+      },
+    ],
+  };
+  const html = pageOf([ACCOUNT], { state: "ready", data });
+  for (const [access, value] of [
+    ["Locked", "£1.00"],
+    ["Notice required", "£2.00"],
+    ["Instant access", "£3.00"],
+    ["Access unknown", "£4.00"],
+  ] as const) {
+    expect(html).toContain(access);
+    expect(html).toContain(value);
+  }
+  expect(html).toContain("Investments");
+});
+
+test("[control:S3-TWIN] the plotted positions equal the daily table including liabilities and a known zero", () => {
+  const points = datedSeries(history);
+  expect(points.map((p) => [p.net, p.assets, p.debt])).toEqual([
+    [null, null, null],
+    [0, 150, -150],
+    [82500, 82550, -50],
+  ]);
+  const html = pageOf([ACCOUNT], partialRead);
+  const table = html.match(/<tbody[^>]*>.*?<\/tbody>/)?.[0] ?? "";
+  expect([...table.matchAll(/aria-hidden="true">([^<]+)<\/span>/g)].map((m) => m[1])).toEqual([
+    "£0.00",
+    "£1.50",
+    "£1.50",
+    "£825.00",
+    "£825.50",
+    "£0.50",
+  ]);
+  expect(table).toContain("Report date");
+  expect(table).toContain("GBP");
+  expect(datedSeries(history, ACCOUNT.id).every((point) => point.net === null)).toBe(true);
+  expect(hatchedShare({ ...history, from: history.asOf, earliestCompleteFrom: history.asOf })).toBe(
+    0,
+  );
+});
+
+const explained: NetWorthRead = {
+  state: "ready",
+  data: {
+    ...history,
+    change: {
+      state: "ready",
+      openingMinor: 0,
+      closingMinor: 82550,
+      deltaMinor: 82550,
+      flowsMinor: 80000,
+      fxMinor: -50,
+      marketMinor: 0,
+      adjustmentsMinor: 2600,
+      currency: "GBP",
+    },
+  },
+};
+
+test("[control:S3-MASK] masked figures stay out of the chart, disclosure, change, strip and Account rows", () => {
+  const html = pageOf([ACCOUNT], explained, ACCOUNT_PLACES, "?mask=true");
+  const home = htmlOf(
+    <NetWorthWidgetContent read={explained} format={{ ...FORMAT, mask: true }} />,
+    "?mask=true",
+  );
+  for (const view of [home, html]) {
+    expect(view).toContain("Hidden amount");
+    expect(view).toContain('data-slot="data-table-twin"');
+    expect(view).not.toMatch(/£|825\.50|800\.00|12\.50|82550|aria-label="[^"]*825/);
+  }
+  expect(home).toContain('href="/accounts?mask=true"');
+  expect(html).not.toContain('data-slot="daily-composition"');
+  const shown = pageOf([ACCOUNT], explained);
+  for (const value of ["+£825.50", "+£800.00", "-£0.50", "£0.00", "+£26.00"])
+    expect(shown).toContain(value);
+});
+
+test("[control:S3-BASE] both surfaces retain the previous currency during an update or failure", () => {
+  for (const status of ["updating", "failed"] as const) {
+    const read = { ...partialRead, data: { ...history, currencySwitch: { status, to: "EUR" } } };
+    for (const html of [pageOf([ACCOUNT], read), widget(read)]) {
+      expect(html).toContain(status === "updating" ? "Updating" : "Update failed");
+      expect(html).toContain("GBP to EUR");
+      expect(html).toContain("£825.50");
+      expect(html).not.toContain("€");
+    }
+  }
 });

@@ -16,9 +16,10 @@ import {
   filledRowPlaces,
   type RowPlace,
 } from "./accounts-table-config";
-import type { Account, AccountKind, Wallet } from "./door-types";
-import { type AccountListRow, groupAccounts } from "./group-accounts";
+import type { Account, AccountKind, NetWorth, Wallet } from "./door-types";
+import { type AccountListRow, groupAccounts, groupName } from "./group-accounts";
 import { balanceDigitsAfterUnits, MoneyOrNa } from "./money-or-na";
+import { AccountHistory } from "./net-worth-sparkline";
 import { PlaceSlot } from "./place-slot";
 import type { AccountPlaceFiller } from "./registry";
 import type { MoneyFormat } from "./use-money-format";
@@ -43,6 +44,7 @@ function markHydratedOpener(button: HTMLButtonElement | null) {
 }
 
 export function AccountsTable({
+  report,
   accounts,
   wallets,
   kinds,
@@ -52,6 +54,7 @@ export function AccountsTable({
   empty,
   onOpenAccount,
 }: {
+  readonly report?: NetWorth;
   readonly accounts: readonly Account[];
   readonly wallets: readonly Wallet[];
   readonly kinds: readonly AccountKind[];
@@ -62,7 +65,7 @@ export function AccountsTable({
   readonly onOpenAccount: (accountId: string) => void;
 }) {
   const t = useTranslations();
-  const rows = useMemo(() => groupAccounts(accounts, wallets), [accounts, wallets]);
+  const rows = useMemo(() => groupAccounts(accounts, wallets, report), [accounts, wallets, report]);
   const defaults = useMemo(() => accountsTableDefaults(places), [places]);
 
   const trailingDigits = Math.max(
@@ -84,6 +87,13 @@ export function AccountsTable({
         meta: { sticky: true, canHide: false, label: t("ledger.accounts.column.name") },
         cell: ({ row: { original } }) => {
           switch (original.type) {
+            case "group": {
+              return (
+                <span data-slot="account-group" className="font-semibold">
+                  {groupName(original.group, kinds, t)}
+                </span>
+              );
+            }
             case "wallet":
               return (
                 <span data-slot="wallet-group" className="text-xs font-medium">
@@ -173,21 +183,23 @@ export function AccountsTable({
   }, [format, kinds, onOpenAccount, places, t, trailingDigits]);
 
   return (
-    <DataTable
-      tableId={ACCOUNTS_TABLE_ID}
-      ariaLabel={t("ledger.accounts.tableAria")}
-      data={rows}
-      columns={columns}
-      getRowId={({ id }) => id}
-      initialSettings={initialSettings}
-      defaults={defaults}
-      emptyNoneYet={empty}
-      emptyNoMatch={empty}
-      enableRowSelection={false}
-      viewportHeightPx={Math.min(
-        HEADER_HEIGHT_PX + BORDERS_HEIGHT_PX + rows.length * DATA_TABLE_ROW_HEIGHT_PX,
-        MAX_VIEWPORT_HEIGHT_PX,
-      )}
-    />
+    <AccountHistory value={format.mask ? undefined : report}>
+      <DataTable
+        tableId={ACCOUNTS_TABLE_ID}
+        ariaLabel={t("ledger.accounts.tableAria")}
+        data={rows}
+        columns={columns}
+        getRowId={({ id }) => id}
+        initialSettings={initialSettings}
+        defaults={defaults}
+        emptyNoneYet={empty}
+        emptyNoMatch={empty}
+        enableRowSelection={false}
+        viewportHeightPx={Math.min(
+          HEADER_HEIGHT_PX + BORDERS_HEIGHT_PX + rows.length * DATA_TABLE_ROW_HEIGHT_PX,
+          MAX_VIEWPORT_HEIGHT_PX,
+        )}
+      />
+    </AccountHistory>
   );
 }

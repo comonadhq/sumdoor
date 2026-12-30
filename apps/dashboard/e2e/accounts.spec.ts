@@ -202,12 +202,13 @@ test.describe("accounts", { tag: "@lane:a" }, () => {
     await page.goto("/accounts");
     const cells = page.locator('[data-slot="data-table-row"] [data-column-id="name"]');
     await expect(cells).toHaveText([
+      "Current account",
+      "Alone",
+      "E-wallet",
       "Trips",
       "Trip dollars",
       "Trip euros",
       "Trip pounds",
-      "Without a Wallet",
-      "Alone",
     ]);
     await expect(rowOf(page, "Trip dollars")).toContainText("US$12.34");
     await expect(rowOf(page, "Trip euros")).toContainText("€12.34");
@@ -1047,9 +1048,9 @@ test.describe("accounts", { tag: "@lane:a" }, () => {
     await expect(widgetOn(page)).toContainText("31 Oct 2025");
     await expect(widgetOn(page)).toContainText("31 Oct 2026");
     expect(await hatchOf(page)).toBeCloseTo(182 / 365, 2);
-    await expect(widgetOn(page).locator("svg")).toHaveCount(0);
+    await expect(widgetOn(page).locator('[data-slot="net-worth-axis"]')).toBeVisible();
     expect((await widgetOn(page).boundingBox())?.height).toBe(280);
-    await widgetOn(page).getByText("Data table (1)").click();
+    await widgetOn(page).locator("summary").click();
     await expect(widgetOn(page).getByRole("cell", { name: "2026-10-31" })).toBeVisible();
 
     await widgetOn(page).getByRole("button", { name: "Import a CSV" }).click();
@@ -1101,7 +1102,9 @@ test.describe("accounts", { tag: "@lane:a" }, () => {
 
     await page.goto("/accounts");
     const figure = netWorthOn(page);
-    await expect(figure.locator('[data-slot="amount"]')).toHaveCount(1);
+    await expect(
+      figure.locator('[data-slot="net-worth-headline"] [data-slot="amount"]'),
+    ).toHaveCount(1);
     await expect(figure).toContainText("£2,410.55");
     await expect(figure).toContainText("Partial");
     await expect(figure.locator('[data-slot="partial-banner"]')).toHaveText(
@@ -1157,7 +1160,9 @@ test.describe("accounts", { tag: "@lane:a" }, () => {
       "Some accounts are not in this figure, because their balance or its exchange rate is not known.",
     );
     await expect(netWorthOn(page)).not.toContainText("History");
-    await expect(netWorthOn(page).locator('[data-slot="amount"]')).toHaveCount(1);
+    await expect(
+      netWorthOn(page).locator('[data-slot="net-worth-headline"] [data-slot="amount"]'),
+    ).toHaveCount(1);
     await expect(rowOf(page, "Unknown")).toContainText("Not available");
     await expect(rowOf(page, "Unknown")).not.toContainText("0");
   });
