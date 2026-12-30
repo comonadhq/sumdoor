@@ -6,6 +6,7 @@ import type {
   LaneCActivityType,
 } from "@sumdoor/db/vocabularies";
 import { and, asc, desc, eq, gt, inArray, isNull, ne, or, sql } from "drizzle-orm";
+import { z } from "zod";
 
 /** Looks up edits by the first key part, the row UUID, for a creation. */
 export async function hasRowActivity(
@@ -164,4 +165,26 @@ export function mergeBatches(
     )
     .orderBy(asc(activities.id))
     .limit(limit);
+}
+
+export const RECONNECT = z.object({
+  matched: z.int().nonnegative(),
+  leftover: z.int().nonnegative(),
+  accountsRebound: z.int().nonnegative(),
+});
+
+export async function latestReconnect(db: Db, spaceId: string) {
+  const [notice] = await db
+    .select({ payload: activities.payload })
+    .from(activities)
+    .where(
+      and(
+        eq(activities.spaceId, spaceId),
+        eq(activities.band, "notify"),
+        eq(activities.type, "relink_merged"),
+      ),
+    )
+    .orderBy(desc(activities.createdAt), desc(activities.id))
+    .limit(1);
+  return notice ? RECONNECT.parse(notice.payload) : null;
 }

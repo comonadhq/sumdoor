@@ -1,0 +1,12 @@
+{
+ "version":1,
+ "specs":["formal/b21-s5-review-queue/contract.md"],
+ "tests":["apps/api/src/__tests__/review-doors.test.ts","apps/api/src/__tests__/duplicate-doors.test.ts","apps/api/src/services/ledger/__tests__/review-summary.test.ts","apps/dashboard/e2e/review.spec.ts"],
+ "links":[
+ {"criterion":"B21-CARDS","controls":["B21-COUNTS","B21-REVIEW","B21-SOURCE"]},
+ {"criterion":"B21-EVIDENCE","controls":["B21-PREVIEW","B21-CONFIRM","B21-QUEUE"]},
+ {"criterion":"B21-CONFIRMATION","controls":["B21-REVIEW","B21-QUEUE"]},
+ {"criterion":"B21-DECISIONS","controls":["B21-REVIEW","B21-QUEUE"]}
+ ],
+ "exemptions":[]
+}

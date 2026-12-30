@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "B25/S8 ChatGPT lists only the tools the User approved",
-  "base": "bb83d9f8efb509e0a8884e74c9824e7ef79ed81b",
+  "base": "863694cd55dafab8a17be8df0c2c3d5c100bfdfb",
   "scope": [
     {
       "path": ".astack/proof.json",

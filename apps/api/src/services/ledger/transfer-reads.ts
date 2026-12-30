@@ -201,7 +201,7 @@ export async function readSuggestions(db: Db, spaceId: string) {
     sql`${inArray(t.id, ids)} and ${isNull(t.transferId)}`,
   );
   const legs = new Map(rows.filter(isCandidate).map((row) => [row.id, row]));
-  const items = proposals.flatMap(({ id, kind, aId, bId, score, evidence }) => {
+  const items = proposals.flatMap(({ id, kind, aId, bId, score, evidence, createdAt }) => {
     const a = legs.get(aId),
       b = legs.get(bId);
     if (
@@ -217,6 +217,7 @@ export async function readSuggestions(db: Db, spaceId: string) {
       {
         id,
         kind,
+        createdAt,
         score,
         evidence: evidenceSchema.parse(evidence),
         outgoing: leg(outflow),

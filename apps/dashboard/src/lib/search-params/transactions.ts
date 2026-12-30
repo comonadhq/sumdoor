@@ -77,6 +77,12 @@ export const TRANSACTION_SHEET_PARAMS = { sheet: parseAsString, id: ID };
 export const TRANSACTION_SHEET = "transaction";
 
 export const LIST_VIEW = "list";
+export const REVIEW_VIEW = "review";
+export const reviewOffset = createParser({
+  parse: (raw) => (/^\d+$/.test(raw) && Number.isSafeInteger(Number(raw)) ? Number(raw) : null),
+  serialize: String,
+}).withDefault(0);
+export const reviewInput = (offset: number) => ({ offset });
 const MAX_SEARCH_LENGTH = 200;
 const MAX_FILTER_VALUES = 200;
 

@@ -1,3 +1,4 @@
+import type { CadenceHint } from "@sumdoor/categories";
 import type { CandidateRow } from "@sumdoor/ledger/candidates";
 
 export type HistoryRow = Omit<CandidateRow, "amountMinor" | "effectiveDate"> & {
@@ -6,6 +7,9 @@ export type HistoryRow = Omit<CandidateRow, "amountMinor" | "effectiveDate"> & {
   readonly bookedDate: string | null;
   readonly merchantId: string | null;
   readonly nameKey: string | null;
+  readonly cadenceHint?: CadenceHint | null;
+  readonly amountAgnostic?: boolean;
+  readonly variableAmount?: boolean;
 } & (
     | { readonly leg: "debit"; readonly targetAccountId: string }
     | { readonly leg: "credit" | "unpaired"; readonly targetAccountId: null }
@@ -20,6 +24,23 @@ export type Cadence =
   "weekly" | "biweekly" | "semi_monthly" | "monthly" | "quarterly" | "annual" | "irregular";
 export type SeriesStatus = "early_detection" | "mature" | "tombstoned" | "muted";
 
+export type SeriesEvent = { at: string } & (
+  | { kind: "amount_changed"; payload: { transactionId: string; from: bigint; to: bigint } }
+  | { kind: "account_changed"; payload: { transactionId: string; from: string; to: string } }
+  | { kind: "matured"; payload: { transactionId: string; count: number } }
+  | { kind: "missed" | "tombstoned"; payload: { expectedDate: string; missedBy: number } }
+  | { kind: "resumed"; payload: { transactionId: string; expectedDate: string } }
+);
+
+export type MatchRule = (
+  { nameKey: string; targetAccountId?: never } | { targetAccountId: string; nameKey?: never }
+) & {
+  amountMinMinor: bigint;
+  amountMaxMinor: bigint;
+  dayWindow: number;
+  accountId?: string;
+};
+
 export interface Series {
   key: string;
   spaceId: string;
@@ -28,6 +49,13 @@ export interface Series {
   identity: Identity;
   primaryAccountId: string;
   lastSeen: string;
+  matchRule: MatchRule;
+  nextExpected: string | null;
+  events: SeriesEvent[];
+  membershipTolerancePct: number;
+  expectedTolerancePct: number;
+  amountAgnostic: boolean;
+  expectedMinor: bigint;
   memberIds: string[];
   gaps: number[];
   cadence: Cadence;
