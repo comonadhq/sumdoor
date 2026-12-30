@@ -19,11 +19,16 @@ const api = openDatabase();
 afterAll(() => api.$client.end());
 afterAll(() => stores.close());
 
-function replay({ spaceId, accountId }: MintedAccount, providerTxnId: string, amountMinor: number) {
+function replay(
+  { spaceId, accountId }: MintedAccount,
+  providerTxnId: string,
+  amountMinor: number,
+  provider: "saltedge" | "plaid" = "plaid",
+) {
   return applyPending(stores.jobContext(crypto.randomUUID()), {
     spaceId,
     accountId,
-    provider: "plaid",
+    provider,
     source: { origin: "live" },
     kind: "modify",
     providerTxnId,
@@ -277,5 +282,40 @@ test("[control:B21-REPLAY-RLS] a job cannot cross Spaces and each User sees only
       expect(await visibleTo(other, other)).toEqual([{ id: second.canonical, amountMinor: -1000 }]);
       expect(await foreign()).toEqual(before);
     });
+  });
+});
+
+test.each(["excluded", "needs_review", "pending"] as const)(
+  "Salt Edge removal uses only stable IDs for %s Transactions",
+  async (status) => {
+    await stores.withCommittedSpace("EUR", "EUR", async (space) => {
+      const id = await insertInBase(db, space, { status, providerTxnId: "target" });
+      const before = await stored(id);
+      await remove(space, "target", "saltedge");
+      if (status === "pending") {
+        expect(await stored(id)).toEqual(before);
+      } else {
+        expect(Date.parse((await stored(id))?.removedAt ?? "")).toBe(
+          Date.parse("2026-10-31T14:00:00Z"),
+        );
+        expect(await getTransactionById(db, space.spaceId, id)).toBeNull();
+      }
+    });
+  },
+);
+
+test("Salt Edge forwards a modification through a User-excluded predecessor", async () => {
+  await stores.withCommittedSpace("EUR", "EUR", async (space) => {
+    const survivor = await insertInBase(db, space, { providerTxnId: "new" });
+    const old = await insertInBase(db, space, {
+      providerTxnId: "old",
+      status: "excluded",
+      mergedIntoId: survivor,
+      lockedFields: ["status"],
+    });
+    const before = await stored(old);
+    await replay(space, "old", -1666, "saltedge");
+    expect(await stored(survivor)).toMatchObject({ amountMinor: -1666, baseAmountMinor: -1666 });
+    expect(await stored(old)).toEqual(before);
   });
 });

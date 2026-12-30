@@ -22,7 +22,7 @@ export async function providerChainIds(db: Db, key: ProviderKey) {
       from public.transactions
       where space_id = ${spaceId} and account_id = ${accountId}
         and provider_txn_id = ${providerTxnId}
-        and (${key.provider} = 'plaid' or status = 'posted')
+        and (${key.provider} = 'plaid' or status <> 'pending')
       union
       select t.id, coalesce(t.merged_into_id, t.superseded_by_id)
       from public.transactions t join chain c on t.id = c.successor
