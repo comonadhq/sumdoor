@@ -261,16 +261,17 @@ function orderedBills(input: ProjectionInput) {
   const candidates = new Map<string, Bill>();
   const reserved = new Set<Bill>();
   for (const { spaceId: owner, ...schedule } of input.schedules ?? []) {
-    if (owner !== spaceId || schedule.dueDate > to) continue;
+    if (owner !== spaceId) continue;
     const target = targetKey(schedule.targetAccountId, schedule.cadence, schedule.currency);
     const series = byTarget.get(target);
+    const dayWindow = series?.dayWindow ?? 0;
+    if (calendarDay(schedule.dueDate) > endDay + slotMargin(schedule.cadence, dayWindow)) continue;
     const dates = slots.get(target);
     const dueDate = dates
-      ? nearestSlot(dates, schedule.dueDate, schedule.cadence, series?.dayWindow ?? 0)
+      ? nearestSlot(dates, schedule.dueDate, schedule.cadence, dayWindow)
       : schedule.dueDate;
-    if (dueDate > to) continue;
     const id = key({ ...schedule, dueDate, seriesId: null });
-    const previous = bills.get(id);
+    const previous = bills.get(id) ?? candidates.get(id);
     const bill: Bill = {
       ...blank,
       ...schedule,
@@ -287,7 +288,8 @@ function orderedBills(input: ProjectionInput) {
       previous && (previous.source === "series" || scheduleOrder(previous) <= scheduleOrder(bill))
         ? previous
         : bill;
-    bills.set(id, selected);
+    if (dueDate <= to) bills.set(id, selected);
+    else reserved.add(selected);
     candidates.set(id, selected);
   }
   for (const row of occurrences) {

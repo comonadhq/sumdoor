@@ -343,7 +343,8 @@ export async function recurringProjection(
 ) {
   const { from, to, asOf = today(await timeZone(db, spaceId)) } = projectionRange.parse(range);
   const mode = await recurringDetection(db, spaceId);
-  const schedules = mode ? schedule.filter((s) => s.spaceId === spaceId && s.dueDate <= to) : [];
+  const ownedSchedules = mode ? schedule.filter((s) => s.spaceId === spaceId) : [];
+  const inRangeSchedules = ownedSchedules.filter((s) => s.dueDate <= to);
   const eligible = mode
     ? await db
         .select()
@@ -356,13 +357,14 @@ export async function recurringProjection(
     from,
     asOf,
     ...active.flatMap((s) => (s.nextExpected ? [s.nextExpected] : [])),
-    ...schedules.map((s) => s.dueDate),
+    ...inRangeSchedules.map((s) => s.dueDate),
   ].reduce((a, b) => (a < b ? a : b));
   const lookahead = active.reduce(
     (days, s) => Math.max(days, slotMargin(s.cadence, s.dayWindow)),
-    schedules.reduce((days, s) => Math.max(days, slotMargin(s.cadence, 0)), 0),
+    ownedSchedules.reduce((days, s) => Math.max(days, slotMargin(s.cadence, 0)), 0),
   );
   const lookaheadTo = Temporal.PlainDate.from(to).add({ days: lookahead }).toString();
+  const schedules = ownedSchedules.filter((s) => s.dueDate <= lookaheadTo);
   const stored = mode
     ? await db
         .select()
@@ -422,12 +424,15 @@ export async function recurringProjection(
   });
   const payers = new Set([
     ...active.map((s) => s.primaryAccountId),
-    ...schedules.map((s) => s.payingAccountId),
+    ...inRangeSchedules.map((s) => s.payingAccountId),
     ...occurrences.flatMap((b) => (b.paymentAccountId ? [b.paymentAccountId] : [])),
   ]);
-  const accounts = mode ? await projectionAccounts(db, spaceId, asOf, payers) : [];
+  const balancePayers = new Set([...payers, ...schedules.map((s) => s.payingAccountId)]);
+  const accounts = mode ? await projectionAccounts(db, spaceId, asOf, balancePayers) : [];
   const currencies = new Set(
-    [...active, ...schedules, ...inRange].flatMap((row) => (row.currency ? [row.currency] : [])),
+    [...active, ...inRangeSchedules, ...inRange].flatMap((row) =>
+      row.currency ? [row.currency] : [],
+    ),
   );
   const rates = mode ? await projectionRates(db, spaceId, asOf, currencies) : [];
   const missingRates = new Set(rates.filter((r) => !r.rate).map((r) => r.currency));
@@ -481,6 +486,9 @@ export async function recurringProjection(
     missingRates,
     unavailable: !mode,
   });
+  for (const row of [...projection.rows, ...projection.overdue]) {
+    if (row.payingAccountId) payers.add(row.payingAccountId);
+  }
   return {
     asOf,
     from,

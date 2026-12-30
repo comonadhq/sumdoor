@@ -4678,3 +4678,119 @@ for (const mode of ["suggest", "auto", "off"] as const) {
       }),
   );
 }
+
+test.each(["series", "loan_payment"] as const)(
+  "[control:B20-LOOKAHEAD-DB] an October schedule funds the September %s override once",
+  (source) =>
+    withProjection(async (db, spaceId) => {
+      const { pay, schedule } = await loan(db, spaceId);
+      const asOf = "2026-09-25";
+      let seriesId = null;
+      if (source === "series") {
+        for (const date of ["2026-06-28", "2026-07-28", "2026-08-28"]) await pay(date);
+        await detectSeries(db, spaceId, asOf);
+        const [muted] = await db
+          .update(recurringSeries)
+          .set({ status: "muted" })
+          .where(eq(recurringSeries.spaceId, spaceId))
+          .returning();
+        if (!muted) throw new Error("Missing loan series");
+        seriesId = muted.id;
+      }
+      const { targetAccountId, payingAccountId, cadence, currency } = schedule;
+      await db.insert(billOccurrences).values({
+        spaceId,
+        seriesId,
+        source,
+        targetAccountId,
+        cadence,
+        currency,
+        expectedDate: "2026-09-28",
+        expectedMinor: 50_000,
+        overrideAmountMinor: 55_000,
+        status: "expected",
+      });
+      await db.insert(accountBalancesDaily).values({
+        spaceId,
+        accountId: payingAccountId,
+        date: asOf,
+        balanceMinor: 40_000,
+        currency,
+        source: "derived",
+      });
+      const read = (from: string, to: string) =>
+        recurringProjection(db, spaceId, { from, to, asOf }, [
+          { ...schedule, dueDate: "2026-10-02" },
+        ]);
+      const first = await read(september.from, september.to);
+      expect(first).toMatchObject({
+        rows: [
+          {
+            dueDate: "2026-09-28",
+            payingAccountId,
+            importance: "essential",
+            projectedBalanceMinor: -15_000,
+            mayNotBeCovered: true,
+          },
+        ],
+        committed: [{ currency, amountMinor: 55_000 }],
+        coverage: { state: "ready", reasons: [] },
+      });
+      expect(await read(range.from, "2026-10-31")).toMatchObject({ rows: [], committed: [] });
+      expect(await read(september.from, "2026-10-31")).toEqual({ ...first, to: "2026-10-31" });
+    }),
+);
+
+test("[control:B20-LOOKAHEAD-RESERVE-DB] the October weekly payment protects overdue September debt", () =>
+  withProjection(async (db, spaceId) => {
+    const { pay, schedule } = await loan(db, spaceId);
+    for (const date of ["2026-09-09", "2026-09-16", "2026-09-23"]) await pay(date);
+    const transactionId = await pay(september.to);
+    await detectSeries(db, spaceId, september.to, "history");
+    const [series] = await db
+      .update(recurringSeries)
+      .set({ importance: "essential" })
+      .where(eq(recurringSeries.spaceId, spaceId))
+      .returning();
+    if (!series) throw new Error("Missing weekly loan");
+    expect(series).toMatchObject({ cadence: "weekly", nextExpected: "2026-10-07" });
+    expect(series.memberTransactionIds).toContain(transactionId);
+    await db.insert(billOccurrences).values({
+      spaceId,
+      seriesId: series.id,
+      source: "series",
+      targetAccountId: schedule.targetAccountId,
+      cadence: "weekly",
+      currency: "EUR",
+      expectedMinor: 50_000,
+      expectedDate: "2026-09-28",
+      status: "overdue",
+    });
+    const period = { ...september, asOf: september.to };
+    expect((await recurringProjection(db, spaceId, period)).rows).toMatchObject([
+      { status: "late", transactionId },
+    ]);
+    const result = await recurringProjection(db, spaceId, period, [
+      { ...schedule, cadence: "weekly", dueDate: range.from },
+    ]);
+    expect(result).toMatchObject({
+      rows: [{ dueDate: "2026-09-28", status: "overdue", transactionId: null }],
+      committed: committedPayment,
+    });
+  }));
+
+test("[control:B20-LOOKAHEAD-EMPTY-DB] a later USD schedule leaves September rates and coverage unchanged", () =>
+  withProjection(async (db, spaceId) => {
+    const { schedule } = await loan(db, spaceId);
+    const before = await recurringProjection(db, spaceId, september);
+    expect(before).toMatchObject({
+      rows: [],
+      committed: [],
+      rates: [],
+      coverage: { state: "empty", reasons: [] },
+    });
+    for (const payingAccountId of [uuid(), schedule.payingAccountId]) {
+      const later = { ...schedule, currency: "USD", dueDate: "2026-10-05", payingAccountId };
+      expect(await recurringProjection(db, spaceId, september, [later])).toEqual(before);
+    }
+  }));
