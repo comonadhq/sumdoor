@@ -15,9 +15,9 @@ The job `deploy-build` of `check.yml` runs both builds and deploys nothing. The 
 - [criterion:DEPLOY-BUILD-INPUTS] The `trigger` and `api` path filters of `production.yml` hold each file that the two builds read. The test takes the files from the two import graphs, `turbo prune` and the Dockerfile. It adds the `package.json` and `tsconfig.json` that apply to each file of the Trigger bundle, because the import graph names neither. It runs on each pull request.
 - [criterion:DEPLOY-BUILD-SELECT] A changed or deleted path selects the builds whose filter holds it. The workflow and the scripts of the check select both.
 - [criterion:DEPLOY-BUILD-PLAN] The `plan` job gives the builds of a run. A run with no known diff builds both.
-- [criterion:DEPLOY-BUILD-CHECK] The required job `check` passes a skipped `deploy-build` only when the plan selected no build. A job that failed or was cancelled stops the run.
+- [criterion:DEPLOY-BUILD-CHECK] The required job `check` passes a skipped `deploy-build` only when the plan selected no build. A job that failed or was cancelled stops the run. The workflow test refuses the job with no `timeout-minutes`.
 - [criterion:DEPLOY-BUILD-COVER] Each deploy job of `production.yml` names the job of `check.yml` that runs its build.
-- [criterion:DEPLOY-BUILD-BUDGET] `deploy-build` has its own work limit. The wall limits stay with the test jobs.
+- [criterion:DEPLOY-BUILD-BUDGET] `deploy-build` has a work limit of 120 seconds, twice an estimate and not a sample maximum. A job over it gives one warning and never fails the run (DS-408). The job has no budgeted step, so it has no hard limit, and no wall limit covers it. Only two times stop a slow job: the 30 seconds for the start and `timeout-minutes`.
 
 ## Values
 
@@ -42,4 +42,4 @@ The negative control builds nothing when the diff is unknown. It must violate `U
 - The check does not run `vercel build`, because `vercel pull` needs a token.
 - The service also examines the cron pattern and the schedule quota. The check does not.
 - The image starts with no Fly secret, so a start defect that depends on the value of a secret stays hidden.
-- No hosted run of the job exists yet. The work limit is an estimate from production logs.
+- The work limit is an estimate from production logs and not a sample of hosted runs. A slower job gives a warning until its `timeout-minutes`, 10 minutes.

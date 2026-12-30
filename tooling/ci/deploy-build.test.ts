@@ -220,6 +220,7 @@ describe("[control:DEPLOY-BUILD-CHECK] the deploy-build job of check.yml", () =>
       "false",
       "deploy-build job must run the api build when the plan selects it",
     ],
+    ["timeout-minutes: 10", "# no stop", "deploy-build job must have timeout-minutes"],
   ])("refuses %s changed to %s", (from, to, violation) => {
     expect(yaml).toContain(from);
     expect(verifyCheckWorkflow(yaml.replace(from, to))).toEqual({
@@ -334,7 +335,7 @@ const measured = (name: string, durationSeconds: number, steps: Record<string, n
   })),
 });
 
-test("[control:DEPLOY-BUILD-BUDGET] deploy-build has its own work limit, and the wall limits stay with the test jobs", () => {
+test("[control:DEPLOY-BUILD-BUDGET] deploy-build only warns over its work limit, has no budgeted step and moves no wall limit", () => {
   const deployBuild = (image: number) =>
     evaluateRunBudgets({
       config: budgets,
@@ -357,7 +358,14 @@ test("[control:DEPLOY-BUILD-BUDGET] deploy-build has its own work limit, and the
   expect(formatSummaryMarkdown(within, "affected")).toContain(
     "| `deploy-build` | 140.0 s | 20.0 s | 120.0 s | 120 s | pass |",
   );
-  const over = deployBuild(121);
-  expect(over.kind).toBe("pass");
-  expect(over.warnings).toEqual(["job deploy-build worked 121.0s, exceeding 120s budget"]);
+  for (const seconds of [121, 580]) {
+    const over = deployBuild(seconds);
+    expect(over.kind).toBe("pass");
+    expect(over.warnings).toEqual([`job deploy-build worked ${seconds}.0s, exceeding 120s budget`]);
+    expect(over.effectiveWallSeconds).toBe(45);
+    expect(formatSummaryMarkdown(over, "affected")).toContain(
+      `| \`deploy-build\` | ${seconds + 20}.0 s | 20.0 s | ${seconds}.0 s | 120 s | WARN |`,
+    );
+  }
+  expect(Object.keys(budgets.steps).filter((key) => key.startsWith("deploy-build/"))).toEqual([]);
 });

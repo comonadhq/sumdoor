@@ -208,6 +208,9 @@ export function verifyCheckWorkflow(yamlText: WorkflowYaml): CheckWorkflowVerdic
       violations.push(`deploy-build job must run the ${build} build when the plan selects it`);
     }
   }
+  if (typeof deployJob["timeout-minutes"] !== "number") {
+    violations.push("deploy-build job must have timeout-minutes");
+  }
   const budgetCheck = isRecord(jobs["budget-check"]) ? jobs["budget-check"] : {};
   if (!stringList(budgetCheck.needs).includes("deploy-build")) {
     violations.push("budget-check must wait for deploy-build");

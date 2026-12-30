@@ -347,6 +347,6 @@
   "limits": [
     "This machine ran no container. The replay ran the steps and the start command of the Dockerfile outside an image.",
     "The Trigger.dev CLI modules behind trigger deploy are internal to the pinned version.",
-    "The work limit of deploy-build is an estimate until hosted runs give a sample."
+    "The work limit of deploy-build is an estimate until hosted runs give a sample. A job over it only warns. The start has 30 seconds, and timeout-minutes stops the whole job."
   ]
 }
