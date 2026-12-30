@@ -52,7 +52,7 @@ export const PRICED_ACCOUNT = {
     {
       date: middle,
       balanceMinor: 7,
-      source: "derived",
+      source: "adjustment",
       rate: { baseCurrency: "EUR", rate: "0.005", rateDate: middle },
       marketMinor: 2,
       adjustmentMinor: 2,

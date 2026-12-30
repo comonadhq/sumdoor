@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 
+import { BALANCE_ROLL_FIXTURES } from "./balances-fixtures";
 import { MoneyError } from "./money";
 import {
   decomposeNetWorth,
@@ -10,8 +11,12 @@ import {
 import { EUR, JPY, PRICED_ACCOUNT, PRICED_HISTORY, rolledHistory } from "./net-worth-fixtures";
 
 test("[control:S1-ROLL] I7: both DS-224 rolls gain 450 on the asset and 18,500 on the debt", () => {
-  for (const history of [rolledHistory("forward"), rolledHistory("reverse")]) {
+  for (const direction of ["forward", "reverse"] as const) {
+    const history = rolledHistory(direction);
     const gains = history.accounts.map((account) => {
+      expect(account.days[0]?.source).toBe(
+        direction === "forward" ? "valuation" : "reverse_derived",
+      );
       const change = decomposeNetWorth({ ...history, accounts: [account] });
       return change.state === "ready" ? change.deltaMinor : change.reason;
     });
@@ -99,11 +104,16 @@ test("[control:S1-GAPS] a gap anywhere blocks the range, including when both end
     [[{ ...first, rate: null }, second, third], "missing_rate"],
     [[first, second, { ...third, rate: null }], "missing_rate"],
     [[first, { ...second, rate: third.rate }, third], "missing_rate"],
+    [[first, second, { ...third, rate: { ...third.rate, baseCurrency: "USD" } }], "missing_rate"],
     [[first, { ...second, adjustmentMinor: 0 }, third], "unexplained"],
     [[first, second, { ...third, source: "provider" }], "unexplained"],
   ] as const) {
     expect(changeFor(days)).toEqual({ state: "not_available", reason });
   }
+  expect(decomposeNetWorth({ ...PRICED_HISTORY, from: third.date, asOf: first.date })).toEqual({
+    state: "not_available",
+    reason: "invalid_range",
+  });
   expect(decomposeNetWorth({ ...PRICED_HISTORY, accounts: [] })).toEqual({
     state: "not_available",
     reason: "no_balance",
@@ -134,8 +144,14 @@ test("[control:S1-ZERO] a true 0 remains a figure and a day before history has n
     fxMinor: 0,
     adjustmentsMinor: 0,
   });
+  expect(decomposeNetWorth({ ...PRICED_HISTORY, base: JPY, accounts: [emptyAccount] })).toEqual({
+    state: "not_available",
+    reason: "missing_rate",
+  });
   const history = rolledHistory("reverse");
-  expect(decomposeNetWorth({ ...history, from: "2026-09-28" })).toEqual({
+  expect(
+    decomposeNetWorth({ ...history, from: BALANCE_ROLL_FIXTURES.asset.dayBeforeHistory }),
+  ).toEqual({
     state: "not_available",
     reason: "history_shallow",
   });

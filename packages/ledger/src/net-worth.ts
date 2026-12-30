@@ -4,10 +4,16 @@ import { type DatedRate, type MoneyCurrency, nextDay } from "./fx";
 import { convert } from "./money";
 import { assertSafeInteger, bigintToSafeNumber as safe } from "./money/errors";
 
-export type NetWorthDay = RolledDay & {
+type DailyBalance =
+  | (RolledDay & { readonly adjustmentMinor?: number })
+  | (Omit<RolledDay, "source"> & {
+      readonly source: "adjustment";
+      readonly adjustmentMinor: number;
+    });
+
+export type NetWorthDay = DailyBalance & {
   readonly rate?: (DatedRate & { readonly baseCurrency: string }) | null;
   readonly marketMinor?: number | null;
-  readonly adjustmentMinor?: number;
 };
 
 export type NetWorthAccount = Pick<
