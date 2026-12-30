@@ -596,6 +596,13 @@
       },
       {
         "concrete": {
+          "path": "packages/recurring/src/cadence.ts",
+          "symbol": "nextDueDate"
+        },
+        "modelAction": "Advance"
+      },
+      {
+        "concrete": {
           "path": "apps/api/src/services/recurring/payments.ts",
           "symbol": "initialSchedule"
         },
@@ -661,6 +668,7 @@
     "A bounded safety check cannot establish eventual delivery or database availability.",
     "The model checks one key at a time. Tests cover distinct targets, independent invoices and series, currency separation, detection settings and SQL roles.",
     "Tests check the exact date window, Account changes, price variation and the effect of posted income on the next bill.",
-    "Tests check the dates of surviving Transactions after import restore and status changes when no Bill occurrence records the due date."
+    "Tests check the dates of surviving Transactions after import restore and status changes when no Bill occurrence records the due date.",
+    "Tests cover missed cycles, early and late payments across months, and progress through each cadence up to the last valid date."
   ]
 }

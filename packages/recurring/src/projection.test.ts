@@ -5,6 +5,8 @@ import {
   detect,
   type HistoryRow,
   type MigrationHint,
+  nextAfterMembers,
+  nextDueDate,
   type Occurrence,
   paymentStatus,
   projectBills,
@@ -340,6 +342,62 @@ test("[control:B20-PERIODS] biweekly, twice-monthly, quarterly and annual dates 
   expect(dates("biweekly", 1).slice(0, 3)).toEqual(["2026-04-15", "2026-04-29", "2026-05-13"]);
   expect(dates("weekly", 8).slice(0, 3)).toEqual(["2026-04-15", "2026-04-22", "2026-04-29"]);
   expect(dates("irregular", 1)).toEqual(["2026-04-15"]);
+});
+
+test.each([
+  { day: 1, prior: ["06-01", "07-01", "08-01"], posted: "09-30", next: "11-01" },
+  { day: 31, prior: ["06-30", "07-31", "08-31"], posted: "11-01", next: "11-30" },
+])(
+  "[control:B20-GAP-MONTH] after a missed September payment, $posted settles October and leaves $next due",
+  ({ day, prior, posted, next }) => {
+    const dates = [...prior, posted].map((date) => "2026-" + date);
+    expect(
+      nextAfterMembers({ cadence: "monthly", day, dayWindow: 4, nextExpected: null }, dates),
+    ).toBe("2026-" + next);
+  },
+);
+
+test("[control:B20-GAP-WINDOW] after a multi-year gap, only a payment within the window keeps its scheduled date", () => {
+  const next = (posted: string) =>
+    nextAfterMembers({ cadence: "monthly", day: 1, dayWindow: 4, nextExpected: null }, [
+      "2020-01-01",
+      posted,
+    ]);
+  expect(next("2026-09-27")).toBe("2026-11-01");
+  expect(next("2026-09-26")).toBe("2026-10-01");
+});
+
+test("[control:B20-GAP-WEEK] a weekly payment outside the window starts the next week from the new date", () => {
+  expect(
+    nextAfterMembers({ cadence: "weekly", day: 3, dayWindow: 2, nextExpected: null }, [
+      "2026-08-03",
+      "2026-09-10",
+    ]),
+  ).toBe("2026-09-17");
+});
+
+test("[control:B20-GAP-PROGRESS] each cadence advances from month end or stops when there is no next date", () => {
+  const next = (cadence: CalendarSeries["cadence"], day = 31) =>
+    nextDueDate({ cadence, day, nextExpected: "2026-02-15" }, "2026-01-31");
+  expect(next("weekly")).toBe("2026-02-07");
+  expect(next("biweekly")).toBe("2026-02-14");
+  expect(next("semi_monthly")).toBe("2026-02-15");
+  expect(next("monthly")).toBe("2026-02-28");
+  expect(next("quarterly")).toBe("2026-04-30");
+  expect(next("annual")).toBe("2027-01-31");
+  expect(next("irregular")).toBeNull();
+  expect(next("monthly", 0)).toBeNull();
+  expect(
+    nextDueDate(
+      { cadence: "irregular", day: 31, nextExpected: null, cadenceHint: { months: ["01", "07"] } },
+      "2026-01-31",
+    ),
+  ).toBe("2026-07-31");
+});
+
+test("[control:B20-GAP-END] the last calendar day has no next week or fortnight", () => {
+  for (const cadence of ["weekly", "biweekly"] as const)
+    expect(nextDueDate({ cadence, day: 31, nextExpected: null }, "9999-12-31")).toBeNull();
 });
 
 test("[control:B20-ANCHOR-PAIR] a twice-monthly bill starting on the first anchor retains both dates", () => {

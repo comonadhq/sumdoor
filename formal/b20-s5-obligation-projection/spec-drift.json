@@ -35,7 +35,11 @@
         "B20-IMPORT-SLOT",
         "B20-RESTORED-DATE",
         "B20-RESTORED-SALARY",
-        "B20-RESTORED-RENT"
+        "B20-RESTORED-RENT",
+        "B20-GAP-MONTH",
+        "B20-GAP-WINDOW",
+        "B20-GAP-WEEK",
+        "B20-GAP-SALARY"
       ]
     },
     {
@@ -87,6 +91,8 @@
         "B20-RANGE",
         "B20-DATES",
         "B20-PERIODS",
+        "B20-GAP-PROGRESS",
+        "B20-GAP-END",
         "B20-MODE",
         "B20-EVIDENCE",
         "B20-ANNUAL",

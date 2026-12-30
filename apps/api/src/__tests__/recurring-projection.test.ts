@@ -1157,6 +1157,16 @@ const latePayment = {
   next: "2026-11-30",
   asOf: "2026-11-02",
 };
+const earlyAfterGap = {
+  ...earlyPayment,
+  prior: ["06-01", "07-01", "08-01"],
+  missed: "2026-09-01",
+};
+const lateAfterGap = {
+  ...latePayment,
+  prior: ["06-30", "07-31", "08-31"],
+  missed: "2026-09-30",
+};
 
 async function importPayment(
   db: Db,
@@ -1268,18 +1278,18 @@ test.each([latePayment, earlyPayment])(
 async function restoreSalary(
   db: Db,
   spaceId: string,
-  { prior, posted, due, next }: typeof earlyPayment,
-  mode: "auto" | "off",
+  { prior, posted, due, next, missed }: typeof earlyPayment & { missed?: string },
+  { mode, includeRent }: { mode: "auto" | "off"; includeRent?: boolean },
 ) {
   const post = await checking(db, spaceId);
   const [first, ...rest] = prior;
   if (!first) throw new Error("Missing first salary");
   const { accountId } = await post("Salary", "2026-" + first, 100_000);
   for (const date of rest) await post("Salary", "2026-" + date, 100_000);
-  if (mode === "off") {
+  if (includeRent) {
     for (const month of ["07", "08", "09"]) await post("Rent", "2026-" + month + "-02", -150_000);
   }
-  await detectSeries(db, spaceId, "2026-09-30");
+  await detectSeries(db, spaceId, missed ? "2026-09-02" : "2026-09-30");
   const confirmed = await db
     .update(recurringSeries)
     .set({ userConfirmed: true })
@@ -1293,36 +1303,45 @@ async function restoreSalary(
   const read = () => db.select().from(recurringSeries).where(eq(recurringSeries.id, salary.id));
   expect(await read()).toMatchObject([{ lastSeen: posted, nextExpected: next }]);
   const undone = await undoAndRestoreImport(db, spaceId, payment);
-  expect(undone.find((row) => row.id === salary.id)).toMatchObject({ nextExpected: due });
+  expect(undone.find((row) => row.id === salary.id)).toMatchObject({ nextExpected: missed ?? due });
   expect(
     await db.select().from(billOccurrences).where(eq(billOccurrences.spaceId, spaceId)),
   ).toEqual([]);
   return { accountId, read };
 }
 
-test("[control:B20-RESTORED-SHORTFALL] restoring early salary without a stored bill keeps the October rent shortfall with detection off", () =>
-  withProjection(async (db, spaceId) => {
-    const { accountId, read } = await restoreSalary(db, spaceId, earlyPayment, "off");
-    const asOf = "2026-10-01";
-    await db.insert(accountBalancesDaily).values({
-      spaceId,
-      accountId,
-      date: asOf,
-      balanceMinor: 100_000,
-      currency: "EUR",
-      source: "derived",
-    });
-    const { rows, income } = await recurringProjection(db, spaceId, {
-      asOf,
-      from: asOf,
-      to: "2026-10-02",
-    });
-    expect({ salary: await read(), rows, income }).toMatchObject({
-      salary: [{ lastSeen: "2026-09-30", nextExpected: "2026-11-01" }],
-      rows: [{ dueDate: "2026-10-02", projectedBalanceMinor: -50_000, mayNotBeCovered: true }],
-      income: [],
-    });
-  }));
+test.each([
+  { ...earlyPayment, history: "complete history" },
+  { ...earlyAfterGap, history: "a missed September payment" },
+])(
+  "[control:B20-RESTORED-SHORTFALL] restoring early salary without a stored bill keeps the October rent shortfall with detection off and $history",
+  (payment) =>
+    withProjection(async (db, spaceId) => {
+      const { accountId, read } = await restoreSalary(db, spaceId, payment, {
+        mode: "off",
+        includeRent: true,
+      });
+      const asOf = "2026-10-01";
+      await db.insert(accountBalancesDaily).values({
+        spaceId,
+        accountId,
+        date: asOf,
+        balanceMinor: 100_000,
+        currency: "EUR",
+        source: "derived",
+      });
+      const { rows, income } = await recurringProjection(db, spaceId, {
+        asOf,
+        from: asOf,
+        to: "2026-10-02",
+      });
+      expect({ salary: await read(), rows, income }).toMatchObject({
+        salary: [{ lastSeen: "2026-09-30", nextExpected: "2026-11-01" }],
+        rows: [{ dueDate: "2026-10-02", projectedBalanceMinor: -50_000, mayNotBeCovered: true }],
+        income: [],
+      });
+    }),
+);
 
 async function checkNovember(
   db: Db,
@@ -1354,32 +1373,47 @@ test.each([earlyPayment, latePayment])(
   "[control:B20-RESTORED-SALARY] restoring salary on $posted without a stored bill keeps $next due",
   (payment) =>
     withProjection(async (db, spaceId) => {
-      await restoreSalary(db, spaceId, payment, "auto");
+      await restoreSalary(db, spaceId, payment, { mode: "auto" });
       await checkNovember(db, spaceId, payment, 100_000);
     }),
 );
 
-test.each([latePayment, earlyPayment])(
-  "[control:B20-RESTORED-RENT] reinstating rent on $posted without a stored bill keeps $next due",
+test("[control:B20-GAP-SALARY] restoring late salary after a missed September payment keeps November 30 due with detection off", () =>
+  withProjection(async (db, spaceId) => {
+    await restoreSalary(db, spaceId, lateAfterGap, { mode: "off" });
+    await checkNovember(db, spaceId, lateAfterGap, 100_000);
+  }));
+
+test.each([
+  { ...latePayment, missed: null, history: "complete history" },
+  { ...earlyPayment, missed: null, history: "complete history" },
+  { ...lateAfterGap, history: "a missed September payment" },
+  { ...earlyAfterGap, history: "a missed September payment" },
+])(
+  "[control:B20-RESTORED-RENT] reinstating rent on $posted without a stored bill keeps $next due with $history",
   (payment) =>
     withProjection(async (db, spaceId) => {
-      const { prior, posted, due, next } = payment;
+      const { prior, posted, due, next, missed } = payment;
       const post = await checking(db, spaceId);
       for (const date of prior) await post("Rent", "2026-" + date, -150_000);
+      const september = missed && (await post("Rent", missed, -150_000));
       const { transactionId } = await post("Rent", posted, -150_000);
       await detectSeries(db, spaceId, posted, "history");
       const read = () =>
         db.select().from(recurringSeries).where(eq(recurringSeries.spaceId, spaceId));
       expect(await read()).toMatchObject([{ lastSeen: posted, nextExpected: next }]);
       await withPinnedDay(posted, async () => {
-        for (const status of ["excluded", "posted"] as const) {
-          await db.update(transactions).set({ status }).where(eq(transactions.id, transactionId));
+        const update = async (id: string, status: "excluded" | "posted") => {
+          await db.update(transactions).set({ status }).where(eq(transactions.id, id));
           await deliverHistory(db, spaceId, "transaction.updated", {
-            transactionId,
+            transactionId: id,
             diff: [{ field: "status" }],
           });
-          if (status === "excluded") expect(await read()).toMatchObject([{ nextExpected: due }]);
-        }
+        };
+        if (september) await update(september.transactionId, "excluded");
+        await update(transactionId, "excluded");
+        expect(await read()).toMatchObject([{ nextExpected: missed ?? due }]);
+        await update(transactionId, "posted");
       });
       expect(
         await db.select().from(billOccurrences).where(eq(billOccurrences.spaceId, spaceId)),

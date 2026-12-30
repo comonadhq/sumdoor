@@ -327,14 +327,18 @@ export function nextDueDate(rule: DateRule, date: string) {
   const [first, second] = rule.days ?? [Math.min(anchor, other), Math.max(anchor, other)];
   const next =
     cadence === "semi_monthly" ? semiMonthly(slot, { first, second }) : forecast(cadence, slot);
-  return next && next.due > slot.day ? dateAt(slot, next.due) : null;
+  if (!next) return null;
+  const due = dateAt(slot, next.due);
+  return calendarDay(due) > slot.day ? due : null;
 }
 
 export function nextAfterMembers(rule: DateRule & { dayWindow: number }, dates: readonly string[]) {
   let due: string | null = null;
   for (const date of dates) {
+    const observed = calendarDay(date);
+    while (due && calendarDay(due) < observed - rule.dayWindow) due = nextDueDate(rule, due);
     const slot: string =
-      due && Math.abs(calendarDay(date) - calendarDay(due)) <= rule.dayWindow ? due : date;
+      due && Math.abs(observed - calendarDay(due)) <= rule.dayWindow ? due : date;
     due = nextDueDate(rule, slot);
   }
   return due;
