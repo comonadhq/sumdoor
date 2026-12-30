@@ -1495,3 +1495,14 @@ test("day eight links a timely posting before expiring the remaining missing row
     expect(await recorded(space.spaceId, "transaction_needs_review")).toEqual([]);
   });
 });
+
+test("a superseded pending ID cannot belong to the current set", async () => {
+  await stores.withCommittedSpace("EUR", "EUR", async (space) => {
+    const posted = await insertInBase(db, space, after);
+    const hidden = await insertInBase(db, space, { ...before, supersededById: posted });
+    await expect(reset(space, "2026-10-31", [hidden])).rejects.toThrow("Pending set unavailable");
+    expect(await db.select().from(tx).where(eq(tx.id, hidden))).toMatchObject([
+      { supersededById: posted, removedAt: null },
+    ]);
+  });
+});

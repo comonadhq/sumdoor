@@ -122,6 +122,7 @@ async function currentPendingSet(db: Db, input: Extract<Input, { kind: "reset" }
         eq(t.spaceId, input.spaceId),
         eq(t.accountId, input.accountId),
         inArray(t.id, [...ids]),
+        visibleTransactionsWhere(),
         eq(t.status, "pending"),
         eq(t.synthetic, false),
         eq(t.manual, false),
