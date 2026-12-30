@@ -499,6 +499,26 @@ describe("[control:DEPLOY-BUILD-CHECK] the deploy-build job of check.yml", () =>
       "deploy-build job must run the api build when the plan selects it",
     ],
     ["timeout-minutes: 10", "# no stop", "deploy-build job must have timeout-minutes"],
+    [
+      "deploy_builds: ${{ steps.select.outputs.deploy_builds }}",
+      "deploy_builds: ${{ steps.select.outputs.run_deploy_build }}",
+      "plan job must give deploy_builds from the select step",
+    ],
+    [
+      "run_deploy_build: ${{ steps.select.outputs.run_deploy_build }}",
+      'run_deploy_build: "false"',
+      "plan job must give run_deploy_build from the select step",
+    ],
+    [
+      "!cancelled() && needs.plan.outputs.run_deploy_build == 'true'",
+      "false",
+      "deploy-build job must run when the plan selects a build",
+    ],
+    [
+      "RUN_DEPLOY_BUILD: ${{ needs.plan.outputs.run_deploy_build }}",
+      'RUN_DEPLOY_BUILD: "false"',
+      "check aggregator must read run_deploy_build from the plan",
+    ],
   ])("refuses %s changed to %s", (from, to, violation) => {
     expect(yaml).toContain(from);
     expect(verifyCheckWorkflow(yaml.replace(from, to))).toEqual({

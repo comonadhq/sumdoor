@@ -20,14 +20,15 @@ function stringList(value: unknown): string[] {
   return [];
 }
 
+const stepsOf = (job: Record<string, unknown> | undefined) =>
+  Array.isArray(job?.steps) ? job.steps.filter(isRecord) : [];
+
 function stepRuns(job: Record<string, unknown>): string[] {
-  const steps = Array.isArray(job.steps) ? job.steps.filter(isRecord) : [];
-  return steps.map((step) => (typeof step.run === "string" ? step.run : ""));
+  return stepsOf(job).map((step) => (typeof step.run === "string" ? step.run : ""));
 }
 
 function stepUses(job: Record<string, unknown>): string[] {
-  const steps = Array.isArray(job.steps) ? job.steps.filter(isRecord) : [];
-  return steps.map((step) => (typeof step.uses === "string" ? step.uses : ""));
+  return stepsOf(job).map((step) => (typeof step.uses === "string" ? step.uses : ""));
 }
 
 function hasContentsWrite(node: Record<string, unknown>): boolean {
@@ -200,13 +201,28 @@ export function verifyCheckWorkflow(yamlText: WorkflowYaml): CheckWorkflowVerdic
   }
 
   const deployJob = isRecord(jobs["deploy-build"]) ? jobs["deploy-build"] : {};
-  const deploySteps = Array.isArray(deployJob.steps) ? deployJob.steps.filter(isRecord) : [];
+  const deploySteps = stepsOf(deployJob);
   for (const build of DEPLOY_BUILDS) {
     const selected = `\${{ !cancelled() && contains(fromJson(needs.plan.outputs.deploy_builds), '${build}') }}`;
     const step = deploySteps.find((candidate) => candidate.if === selected);
     if (step?.run !== `bun tooling/ci/deploy-build.ts ${build}`) {
       violations.push(`deploy-build job must run the ${build} build when the plan selects it`);
     }
+  }
+  const planOutputs =
+    isRecord(jobs.plan) && isRecord(jobs.plan.outputs) ? jobs.plan.outputs : undefined;
+  for (const output of ["run_deploy_build", "deploy_builds"]) {
+    if (planOutputs?.[output] !== `\${{ steps.select.outputs.${output} }}`) {
+      violations.push(`plan job must give ${output} from the select step`);
+    }
+  }
+  if (deployJob.if !== "${{ !cancelled() && needs.plan.outputs.run_deploy_build == 'true' }}") {
+    violations.push("deploy-build job must run when the plan selects a build");
+  }
+  const verifyStep = stepsOf(aggregator).find((step) => step.name === "verify required jobs");
+  const verifyEnv = isRecord(verifyStep?.env) ? verifyStep.env : {};
+  if (verifyEnv.RUN_DEPLOY_BUILD !== "${{ needs.plan.outputs.run_deploy_build }}") {
+    violations.push("check aggregator must read run_deploy_build from the plan");
   }
   if (typeof deployJob["timeout-minutes"] !== "number") {
     violations.push("deploy-build job must have timeout-minutes");
