@@ -4185,3 +4185,77 @@ test.each(["skipped", "expected"] as const)(
       ]);
     }),
 );
+
+for (const mode of ["suggest", "auto", "off"] as const) {
+  test.each([
+    {
+      cadence: "weekly",
+      history: ["2026-08-31", "2026-09-07", "2026-09-14"],
+      first: "2026-09-21",
+      late: "2026-09-30",
+      secondDue: "2026-10-07",
+      later: "2026-10-08",
+      due: "2026-10-15",
+      early: "2026-10-13",
+      detectedNext: "2026-10-20",
+      confirmedNext: "2026-10-22",
+    },
+    {
+      cadence: "biweekly",
+      history: ["2026-07-21", "2026-08-04", "2026-08-18"],
+      first: "2026-09-01",
+      late: "2026-09-18",
+      secondDue: "2026-10-02",
+      later: "2026-10-05",
+      due: "2026-10-19",
+      early: "2026-10-16",
+      detectedNext: "2026-10-30",
+      confirmedNext: "2026-11-02",
+    },
+  ])(
+    `[control:B20-DRIFT-DB] two late $cadence payments leave the next bill payable under ${mode}`,
+    ({
+      cadence,
+      history,
+      first,
+      late,
+      secondDue,
+      later,
+      due,
+      early,
+      detectedNext,
+      confirmedNext,
+    }) =>
+      withProjection(async (db, spaceId) => {
+        const rent = await unpaidRent(
+          db,
+          spaceId,
+          mode === "off" ? "suggest" : mode,
+          history,
+          first,
+        );
+        expect(rent.series.cadence).toBe(cadence);
+        await liveRent(db, rent, first);
+        expect((await liveRent(db, rent, late)).nextExpected).toBe(secondDue);
+        expect((await liveRent(db, rent, later)).nextExpected).toBe(due);
+        if (mode === "off") await setRecurringDetection(db, spaceId, mode);
+        const paid = await liveRent(db, rent, early);
+        expect(paid.paid).toMatchObject([
+          { payload: { transactionId: paid.transactionId, seriesId: rent.series.id } },
+        ]);
+        expect(paid.nextExpected).toBe(mode === "off" ? confirmedNext : detectedNext);
+        expect((await rent.stored()).at(-1)).toMatchObject({
+          expectedDate: due,
+          transactionId: paid.transactionId,
+          status: "paid",
+        });
+        expect(
+          await recurringProjection(db, spaceId, { from: due, to: due, asOf: due }),
+        ).toMatchObject({
+          rows: [{ dueDate: due, status: "paid", cashMinor: null }],
+          overdue: [],
+          committed: [],
+        });
+      }),
+  );
+}

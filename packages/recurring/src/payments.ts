@@ -35,26 +35,26 @@ export function seriesSchedule(
   through: string,
 ) {
   const schedule = new Set(storedDates);
-  const storedDays = [...schedule].map(calendarDay);
+  const occupiedDays = [...schedule].map(calendarDay);
   const { nextExpected, cadence, dayWindow } = series;
   const last = nextExpected && nextExpected > through ? nextExpected : through;
   const day = calendarDay(last);
   const end = dateAt({ date: last, day, cadenceHint: null }, day + dayWindow);
-  const occupiedBeforeNext =
-    nextExpected && !isSlotOccupied(storedDays, calendarDay(nextExpected), cadence, dayWindow)
-      ? [...storedDays, calendarDay(nextExpected)]
-      : storedDays;
-  let date: string | null = null;
-  for (const stored of schedule) {
-    if (!date || stored < date) date = stored;
+  if (
+    nextExpected &&
+    !isSlotOccupied(occupiedDays, calendarDay(nextExpected), cadence, dayWindow)
+  ) {
+    schedule.add(nextExpected);
+    occupiedDays.push(calendarDay(nextExpected));
   }
-  while (date && date <= end && (!nextExpected || date < nextExpected)) {
-    if (!isSlotOccupied(occupiedBeforeNext, calendarDay(date), cadence, dayWindow))
-      schedule.add(date);
-    date = nextDueDate(series, date);
-  }
-  for (const due of dueDates(series, end)) {
-    if (!isSlotOccupied(storedDays, calendarDay(due), cadence, dayWindow)) schedule.add(due);
+  const anchors = [...schedule].sort();
+  for (const [index, anchor] of anchors.entries()) {
+    const next = anchors[index + 1];
+    let date = nextDueDate(series, anchor);
+    while (date && date <= end && (!next || date < next)) {
+      if (!isSlotOccupied(occupiedDays, calendarDay(date), cadence, dayWindow)) schedule.add(date);
+      date = nextDueDate(series, date);
+    }
   }
   return [...schedule].sort();
 }

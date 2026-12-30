@@ -1321,3 +1321,35 @@ test.each(["2026-10-12", null])(
     });
   },
 );
+
+test.each([
+  ["weekly", ["2026-09-21", "2026-09-28", "2026-10-07"], "2026-10-15", "2026-10-13", 2],
+  ["biweekly", ["2026-09-01", "2026-09-15", "2026-10-02"], "2026-10-19", "2026-10-16", 3],
+] as const)(
+  "[control:B20-DRIFT] consecutive late %s payments preserve the next date",
+  (cadence, stored, nextExpected, effectiveDate, dayWindow) => {
+    const series = { ...monthly(), cadence, dayWindow, nextExpected };
+    const dates = seriesSchedule(series, [...stored].reverse(), effectiveDate);
+    expect(dates).toEqual([...stored, nextExpected]);
+    const paid = { ...payment, effectiveDate };
+    expect(matchDates(dates, [paid], dayWindow, "candidate")).toEqual([
+      { payment: paid, dueDate: nextExpected },
+    ]);
+  },
+);
+
+test("[control:B20-DRIFT-GAP] a missing week between stored dates stays payable", () => {
+  const series = {
+    ...monthly(),
+    cadence: "weekly" as const,
+    dayWindow: 2,
+    nextExpected: "2026-09-28",
+  };
+  expect(seriesSchedule(series, ["2026-09-21", "2026-09-07"], "2026-10-03")).toEqual([
+    "2026-09-07",
+    "2026-09-14",
+    "2026-09-21",
+    "2026-09-28",
+    "2026-10-05",
+  ]);
+});
