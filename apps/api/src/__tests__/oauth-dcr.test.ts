@@ -265,13 +265,13 @@ async function registration(callback = CALLBACK) {
       app.request(`/oauth/authorize?${new URLSearchParams({ ...params, redirect_uri })}`),
     consent: (redirect_uri = callback) =>
       post("/oauth/authorize", { ...params, redirect_uri, decision: "allow" }),
-    exchange: (code: string) =>
+    exchange: (code: string, redirect_uri = callback) =>
       post("/oauth/token", {
         client_id,
         grant_type: "authorization_code",
         code,
         code_verifier: VERIFIER,
-        redirect_uri: callback,
+        redirect_uri,
       }),
     refresh: (refresh_token: string) =>
       post("/oauth/token", {
@@ -297,9 +297,10 @@ async function grantState(clientId: string) {
   return row;
 }
 
-async function codeFrom(response: Response): Promise<string> {
+async function codeFrom(response: Response, callback = CALLBACK): Promise<string> {
   expect(response.status).toBe(200);
   const { redirectUrl } = z.object({ redirectUrl: z.string() }).parse(await response.json());
+  expect(redirectUrl.split("?")[0]).toBe(callback);
   return z.string().min(1).parse(new URL(redirectUrl).searchParams.get("code"));
 }
 
@@ -307,6 +308,42 @@ async function refreshFrom(response: Response): Promise<string> {
   expect(response.status).toBe(200);
   return z.object({ refresh_token: z.string() }).parse(await response.json()).refresh_token;
 }
+
+const PLATFORM = "https://chatgpt.com/connector_platform_oauth_redirect";
+const CLAUDE = "https://claude.ai/api/mcp/auth_callback";
+
+test.each([
+  { registered: CLAUDE, allowed: CLAUDE, refused: PLATFORM },
+  { registered: PLATFORM, allowed: PLATFORM, refused: CALLBACK },
+  { registered: CALLBACK, allowed: CALLBACK, refused: "https://chatgpt.com/connector/oauth/other" },
+  {
+    registered: "http://127.0.0.1:49152/callback",
+    allowed: "http://127.0.0.1:80/callback",
+    refused: "http://127.0.0.1:49152/other",
+  },
+])(
+  "binds consent and exchange to %j [control:DCR-callback]",
+  async ({ registered, allowed, refused }) => {
+    const client = await registration(registered);
+    for (const response of [await client.preview(refused), await client.consent(refused)]) {
+      expect(response.status).toBe(400);
+      expect(await response.json()).toMatchObject({ error: "invalid_request" });
+    }
+    expect((await client.preview(allowed)).status).toBe(200);
+    const code = await codeFrom(await client.consent(allowed), allowed);
+    const wrong = await client.exchange(code, registered === allowed ? refused : registered);
+    expect(wrong.status).toBe(400);
+    expect(await wrong.json()).toMatchObject({ error: "invalid_grant" });
+    expect((await client.exchange(code, allowed)).status).toBe(200);
+    expect(await grantState(client.clientId)).toEqual({
+      grants: 1,
+      codes: 1,
+      unused: 0,
+      tokens: 1,
+      active: 1,
+    });
+  },
+);
 
 describe("DCR registration lifetime", () => {
   test("expiry between preview and Allow creates no grant [control:DCR-consent]", async () => {
