@@ -1,97 +1,285 @@
 {
   "version": 1,
-  "change": "B23/S1 Daily changes explain the change in net worth",
-  "base": "0927939db2f6f713086d0168191aa1e4503cc2dd",
+  "change": "B23/S2 The report shows dated balances and coverage by Wrapper",
+  "base": "221f45f60ee21bc46d28a48a5154653cd0e72024",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "S1-RANGE",
-      "modelRefs": ["TypeOK", "SignedChange", "RangeAdditive", "ExplicitGap", "MissingRateBlocks"]
+      "obligation": "S2-FIGURES",
+      "modelRefs": [
+        "TypeOK",
+        "NoInventedBalance",
+        "CompleteComparison",
+        "GroupTotals",
+        "PreviousBase",
+        "ScopeBound"
+      ]
+    },
+    {
+      "path": "apps/api/src/__snapshots__/openapi.json",
+      "obligation": "S2-DOORS",
+      "modelRefs": ["TypeOK", "ScopeBound", "NoInventedBalance"]
+    },
+    {
+      "path": "apps/api/src/__tests__/net-worth-door.test.ts",
+      "obligation": "S2-ACCESS",
+      "modelRefs": [
+        "TypeOK",
+        "NoInventedBalance",
+        "CompleteComparison",
+        "GroupTotals",
+        "PreviousBase",
+        "ScopeBound"
+      ]
+    },
+    {
+      "path": "apps/api/src/mcp/tools.snapshot.json",
+      "obligation": "S2-DOORS",
+      "modelRefs": ["TypeOK", "ScopeBound", "NoInventedBalance"]
+    },
+    {
+      "path": "apps/api/src/services/fx/read-contracts.ts",
+      "obligation": "S2-CURRENCY",
+      "modelRefs": ["PreviousBase", "NoInventedBalance"]
+    },
+    {
+      "path": "apps/api/src/services/insights/__tests__/net-worth.test.ts",
+      "obligation": "S2-FIGURES",
+      "modelRefs": [
+        "TypeOK",
+        "NoInventedBalance",
+        "CompleteComparison",
+        "GroupTotals",
+        "PreviousBase",
+        "ScopeBound"
+      ]
+    },
+    {
+      "path": "apps/api/src/services/insights/net-worth.ts",
+      "obligation": "S2-FIGURES",
+      "modelRefs": [
+        "TypeOK",
+        "NoInventedBalance",
+        "CompleteComparison",
+        "GroupTotals",
+        "PreviousBase",
+        "ScopeBound"
+      ]
+    },
+    {
+      "path": "apps/api/src/services/ledger/read-contracts.ts",
+      "obligation": "S2-GAPS",
+      "modelRefs": ["NoInventedBalance", "CompleteComparison"]
+    },
+    {
+      "path": "apps/api/src/services/platform/read-contracts.ts",
+      "obligation": "S2-FIGURES",
+      "modelRefs": ["GroupTotals"]
+    },
+    {
+      "path": "apps/api/src/trpc/routers/reports.ts",
+      "obligation": "S2-DOORS",
+      "modelRefs": [
+        "TypeOK",
+        "NoInventedBalance",
+        "CompleteComparison",
+        "GroupTotals",
+        "PreviousBase",
+        "ScopeBound"
+      ]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "S1-CHANGE",
-      "modelRefs": ["TypeOK", "SignedChange", "RangeAdditive", "ExplicitGap", "MissingRateBlocks"]
+      "obligation": "S2-FIGURES",
+      "modelRefs": [
+        "TypeOK",
+        "NoInventedBalance",
+        "CompleteComparison",
+        "GroupTotals",
+        "PreviousBase",
+        "ScopeBound"
+      ]
+    },
+    {
+      "path": "docs/adr/0012-multi-market-base-currency-effective-date-seeds.md",
+      "obligation": "S2-CURRENCY",
+      "modelRefs": ["GroupTotals", "PreviousBase"]
     },
     {
       "path": "docs/product/blocks/B23.md",
-      "obligation": "S1-CHANGE",
-      "modelRefs": ["TypeOK", "SignedChange", "RangeAdditive", "ExplicitGap", "MissingRateBlocks"]
+      "obligation": "S2-FIGURES",
+      "modelRefs": [
+        "TypeOK",
+        "NoInventedBalance",
+        "CompleteComparison",
+        "GroupTotals",
+        "PreviousBase",
+        "ScopeBound"
+      ]
     },
     {
-      "path": "docs/product/pending/alex-b23-s1-net-worth-decomposition.md",
-      "obligation": "S1-CHANGE",
-      "modelRefs": ["TypeOK", "SignedChange", "RangeAdditive", "ExplicitGap", "MissingRateBlocks"]
+      "path": "docs/product/pending/alex-b23-s2-net-worth-history.md",
+      "obligation": "S2-FIGURES",
+      "modelRefs": [
+        "TypeOK",
+        "NoInventedBalance",
+        "CompleteComparison",
+        "GroupTotals",
+        "PreviousBase",
+        "ScopeBound"
+      ]
     },
     {
-      "path": "formal/b23-s1-net-worth-decomposition/NetWorth.cfg",
-      "obligation": "S1-RANGE",
-      "modelRefs": ["TypeOK", "SignedChange", "RangeAdditive", "ExplicitGap", "MissingRateBlocks"]
+      "path": "formal/b23-s2-net-worth-history/History.cfg",
+      "obligation": "S2-FIGURES",
+      "modelRefs": [
+        "TypeOK",
+        "NoInventedBalance",
+        "CompleteComparison",
+        "GroupTotals",
+        "PreviousBase",
+        "ScopeBound"
+      ]
     },
     {
-      "path": "formal/b23-s1-net-worth-decomposition/NetWorth.tla",
-      "obligation": "S1-RANGE",
-      "modelRefs": ["TypeOK", "SignedChange", "RangeAdditive", "ExplicitGap", "MissingRateBlocks"]
+      "path": "formal/b23-s2-net-worth-history/History.tla",
+      "obligation": "S2-FIGURES",
+      "modelRefs": [
+        "TypeOK",
+        "NoInventedBalance",
+        "CompleteComparison",
+        "GroupTotals",
+        "PreviousBase",
+        "ScopeBound"
+      ]
     },
     {
-      "path": "formal/b23-s1-net-worth-decomposition/contract.md",
-      "obligation": "S1-CHANGE",
-      "modelRefs": ["TypeOK", "SignedChange", "RangeAdditive", "ExplicitGap", "MissingRateBlocks"]
+      "path": "formal/b23-s2-net-worth-history/contract.md",
+      "obligation": "S2-FIGURES",
+      "modelRefs": [
+        "TypeOK",
+        "NoInventedBalance",
+        "CompleteComparison",
+        "GroupTotals",
+        "PreviousBase",
+        "ScopeBound"
+      ]
     },
     {
-      "path": "formal/b23-s1-net-worth-decomposition/spec-drift.json",
-      "obligation": "S1-COVERAGE",
-      "modelRefs": ["TypeOK", "SignedChange", "RangeAdditive", "ExplicitGap", "MissingRateBlocks"]
+      "path": "formal/b23-s2-net-worth-history/spec-drift.json",
+      "obligation": "S2-GAPS",
+      "modelRefs": [
+        "TypeOK",
+        "NoInventedBalance",
+        "CompleteComparison",
+        "GroupTotals",
+        "PreviousBase",
+        "ScopeBound"
+      ]
     },
     {
-      "path": "packages/ledger/package.json",
-      "obligation": "S1-CHANGE",
-      "modelRefs": ["TypeOK", "SignedChange", "RangeAdditive", "ExplicitGap", "MissingRateBlocks"]
+      "path": "packages/cli/src/door-usage.ts",
+      "obligation": "S2-DOORS",
+      "modelRefs": ["TypeOK", "ScopeBound", "NoInventedBalance"]
     },
     {
-      "path": "packages/ledger/src/net-worth-fixtures.ts",
-      "obligation": "S1-CHANGE",
-      "modelRefs": ["TypeOK", "SignedChange", "RangeAdditive", "ExplicitGap", "MissingRateBlocks"]
+      "path": "packages/db/src/queries/accounts.test.ts",
+      "obligation": "S2-FIGURES",
+      "modelRefs": ["GroupTotals", "ScopeBound"]
     },
     {
-      "path": "packages/ledger/src/net-worth.test.ts",
-      "obligation": "S1-RANGE",
-      "modelRefs": ["TypeOK", "SignedChange", "RangeAdditive", "ExplicitGap", "MissingRateBlocks"]
+      "path": "packages/db/src/queries/accounts.ts",
+      "obligation": "S2-FIGURES",
+      "modelRefs": ["GroupTotals", "ScopeBound"]
     },
     {
-      "path": "packages/ledger/src/net-worth.ts",
-      "obligation": "S1-COVERAGE",
-      "modelRefs": ["TypeOK", "SignedChange", "RangeAdditive", "ExplicitGap", "MissingRateBlocks"]
+      "path": "packages/db/src/queries/balances.ts",
+      "obligation": "S2-GAPS",
+      "modelRefs": ["NoInventedBalance", "CompleteComparison"]
+    },
+    {
+      "path": "packages/db/src/queries/fx_rates.ts",
+      "obligation": "S2-CURRENCY",
+      "modelRefs": ["PreviousBase", "NoInventedBalance"]
+    },
+    {
+      "path": "packages/db/src/schema/accounts.ts",
+      "obligation": "S2-FIGURES",
+      "modelRefs": ["GroupTotals", "ScopeBound"]
+    },
+    {
+      "path": "packages/supabase/src/types/db.generated.ts",
+      "obligation": "S2-FIGURES",
+      "modelRefs": ["GroupTotals", "ScopeBound"]
+    },
+    {
+      "path": "packages/supabase/supabase/migrations/20261230073000_accounts_wrapper.sql",
+      "obligation": "S2-FIGURES",
+      "modelRefs": ["GroupTotals", "ScopeBound"]
+    },
+    {
+      "path": "packages/supabase/supabase/migrations/20261230073100_net_worth_wrapper_key.sql",
+      "obligation": "S2-FIGURES",
+      "modelRefs": ["GroupTotals", "ScopeBound"]
+    },
+    {
+      "path": "packages/supabase/supabase/schemas/17_accounts_wrapper.sql",
+      "obligation": "S2-FIGURES",
+      "modelRefs": ["GroupTotals", "ScopeBound"]
+    },
+    {
+      "path": "packages/supabase/supabase/schemas/62_net_worth_wrapper_key.sql",
+      "obligation": "S2-FIGURES",
+      "modelRefs": ["GroupTotals", "ScopeBound"]
+    },
+    {
+      "path": "packages/supabase/supabase/tests/accounts.test.sql",
+      "obligation": "S2-FIGURES",
+      "modelRefs": ["GroupTotals", "ScopeBound"]
+    },
+    {
+      "path": "packages/supabase/supabase/tests/accounts_wrapper.test.sql",
+      "obligation": "S2-FIGURES",
+      "modelRefs": ["GroupTotals", "ScopeBound"]
+    },
+    {
+      "path": "tooling/boundaries.test.ts",
+      "obligation": "S2-ACCESS",
+      "modelRefs": ["ScopeBound"]
     }
   ],
   "domain": {
-    "context": "Ledger — accounts, transactions, transfers, FX",
+    "context": "Insights and reports",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "packages/ledger/src/net-worth.ts",
-      "symbol": "decomposeNetWorth"
+      "path": "apps/api/src/services/insights/net-worth.ts",
+      "symbol": "netWorthOf"
     },
-    "terms": ["Account", "Daily balance", "Valuation", "Net worth", "Minor units"],
+    "terms": ["Account", "Wrapper", "Daily balance", "Base currency", "Net worth", "Scope"],
     "invariants": [
       {
         "name": "TypeOK",
         "modelRef": "TypeOK"
       },
       {
-        "name": "SignedChange",
-        "modelRef": "SignedChange"
+        "name": "NoInventedBalance",
+        "modelRef": "NoInventedBalance"
       },
       {
-        "name": "RangeAdditive",
-        "modelRef": "RangeAdditive"
+        "name": "CompleteComparison",
+        "modelRef": "CompleteComparison"
       },
       {
-        "name": "ExplicitGap",
-        "modelRef": "ExplicitGap"
+        "name": "GroupTotals",
+        "modelRef": "GroupTotals"
       },
       {
-        "name": "MissingRateBlocks",
-        "modelRef": "MissingRateBlocks"
+        "name": "PreviousBase",
+        "modelRef": "PreviousBase"
+      },
+      {
+        "name": "ScopeBound",
+        "modelRef": "ScopeBound"
       }
     ],
     "adrs": [
@@ -101,8 +289,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b23-s1-net-worth-decomposition/spec-drift.json",
-      "criteria": ["S1-CHANGE", "S1-RANGE", "S1-COVERAGE"]
+      "matrix": "formal/b23-s2-net-worth-history/spec-drift.json",
+      "criteria": ["S2-FIGURES", "S2-GAPS", "S2-CURRENCY", "S2-DOORS", "S2-ACCESS"]
     }
   },
   "category": {
@@ -111,130 +299,136 @@
     },
     "objects": [
       {
-        "name": "NetWorthRange",
+        "name": "Axis",
         "link": {
-          "path": "packages/ledger/src/net-worth.ts",
-          "symbol": "NetWorthRange"
+          "path": "apps/api/src/services/insights/net-worth.ts",
+          "symbol": "Axis"
         }
       },
       {
-        "name": "NetWorthChange",
+        "name": "NetWorthRead",
         "link": {
-          "path": "packages/ledger/src/net-worth.ts",
-          "symbol": "NetWorthChange"
+          "path": "apps/api/src/services/insights/net-worth.ts",
+          "symbol": "NetWorthRead"
         }
       }
     ],
     "arrows": [
       {
-        "name": "decomposeNetWorth",
+        "name": "netWorthOf",
         "link": {
-          "path": "packages/ledger/src/net-worth.ts",
-          "symbol": "decomposeNetWorth"
+          "path": "apps/api/src/services/insights/net-worth.ts",
+          "symbol": "netWorthOf"
         },
-        "effects": [],
-        "from": "NetWorthRange",
-        "to": "NetWorthChange"
+        "from": "Axis",
+        "to": "NetWorthRead",
+        "effects": []
       }
     ],
     "composites": [],
-    "equality": "On comparable dates, addition of the four signed components joins adjacent ranges in one Base currency. A covered empty interval contributes zero. A fixed input gives identical JSON, including any gap.",
+    "equality": "For fixed Account facts, currency and access rights, equal dates and evidence yield identical amounts, groups and coverage.",
     "laws": [
       {
         "law": "id-left",
-        "status": "witnessed",
-        "witness": "control:S1-RANGES"
+        "status": "not_applicable",
+        "reason": "One projection defines no custom composition, functor or monad."
       },
       {
         "law": "id-right",
-        "status": "witnessed",
-        "witness": "control:S1-RANGES"
+        "status": "not_applicable",
+        "reason": "One projection defines no custom composition, functor or monad."
       },
       {
         "law": "assoc",
-        "status": "witnessed",
-        "witness": "control:S1-RANGES"
+        "status": "not_applicable",
+        "reason": "One projection defines no custom composition, functor or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "The calculation adds integer amounts. It defines no custom functor or monad."
+        "reason": "One projection defines no custom composition, functor or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "The calculation adds integer amounts. It defines no custom functor or monad."
+        "reason": "One projection defines no custom composition, functor or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "The calculation adds integer amounts. It defines no custom functor or monad."
+        "reason": "One projection defines no custom composition, functor or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "The calculation adds integer amounts. It defines no custom functor or monad."
+        "reason": "One projection defines no custom composition, functor or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "The calculation adds integer amounts. It defines no custom functor or monad."
+        "reason": "One projection defines no custom composition, functor or monad."
       }
     ],
-    "typedWitness": "packages/ledger/src/net-worth.test.ts"
+    "typedWitness": "apps/api/src/services/insights/__tests__/net-worth.test.ts"
   },
   "abstraction": {
-    "hides": "Ledger signs each rolled balance, then takes differences between rounded positions in a fixed order.",
+    "hides": "Insights values each Account at the dated rate and explains only comparable balances.",
     "callersKnow": [
-      "Supply posted flows and one Daily balance per Account and date. Resolve rates into the same Base currency for all dates.",
-      "Use calendar dates and one exponent per currency code. Supply an explicit amount only for an adjustment.",
-      "A gap has a reason and no amount. The snapshot job owns all writes."
+      "Supply one Space, one Base currency and the enabled Account history for the requested dates.",
+      "Omit Account details unless the caller holds accounts.read. Keep absent balances distinct from a known 0."
     ],
-    "deletionTest": "Rounding individual changes can lose a minor unit and break the identity across adjacent ranges.",
+    "deletionTest": "Using the current balance for an absent day would turn missing history into a false comparison.",
     "alternatives": [
       {
-        "name": "Subtract only the two totals",
-        "rejectedBecause": "That hides gaps inside the period and cannot separate a price change from a change of rate."
+        "name": "Price balances from saved Transaction amounts",
+        "rejectedBecause": "A locked amount can still refer to the previous Base currency."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "packages/ledger/src/net-worth.ts",
-          "symbol": "decomposeNetWorth"
+          "path": "apps/api/src/services/insights/net-worth.ts",
+          "symbol": "netWorthOf"
         },
         "modelAction": "Observe"
       }
     ],
     "omitted": [
-      "The tests check dates, adjustment sources, currency codes and exponents before valuation. They cover decimal rates, safe integer bounds, both roll directions and replay."
+      "Tests check database grants, date selection, the four Doors and the change across days."
     ]
   },
   "model": {
-    "module": "formal/b23-s1-net-worth-decomposition/NetWorth.tla",
-    "config": "formal/b23-s1-net-worth-decomposition/NetWorth.cfg",
+    "module": "formal/b23-s2-net-worth-history/History.tla",
+    "config": "formal/b23-s2-net-worth-history/History.cfg",
     "dependencies": [],
     "bounds": [
-      "One Account, two signs, three opening balances and two days of changes. Five moves per day and four paths of rates in half units.",
-      "One of ten gaps or complete evidence. Invalid dates and currencies can block the opening. The model checks a missing rate at each date."
+      "An asset with three balances and a debt with one balance. Each has five possible evidence states.",
+      "Two Wrapper choices, two visibility choices and three switch states."
     ],
     "fairness": [],
-    "invariants": ["TypeOK", "SignedChange", "RangeAdditive", "ExplicitGap", "MissingRateBlocks"],
+    "invariants": [
+      "TypeOK",
+      "NoInventedBalance",
+      "CompleteComparison",
+      "GroupTotals",
+      "PreviousBase",
+      "ScopeBound"
+    ],
     "properties": []
   },
   "negative": {
-    "file": "formal/b23-s1-net-worth-decomposition/NetWorth.tla",
+    "file": "formal/b23-s2-net-worth-history/History.tla",
     "action": "Observe",
-    "original": "p.fx + step.fx",
-    "replacement": "p.fx - step.fx",
-    "defect": "Subtracting the FX change reverses the effect of repricing the opening balance.",
+    "original": "ids |-> IF disclose THEN Covered ELSE {}",
+    "replacement": "ids |-> Covered",
+    "defect": "The report leaks Account ids to a caller without accounts.read.",
     "expect": {
       "kind": "invariant",
-      "name": "SignedChange"
+      "name": "ScopeBound"
     }
   },
   "limits": [
-    "The model checks finite arithmetic and the first gap. It takes the evidence and rates as inputs.",
-    "The model covers one Account. The Ledger tests combine multiple Accounts and exercise actual B08 rolls."
+    "The model checks one date and one Space. It assumes valid references and uses two integer rates.",
+    "The tests check SQL isolation, decimal FX, clamping, daily flows and truncation on the MCP Door."
   ]
 }
