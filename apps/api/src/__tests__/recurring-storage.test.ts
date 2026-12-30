@@ -14,7 +14,7 @@ import {
 } from "@sumdoor/db/schema";
 import { openOwnerTestDb } from "@sumdoor/db/test/owner";
 import type { Series } from "@sumdoor/recurring";
-import { eq, inArray } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 
 import "../services/emission";
 import { proposals } from "../services/enrichment/enrich";
@@ -221,28 +221,77 @@ test("[control:B20-HISTORY] supersession, merge, import removal, restore and Und
     expect(await recordSeries(db, spaceId, row)).toBeNull();
   }));
 
+async function merchantStreams(db: Db) {
+  const { candidate, target, first, next, survivor, replacement } = await fixture(db);
+  const loserId = uuid(),
+    winnerId = uuid();
+  await db.insert(merchants).values(
+    [loserId, winnerId].map((id) => ({
+      id,
+      canonicalName: id,
+      slug: id,
+      status: "approved" as const,
+    })),
+  );
+  const base = candidate(target);
+  function named(merchantId: string, nameKey: string, memberIds: string[]): Series {
+    return {
+      ...base,
+      memberIds,
+      identity: { kind: "merchant", merchantId },
+      matchRule: { nameKey, dayWindow: 4, amountMinMinor: 375n, amountMaxMinor: 625n },
+    };
+  }
+  return { loserId, winnerId, named, base, first, next, survivor, replacement };
+}
+
+test("a shared name does not make two Merchants share a dismissal", () =>
+  store.withRolledBackTransaction(async (db) => {
+    const { loserId, winnerId, named, base, survivor, replacement } = await merchantStreams(db);
+    const alpha = named(loserId, "monthly fee", base.memberIds);
+    const beta = named(winnerId, "monthly fee", [survivor, replacement]);
+    await dismissSeries(db, spaceId, alpha);
+    expect(await recordSeries(db, spaceId, beta)).not.toBeNull();
+    await dismissSeries(db, spaceId, beta);
+    await dismissSeries(db, spaceId, beta);
+    const decisions = await db
+      .select()
+      .from(recurringRejections)
+      .where(inArray(recurringRejections.merchantId, [loserId, winnerId]));
+    expect(decisions.map((row) => row.merchantId).sort()).toEqual([loserId, winnerId].sort());
+    expect(await recordSeries(db, spaceId, beta)).toBeNull();
+  }));
+
+test("merging matching dismissals retains the winner and both sets of evidence on replay", () =>
+  store.withRolledBackTransaction(async (db) => {
+    const { loserId, winnerId, named, first, next, survivor, replacement } =
+      await merchantStreams(db);
+    const read = () =>
+      db
+        .select()
+        .from(recurringRejections)
+        .where(inArray(recurringRejections.merchantId, [loserId, winnerId]));
+    await dismissSeries(db, spaceId, named(winnerId, "monthly fee", [survivor, replacement]));
+    const [winner] = await read();
+    if (!winner) throw new Error("Missing winner dismissal");
+    await db.update(transactions).set({ mergedIntoId: survivor }).where(eq(transactions.id, first));
+    await dismissSeries(db, spaceId, named(loserId, "monthly fee", [first, next]));
+    await db.execute(sql`grant sumdoor_service to postgres with set true, inherit false`);
+    await db.execute(sql`set local role sumdoor_service`);
+    await deliver(db, "merchant.merged", { loserId, winnerId });
+    const merged = await read();
+    expect(merged).toHaveLength(1);
+    expect(merged[0]?.id).toBe(winner.id);
+    expect(merged[0]?.evidenceIds).toEqual([first, next, survivor, replacement].sort());
+    expect(merged[0]?.memberTransactionIds).toEqual([survivor, next, replacement].sort());
+    await deliver(db, "merchant.merged", { loserId, winnerId });
+    expect(await read()).toEqual(merged);
+  }));
+
 test("[control:B20-MERGE] both Merchant series, refusals, locks and confirmation survive a repeat", () =>
   store.withRolledBackTransaction(async (db) => {
-    const { candidate, target, first, survivor, replacement } = await fixture(db);
-    const loserId = uuid(),
-      winnerId = uuid();
-    await db.insert(merchants).values(
-      [loserId, winnerId].map((id) => ({
-        id,
-        canonicalName: id,
-        slug: id,
-        status: "approved" as const,
-      })),
-    );
-    const base = candidate(target);
-    function named(merchantId: string, nameKey: string, memberIds: string[]): Series {
-      return {
-        ...base,
-        memberIds,
-        identity: { kind: "merchant", merchantId },
-        matchRule: { nameKey, dayWindow: 4, amountMinMinor: 375n, amountMaxMinor: 625n },
-      };
-    }
+    const { loserId, winnerId, named, base, first, survivor, replacement } =
+      await merchantStreams(db);
     const old = named(loserId, "paper", base.memberIds);
     const kept = named(winnerId, "paper plus", [survivor, replacement]);
     const one = await recordSeries(db, spaceId, old);

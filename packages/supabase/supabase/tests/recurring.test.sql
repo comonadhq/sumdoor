@@ -18,6 +18,7 @@ select is(coalesce((select string_agg(p, ',' order by p)
   from unnest(array['SELECT','INSERT','UPDATE','DELETE','REFERENCES','TRIGGER','TRUNCATE']) p
   where has_table_privilege(r, 'public.' || name, p)), ''),
   case when r = 'authenticated' then 'SELECT'
+       when r = 'sumdoor_service' and name = 'recurring_rejections' then 'DELETE,INSERT,SELECT,UPDATE'
        when r in ('sumdoor_service','sumdoor_jobs') and name = 'recurring_events' then 'INSERT,SELECT'
        when r in ('sumdoor_service','sumdoor_jobs') then 'INSERT,SELECT,UPDATE'
        else '' end, name || ' grants to ' || r)

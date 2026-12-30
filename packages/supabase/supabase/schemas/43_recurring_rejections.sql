@@ -15,7 +15,7 @@ create table public.recurring_rejections (
   member_transaction_ids uuid[] not null check (array_ndims(member_transaction_ids) = 1),
   at timestamptz not null default now(),
   unique (space_id, id),
-  unique (space_id, direction, currency, rejection_key),
+  unique nulls not distinct (space_id, direction, currency, merchant_id, rejection_key),
   foreign key (space_id, target_account_id) references public.accounts (space_id, id),
   foreign key (space_id, account_id) references public.accounts (space_id, id),
   check (target_account_id <> account_id),
@@ -52,3 +52,4 @@ create policy recurring_rejections_own on public.recurring_rejections
 revoke all on table public.recurring_rejections from public, anon, authenticated, sumdoor_api, sumdoor_service, sumdoor_jobs;
 grant select on table public.recurring_rejections to authenticated;
 grant select, insert, update on table public.recurring_rejections to sumdoor_service, sumdoor_jobs;
+grant delete on table public.recurring_rejections to sumdoor_service;

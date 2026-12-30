@@ -44,7 +44,13 @@ export async function dismissSeries(db: Db, spaceId: string, proposal: Series) {
       .insert(refusals)
       .values({ ...row, memberTransactionIds: members(row.evidenceIds, current) })
       .onConflictDoNothing({
-        target: [refusals.spaceId, refusals.direction, refusals.currency, refusals.rejectionKey],
+        target: [
+          refusals.spaceId,
+          refusals.direction,
+          refusals.currency,
+          refusals.merchantId,
+          refusals.rejectionKey,
+        ],
       });
   });
 }
@@ -55,7 +61,10 @@ async function isDismissed(db: Db, row: ReturnType<typeof evidence>, memberIds: 
   const target = matchRule.target_account_id;
   const sameGroup = target
     ? eq(refusals.targetAccountId, target)
-    : isNull(refusals.targetAccountId);
+    : and(
+        isNull(refusals.targetAccountId),
+        merchantId ? eq(refusals.merchantId, merchantId) : isNull(refusals.merchantId),
+      );
   const sameRule = target
     ? sql`${refusals.rejectionKey} = (${rule} - 'account_id')`
     : eq(refusals.rejectionKey, matchRule);

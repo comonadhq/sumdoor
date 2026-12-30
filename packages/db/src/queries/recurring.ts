@@ -4,12 +4,30 @@ import { billOccurrences as bills, recurringRejections, recurringSeries } from "
 import type { Db } from "./db";
 
 export async function rekeyMerchant(db: Db, spaceId: string, loserId: string, winnerId: string) {
-  for (const table of [recurringSeries, recurringRejections]) {
-    await db
-      .update(table)
-      .set({ merchantId: winnerId })
-      .where(and(eq(table.spaceId, spaceId), eq(table.merchantId, loserId)));
-  }
+  await db
+    .update(recurringSeries)
+    .set({ merchantId: winnerId })
+    .where(and(eq(recurringSeries.spaceId, spaceId), eq(recurringSeries.merchantId, loserId)));
+  await db.execute(sql`
+    with moved as (
+      delete from ${recurringRejections}
+      where space_id = ${spaceId} and merchant_id = ${loserId}
+      returning id, space_id, direction, currency, match_rule, evidence_ids, member_transaction_ids, at
+    )
+    insert into ${recurringRejections} as winner
+      (id, space_id, merchant_id, direction, currency, match_rule, evidence_ids, member_transaction_ids, at)
+    select id, space_id, ${winnerId}, direction, currency, match_rule, evidence_ids, member_transaction_ids, at
+    from moved
+    on conflict (space_id, direction, currency, merchant_id, rejection_key) do update set
+      evidence_ids = array(
+        select distinct id from unnest(winner.evidence_ids || excluded.evidence_ids) as evidence(id)
+        order by id
+      ),
+      member_transaction_ids = array(
+        select distinct id from unnest(winner.member_transaction_ids || excluded.member_transaction_ids) as members(id)
+        order by id
+      )
+  `);
 }
 
 export async function upsertInvoice(
