@@ -366,34 +366,34 @@
     },
     "objects": [
       {
-        "name": "PairEvidence",
+        "name": "OpenCards",
         "link": {
           "path": "apps/api/src/services/ledger/review.ts",
-          "symbol": "reviewVersion"
+          "symbol": "reviewSummary"
         }
       },
       {
-        "name": "PairVersion",
+        "name": "ReviewCounts",
         "link": {
           "path": "apps/api/src/services/ledger/review.ts",
-          "symbol": "reviewVersion"
+          "symbol": "reviewSummary"
         }
       }
     ],
     "arrows": [
       {
-        "name": "reviewVersion",
+        "name": "reviewSummary",
+        "from": "OpenCards",
+        "to": "ReviewCounts",
         "link": {
           "path": "apps/api/src/services/ledger/review.ts",
-          "symbol": "reviewVersion"
+          "symbol": "reviewSummary"
         },
-        "effects": [],
-        "from": "PairEvidence",
-        "to": "PairVersion"
+        "effects": []
       }
     ],
     "composites": [],
-    "equality": "Equal ordered Transaction versions and identical candidate fields yield the same review version.",
+    "equality": "Equal sets of open cards yield identical counts and the same earliest time in every order.",
     "laws": [
       {
         "law": "id-left",
@@ -436,7 +436,7 @@
         "reason": "This projection defines no custom composition, functor or monad."
       }
     ],
-    "typedWitness": "apps/api/src/__tests__/review-doors.test.ts"
+    "typedWitness": "apps/api/src/services/ledger/__tests__/review-summary.test.ts"
   },
   "abstraction": {
     "hides": "The Ledger locks the combined row set in ID order and validates each pair before applying a decision.",
@@ -489,6 +489,13 @@
         "concrete": {
           "path": "apps/api/src/services/ledger/review.ts",
           "symbol": "findReview"
+        },
+        "modelAction": "Read"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/ledger/review.ts",
+          "symbol": "reviewSummary"
         },
         "modelAction": "Read"
       }
