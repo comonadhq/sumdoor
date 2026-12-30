@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "B25/S2 The owner can change disabled tools on an existing API key",
-  "base": "9737da6071ef8ad6c5bb4a9e09a5a1d929c5b381",
+  "base": "eba102411d1b97d63a4316d7ef889f97a49f482b",
   "scope": [
     {
       "path": ".astack/proof.json",

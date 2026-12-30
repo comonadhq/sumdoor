@@ -1,0 +1,23 @@
+{
+  "name": "@sumdoor/recurring",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "bun check",
+    "lint": "oxlint --deny-warnings .",
+    "test": "bun test"
+  },
+  "devDependencies": {
+    "@sumdoor/tsconfig": "workspace:*",
+    "@types/bun": "catalog:",
+    "oxc-parser": "catalog:"
+  },
+  "dependencies": {
+    "@sumdoor/ledger": "workspace:*",
+    "@sumdoor/merchants": "workspace:*"
+  }
+}
