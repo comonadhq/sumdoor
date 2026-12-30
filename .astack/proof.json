@@ -45,6 +45,11 @@
       "modelRefs": ["CountBeforePage", "ReadOnly", "Isolation"]
     },
     {
+      "path": "apps/api/src/mcp/filter.test.ts",
+      "obligation": "B21-CARDS",
+      "modelRefs": ["CountBeforePage", "ReadOnly", "Isolation"]
+    },
+    {
       "path": "apps/api/src/mcp/tools.snapshot.json",
       "obligation": "B21-CONFIRMATION",
       "modelRefs": ["ReadOnly", "Isolation", "BoundPreview"]
