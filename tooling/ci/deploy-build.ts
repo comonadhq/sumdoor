@@ -303,7 +303,7 @@ export async function checkApiImage(input: ApiImageInput): Promise<string | unde
   };
   try {
     const failure = await outcome();
-    if (failure !== undefined) run("docker", ["logs", container], root, env);
+    if (failure !== undefined) spawnSync("docker", ["logs", container], { env, stdio: "inherit" });
     return failure;
   } finally {
     capture("docker", ["rm", "--force", container], env);

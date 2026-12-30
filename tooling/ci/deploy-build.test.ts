@@ -46,6 +46,7 @@ interface Reading {
 interface Case extends Reading {
   readonly build?: number;
   readonly run?: number;
+  readonly logs?: number;
   readonly afterAnswer?: Reading;
 }
 
@@ -61,6 +62,7 @@ const CASES = {
   moved: { answer: { status: 302, body: "Found", movedTo: "/ready" } },
   crash: { state: "exited 1" },
   "no-inspect": { state: "" },
+  "no-container": { state: "", logs: 1 },
   silent: {},
   "late-crash": { answer: answer(200, SHA), afterAnswer: { state: "exited 1" } },
   "late-fault": { answer: answer(200, SHA), afterAnswer: { answer: answer(500, SHA) } },
@@ -91,7 +93,7 @@ const STAND_IN = `#!${process.execPath}
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 const [command, ...args] = process.argv.slice(2);
 const { STATE } = process.env;
-const { build = 0, run = 0, answer, afterAnswer, ...first } = JSON.parse(process.env.CASE);
+const { build = 0, run = 0, logs = 0, answer, afterAnswer, ...first } = JSON.parse(process.env.CASE);
 const { state = "running 0" } = existsSync(STATE + "/answered") ? { ...first, ...afterAnswer } : first;
 appendFileSync(STATE + "/calls", JSON.stringify([command, ...args]) + "\\n");
 switch (command) {
@@ -120,6 +122,7 @@ switch (command) {
     }
     break;
   case "logs":
+    if (logs !== 0) process.exit(logs);
     console.log("error: Cannot find package 'zod'");
     break;
   case "rm":
@@ -310,6 +313,7 @@ describe("[control:DEPLOY-BUILD-START] the API image must start and answer /heal
       `1 s after a good answer, /health answered 500 {"service":"api","status":"ok","sha":"${SHA}"}, but must answer 200 with the commit ${SHA}`,
     ],
     ["no-inspect", "docker could not inspect the container of the API image"],
+    ["no-container", "docker could not inspect the container of the API image"],
   ] as const)("fails on the %s case and removes the container", async (name, message) => {
     const { failure, calls } = await start(name);
     expect(failure).toBe(message);
