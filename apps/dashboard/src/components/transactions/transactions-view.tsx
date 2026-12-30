@@ -22,6 +22,7 @@ import {
   isFiltered,
   LIST_VIEW,
   NO_FILTERS,
+  REVIEW_VIEW,
   searchTextOf,
   TRANSACTION_SHEET_PARAMS,
   TRANSACTIONS_PARAMS,
@@ -431,6 +432,7 @@ export function TransactionsView({
         <Button
           type="button"
           size="sm"
+          variant={params.view === REVIEW_VIEW ? "outline" : "default"}
           onClick={() =>
             void setSheet({ sheet: "transaction-create", id: null }, { history: "push" })
           }

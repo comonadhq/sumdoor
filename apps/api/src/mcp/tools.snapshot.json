@@ -3319,6 +3319,94 @@
     "operationId": "job.status"
   },
   {
+    "name": "duplicates_find",
+    "title": "Review open suggestions",
+    "description": "Read open cards and counts before pagination. Use nextOffset as offset. Transfer and receipt details require transfers.read and inbox.read.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 200
+        },
+        "offset": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    },
+    "confirm": false,
+    "scope": "transactions.read",
+    "operationId": "duplicates.find"
+  },
+  {
+    "name": "duplicates_merge",
+    "title": "Merge a Duplicate candidate",
+    "description": "Supply candidateId and the preferred Transaction id as choice. Inspect the JSON effect for survivor values and conflicts. Repeat with the confirmToken to merge. Use activityId for activities_undo.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "candidateId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+        },
+        "choice": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+        },
+        "confirmToken": {
+          "type": "string",
+          "description": "Signed confirmation token returned by a prior call to this tool."
+        }
+      },
+      "required": ["candidateId", "choice"],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false
+    },
+    "confirm": true,
+    "scope": "transactions.write",
+    "operationId": "duplicates.merge"
+  },
+  {
+    "name": "duplicates_dismiss",
+    "title": "Dismiss a Duplicate candidate",
+    "description": "Keep both Transactions and remember the decision for this pair. Returns the audit Activity id.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "candidateId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+        }
+      },
+      "required": ["candidateId"],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false
+    },
+    "confirm": false,
+    "scope": "transactions.write",
+    "operationId": "duplicates.dismiss"
+  },
+  {
     "name": "imports_list",
     "title": "List Import batches",
     "description": "List all batches in the Space, newest first, with the Account, status, row counts and undo time.",

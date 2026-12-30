@@ -5,6 +5,7 @@ export default async function ImportPage() {
   const [profile] = await Promise.all([
     fetchProfile(),
     prefetch(trpc.imports.list.queryOptions({})),
+    prefetch(trpc.profile.options.queryOptions()),
   ]);
   return (
     <HydrateClient>

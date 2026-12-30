@@ -8,6 +8,9 @@ import {
 } from "../../../../../components/transactions/transactions-table-config";
 import { TransactionsView } from "../../../../../components/transactions/transactions-view";
 import {
+  REVIEW_VIEW,
+  reviewInput,
+  reviewOffset,
   searchTextOf,
   TRANSACTION_SHEET,
   TRANSACTION_SHEET_PARAMS,
@@ -17,7 +20,11 @@ import {
 import { readTableSettings, TABLE_SETTINGS_COOKIE } from "../../../../../lib/table-settings";
 import { fetchProfile, HydrateClient, prefetch, trpc } from "../../../../../trpc/server";
 
-const loadParams = createLoader({ ...TRANSACTIONS_PARAMS, ...TRANSACTION_SHEET_PARAMS });
+const loadParams = createLoader({
+  ...TRANSACTIONS_PARAMS,
+  ...TRANSACTION_SHEET_PARAMS,
+  reviewOffset,
+});
 
 export default async function TransactionsPage({
   searchParams,
@@ -35,15 +42,16 @@ export default async function TransactionsPage({
   const query = transactionsQuery(params);
   const searchText = searchTextOf(params);
   await Promise.all([
-    prefetch(
-      searchText.length > 0
-        ? trpc.transactions.search.queryOptions({ ...query, query: searchText })
-        : trpc.transactions.list.queryOptions(query),
-    ),
+    params.view === REVIEW_VIEW
+      ? prefetch(trpc.duplicates.find.queryOptions(reviewInput(params.reviewOffset)))
+      : prefetch(
+          searchText.length > 0
+            ? trpc.transactions.search.queryOptions({ ...query, query: searchText })
+            : trpc.transactions.list.queryOptions(query),
+        ),
     params.sheet === TRANSACTION_SHEET && params.id !== null
       ? prefetch(trpc.transactions.get.queryOptions({ id: params.id }))
       : undefined,
-    params.view === "review" ? prefetch(trpc.transfers.suggestions.queryOptions()) : undefined,
     prefetch(trpc.accounts.list.queryOptions()),
     prefetch(trpc.tags.list.queryOptions()),
     prefetch(trpc.categories.list.queryOptions()),

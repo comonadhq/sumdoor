@@ -320,6 +320,30 @@ describe("MCP route filtering, disabled_tools, 403 hidden-tool, and execution (B
       createdKeyIds.push(key.id);
       expect(await listFor(key.token)).toEqual(expected);
     }
+    for (const { scopes, disabledTools, expected } of [
+      { scopes: ["transactions.read"], disabledTools: [], expected: ["duplicates_find"] },
+      {
+        scopes: ["transactions.write"],
+        disabledTools: [],
+        expected: ["duplicates_dismiss", "duplicates_merge"],
+      },
+      {
+        scopes: ["transactions.write"],
+        disabledTools: ["duplicates_merge"],
+        expected: ["duplicates_dismiss"],
+      },
+    ]) {
+      const key = await insertKey(db, {
+        userId: OWNER_ID,
+        spaceId: ownerSpaceId,
+        scopes,
+        disabledTools,
+      });
+      createdKeyIds.push(key.id);
+      expect((await listFor(key.token)).filter((name) => name.startsWith("duplicates_"))).toEqual(
+        expected,
+      );
+    }
     expect(await listFor(ownerJwt)).toEqual([
       "accounts_balances",
       "accounts_create_manual",
@@ -338,6 +362,9 @@ describe("MCP route filtering, disabled_tools, 403 hidden-tool, and execution (B
       "documents_download",
       "documents_get",
       "documents_list",
+      "duplicates_dismiss",
+      "duplicates_find",
+      "duplicates_merge",
       "export_transactions",
       "fx_rates_convert",
       "fx_rates_get",

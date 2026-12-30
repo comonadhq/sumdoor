@@ -155,6 +155,25 @@ test.each(DOORS)(
     });
     expect(proposals.link).toBeNull();
     expect(dataOf(await doors.call(door, start(id)))).toEqual(proposals);
+    const limited = await doors.mintKey(owner, ["transactions.read"]);
+    const review = async (key = bearer) =>
+      dataOf(await doors.call(door, call("duplicates.find", {}, key)));
+    expect(await review()).toMatchObject({
+      items: [
+        {
+          kind: "receipt_match",
+          id: best.id,
+          document: { id },
+          transaction: { id: transactionId },
+        },
+      ],
+      summary: { byKind: { receipt_match: 1 } },
+    });
+    expect(await review(limited)).toMatchObject({
+      items: [],
+      complete: false,
+      summary: { total: 1, affectsFigures: 0, byKind: { receipt_match: 1 } },
+    });
     const read = async (link: string | null) => {
       for (const otherDoor of DOORS) {
         const inbox = dataOf(await doors.call(otherDoor, call("inbox.get", { id })));
@@ -182,6 +201,7 @@ test.each(DOORS)(
       door === "cli" ? { id } : { ...input, reason: "different receipt" },
     );
     dataOf(await doors.call(door, decline));
+    expect(await review()).toMatchObject({ items: [], summary: { total: 0 } });
     expect((await getInboxItem(db, spaceId, id))?.status).toBe("pending");
     expect(
       await db.select().from(inboxBlocklist).where(eq(inboxBlocklist.spaceId, spaceId)),
@@ -195,6 +215,7 @@ test.each(DOORS)(
       .object({ attachmentId: z.guid() })
       .parse(dataOf(await doors.call(door, confirm)));
     await read(attachmentId);
+    expect(await review()).toMatchObject({ items: [], summary: { total: 0 } });
     expect(refusalOf(await doors.call("rest", confirm)).code).toBe("CONFLICT");
     expect(
       refusalOf(await doors.call(door, call("inbox.delete", { id }, owner.jwt))),

@@ -5,7 +5,7 @@ import {
   openSuggestionForTransaction,
   openSuggestionsForItem,
 } from "@sumdoor/db/queries/inbox";
-import { inboxItems } from "@sumdoor/db/schema";
+import { inboxItems, matchSuggestions } from "@sumdoor/db/schema";
 import { MATCH_TYPES } from "@sumdoor/db/vocabularies";
 import { and, arrayOverlaps, eq, inArray, ne, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -159,4 +159,35 @@ export async function inboxMatchRead(
             ? "missing_rate"
             : null;
   return MATCH_READ.parse({ suggestions, link, unavailableReason });
+}
+
+export async function reviewReceipts(db: Db, spaceId: string) {
+  const documents = await db
+    .selectDistinct({
+      id: inboxItems.id,
+      receivedAt: inboxItems.receivedAt,
+      merchant: inboxItems.merchantGuess,
+      date: inboxItems.date,
+      amountMinor: inboxItems.amountMinor,
+      currency: inboxItems.currency,
+    })
+    .from(inboxItems)
+    .innerJoin(
+      matchSuggestions,
+      and(eq(matchSuggestions.spaceId, spaceId), eq(matchSuggestions.inboxItemId, inboxItems.id)),
+    )
+    .where(
+      and(
+        eq(inboxItems.spaceId, spaceId),
+        eq(matchSuggestions.status, "open"),
+        inArray(inboxItems.status, ["pending", "suggested"]),
+      ),
+    );
+  const cards = [];
+  for (const document of documents) {
+    const suggestions = await inboxSuggestions(db, spaceId, { inboxItemId: document.id });
+    for (const { id, transactionId, confidence } of suggestions)
+      cards.push({ id, transactionId, confidence, document });
+  }
+  return cards;
 }

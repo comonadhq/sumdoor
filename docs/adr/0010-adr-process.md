@@ -209,6 +209,9 @@ Creation sends one security email. An edit cannot change the Scopes or send a se
 For B25/S7 (#750), `formal/b25-s7-mcp-resources-prompts/Catalogue.tla` and `formal/b25-s7-mcp-resources-prompts/Catalogue.cfg` model two Spaces, two reads and one write.
 A resource needs one read. A prompt needs both reads. Each request uses the current Scopes and disabled tools.
 
+For B21/S5 (#730), `formal/b21-s5-review-queue/ReviewQueue.tla` and `formal/b21-s5-review-queue/ReviewQueue.cfg` cover counts, access, confirmation, dismissal and Undo.
+The matrix in `formal/b21-s5-review-queue/spec-drift.json` links each criterion to its tests.
+
 For B20/S2 (#757), `formal/b20-s2-events-tolerances/Lifecycle.tla` and `formal/b20-s2-events-tolerances/Lifecycle.cfg` check I8.
 The matrix in `formal/b20-s2-events-tolerances/spec-drift.json` links the rules to tests.
 
@@ -1043,6 +1046,11 @@ They use structural equality and introduce no custom composition, functor, or mo
 > Equal inputs give the same ordered names. The function defines no custom composition, functor or monad.
 > The typed witness is `packages/mcp/conformance.test.ts`.
 
+> **Note 2026-12-30, B21/S5, review counts (#730)**
+> In `apps/api/src/services/ledger/review.ts`, `reviewSummary` counts all open cards and finds the earliest time.
+> The order of the cards does not affect the result. The function defines no custom composition, functor or monad.
+> The typed witness is `apps/api/src/services/ledger/__tests__/review-summary.test.ts`.
+
 > **Note 2026-12-30, B20/S2, series changes (#757)**
 > `detect` in `packages/recurring/src/detect.ts` maps dated history to series with rules and events.
 > The typed witness in `packages/recurring/src/detect.test.ts` checks the order and the dates on replay.
@@ -1762,6 +1770,10 @@ ADR 0026 remains Proposed. Its planned procedure is a checked candidate rather t
 > `Discover` represents `visibleCatalogue`. `Dispatch` represents `hiddenToolRefusal` and the guarded read in `registerCatalogue`.
 > `Finish` represents disposal of the request binding in `handleRequest`.
 > See `formal/b25-s7-mcp-resources-prompts/contract.md` for the bounds.
+
+> **Note 2026-12-30, B21/S5, review queue (#730)**
+> `Read` represents `reviewCards`. `Preview` and `Confirm` cover `previewMerge` and `confirmMerge`. `Dismiss` represents `dismissDuplicate`. `Undo` represents `unmerge`.
+> A changed principal, input or plan requires a new preview. See `formal/b21-s5-review-queue/contract.md` for the bounds.
 
 > **Note 2026-12-30, B20/S2, expected dates (#757)**
 > `Schedule` represents `forecast`. `Advance` checks the dates in `lifecycle`.

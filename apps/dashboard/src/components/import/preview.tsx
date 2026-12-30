@@ -20,6 +20,7 @@ import { previewTabParser } from "../../lib/search-params/import";
 import { useTRPC } from "../../trpc/client";
 import { LoadFailed } from "../accounts/load-failed";
 import { type MoneyFormat, useMoneyFormat } from "../accounts/use-money-format";
+import { OverlapEvidence } from "../transactions/overlap-evidence";
 import { type PreviewRow, TransactionsTable } from "../transactions/transactions-table";
 import { BatchStatus } from "./batch-status";
 import { Choices, needsChoice, signs } from "./choices";
@@ -56,14 +57,39 @@ function toPreviewRow({
 
 function Rows({ data, format }: { readonly data: Preview; readonly format: MoneyFormat }) {
   const t = useTranslations();
+  const descriptions = new Map(data.rows.map((row) => [row.line, row.description]));
   return (
     <div className="space-y-4">
       <p>{t(signs[data.signage])}</p>
       <div className="flex flex-wrap gap-x-6 gap-y-2 font-mono text-xs tabular-nums">
         <span>{t("imports.preview.rows", { count: data.rows.length })}</span>
-        <span>{t("imports.preview.duplicates", { count: data.duplicateCount })}</span>
+        <span>
+          {data.overlaps?.length
+            ? t("ledger.review.sameDay", { count: data.duplicateCount })
+            : t("imports.preview.duplicates", { count: data.duplicateCount })}
+        </span>
         <span>{t("imports.preview.invalid", { count: data.invalid.length })}</span>
       </div>
+      {data.overlaps?.length ? (
+        <section className="space-y-2 rounded-md border border-border bg-card p-4">
+          <h3 className="font-medium">{t("ledger.review.overlaps")}</h3>
+          <p className="text-sm text-muted-foreground">{t("ledger.review.explain")}</p>
+          <ul className="divide-y divide-border">
+            {data.overlaps.map(({ line, transactionId, tier, evidence }) => (
+              <li
+                key={line + transactionId}
+                className="flex flex-wrap items-center gap-x-4 gap-y-2 py-2"
+              >
+                <span className="font-mono text-xs tabular-nums">
+                  {t("ledger.review.line", { line })}
+                </span>
+                <span className="font-medium wrap-anywhere">{descriptions.get(line)}</span>
+                <OverlapEvidence tier={tier} evidence={evidence} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
       {data.omitted.map(({ reason, count }) => (
         <p key={reason}>{t(omitted[reason], { count })}</p>
       ))}
@@ -83,6 +109,11 @@ function Rows({ data, format }: { readonly data: Preview; readonly format: Money
     </div>
   );
 }
+
+const batchLink = cn(
+  "underline decoration-1 decoration-input underline-offset-3 hover:decoration-foreground",
+  focusRing,
+);
 
 function Batch({
   data,
@@ -119,14 +150,11 @@ function Batch({
               invalid: data.invalid_row_count,
             })}
           </p>
-          <Link
-            className={cn(
-              "underline decoration-1 decoration-input underline-offset-3 hover:decoration-foreground",
-              focusRing,
-            )}
-            href={"/transactions?importBatch=" + input.id}
-          >
+          <Link className={batchLink} href={"/transactions?importBatch=" + input.id}>
             {t("imports.preview.transactions")}
+          </Link>
+          <Link className={cn("block w-fit", batchLink)} href="/transactions?view=review">
+            {t("ledger.review.reviewLink")}
           </Link>
         </div>
       )}
