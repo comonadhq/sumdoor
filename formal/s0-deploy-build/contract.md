@@ -9,7 +9,7 @@ The job `deploy-build` of `check.yml` runs both builds and deploys nothing. The 
 
 ## Criteria
 
-- [criterion:DEPLOY-BUILD-SOURCE] The check reads the `flyctl` and `trigger.dev` commands from `production.yml`, and the environment, the process and the health path from `fly.toml`. It refuses a flag or a `[build]` key that it does not copy.
+- [criterion:DEPLOY-BUILD-SOURCE] The check reads the `flyctl` and `trigger.dev` commands from `production.yml`, and the environment, the process and the health path from `fly.toml`. It refuses a flag, a flag value or a `[build]` key that it does not copy, and each other command of the job that names the tool.
 - [criterion:DEPLOY-BUILD-START] The API image must build, start and answer its health path with the commit that it was built from. An exit, no answer in 30 seconds or another commit fails the check. The check prints the log and removes the container.
 - [criterion:DEPLOY-BUILD-ZONE] The index of the Trigger bundle must hold a task. Each timezone in it must be `UTC` or a name in the list of Node. An index with no task fails.
 - [criterion:DEPLOY-BUILD-INPUTS] The `trigger` and `api` path filters of `production.yml` hold each file that the two builds read. The test takes the files from the two import graphs, `turbo prune` and each `COPY` and `ADD` line of the Dockerfile. It refuses a form of these lines that it cannot read. `turbo prune` leaves out each path that the root `.gitignore` names, so that file is an input too. Bun reads a root `.npmrc` at each install, so both filters name it before it exists. The test also adds the `package.json` and `tsconfig.json` that apply to each file of the Trigger bundle, because the import graph names neither. It runs on each pull request.

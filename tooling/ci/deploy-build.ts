@@ -71,64 +71,73 @@ const triggerIndex = z.looseObject({
   ),
 });
 
-function deployCommands(productionYaml: string, job: string, start: RegExp) {
+const unknownWords = (job: string, words: string) =>
+  new Error(`${job} runs ${words.trim()}, which the PR build does not copy`);
+
+function deployCommands(productionYaml: string, job: string, tool: string, start: RegExp) {
   const steps = workflow.parse(Bun.YAML.parse(productionYaml)).jobs[job]?.steps ?? [];
   const commands = steps.flatMap((step) =>
-    (step.run ?? "").split("\n").flatMap((line) => {
-      const [matched, ...groups] = start.exec(line) ?? [];
-      return matched === undefined
-        ? []
-        : [
-            {
-              directory: step["working-directory"] ?? ".",
-              groups,
-              words: line.slice(matched.length).match(/"[^"]*"|\S+/g) ?? [],
-            },
-          ];
-    }),
+    (step.run ?? "")
+      .split("\n")
+      .filter((line) => line.includes(tool))
+      .map((line) => {
+        const [matched, ...groups] = start.exec(line) ?? [];
+        if (matched === undefined) throw unknownWords(job, line);
+        const words = line.slice(matched.length).match(/"[^"]*"|\S+/g) ?? [];
+        return { directory: step["working-directory"] ?? ".", groups, words };
+      }),
   );
-  if (commands.length === 0) throw new Error(`${PRODUCTION} has no command ${start} in ${job}`);
+  if (commands.length === 0) throw new Error(`${PRODUCTION} runs no ${tool} in ${job}`);
   return commands;
 }
 
-const unknownFlag = (job: string, word: string) =>
-  new Error(`${job} passes ${word}, which the PR build does not copy`);
+function flagValues(job: string, words: readonly string[], switches: readonly string[]) {
+  const rest = words.values();
+  const flags: { readonly flag: string; readonly value: string }[] = [];
+  for (const flag of rest) {
+    if (switches.includes(flag)) continue;
+    const value = rest.next().value;
+    if (value === undefined || value.startsWith("-")) {
+      throw unknownWords(job, `${flag} ${value ?? ""}`);
+    }
+    flags.push({ flag, value });
+  }
+  return flags;
+}
 
 export function parseApiDeploy(productionYaml: string): ApiDeploy {
-  const [command, ...others] = deployCommands(productionYaml, "deploy-api", /^flyctl deploy /);
-  if (command === undefined || others.length > 0) throw new Error("deploy-api runs one deploy");
-  const words = command.words.values();
+  const job = "deploy-api";
+  const commands = deployCommands(productionYaml, job, "flyctl", /^\s*flyctl deploy /);
+  const [command, ...others] = commands;
+  if (command === undefined || others.length > 0) throw new Error(`${job} runs one deploy`);
   const shaArguments: string[] = [];
   let config: string | undefined;
-  for (const word of words) {
-    if (word === "--remote-only" || word === "--yes") continue;
-    const value = words.next().value;
-    const shaArgument = /^"(\w+)=\$\{GITHUB_SHA\}"$/.exec(value ?? "")?.[1];
-    if (word === "--config" && value !== undefined) config = value;
-    else if (word === "--build-arg" && shaArgument !== undefined) shaArguments.push(shaArgument);
-    else if (word !== "-a") throw unknownFlag("deploy-api", `${word} ${value}`);
+  for (const { flag, value } of flagValues(job, command.words, ["--remote-only", "--yes"])) {
+    const shaArgument = /^"(\w+)=\$\{GITHUB_SHA\}"$/.exec(value)?.[1];
+    if (flag === "--config") config = value;
+    else if (flag === "--build-arg" && shaArgument !== undefined) shaArguments.push(shaArgument);
+    else if (flag !== "-a") throw unknownWords(job, `${flag} ${value}`);
   }
-  if (config === undefined) throw new Error("deploy-api names no --config");
+  if (config === undefined) throw new Error(`${job} names no --config`);
   return { config, shaArguments };
 }
 
 export function parseTriggerDeploy(productionYaml: string): TriggerDeploy {
-  const commands = deployCommands(
-    productionYaml,
-    "deploy-trigger",
-    /^bunx trigger\.dev@(\d+\.\d+\.\d+) deploy /,
-  );
-  const flags = commands.flatMap(({ words: [flag = "", , ...rest] }) => [flag, ...rest]);
-  const known = ["--env", "--skip-update-check", "--skip-telemetry"];
-  const unknown = flags.find((flag) => !known.includes(flag));
-  if (unknown !== undefined) throw unknownFlag("deploy-trigger", unknown);
+  const job = "deploy-trigger";
+  const start = /^\s*bunx trigger\.dev@(\d+\.\d+\.\d+) deploy /;
+  const commands = deployCommands(productionYaml, job, "trigger.dev", start);
+  const switches = ["--skip-update-check", "--skip-telemetry"];
+  const unknown = commands
+    .flatMap(({ words }) => flagValues(job, words, switches))
+    .find(({ flag }) => flag !== "--env");
+  if (unknown !== undefined) throw unknownWords(job, `${unknown.flag} ${unknown.value}`);
   const [version, ...versions] = new Set(commands.map(({ groups }) => groups[0]));
   const [directory, ...directories] = new Set(commands.map((command) => command.directory));
   if (version === undefined || versions.length > 0) {
-    throw new Error("deploy-trigger must use one version of trigger.dev");
+    throw new Error(`${job} must use one version of trigger.dev`);
   }
   if (directory === undefined || directories.length > 0) {
-    throw new Error("deploy-trigger must use one directory");
+    throw new Error(`${job} must use one directory`);
   }
   return { directory, version };
 }

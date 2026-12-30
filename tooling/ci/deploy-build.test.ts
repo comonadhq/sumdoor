@@ -88,7 +88,10 @@ describe("[control:DEPLOY-BUILD-SOURCE] the PR build takes its commands from the
     ["--yes", "--yes --build-target slim", "--build-target"],
     ["SUMDOOR_BUILD_SHA=${GITHUB_SHA}", "REGION=lhr", "REGION=lhr"],
     ["flyctl deploy", "flyctl launch", "deploy-api"],
-  ])("refuses an API deploy with %s changed to %s", (from, to, named) => {
+    ["-a sumdoor-api", "-a --local-only", "-a --local-only"],
+    ["--yes", "--yes\n            flyctl deploy --config other.toml", "one deploy"],
+    ["run: >-\n          flyctl", "run: >-\n          true && flyctl", "true && flyctl deploy"],
+  ])("refuses an API deploy with %j changed to %j", (from, to, named) => {
     expect(() => parseApiDeploy(production.replace(from, to))).toThrow(named);
   });
 
@@ -96,7 +99,21 @@ describe("[control:DEPLOY-BUILD-SOURCE] the PR build takes its commands from the
     ["--env prod", "--env prod --config other.ts", "--config"],
     ["trigger.dev@4.8.10 deploy --env prod", "trigger.dev@4.8.9 deploy --env prod", "one version"],
     ["bunx trigger.dev@4.8.10 deploy", "bunx trigger.dev@latest deploy", "deploy-trigger"],
-  ])("refuses a Trigger deploy with %s changed to %s", (from, to, named) => {
+    ["--env prod", "--skip-telemetry --config=other.ts", "--config=other.ts"],
+    ["--env prod", "--skip-telemetry --force-local-build", "--force-local-build"],
+    ["--env prod", "--env --force-local-build", "--env --force-local-build"],
+    [
+      "bunx trigger.dev@4.8.10 deploy --env prod",
+      "  bunx trigger.dev@4.8.10 deploy --config other.ts",
+      "--config other.ts",
+    ],
+    ["bunx trigger.dev@4.8.10 deploy --env prod", "true && bunx trigger.dev@4.9.0 deploy", "4.9.0"],
+    [
+      "bunx trigger.dev@4.8.10 deploy --env staging",
+      "bunx trigger.dev deploy",
+      "trigger.dev deploy",
+    ],
+  ])("refuses a Trigger deploy with %j changed to %j", (from, to, named) => {
     expect(() => parseTriggerDeploy(production.replaceAll(from, to))).toThrow(named);
   });
 });
