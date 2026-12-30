@@ -1296,3 +1296,38 @@ test.each(["prior switch", "new switch", "price change", "old rule"] as const)(
       ).toMatchObject([{ status: "paid", transactionId, expectedDate: due }]);
     }),
 );
+
+test.each([
+  { dates: ["2026-06-30", "2026-07-31", "2026-09-01"], due: "2026-09-30" },
+  { dates: ["2026-07-01", "2026-08-01", "2026-08-31"], due: "2026-10-01" },
+])(
+  "[control:B20-IMPORT-SLOT] the first import pays $due after a shifted instalment",
+  ({ dates, due }) =>
+    withProjection(async (db, spaceId) => {
+      const { pay, schedule } = await loan(db, spaceId);
+      const importBatchId = uuid();
+      await db.insert(importBatches).values({
+        id: importBatchId,
+        spaceId,
+        accountId: schedule.payingAccountId,
+        source: "csv",
+        fileSha256: "b".repeat(64),
+        signage: "outflow_negative",
+        rowCount: 4,
+        status: "completed",
+      });
+      for (const day of dates) await pay(day, importBatchId);
+      const transactionId = await pay(due, importBatchId);
+      const run = () => detectSeries(db, spaceId, due, { importBatchId });
+      const paid = (await run()).filter((event) => event.event === "bill.paid");
+      const bills = await db
+        .select()
+        .from(billOccurrences)
+        .where(eq(billOccurrences.spaceId, spaceId));
+      expect({ paid, bills }).toMatchObject({
+        paid: [{ payload: { transactionId } }],
+        bills: [{ expectedDate: due, status: "paid", transactionId }],
+      });
+      expect((await run()).filter((event) => event.event === "bill.paid")).toEqual([]);
+    }),
+);

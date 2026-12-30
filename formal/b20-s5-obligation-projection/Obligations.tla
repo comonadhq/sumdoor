@@ -55,7 +55,7 @@ Confirmed ==
 
 Backfill ==
   /\ Due /\ ~committed /\ "schedule" \in sources
-  /\ sources' = sources \cup {"history"} /\ status' = "paid" /\ link' = "member"
+  /\ sources' = sources \cup {"history"} /\ status' \in Paid /\ link' = "member"
   /\ UNCHANGED <<count, amount, notices, committed, calendar>>
 
 Move ==

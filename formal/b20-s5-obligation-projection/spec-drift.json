@@ -31,7 +31,9 @@
         "B20-OVERLAP",
         "B20-ORIGINAL",
         "B20-LOCKED",
-        "B20-MERGE"
+        "B20-MERGE",
+        "B20-IMPORT-SLOT",
+        "B20-RESTORED-DATE"
       ]
     },
     {
@@ -42,7 +44,8 @@
         "B20-GAPS",
         "B20-RATES",
         "B20-CARD",
-        "B20-CARD-GAP"
+        "B20-CARD-GAP",
+        "B20-PAYDAY"
       ]
     },
     {
@@ -68,7 +71,11 @@
         "B20-STALE-INSERT",
         "B20-LIFECYCLE",
         "B20-MEMBERS",
-        "B20-EMPTY"
+        "B20-EMPTY",
+        "B20-BACKFILL",
+        "B20-SCHEDULE-LINK",
+        "B20-SCHEDULE-LINK-MANUAL",
+        "B20-LIVE-RULE"
       ]
     },
     {

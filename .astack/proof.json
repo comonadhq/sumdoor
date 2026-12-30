@@ -571,6 +571,41 @@
           "symbol": "orderedBills"
         },
         "modelAction": "Backfill"
+      },
+      {
+        "concrete": {
+          "path": "packages/recurring/src/payments.ts",
+          "symbol": "matchDates"
+        },
+        "modelAction": "Backfill"
+      },
+      {
+        "concrete": {
+          "path": "packages/recurring/src/cadence.ts",
+          "symbol": "nextAfterMembers"
+        },
+        "modelAction": "Advance"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/recurring/payments.ts",
+          "symbol": "initialSchedule"
+        },
+        "modelAction": "Mature"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/recurring/payments.ts",
+          "symbol": "matchesConfirmed"
+        },
+        "modelAction": "Confirmed"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/recurring/payments.ts",
+          "symbol": "reconcileSeriesPayments"
+        },
+        "modelAction": "Unmatch"
       }
     ],
     "omitted": [
@@ -616,6 +651,7 @@
   },
   "limits": [
     "A bounded safety check cannot establish eventual delivery or database availability.",
-    "The model checks one key at a time. Tests cover distinct targets, independent invoices and series, currency separation, detection settings and SQL roles."
+    "The model checks one key at a time. Tests cover distinct targets, independent invoices and series, currency separation, detection settings and SQL roles.",
+    "Tests check the exact date window, Account changes, price variation and the effect of posted income on the next bill."
   ]
 }

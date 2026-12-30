@@ -1,6 +1,6 @@
 export { amountMargin } from "./amounts";
 export { detect, seriesKey } from "./detect";
-export { nextDueDate } from "./cadence";
+export { nextAfterMembers, nextDueDate } from "./cadence";
 export type {
   Cadence,
   DetectionInput,

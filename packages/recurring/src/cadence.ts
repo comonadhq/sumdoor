@@ -330,6 +330,16 @@ export function nextDueDate(rule: DateRule, date: string) {
   return next && next.due > slot.day ? dateAt(slot, next.due) : null;
 }
 
+export function nextAfterMembers(rule: DateRule & { dayWindow: number }, dates: readonly string[]) {
+  let due: string | null = null;
+  for (const date of dates) {
+    const slot: string =
+      due && Math.abs(calendarDay(date) - calendarDay(due)) <= rule.dayWindow ? due : date;
+    due = nextDueDate(rule, slot);
+  }
+  return due;
+}
+
 export function* dueDates(rule: DateRule, through: string) {
   let date = rule.nextExpected;
   while (date && date <= through) {

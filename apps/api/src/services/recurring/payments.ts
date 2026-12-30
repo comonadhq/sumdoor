@@ -5,6 +5,7 @@ import { matchingKey } from "@sumdoor/merchants";
 import {
   amountMargin,
   type HistoryRow,
+  nextAfterMembers,
   nextDueDate,
   paymentDates,
   paymentStatus,
@@ -79,14 +80,21 @@ export function initialSchedule(
   const id = memberTransactionIds.at(-1);
   const prior = id && history.get(id);
   if (!prior || prior.amountMinor === null) return;
-  const lastSeen = prior.authorizedDate ?? prior.bookedDate;
+  const dates = [];
+  for (const memberId of memberTransactionIds) {
+    const row = history.get(memberId);
+    const date = row?.authorizedDate ?? row?.bookedDate;
+    if (!date) return;
+    dates.push(date);
+  }
+  const lastSeen = dates.at(-1);
   if (!lastSeen) return;
   const rule = calendarSeries(saved);
   return {
     ...rule,
     memberTransactionIds,
     lastSeen,
-    nextExpected: nextDueDate(rule, lastSeen),
+    nextExpected: nextAfterMembers(rule, dates),
     expectedMinor: -prior.amountMinor,
   };
 }
