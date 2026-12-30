@@ -119,6 +119,7 @@ export const GROUP_DESCRIPTIONS: ReadonlyMap<string, string> = new Map([
   ["accounts", "Read, create and update your Accounts"],
   ["wallets", "List, create and rename your Wallets"],
   ["reports", "Read reports about your Space"],
+  ["reconcile", "Compare statements with Account balances"],
   ["duplicates", "Review statement overlaps and other open suggestions"],
   ["import", "List and undo imports or load a CSV"],
   ["categories", "List the Category tree and change your own Categories"],
@@ -708,6 +709,25 @@ export const DOOR_USAGE: ReadonlyMap<string, DoorUsage> = new Map([
         importJson("selection", "JSON array of candidateId and version from duplicates find"),
       ],
     },
+  ],
+  ["duplicates.summary", { description: "Count all open review cards", flags: [] }],
+  [
+    "reconcile.start",
+    {
+      description: "Compare a statement with the Ledger",
+      flags: flagsOf({
+        accountId: textFlag("Account id"),
+        statementDate: textFlag("Statement date (YYYY-MM-DD)"),
+        currency: textFlag("Account currency"),
+        statementBalanceMinor: wholeNumber("Closing balance in minor units, positive for debt"),
+        inboxItemId: textFlag("Statement Inbox item id"),
+        requestId: textFlag("Reuse a UUID for retries or change it for a fresh check"),
+      }),
+    },
+  ],
+  [
+    "reconcile.status",
+    { description: "Read a statement comparison", flags: [text("id", "id", "Reconciliation id")] },
   ],
   ["imports.list", { description: "List Import batches", flags: [] }],
   ["imports.undo", { description: "Undo a completed Import batch", flags: [importId] }],

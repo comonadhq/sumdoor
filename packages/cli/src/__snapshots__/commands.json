@@ -144,6 +144,13 @@
     "confirm": true
   },
   {
+    "operationId": "duplicates.summary",
+    "command": "duplicates summary",
+    "method": "GET",
+    "path": "/duplicates/summary",
+    "scope": "transactions.read"
+  },
+  {
     "operationId": "export.transactions",
     "command": "export transactions",
     "method": "POST",
@@ -430,6 +437,20 @@
     "path": "/profile",
     "scope": "profile.write",
     "confirm": "conditional"
+  },
+  {
+    "operationId": "reconcile.start",
+    "command": "reconcile start",
+    "method": "POST",
+    "path": "/reconciliations",
+    "scope": "transactions.write"
+  },
+  {
+    "operationId": "reconcile.status",
+    "command": "reconcile status",
+    "method": "GET",
+    "path": "/reconciliations/{id}",
+    "scope": "transactions.read"
   },
   {
     "operationId": "reports.cashFlow",

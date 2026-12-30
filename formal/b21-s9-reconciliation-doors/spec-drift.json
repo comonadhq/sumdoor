@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "specs": ["formal/b21-s9-reconciliation-doors/contract.md"],
+  "tests": [
+    "apps/api/src/__tests__/duplicates-doors.test.ts",
+    "apps/api/src/services/ledger/__tests__/reconciliation.test.ts",
+    "packages/supabase/supabase/tests/reconciliations.test.sql"
+  ],
+  "links": [
+    {"criterion":"S9-REVIEW","controls":["S9-QUEUE","S9-COUNTS"]},
+    {"criterion":"S9-STATEMENT","controls":["S9-BALANCE","S9-COVERAGE","S9-SPREAD","S9-REVERSE","S9-OUTCOME"]},
+    {"criterion":"S9-ACCESS","controls":["S9-GRANTS","S9-SCOPE","S9-DOORS"]}
+  ],
+  "exemptions": []
+}
