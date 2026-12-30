@@ -27,6 +27,7 @@
       "controls": [
         "NOISE-STEP",
         "NOISE-STEP-SUMMARY",
+        "NOISE-STEP-TIME",
         "CI-BUDGET-EVAL"
       ]
     },

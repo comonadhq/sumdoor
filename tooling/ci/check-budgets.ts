@@ -22,7 +22,7 @@ export interface BudgetConfig {
 export interface ObservedStep {
   readonly name: string;
   readonly conclusion: string | null;
-  readonly durationSeconds: number;
+  readonly durationSeconds: number | null;
 }
 
 export interface ObservedJob {
@@ -55,7 +55,7 @@ export interface JobMeasurement extends JobTime {
 export interface StepMeasurement {
   readonly jobName: string;
   readonly stepKey: string;
-  readonly durationSeconds: number;
+  readonly durationSeconds: number | null;
   readonly limit: StepLimit;
 }
 
@@ -170,15 +170,23 @@ function isSetupStep(name: string): boolean {
 export function splitJobTime(job: ObservedJob): JobTime {
   const setupSeconds = job.steps
     .filter((step) => isSetupStep(step.name))
-    .reduce((total, step) => total + step.durationSeconds, 0);
+    .reduce((total, step) => total + (step.durationSeconds ?? 0), 0);
   return { setupSeconds, workSeconds: Math.max(0, job.durationSeconds - setupSeconds) };
 }
 
-function durationBetween(startIso: unknown, endIso: unknown): number {
-  if (typeof startIso !== "string" || typeof endIso !== "string") return 0;
+function stepTimes(job: ObservedJob, name: string): readonly (number | null)[] {
+  const found = job.steps.filter((step) => step.name === name);
+  if (found.length === 0) return [null];
+  return found
+    .filter(({ conclusion }) => conclusion !== "skipped")
+    .map(({ durationSeconds }) => durationSeconds);
+}
+
+function durationBetween(startIso: unknown, endIso: unknown): number | null {
+  if (typeof startIso !== "string" || typeof endIso !== "string") return null;
   const startMs = Date.parse(startIso);
   const endMs = Date.parse(endIso);
-  if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs < startMs) return 0;
+  if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs < startMs) return null;
   return (endMs - startMs) / 1000;
 }
 
@@ -206,7 +214,7 @@ export function parseGitHubJobsPayload(raw: unknown): readonly ObservedJob[] {
       name: item.name,
       status: item.status,
       conclusion,
-      durationSeconds: durationBetween(item.started_at, item.completed_at),
+      durationSeconds: durationBetween(item.started_at, item.completed_at) ?? 0,
       steps,
     });
   }
@@ -270,23 +278,28 @@ export function evaluateRunBudgets(input: BudgetEvaluationInput): BudgetEvaluati
       dbIntegrityMax = Math.max(dbIntegrityMax, workSeconds);
     }
 
-    for (const step of job.steps) {
-      if (step.conclusion === "skipped") continue;
-      const stepKey = `${budgetKey}/${step.name}`;
-      const limit = input.config.steps[stepKey];
-      if (limit === undefined) continue;
-      checkedSteps.push({
-        jobName: job.name,
-        stepKey,
-        durationSeconds: step.durationSeconds,
-        limit,
-      });
-      const took = `step ${job.name}/${step.name} took ${step.durationSeconds.toFixed(1)}s`;
-      if (step.durationSeconds > limit.fail) {
-        violations.push(`${took}, exceeding ${limit.fail}s hard limit`);
-      } else if (step.durationSeconds > limit.warn) {
-        warnings.push(`${took}, over the ${limit.warn}s warning level`);
+    const untimed: string[] = [];
+    for (const [stepKey, limit] of Object.entries(input.config.steps)) {
+      if (!stepKey.startsWith(`${budgetKey}/`)) continue;
+      const name = stepKey.slice(budgetKey.length + 1);
+      for (const durationSeconds of stepTimes(job, name)) {
+        checkedSteps.push({ jobName: job.name, stepKey, durationSeconds, limit });
+        if (durationSeconds === null) {
+          untimed.push(name);
+          continue;
+        }
+        const took = `step ${job.name}/${name} took ${durationSeconds.toFixed(1)}s`;
+        if (durationSeconds > limit.fail) {
+          violations.push(`${took}, exceeding ${limit.fail}s hard limit`);
+        } else if (durationSeconds > limit.warn) {
+          warnings.push(`${took}, over the ${limit.warn}s warning level`);
+        }
       }
+    }
+    if (untimed.length > 0) {
+      warnings.push(
+        `job ${job.name} shows no usable time for ${untimed.join(", ")}: hard limit not checked`,
+      );
     }
   }
 
@@ -396,6 +409,12 @@ async function fetchRunJobs(
   return mergeAttemptJobs(attempts);
 }
 
+function stepStatus(seconds: number | null, { warn, fail }: StepLimit): "pass" | "WARN" | "FAIL" {
+  if (seconds === null) return "WARN";
+  if (seconds > fail) return "FAIL";
+  return seconds > warn ? "WARN" : "pass";
+}
+
 export function formatSummaryMarkdown(verdict: BudgetEvaluationVerdict, mode: string): string {
   const slowPath = verdict.effectiveWallSeconds > verdict.wallBudgetSeconds ? " (WARN)" : "";
   const lines = [
@@ -422,10 +441,10 @@ export function formatSummaryMarkdown(verdict: BudgetEvaluationVerdict, mode: st
       "|---|---:|---:|---:|---|",
     );
     for (const { jobName, stepKey, durationSeconds, limit } of verdict.checkedSteps) {
-      const status =
-        durationSeconds > limit.fail ? "FAIL" : durationSeconds > limit.warn ? "WARN" : "pass";
+      const time = durationSeconds === null ? "no time" : `${durationSeconds.toFixed(1)} s`;
+      const status = stepStatus(durationSeconds, limit);
       lines.push(
-        `| \`${jobName}/${stepKey.split("/")[1]}\` | ${durationSeconds.toFixed(1)} s | ${limit.warn} s | ${limit.fail} s | ${status} |`,
+        `| \`${jobName}/${stepKey.split("/")[1]}\` | ${time} | ${limit.warn} s | ${limit.fail} s | ${status} |`,
       );
     }
   }

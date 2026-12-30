@@ -295,6 +295,7 @@
     "callersKnow": [
       "Only a step over its hard limit, or a run with no budgeted job, fails. A slow step, job, critical path or setup gives a warning.",
       "An unknown step, and a job with no recorded step, count as work. A Post step takes the class of its main step.",
+      "A budgeted step with no usable time in a completed job gives a warning, and nothing checks its hard limit.",
       "No wall limit is lower than the limit of static or build, because each run does both jobs in full.",
       "The kernel gives no outgoing connection a port of the local stack. A second stack on such a port still stops the start.",
       "The proof reads its diff from the base of the event. The base in the record must be an ancestor of it."
@@ -354,7 +355,7 @@
     ],
     "omitted": [
       "The model gives setup, the plan job, one budgeted step and other work small integers. Tests use the recorded durations.",
-      "The model has one job after plan and one budgeted step. A run with no budgeted job is in the tests and in formal/ci-budgets.",
+      "The model has one job after plan and one budgeted step. A run with no budgeted job is in the tests and in formal/ci-budgets. A step with no usable time is only in the tests.",
       "The model has one stack port, one port that was reserved before and one free port.",
       "The model takes the paths that main changed and a path outside the scope rows as two Booleans."
     ]

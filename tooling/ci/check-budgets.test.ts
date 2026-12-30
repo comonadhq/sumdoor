@@ -73,6 +73,25 @@ function job(
   };
 }
 
+const at = (seconds: number | null) =>
+  seconds === null ? null : new Date(seconds * 1000).toISOString();
+
+function apiPayload(jobs: readonly ObservedJob[]) {
+  return {
+    jobs: jobs.map(({ durationSeconds, steps, ...rest }) => ({
+      ...rest,
+      started_at: at(0),
+      completed_at: at(durationSeconds),
+      steps: steps.map(({ name, conclusion, durationSeconds: seconds }) => ({
+        name,
+        conclusion,
+        started_at: at(0),
+        completed_at: at(seconds),
+      })),
+    })),
+  };
+}
+
 function stepJob(stepKey: string, seconds: number, shard = 1): ObservedJob {
   const [jobKey = "", step = ""] = stepKey.split("/");
   return job(`${jobKey} (${shard})`, seconds, { [step]: seconds });
@@ -145,10 +164,10 @@ function measureSample() {
   );
   const checkedJobs = verdicts.flatMap((verdict) => verdict.checkedJobs);
   const stepRuns = sampledStepRuns().map((jobs) =>
-    evaluateRunBudgets({ config, mode: "full", jobs }).checkedSteps.map((step) => ({
-      key: step.stepKey,
-      seconds: step.durationSeconds,
-    })),
+    evaluateRunBudgets({ config, mode: "full", jobs }).checkedSteps.flatMap(
+      ({ stepKey, durationSeconds }) =>
+        durationSeconds === null ? [] : [{ key: stepKey, seconds: durationSeconds }],
+    ),
   );
   return {
     jobs: Object.fromEntries(
@@ -392,6 +411,29 @@ describe("CI duration budgets", () => {
     },
   );
 
+  test("[control:NOISE-STEP-TIME] a completed job with no usable time for a budgeted step gives one warning, and no 0.0 s pass", () => {
+    const untimed = { name: "db test shard", conclusion: "success", durationSeconds: null };
+    for (const steps of [[], [untimed]]) {
+      const verdict = evaluateRunBudgets({
+        config: loadRepoBudgets(),
+        mode: "affected",
+        jobs: parseGitHubJobsPayload(apiPayload([{ ...job("db-test (5)", 100), steps }])),
+      });
+      expect(verdict.kind).toBe("pass");
+      expect(verdict.warnings).toEqual([
+        "job db-test (5) shows no usable time for db test shard: hard limit not checked",
+      ]);
+      expect(formatSummaryMarkdown(verdict, "affected")).toContain(
+        "| `db-test (5)/db test shard` | no time | 90 s | 180 s | WARN |",
+      );
+    }
+    expect(judge([job("static", 40)]).warnings).toEqual([
+      "job static shows no usable time for lint, typecheck: hard limit not checked",
+    ]);
+    const skipped = { name: "pgTAP", conclusion: "skipped", durationSeconds: null };
+    expect(judge([{ ...job("db-integrity", 9), steps: [skipped] }]).warnings).toEqual([]);
+  });
+
   test("[control:NOISE-WORK] a slow test step, an unknown step and a job with no recorded step count as work", () => {
     const slowSetup = "job db-test (1) spent 270.0s on setup, over the 145s warning level";
     const shardOf = (seconds: number) =>
@@ -412,10 +454,9 @@ describe("CI duration budgets", () => {
         "effective critical-path work time 196.0s exceeded 115s (full) budget",
       ],
     });
-    const slowStatic = {
-      violations: [],
-      warnings: ["job static worked 60.0s, exceeding 50s budget"],
-    };
+    const slowStatic = "job static worked 60.0s, exceeding 50s budget";
+    const staticOf = (steps: Readonly<Record<string, number>>) =>
+      judge([job("static", 60, { lint: 0, typecheck: 0, ...steps })]);
     for (const unknown of [
       "warm the search index",
       "Run ./.github/actions/setup-search",
@@ -423,12 +464,15 @@ describe("CI duration budgets", () => {
       "Post the coverage report",
       "setup-supabase",
     ]) {
-      expect(judge([job("static", 60, { [unknown]: 60 })])).toEqual(slowStatic);
+      expect(staticOf({ [unknown]: 60 })).toEqual({ violations: [], warnings: [slowStatic] });
     }
     for (const main of ["change-proof", "cache licenses tarball metadata"]) {
-      expect(judge([job("static", 60, { [main]: 2, [`Post ${main}`]: 58 })])).toEqual(slowStatic);
+      expect(staticOf({ [main]: 2, [`Post ${main}`]: 58 })).toEqual({
+        violations: [],
+        warnings: [slowStatic],
+      });
     }
-    expect(judge([job("static", 60)])).toEqual(slowStatic);
+    expect(judge([job("static", 60)]).warnings).toContain(slowStatic);
   });
 
   test("[control:NOISE-SETUP] slow setup warns, never fails, and stays in the summary beside the whole duration", () => {
@@ -525,7 +569,11 @@ describe("CI duration budgets", () => {
     );
     const withoutDbJobs = (planSeconds: number, unitSeconds: number, buildSeconds: number) =>
       judge(
-        [job("plan", planSeconds), job("unit (1)", unitSeconds), job("build", buildSeconds)],
+        [
+          job("plan", planSeconds),
+          job("unit (1)", unitSeconds, { "unit test shard": 11 }),
+          job("build", buildSeconds),
+        ],
         "affected",
       ).warnings;
     expect(withoutDbJobs(5, 11, 79)).toEqual([]);
