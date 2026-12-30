@@ -13,7 +13,11 @@ import { z } from "zod";
 import { today } from "../../api/today";
 import { type DetectionMode, recurringDetection, timeZone } from "../access/read-contracts";
 import { getInboxItem, invoiceGroup } from "../inbox/read-contracts";
-import { projectionAccounts, projectionRates } from "../ledger/read-contracts";
+import {
+  canonicalRecurringMembers,
+  projectionAccounts,
+  projectionRates,
+} from "../ledger/read-contracts";
 
 export async function invoiceFiles(db: Db, spaceId: string, inboxItemId: string) {
   const item = await getInboxItem(db, spaceId, inboxItemId);
@@ -298,7 +302,25 @@ export async function recurringProjection(
   );
   const rates = mode ? await projectionRates(db, spaceId, asOf, currencies) : [];
   const missingRates = new Set(rates.filter((r) => !r.rate).map((r) => r.currency));
+  const targets = new Set(schedules.map((s) => s.targetAccountId));
+  const matching = active.filter(
+    (s) => s.direction === "outflow" && s.targetAccountId && targets.has(s.targetAccountId),
+  );
+  const members = await canonicalRecurringMembers(
+    db,
+    spaceId,
+    matching.flatMap((s) => s.memberTransactionIds),
+  );
+  const memberPayments = matching.flatMap((s) =>
+    s.memberTransactionIds.flatMap((id) => {
+      const member = members.get(id);
+      return member && member.effectiveDate <= asOf
+        ? [{ seriesId: s.id, transactionId: member.id, dueDate: member.effectiveDate }]
+        : [];
+    }),
+  );
   const projection = projectBills({
+    memberPayments,
     spaceId,
     asOf,
     from,

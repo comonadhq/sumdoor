@@ -1,7 +1,7 @@
 import type { Db } from "@sumdoor/db/queries/db";
 import { billOccurrences as bills, type recurringSeries } from "@sumdoor/db/schema";
 import { minorUnitsFromDriver } from "@sumdoor/db/types";
-import { annualDueDate, type HistoryRow, paymentDates, paymentStatus } from "@sumdoor/recurring";
+import { type HistoryRow, nextDueDate, paymentDates, paymentStatus } from "@sumdoor/recurring";
 import { and, eq, inArray, isNull, or } from "drizzle-orm";
 
 import type { DomainEvent } from "../emission";
@@ -54,21 +54,23 @@ export async function settlePayment(
   };
 }
 
-export function firstAnnualSchedule(
-  annual: typeof recurringSeries.$inferSelect,
+export function initialSchedule(
+  saved: typeof recurringSeries.$inferSelect,
   history: ReadonlyMap<string, HistoryRow>,
 ) {
-  const [id] = annual.memberTransactionIds;
-  const first = id && history.get(id);
-  if (!first || first.amountMinor === null) return;
-  const lastSeen = first.authorizedDate ?? first.bookedDate;
+  const memberTransactionIds = saved.memberTransactionIds.slice(0, -1);
+  const id = memberTransactionIds.at(-1);
+  const prior = id && history.get(id);
+  if (!prior || prior.amountMinor === null) return;
+  const lastSeen = prior.authorizedDate ?? prior.bookedDate;
   if (!lastSeen) return;
+  const rule = calendarSeries(saved);
   return {
-    ...calendarSeries(annual),
-    memberTransactionIds: [first.id],
+    ...rule,
+    memberTransactionIds,
     lastSeen,
-    nextExpected: annualDueDate(lastSeen),
-    expectedMinor: -first.amountMinor,
+    nextExpected: nextDueDate(rule, lastSeen),
+    expectedMinor: -prior.amountMinor,
   };
 }
 

@@ -257,7 +257,7 @@ test.each(["undo", "exclude", "confirmed"] as const)(
           (row) => row.type === "bill_due",
         );
         return {
-          bills: bills.length,
+          bills: bills.filter((bill) => bill.expectedDate === "2026-10-28").length,
           notices: notices.length,
           emails: emails.length,
           essential: await outstandingEssential(db, spaceId, initial.id, "2026-10-28"),
@@ -386,7 +386,7 @@ test.each(["intact", "excluded", "restored"])(
         { ...payment, id: first, status: "posted", bookedDate: "2024-10-28" },
         { ...payment, id: second, status: "posted", bookedDate: "2025-10-28" },
       ]);
-      await detectSeries(db, spaceId, "2025-10-29");
+      await detectSeries(db, spaceId, "2025-10-29", { transactionId: second });
       const [annual] = await db
         .update(recurringSeries)
         .set({ importance: "essential" })
@@ -726,7 +726,11 @@ test.each(["live", "import"] as const)(
           db.select().from(recurringSeries).where(eq(recurringSeries.spaceId, spaceId)),
         );
       const trigger = batch ? { importBatchId: batch } : { transactionId: third };
-      expect(await run("2026-03-11", trigger)).toEqual(["series.detected", "series.matured"]);
+      expect(await run("2026-03-11", trigger)).toEqual([
+        "bill.paid",
+        "series.detected",
+        "series.matured",
+      ]);
       expect(await run("2026-03-11", trigger)).toEqual([]);
       expect(await read()).toMatchObject([
         {
@@ -763,14 +767,20 @@ test.each(["live", "import"] as const)(
       const debit = debits.at(-1);
       if (!debit) throw new Error("Missing loan payment");
       expect(await run("2026-04-11", { transactionId: debit })).toEqual(changes);
-      expect(
-        await asService(database, "read only", (db) =>
-          db
-            .select({ payload: activities.payload })
-            .from(activities)
-            .where(and(eq(activities.spaceId, spaceId), eq(activities.type, "bill_paid"))),
+      const paid = await asService(database, "read only", (db) =>
+        db
+          .select({ payload: activities.payload })
+          .from(activities)
+          .where(and(eq(activities.spaceId, spaceId), eq(activities.type, "bill_paid"))),
+      );
+      expect(paid).toHaveLength(2);
+      expect(paid).toEqual(
+        expect.arrayContaining(
+          [debits[2], debit].map((transactionId) => ({
+            payload: expect.objectContaining({ transactionId }),
+          })),
         ),
-      ).toMatchObject([{ payload: { transactionId: debit } }]);
+      );
       expect((await projected("2026-04-11")).rows).toMatchObject([
         { targetAccountId: loan, payingAccountId: second, transactionId: debit, cashMinor: null },
       ]);
@@ -862,9 +872,16 @@ test("[control:B20-FALLBACK] rollback drops detection and a committed source run
       await dispatcher.dispatchNow("recurring.remind_space", { spaceId });
       expect(
         await asService(database, "read only", (db) =>
-          db.select().from(billOccurrences).where(eq(billOccurrences.spaceId, spaceId)),
+          db
+            .select()
+            .from(billOccurrences)
+            .where(eq(billOccurrences.spaceId, spaceId))
+            .orderBy(billOccurrences.expectedDate),
         ),
-      ).toMatchObject([{ source: "series", expectedDate: "2026-10-28" }]);
+      ).toMatchObject([
+        { source: "series", expectedDate: "2026-09-28", status: "paid", transactionId },
+        { source: "series", expectedDate: "2026-10-28", status: "expected", transactionId: null },
+      ]);
     });
   } finally {
     await person.drop();
@@ -1170,6 +1187,7 @@ test.each([
         const target = and(
           eq(billOccurrences.spaceId, spaceId),
           eq(billOccurrences.source, source),
+          eq(billOccurrences.expectedDate, "2026-10-28"),
         );
         switch (scenario) {
           case "paid":
@@ -1399,7 +1417,13 @@ test.each(["neither", "series", "invoice"] as const)(
           db
             .update(billOccurrences)
             .set({ status: "paid" })
-            .where(and(eq(billOccurrences.spaceId, spaceId), eq(billOccurrences.source, source))),
+            .where(
+              and(
+                eq(billOccurrences.spaceId, spaceId),
+                eq(billOccurrences.source, source),
+                eq(billOccurrences.expectedDate, "2026-10-28"),
+              ),
+            ),
         );
       if (paid !== "neither") await pay(paid);
       clock.mockReturnValue(Date.parse("2026-10-25T12:00Z"));

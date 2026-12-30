@@ -87,12 +87,17 @@ export interface ProjectionInput {
   series: readonly CalendarSeries[];
   occurrences: readonly Occurrence[];
   schedules?: readonly ScheduleRow[];
+  memberPayments?: readonly { seriesId: string; transactionId: string; dueDate: string }[];
   accounts: readonly Account[];
   missingRates?: ReadonlySet<string>;
   unavailable?: boolean;
 }
 
-function key(bill: Bill) {
+function key(
+  bill: Pick<Bill, "targetAccountId" | "cadence" | "seriesId" | "dueDate"> & {
+    occurrenceId?: string | null;
+  },
+) {
   const { targetAccountId, cadence, seriesId, occurrenceId, dueDate } = bill;
   return JSON.stringify([
     dueDate,
@@ -183,6 +188,15 @@ function orderedBills(input: ProjectionInput) {
       bill.direction = previous.direction;
     }
     bills.set(id, bill);
+  }
+  for (const { seriesId, transactionId, dueDate } of input.memberPayments ?? []) {
+    const series = byId.get(seriesId);
+    if (!series?.targetAccountId || series.direction !== "outflow") continue;
+    const bill = bills.get(key({ ...series, seriesId, dueDate }));
+    if (!bill || bill.occurrenceId || bill.transactionId) continue;
+    bill.seriesId = seriesId;
+    bill.transactionId = transactionId;
+    bill.status = "paid";
   }
   return [...bills.values()].sort(
     (a, b) =>

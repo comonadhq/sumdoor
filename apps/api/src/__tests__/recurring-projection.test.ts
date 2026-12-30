@@ -7,6 +7,7 @@ import {
   activities,
   attachments,
   billOccurrences,
+  importBatches,
   inboxItems,
   recurringRejections,
   recurringSeries,
@@ -331,7 +332,7 @@ async function loan(db: Db, spaceId: string) {
     currency: "EUR",
     importance: "essential",
   } as const;
-  async function pay(bookedDate: string) {
+  async function pay(bookedDate: string, importBatchId?: string) {
     const transferId = uuid();
     const outflowTxnId = uuid();
     const inflowTxnId = uuid();
@@ -344,7 +345,13 @@ async function loan(db: Db, spaceId: string) {
       status: "posted",
     } as const;
     await db.insert(transactions).values([
-      { ...payment, id: outflowTxnId, accountId: payingAccountId, amountMinor: -50_000 },
+      {
+        ...payment,
+        importBatchId,
+        id: outflowTxnId,
+        accountId: payingAccountId,
+        amountMinor: -50_000,
+      },
       { ...payment, id: inflowTxnId, accountId: targetAccountId, amountMinor: 50_000 },
     ]);
     await db.insert(transfers).values({
@@ -625,3 +632,100 @@ test("[control:B20-CARD] a card subscription leaves current Account coverage int
     await db.update(accounts).set({ enabled: false }).where(eq(accounts.id, card));
     expect((await read()).coverage).toEqual({ state: "partial", reasons: ["no_balance"] });
   }));
+
+test.each(["import", "history"] as const)(
+  "[control:B20-INITIAL] one %s of three loan payments leaves the September balance intact",
+  (source) =>
+    withProjection(async (db, spaceId) => {
+      const { pay, schedule } = await loan(db, spaceId);
+      const importBatchId = uuid();
+      const accountId = schedule.payingAccountId;
+      const asOf = "2026-09-11";
+      await db.insert(importBatches).values({
+        id: importBatchId,
+        spaceId,
+        accountId,
+        source: "csv",
+        fileSha256: "f".repeat(64),
+        signage: "outflow_negative",
+        rowCount: 3,
+        status: "completed",
+      });
+      await db.insert(accountBalancesDaily).values({
+        spaceId,
+        accountId,
+        date: asOf,
+        balanceMinor: 40_000,
+        currency: "EUR",
+        source: "derived",
+      });
+      const july = await pay("2026-07-10", importBatchId);
+      const august = await pay("2026-08-10", importBatchId);
+      const dueDate = "2026-09-10";
+      const transactionId = await pay(dueDate, importBatchId);
+      const run = () =>
+        detectSeries(db, spaceId, asOf, source === "history" ? source : { importBatchId });
+      const events = await run();
+      expect((await run()).filter((e) => e.event === "bill.paid")).toEqual([]);
+      const result = await recurringProjection(
+        db,
+        spaceId,
+        { asOf, from: "2026-09-01", to: "2026-09-30" },
+        [{ ...schedule, dueDate }],
+      );
+      expect(result.rows).toMatchObject([
+        {
+          dueDate,
+          status: "paid",
+          transactionId,
+          cashMinor: null,
+          committedMinor: null,
+          projectedBalanceMinor: 40_000,
+          mayNotBeCovered: false,
+        },
+      ]);
+      expect(result.overdue).toEqual([]);
+      expect(result.committed).toEqual([]);
+      const earlier = await recurringProjection(
+        db,
+        spaceId,
+        { asOf, from: "2026-07-01", to: "2026-08-31" },
+        ["2026-07-10", "2026-08-10"].map((date) => ({ ...schedule, dueDate: date })),
+      );
+      expect(earlier.rows.map((row) => row.transactionId)).toEqual([july, august]);
+      expect(events.filter((e) => e.event === "bill.paid")).toMatchObject(
+        source === "history" ? [] : [{ payload: { transactionId } }],
+      );
+      if (source === "history")
+        expect(
+          await db.select().from(billOccurrences).where(eq(billOccurrences.spaceId, spaceId)),
+        ).toEqual([]);
+    }),
+);
+
+test.each([
+  { cadence: "weekly", dates: ["2026-03-17", "2026-03-24"] },
+  { cadence: "biweekly", dates: ["2026-03-03", "2026-03-17"] },
+  {
+    cadence: "semi_monthly",
+    dates: ["2026-01-15", "2026-01-31", "2026-02-15", "2026-02-28", "2026-03-15"],
+  },
+  { cadence: "quarterly", dates: ["2025-09-30", "2025-12-31"] },
+  { cadence: "annual", dates: ["2025-03-31"] },
+])(
+  "[control:B20-FIRST] the first $cadence detection settles only the latest member",
+  ({ cadence, dates }) =>
+    withProjection(async (db, spaceId) => {
+      const { pay } = await loan(db, spaceId);
+      for (const date of dates) await pay(date);
+      const transactionId = await pay("2026-03-31");
+      const run = () => detectSeries(db, spaceId, "2026-03-31", { transactionId });
+      expect((await run()).filter((e) => e.event === "bill.paid")).toMatchObject([
+        { payload: { transactionId } },
+      ]);
+      expect(await run()).toEqual([]);
+      expect(
+        await db.select().from(billOccurrences).where(eq(billOccurrences.spaceId, spaceId)),
+      ).toMatchObject([{ cadence, transactionId, status: "paid", expectedDate: "2026-03-31" }]);
+    }),
+);

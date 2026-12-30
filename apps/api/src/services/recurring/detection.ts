@@ -11,7 +11,7 @@ import { recurringDetection } from "../access/read-contracts";
 import type { DomainEvent } from "../emission";
 import { categoriesByIds } from "../enrichment/read-contracts";
 import { recurringHistory } from "../ledger/read-contracts";
-import { firstAnnualSchedule, settleSeries } from "./payments";
+import { initialSchedule, settleSeries } from "./payments";
 import { calendarSeries, eligibleSeries, outstandingEssential } from "./read-contracts";
 import { saveSeries } from "./series";
 import { withRecurringWrite } from "./write";
@@ -227,8 +227,11 @@ export async function detectSeries(
     const result = await saveSeries(db, spaceId, proposal, hint);
     if (!result?.change) continue;
     const { created, previous, saved, transitions } = result.change;
-    const firstAnnual = created && proposal.cadence === "annual" && proposal.memberIds.length === 2;
-    if (proposal.direction === "outflow" && (previous?.nextExpected || firstAnnual)) {
+    if (
+      source !== "history" &&
+      proposal.direction === "outflow" &&
+      (previous?.nextExpected || created)
+    ) {
       const wasEligible = previous && eligible.has(previous.id);
       const [admitted] =
         !wasEligible && mode === "auto" && saved.status === "mature"
@@ -240,7 +243,7 @@ export async function detectSeries(
       const schedule =
         previous && (wasEligible || admitted)
           ? calendarSeries(previous)
-          : admitted && firstAnnualSchedule(admitted, byId);
+          : admitted && initialSchedule(admitted, byId);
       if (schedule)
         events.push(
           ...(await settleSeries(

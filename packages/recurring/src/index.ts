@@ -1,5 +1,5 @@
 export { detect, seriesKey } from "./detect";
-export { annualDueDate } from "./cadence";
+export { nextDueDate } from "./cadence";
 export type {
   Cadence,
   DetectionInput,

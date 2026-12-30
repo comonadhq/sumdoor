@@ -49,11 +49,6 @@ function anniversary(row: Observation, months: number, anchor = dayOfMonth(row))
   return Math.min(monthStart(row, months) + anchor - 1, end);
 }
 
-export function annualDueDate(date: string) {
-  const first = { date, day: calendarDay(date), cadenceHint: null };
-  return dateAt(first, anniversary(first, stepMonths.annual));
-}
-
 function monthlySlots(row: Observation) {
   const day = dayOfMonth(row);
   const length = monthStart(row, 1) - (row.day - day + 1);
@@ -317,27 +312,28 @@ function forecast(cadence: GapCadence, last: CalendarSlot): Schedule | undefined
   }
 }
 
-export function* dueDates(
-  rule: {
-    nextExpected: string | null;
-    cadence: Cadence;
-    day: number;
-    days?: Series["days"];
-    cadenceHint?: HistoryRow["cadenceHint"];
-  },
-  through: string,
-) {
+interface DateRule {
+  nextExpected: string | null;
+  cadence: Cadence;
+  day: number;
+  days?: Series["days"];
+  cadenceHint?: HistoryRow["cadenceHint"];
+}
+
+export function nextDueDate(rule: DateRule, date: string) {
   const { cadence, day: anchor, cadenceHint } = rule;
-  if (!rule.nextExpected) return;
-  const other = Number(rule.nextExpected.slice(-2));
+  const slot = { date, day: calendarDay(date), anchor, cadenceHint };
+  const other = Number((rule.nextExpected ?? date).slice(-2));
   const [first, second] = rule.days ?? [Math.min(anchor, other), Math.max(anchor, other)];
+  const next =
+    cadence === "semi_monthly" ? semiMonthly(slot, { first, second }) : forecast(cadence, slot);
+  return next && next.due > slot.day ? dateAt(slot, next.due) : null;
+}
+
+export function* dueDates(rule: DateRule, through: string) {
   let date = rule.nextExpected;
   while (date && date <= through) {
     yield date;
-    const slot = { date, day: calendarDay(date), anchor, cadenceHint };
-    const next =
-      cadence === "semi_monthly" ? semiMonthly(slot, { first, second }) : forecast(cadence, slot);
-    if (!next || !(next.due > slot.day)) break;
-    date = dateAt(slot, next.due);
+    date = nextDueDate(rule, date);
   }
 }
