@@ -173,59 +173,51 @@ describe("POST /oauth/register (RFC 7591 DCR)", () => {
     expect(rows).toHaveLength(0);
   });
 
-  test("rate-limits DCR to 10 requests per minute per Fly-Client-IP with 429 and Retry-After", async () => {
-    const limitedApp = createApp({ database, env: {}, router: appRouter });
-    const statuses: number[] = [];
-    for (let i = 0; i < 10; i += 1) {
-      const res = await limitedApp.request("/oauth/register", {
+  test("the eleventh call waits for a new minute on its IP [control:DCR-window]", async () => {
+    let time = Date.parse("2026-01-01T12:00:42.250Z");
+    const limited = timedRouter(() => time);
+    async function call(ip: string) {
+      const response = await limited.request("/oauth/register", {
         method: "POST",
-        headers: { "content-type": "application/json", "fly-client-ip": "203.0.113.10" },
+        headers: {
+          "content-type": "application/json",
+          "fly-client-ip": ip,
+          "x-request-id": "req-dcr-limit",
+        },
         body: JSON.stringify({
-          client_name: `DCR Test Burst ${i}`,
+          client_name: "DCR Test Burst",
           token_endpoint_auth_method: "none",
           redirect_uris: ["http://127.0.0.1:41234/callback"],
         }),
       });
-      statuses.push(res.status);
-      if (res.status === 201) {
-        createdClients.push(REGISTERED.parse(await res.json()).client_id);
+      if (response.status === 201) {
+        createdClients.push(REGISTERED.parse(await response.json()).client_id);
       }
-    }
-    const eleventh = await limitedApp.request("/oauth/register", {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        "fly-client-ip": "203.0.113.10",
-        "x-request-id": "req-dcr-limit",
-      },
-      body: JSON.stringify({
-        client_name: "DCR Test Burst 11",
-        token_endpoint_auth_method: "none",
-        redirect_uris: ["http://127.0.0.1:41234/callback"],
-      }),
-    });
-    const otherIp = await limitedApp.request("/oauth/register", {
-      method: "POST",
-      headers: { "content-type": "application/json", "fly-client-ip": "203.0.113.11" },
-      body: JSON.stringify({
-        client_name: "DCR Test Other IP",
-        token_endpoint_auth_method: "none",
-        redirect_uris: ["http://127.0.0.1:41235/callback"],
-      }),
-    });
-    if (otherIp.status === 201) {
-      createdClients.push(REGISTERED.parse(await otherIp.json()).client_id);
+      return response;
     }
 
-    expect(statuses).toEqual(Array(10).fill(201));
+    const ip = "203.0.113.10";
+    for (let i = 1; i <= 10; i += 1) expect((await call(ip)).status).toBe(201);
+    const eleventh = await call(ip);
     expect(eleventh.status).toBe(429);
-    expect(Number(eleventh.headers.get("retry-after"))).toBeGreaterThan(0);
+    expect(eleventh.headers.get("retry-after")).toBe("18");
     expect(await eleventh.json()).toEqual({
       error: "Too many requests",
       code: "RATE_LIMITED",
       requestId: "req-dcr-limit",
     });
-    expect(otherIp.status).toBe(201);
+    expect((await call("203.0.113.11")).status).toBe(201);
+    time = Date.parse("2026-01-01T12:00:59.999Z");
+    expect((await call(ip)).headers.get("retry-after")).toBe("1");
+    time += 1;
+    const recovered = await call(ip);
+    expect(recovered.status).toBe(201);
+    expect(recovered.headers.get("retry-after")).toBeNull();
+    const [row] = await asServiceRole(
+      database,
+      sql`select count(*)::int as total from private.oauth_clients where name = 'DCR Test Burst'`,
+    );
+    expect(row).toEqual({ total: 12 });
   });
 });
 
