@@ -1,9 +1,10 @@
-import { afterAll, beforeAll, expect, spyOn, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, spyOn, test } from "bun:test";
 import { join } from "node:path";
 
 import { createAccount } from "@sumdoor/db/queries/accounts";
 import * as batchQueries from "@sumdoor/db/queries/import-batches";
 import { fingerprint } from "@sumdoor/ledger/fingerprint";
+import { sql } from "drizzle-orm";
 import { z } from "zod";
 
 import {
@@ -15,7 +16,7 @@ import {
   type Person,
   refusalOf,
 } from "../../../__tests__/four-doors";
-import { contextFor, openDatabase, withPinnedDay } from "../../../__tests__/harness";
+import { asServiceRole, contextFor, openDatabase, withPinnedDay } from "../../../__tests__/harness";
 import { createExtractionProvider } from "../../../api/extraction";
 import { scrubSentryEvent } from "../../../instrument";
 import { createApiLogger } from "../../../logger";
@@ -24,7 +25,15 @@ import { importsRouter } from "../../../trpc/routers/imports";
 import { createJobDispatcher } from "../../jobs/dispatch";
 import { callInline, jobDispatcherOf } from "../../jobs/dispatcher-of";
 import { proposeMapping } from "../import";
-import { CREATED, FILE_BYTES, fileHash, PREVIEW, PROPOSAL, RANGE_OUTPUT } from "../import-contract";
+import {
+  type BATCH,
+  CREATED,
+  FILE_BYTES,
+  fileHash,
+  PREVIEW,
+  PROPOSAL,
+  RANGE_OUTPUT,
+} from "../import-contract";
 import { importPath, removeImports } from "../import-storage";
 import { run } from "../jobs/import-csv";
 import { importJobContext } from "./import-context";
@@ -69,7 +78,7 @@ beforeAll(async () => {
   });
   owner = await doors.mintPerson("csv-owner", home);
   other = await doors.mintPerson("csv-other", home);
-  bearer = await doors.mintKey(owner, ["transactions.read", "transactions.write"]);
+  bearer = await doors.mintKey(owner, ["transactions.read", "transactions.write", "accounts.read"]);
   readOnly = await doors.mintKey(owner, ["transactions.read"]);
   eur = await mintAccount(stores.owner, owner.spaceId, "EUR");
   usd = await mintAccount(stores.owner, owner.spaceId, "USD");
@@ -867,6 +876,144 @@ async function presetProposal(preset: string) {
   if (proposed.state !== "ready" || !proposed.data.mapping) throw Error("Missing proposal");
   return { file, proposed, mapping: proposed.data.mapping };
 }
+
+describe("imports.preview mapping Scopes", () => {
+  const custom = { ...mapping, description: "Balance" };
+  const required = { code: "SCOPE_REQUIRED", requiredScope: "accounts.read" };
+  const both = ["transactions.read", "accounts.read"];
+  let reader: string;
+  let foreignReaders: string[];
+  let pending: string;
+  let completed: string;
+  let preset: string;
+
+  beforeAll(async () => {
+    reader = await doors.mintKey(owner, both);
+    foreignReaders = [
+      await doors.mintKey(other, ["transactions.read"]),
+      await doors.mintKey(other, both),
+    ];
+    const file = (day: string) =>
+      fileOf(`Day,Memo,Amount,Unit,Balance\n${day},Coffee,-2.50,EUR,87.50`);
+    pending = (await create(file("2026-03-01"))).id;
+    completed = (await create(file("2026-03-02"))).id;
+    dataOf(await call("rest", "confirm", { id: completed, signage: sign }));
+
+    const { file: presetFile, mapping: presetMapping } = await presetProposal("starling");
+    const accountId = await mintAccount(stores.owner, owner.spaceId, "GBP");
+    const targets = [{ currency: "GBP", accountId }];
+    const input = { file: presetFile, mapping: presetMapping, targets };
+    const [batch] = CREATED.parse(dataOf(await ownerRest("create", input))).batches;
+    if (!batch) throw new Error("Missing preset batch");
+    expect(batch.preview.data.source).toBe("starling");
+    preset = batch.id;
+  });
+
+  for (const door of DOORS) {
+    const mapped = (
+      id: string,
+      token: string,
+      columns: z.input<typeof BATCH>["mapping"] = custom,
+    ) =>
+      call(
+        door,
+        "preview",
+        { id, mapping: door === "rest" ? JSON.stringify(columns) : columns },
+        token,
+      );
+
+    for (const status of ["pending", "completed"]) {
+      test(`${door} requires accounts.read for a custom mapping on a ${status} batch`, async () => {
+        const id = status === "pending" ? pending : completed;
+        expect(dataOf(await mapped(id, reader))).toMatchObject({
+          data: { status, rows: [{ description: "87.50" }] },
+        });
+        expect(refusalOf(await mapped(id, readOnly))).toEqual(required);
+      });
+    }
+
+    test(`${door} requires accounts.read for a custom mapping on a preset batch`, async () => {
+      const columns = {
+        date: "Date",
+        date_format: "dmy",
+        description: "Balance (GBP)",
+        amount: "Amount (GBP)",
+        currency_code: "GBP",
+      } satisfies z.input<typeof BATCH>["mapping"];
+      expect(dataOf(await mapped(preset, reader, columns))).toMatchObject({
+        data: { source: "caller", rows: [{ description: "1481.55" }] },
+      });
+      expect(refusalOf(await mapped(preset, readOnly, columns))).toEqual(required);
+    });
+
+    test(`${door} accepts transactions.read for the stored mapping with or without signage`, async () => {
+      const id = pending;
+      expect(dataOf(await call(door, "preview", { id }, readOnly))).toMatchObject({
+        data: { rows: [{ description: "Coffee", amountMinor: -250 }] },
+      });
+      expect(
+        dataOf(await call(door, "preview", { id, signage: "outflow_positive" }, readOnly)),
+      ).toMatchObject({
+        data: { rows: [{ description: "Coffee", amountMinor: 250 }] },
+      });
+    });
+
+    test(`${door} accepts a custom mapping from the dashboard User`, async () => {
+      expect(dataOf(await mapped(pending, owner.jwt))).toMatchObject({
+        data: { rows: [{ description: "87.50" }] },
+      });
+    });
+
+    test(`${door} gives the same refusal for a foreign or missing batch with either set of Scopes`, async () => {
+      for (const token of foreignReaders) {
+        for (const id of [pending, crypto.randomUUID()]) {
+          const reply = await mapped(id, token);
+          expect(refusalOf(reply)).toEqual({ code: "FORBIDDEN" });
+          expect(JSON.stringify(reply)).not.toMatch(/87\.50|Coffee|accounts\.read/);
+        }
+      }
+    });
+  }
+
+  for (const door of ["trpc", "mcp"] as const) {
+    test(`${door} requires accounts.read on an OAuth token only for a custom mapping`, async () => {
+      const client = crypto.randomUUID();
+      const mint = async (scopes: string[]) => {
+        const token = `sumdoor_at_${crypto.randomUUID()}`;
+        await asServiceRole(
+          database,
+          sql`insert into private.oauth_tokens
+          (token_hash, refresh_token_hash, client_id, user_id, space_id, scopes, expires_at, refresh_expires_at)
+          values (encode(sha256(convert_to(${token}, 'UTF8')), 'hex'), gen_random_uuid()::text,
+            ${client}, ${owner.user.id}, ${owner.spaceId}, ${sql.param(scopes)}, now() + interval '1 hour', now() + interval '1 day')`,
+        );
+        return token;
+      };
+      await asServiceRole(
+        database,
+        sql`insert into private.oauth_clients
+        (client_id, name, redirect_uris, scopes, registration_kind)
+        values (${client}, 'Import preview', array['http://127.0.0.1/callback'], ${sql.param(both)}, 'dcr')`,
+      );
+      try {
+        const token = await mint(["transactions.read"]);
+        const input = { id: pending, mapping: custom };
+        expect(dataOf(await call(door, "preview", { id: pending }, token))).toMatchObject({
+          data: { rows: [{ description: "Coffee" }] },
+        });
+        expect(dataOf(await call(door, "preview", input, await mint(both)))).toMatchObject({
+          data: { rows: [{ description: "87.50" }] },
+        });
+        expect(refusalOf(await call(door, "preview", input, token))).toEqual(required);
+      } finally {
+        await asServiceRole(
+          database,
+          sql`delete from private.oauth_clients where client_id = ${client}`,
+        );
+      }
+    });
+  }
+});
 
 for (const preset of ["monzo", "starling", "n26"]) {
   for (const mode of ["omitted", "undefined"]) {
