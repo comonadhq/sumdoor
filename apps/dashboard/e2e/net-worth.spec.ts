@@ -57,6 +57,57 @@ async function checkAxe(page: Page) {
   );
 }
 
+async function checkCompactWidget(view: Locator, theme: string, width: number) {
+  const size = await view.evaluate((scroller) => ({
+    height: scroller.closest("article")?.getBoundingClientRect().height,
+    content: scroller.scrollHeight,
+    available: scroller.clientHeight,
+  }));
+  expect(size.height).toBe(280);
+  expect
+    .soft(size.content, `${theme} ${width}px widget height`)
+    .toBeLessThanOrEqual(size.available);
+  const clipped = await view.evaluate((scroller) => {
+    const bounds = scroller.getBoundingClientRect();
+    const text = document.createTreeWalker(scroller, NodeFilter.SHOW_TEXT);
+    const range = document.createRange();
+    const outside = [];
+    for (let node = text.nextNode(); node; node = text.nextNode()) {
+      if (
+        !node.textContent?.trim() ||
+        node.parentElement?.closest(".sr-only, details:not([open]) > div")
+      )
+        continue;
+      range.selectNodeContents(node);
+      for (const line of range.getClientRects()) {
+        if (
+          line.top < bounds.top ||
+          line.bottom > bounds.bottom ||
+          line.left < bounds.left ||
+          line.right > bounds.right
+        )
+          outside.push(node.textContent);
+      }
+    }
+    return outside;
+  });
+  expect.soft(clipped, `${theme} ${width}px clipped lines`).toEqual([]);
+  const twin = slot(view, "data-table-twin");
+  await expect(twin).toHaveJSProperty("open", false);
+  await Promise.all(
+    [
+      slot(view, "net-worth-headline"),
+      slot(view, "net-worth-change"),
+      slot(view, "status-chip").filter({ hasText: "Partial" }),
+      slot(view, "net-worth-axis").getByRole("link", { name: "View accounts" }),
+      slot(view, "partial-banner"),
+      view.getByRole("link", { name: "Show accounts" }),
+      button(view, "Hide amounts"),
+      twin.locator("summary"),
+    ].map((element) => expect.soft(element).toBeInViewport({ ratio: 1 })),
+  );
+}
+
 async function capture(page: Page, route: string, theme: string, width: number) {
   await page.setViewportSize({ width, height: width === 390 ? 844 : 1000 });
   await page.evaluate((value) => localStorage.setItem("theme", value), theme);
@@ -83,6 +134,7 @@ async function capture(page: Page, route: string, theme: string, width: number) 
     width,
     height: await page.evaluate(() => document.documentElement.scrollHeight),
   });
+  if (route === "/") await checkCompactWidget(view, theme, width);
   await checkAxe(page);
   const path = join(
     import.meta.dirname,
@@ -179,7 +231,14 @@ test.describe("Net worth", { tag: "@lane:c" }, () => {
     await expect(slot(page, "data-table-row").first()).toBeVisible();
     await expect(slot(page, "data-table-row").filter({ hasText: "£" })).toHaveCount(0);
     await page.goto("/");
-    await masked(widget(page));
+    const home = widget(page);
+    await home.locator("summary").press("Enter");
+    await slot(home, "net-worth-gap").first().scrollIntoViewIfNeeded();
+    await expect(slot(home, "net-worth-gap").first()).toBeInViewport({ ratio: 1 });
+    await expect(home.getByText("3 of 3 accounts included today.")).toBeInViewport({ ratio: 1 });
+    await expect(home.getByText("Liabilities today")).toContainText("£2,850.00");
+    await home.locator("summary").press("Enter");
+    await masked(home);
     await widget(page).getByRole("link", { name: "Show accounts" }).click();
     await expect(page).toHaveURL(/accounts\?mask=true/);
     await expect(button(hero(page), "Show amounts")).toBeVisible();

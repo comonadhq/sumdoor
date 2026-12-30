@@ -5,7 +5,7 @@ import { DataTableTwin } from "@sumdoor/ui/charts/data-table-twin";
 import { cn, focusRing } from "@sumdoor/ui/lib/utils";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
-import { useId, useMemo, useRef, useState } from "react";
+import { type ReactNode, useId, useMemo, useRef, useState } from "react";
 
 import type { NetWorth } from "./door-types";
 import { calendarDate } from "./history-start";
@@ -165,7 +165,9 @@ export function NetWorthAxis({
   data,
   format,
   compact = true,
+  children,
 }: {
+  readonly children?: ReactNode;
   readonly data: NetWorth;
   readonly format: MoneyFormat;
   readonly compact?: boolean;
@@ -215,7 +217,11 @@ export function NetWorthAxis({
   );
   const gaps = data.series?.filter((day) => day.state === "not_available") ?? [];
   return (
-    <figure data-slot="net-worth-axis" aria-label={summary} className="min-w-0 space-y-2">
+    <figure
+      data-slot="net-worth-axis"
+      aria-label={summary}
+      className={cn("min-w-0", compact ? "space-y-0.5" : "space-y-2")}
+    >
       {mask ? (
         <p className="text-xs">{t("reports.netWorth.masked")}</p>
       ) : compact ? (
@@ -243,35 +249,38 @@ export function NetWorthAxis({
         <span>{total.currency}</span>
         <time dateTime={asOf}>{dates.asOf}</time>
       </div>
-      {compact && data.liabilitiesMinor !== undefined && data.liabilitiesMinor !== 0 && (
-        <p className="flex items-center gap-1.5 text-xs">
-          <span
-            aria-hidden
-            className="size-2.5 border border-band-debt"
-            style={{ background: "var(--liability)" }}
-          />
-          {t("reports.netWorth.debt")}
-          <MoneyOrNa
-            figure={{
-              state: "ready",
-              data: { amountMinor: data.liabilitiesMinor, currency: total.currency },
-            }}
-            format={format}
-            reason=""
-          />
-        </p>
-      )}
-      <div id={target} className="space-y-1 text-xs text-muted-foreground">
-        {data.coverage && <p>{t("reports.netWorth.coverage", data.coverage)}</p>}
-        {gaps.map((gap) => (
-          <p key={gap.date} data-slot="net-worth-gap">
-            {t("reports.netWorth.gap", {
-              from: calendarDate(gap.date, locale),
-              through: calendarDate(gap.through, locale),
-            })}{" "}
-            {t(READ_REASON_MESSAGE_KEYS[gap.reason])}
-          </p>
-        ))}
+      {children}
+      <div id={target} className="group text-xs text-muted-foreground">
+        <div className={cn("space-y-1 mb-1", compact && "sr-only group-has-open:not-sr-only")}>
+          {compact && data.liabilitiesMinor !== undefined && data.liabilitiesMinor !== 0 && (
+            <p className="flex items-center gap-1.5 text-xs">
+              <span
+                aria-hidden
+                className="size-2.5 border border-band-debt"
+                style={{ background: "var(--liability)" }}
+              />
+              {t("reports.netWorth.debt")}
+              <MoneyOrNa
+                figure={{
+                  state: "ready",
+                  data: { amountMinor: data.liabilitiesMinor, currency: total.currency },
+                }}
+                format={format}
+                reason=""
+              />
+            </p>
+          )}
+          {data.coverage && <p>{t("reports.netWorth.coverage", data.coverage)}</p>}
+          {gaps.map((gap) => (
+            <p key={gap.date} data-slot="net-worth-gap">
+              {t("reports.netWorth.gap", {
+                from: calendarDate(gap.date, locale),
+                through: calendarDate(gap.through, locale),
+              })}{" "}
+              {t(READ_REASON_MESSAGE_KEYS[gap.reason])}
+            </p>
+          ))}
+        </div>
         {series.length > 0 && (
           <DataTableTwin
             series={series}

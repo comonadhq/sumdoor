@@ -3,6 +3,7 @@
 import { Button } from "@sumdoor/ui/components/button";
 import { EmptyState } from "@sumdoor/ui/components/empty-state";
 import { Skeleton } from "@sumdoor/ui/components/skeleton";
+import { StatusChip } from "@sumdoor/ui/components/status-chip";
 import { cn, focusRing } from "@sumdoor/ui/lib/utils";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
@@ -24,13 +25,13 @@ export function NetWorthWidgetContent({
   readonly read: NetWorthRead;
   readonly format: MoneyFormat;
 }) {
-  const t = useTranslations("ledger.empty.netWorth");
+  const t = useTranslations();
   const link = (
     <Link
       className={cn("text-xs underline underline-offset-2", focusRing)}
       href={format.mask ? "/accounts?mask=true" : "/accounts"}
     >
-      {t("action")}
+      {t("ledger.empty.netWorth.action")}
     </Link>
   );
   switch (read.state) {
@@ -40,10 +41,10 @@ export function NetWorthWidgetContent({
           <SwitchStatus read={read} />
           <EmptyState
             variant="none_yet"
-            title={t("sentence")}
+            title={t("ledger.empty.netWorth.sentence")}
             action={
               <Button variant="outline" size="sm" render={<Link href="/accounts" />}>
-                {t("action")}
+                {t("ledger.empty.netWorth.action")}
               </Button>
             }
           />
@@ -62,12 +63,18 @@ export function NetWorthWidgetContent({
         <>
           <SwitchStatus read={read} />
           <NetWorthFigure read={read} format={format} />
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-x-2">
+            {read.state === "partial" && (
+              <StatusChip word={t("status.partial")} variant="warning" />
+            )}
             {link}
             <MaskButton />
           </div>
-          <NetWorthAxis data={read.data} format={format} />
-          {read.state === "partial" ? <PartialBanner read={read} locale={format.locale} /> : null}
+          <NetWorthAxis data={read.data} format={format}>
+            {read.state === "partial" && (
+              <PartialBanner read={read} locale={format.locale} compact />
+            )}
+          </NetWorthAxis>
         </>
       );
     default: {
@@ -99,7 +106,7 @@ export function NetWorthWidgetView() {
   return (
     <div
       data-slot="net-worth-widget"
-      className="-mx-1 mt-1 -mb-1 min-h-0 flex-1 space-y-2 overflow-auto p-1"
+      className="-mx-1 mt-1 -mb-1 min-h-0 flex-1 space-y-1 overflow-auto p-1"
     >
       <NetWorthWidgetContent read={netWorth.data} format={format} />
     </div>

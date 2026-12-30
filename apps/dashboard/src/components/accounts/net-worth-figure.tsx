@@ -33,7 +33,7 @@ export function NetWorthFigure({
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
       <Headline data={read.data} format={format} compact={compact} />
       <Change data={read.data} format={format} />
-      {read.state === "partial" ? (
+      {!compact && read.state === "partial" ? (
         <StatusChip word={t("status.partial")} variant="warning" />
       ) : null}
     </div>
@@ -43,7 +43,9 @@ export function NetWorthFigure({
 export function PartialBanner({
   read,
   locale,
+  compact = false,
 }: {
+  readonly compact?: boolean;
   readonly read: PartialRead;
   readonly locale: string;
 }) {
@@ -66,7 +68,9 @@ export function PartialBanner({
         <p>
           {completeFrom === undefined
             ? t("common.state.partial.historyUndated")
-            : t("common.state.partial.history", { date: calendarDate(completeFrom, locale) })}{" "}
+            : t(compact ? "reports.flow.history" : "common.state.partial.history", {
+                date: calendarDate(completeFrom, locale),
+              })}{" "}
           <Button
             type="button"
             variant="link"

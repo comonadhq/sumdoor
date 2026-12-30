@@ -252,8 +252,12 @@ describe("the net_worth Widget", () => {
 
   test("[control:B08-S4-BANNER] a partial answer names what is missing", () => {
     const partial = { state: "partial", data: DATA, detail: "" } as const;
-    const dated = widget({ ...partial, reason: "history_shallow", completeFrom: "2026-05-01" });
-    expect(dated).toContain("History before 1 May 2026 is incomplete — import a CSV to fill it");
+    const read = { ...partial, reason: "history_shallow", completeFrom: "2026-05-01" } as const;
+    const dated = widget(read);
+    expect(dated).toContain("History before 1 May 2026 is incomplete.");
+    expect(pageOf([ACCOUNT], read)).toContain(
+      "History before 1 May 2026 is incomplete — import a CSV to fill it",
+    );
     expect(dated).toContain("Import a CSV</button>");
     expect(dated).not.toContain(LEFT_OUT);
 
