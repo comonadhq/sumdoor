@@ -95,6 +95,8 @@ jobs:
               - '.github/workflows/production.yml'
             trigger:
               - 'apps/jobs/**'
+              - 'apps/api/package.json'
+              - 'apps/api/tsconfig.json'
               - 'apps/api/src/*.ts'
               - 'apps/api/src/api/**'
               - 'apps/api/src/services/**'
@@ -122,8 +124,10 @@ jobs:
               - 'packages/supabase/package.json'
               - 'packages/supabase/tsconfig.json'
               - 'packages/tsconfig/**'
+              - '.npmrc'
               - 'package.json'
               - 'bun.lock'
+              - 'bunfig.toml'
               - 'turbo.json'
               - '.github/workflows/production.yml'
             api:
@@ -152,8 +156,12 @@ jobs:
               - 'packages/supabase/tsconfig.json'
               - 'packages/tsconfig/**'
               - 'tooling/stubs/sharp/**'
+              - '.dockerignore'
+              - '.gitignore'
+              - '.npmrc'
               - 'package.json'
               - 'bun.lock'
+              - 'bunfig.toml'
               - 'turbo.json'
               - '.github/workflows/production.yml'
             dashboard:

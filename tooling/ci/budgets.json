@@ -1,7 +1,7 @@
 {
   "version": 1,
   "runner": "ubuntu-latest",
-  "notes": "Budgets for the work of check.yml jobs on 4-vCPU GitHub-hosted ubuntu-latest runners. Only a step over its fail limit fails the run. A step over its warn level, a job over its work limit and a critical path over its wall limit each give a warning. Work is the whole job less checkout, tool, dependency and Supabase setup and the runner's own steps. A step that the checker does not know counts as work. Each job and wall limit is the maximum of the sample plus 10 seconds, rounded up to 5 seconds. Each run does static and build in full, so no wall limit is lower than the limit of either job. The warn level of a step is the limit that failed a run before 2026-12-30. Its fail limit is the larger of twice that level and the maximum of the step sample plus 10 seconds, rounded up to 5 seconds. Each setup warning is the 99th percentile of the setup time in the sample of the jobs, rounded up to 5 seconds. The repository does not hold that measurement, so no test calculates the warning levels of the setup.",
+  "notes": "Budgets for the work of check.yml jobs on 4-vCPU GitHub-hosted ubuntu-latest runners. Only a step over its fail limit fails the run. A step over its warn level, a job over its work limit and a critical path over its wall limit each give a warning. Work is the whole job less checkout, tool, dependency and Supabase setup and the runner's own steps. A step that the checker does not know counts as work. Each job and wall limit is the maximum of the sample plus 10 seconds, rounded up to 5 seconds. Each run does static and build in full, so no wall limit is lower than the limit of either job. The warn level of a step is the limit that failed a run before 2026-12-30. Its fail limit is the larger of twice that level and the maximum of the step sample plus 10 seconds, rounded up to 5 seconds. Each setup warning is the 99th percentile of the setup time in the sample of the jobs, rounded up to 5 seconds. The repository does not hold that measurement, so no test calculates the warning levels of the setup. deploy-build has no sample, so estimates holds the source of its work limit. Its setup warning is that of unit, which has the same two setup steps. No wall limit covers it and no budget stops it. Its timeout-minutes in check.yml does.",
   "sample": {
     "runs": "Each run of check.yml with a green first attempt: the 123 push runs created from 2026-12-24T23:55Z to 2026-12-30T08:05Z and the 298 pull request runs created from 2026-12-27T00:00Z to 2026-12-30T08:05Z. tooling/ci/fixtures/green-budget-runs.csv holds the id and the work of each run, from 51689901598 to 52708315602. Each wall limit takes only the runs that the checker measures against it.",
     "stepRuns": "The first attempt of each run of check.yml created from 2026-12-29T00:11Z to 2026-12-30T11:21Z whose last attempt ended with success or failure: 251 runs, from 52414810428 to 52739347625. Cancelled runs are not in it. tooling/ci/fixtures/step-budget-runs.csv holds the id of each run and the seconds of each budgeted step with the conclusion success.",
@@ -82,7 +82,14 @@
     "build": 90,
     "unit": 80,
     "db-test": 110,
-    "db-integrity": 40
+    "db-integrity": 40,
+    "deploy-build": 140
+  },
+  "estimates": {
+    "deploy-build": {
+      "seconds": 70,
+      "basis": "The work limit is twice this estimate, because two hosted runs are too few for a sample. The job worked 63 seconds in run 52752366840 and 69 in run 52769300862. The second run reads the health path again after 10 seconds, as each later run does. Replace the estimate with a sample."
+    }
   },
   "steps": {
     "static/lint": {
@@ -117,6 +124,7 @@
     "build": 30,
     "unit": 25,
     "db-test": 145,
-    "db-integrity": 170
+    "db-integrity": 170,
+    "deploy-build": 25
   }
 }

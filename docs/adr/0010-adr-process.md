@@ -220,6 +220,9 @@ They check `KeptReservations`, `StackPortsFree` and `SecondStackRefused` for the
 They check `MainMoveIgnored` and `ScopeHoleFails` for the base of the proof.
 The matrix in `formal/s0-ci-noise/spec-drift.json` links each criterion to its tests.
 
+For S0, deploy build, `formal/s0-deploy-build/DeployBuild.tla` and `formal/s0-deploy-build/DeployBuild.cfg` check `DefectStops`, `UnknownDiffBuildsAll`, `UnreadPathBuildsNothing`, `SkippedJobPasses`, `SkippedBuildStops` and `CancelledJobStops`.
+The matrix in `formal/s0-deploy-build/spec-drift.json` links each criterion to its tests.
+
 For B20/S3 (#758), `formal/b20-s3-recurring-storage/Storage.tla` and `formal/b20-s3-recurring-storage/Storage.cfg` check replay.
 The matrix in `formal/b20-s3-recurring-storage/spec-drift.json` links the checks to the Space, invoice and membership rules.
 
@@ -1121,6 +1124,10 @@ They use structural equality and introduce no custom composition, functor, or mo
 > `formal/b16b-s3-notification-centre/Centre.tla` and `formal/b16b-s3-notification-centre/Centre.cfg` check the Scope of each notice in a group.
 > `formal/b16b-s3-notification-centre/spec-drift.json` links the contract to the Door and browser tests. The negative control shows detail without the required Scope.
 
+> **Note 2026-12-30, S0, deploy build**
+> `selectDeployBuilds` in `tooling/ci/deploy-filters.ts` maps the path filters and the changed paths to the builds of a run.
+> The typed witness is `tooling/ci/deploy-inputs.test.ts`. The function defines no custom composition, functor or monad.
+
 > **Landed:** B20/S5 (#760) checks one debit per target, cadence and due date in a Space.
 > `projectBills` in `packages/recurring/src/projection.ts` maps `ProjectionInput` to a dated projection without effects.
 > Repeated sources and a change of order give the same rows and totals. The function defines no custom composition, functor or monad.
@@ -1869,6 +1876,10 @@ ADR 0026 remains Proposed. Its planned procedure is a checked candidate rather t
 > `Reserve` represents the step of `.github/actions/setup-supabase/action.yml` that `verifyStackPorts` checks. `Start` represents `supabase start`.
 > `Prove` represents the scope check of the proof command with the base from `baseRef`.
 > See `formal/s0-ci-noise/contract.md` for the measure, the sample and the bounds.
+
+> **Note 2026-12-30, S0, deploy build**
+> `Plan` represents `selectDeployBuilds`. `Build` represents the job `deploy-build` of `check.yml`. `Judge` represents the step `verify required jobs`.
+> See `formal/s0-deploy-build/contract.md` for the criteria and the limits.
 
 #### Verification
 
