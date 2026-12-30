@@ -1339,3 +1339,22 @@ test("[control:B21-EXPIRE] only missing rows past day seven expire and edited hi
     ]);
   });
 });
+
+test("[control:B21-RESET-SPACE] a foreign pending ID cannot make the current set look empty", async () => {
+  await stores.withCommittedSpace("EUR", "EUR", async (owner) => {
+    await stores.withCommittedSpace("EUR", "EUR", async (other) => {
+      const row = { ...before, authorizedDate: "2026-10-23", providerTxnId: null };
+      const local = await insertInBase(db, owner, row);
+      const foreign = await insertInBase(db, other, row);
+      await expect(reset(owner, "2026-10-31", [foreign])).rejects.toThrow(
+        "Pending set unavailable",
+      );
+      expect(await getTransactionById(db, owner.spaceId, local)).toMatchObject({
+        status: "pending",
+      });
+      expect(await getTransactionById(db, other.spaceId, foreign)).toMatchObject({
+        status: "pending",
+      });
+    });
+  });
+});

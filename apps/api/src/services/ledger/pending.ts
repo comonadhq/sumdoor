@@ -106,6 +106,32 @@ function reviewNotice(
 
 const PENDING_WINDOW_DAYS = 7;
 
+async function currentPendingSet(db: Db, input: Extract<Input, { kind: "reset" }>) {
+  const ids = new Set(
+    z
+      .array(z.guid())
+      .parse(input.currentPendingIds)
+      .map((id) => id.toLowerCase()),
+  );
+  if (!ids.size) return ids;
+  const rows = await db
+    .select({ id: t.id })
+    .from(t)
+    .where(
+      and(
+        eq(t.spaceId, input.spaceId),
+        eq(t.accountId, input.accountId),
+        inArray(t.id, [...ids]),
+        eq(t.status, "pending"),
+        eq(t.synthetic, false),
+        eq(t.manual, false),
+        isNull(t.importBatchId),
+      ),
+    );
+  if (rows.length !== ids.size) throw new Error("Pending set unavailable");
+  return ids;
+}
+
 async function resetPending(
   db: Db,
   input: Extract<Input, { kind: "reset" }>,
@@ -114,7 +140,7 @@ async function resetPending(
 ) {
   const { spaceId } = input;
   const asOf = z.iso.date().parse(input.asOf);
-  const current = new Set(input.currentPendingIds);
+  const current = await currentPendingSet(db, input);
   const { rows, tags, documents, splits } = batch.state;
   const expired = rows.filter(
     (row) =>
@@ -359,7 +385,10 @@ export async function replayPending(db: Db, input: Input) {
   if (!(await lockAccount(db, spaceId, accountId))) throw new Error("Account unavailable");
   const ids =
     "providerTxnId" in input ? await providerChainIds(db, input) : await candidateIds(db, input);
-  if (!ids.length) return { result, events: [] };
+  if (!ids.length) {
+    if (input.kind === "reset") await currentPendingSet(db, input);
+    return { result, events: [] };
+  }
   const batch = await lockState(
     db,
     spaceId,
