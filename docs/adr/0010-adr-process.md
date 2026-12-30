@@ -192,6 +192,10 @@ The matrix in `formal/b21-s3-duplicate-candidates/spec-drift.json` links each cr
 For B15/S7 (#407), `formal/b15-s7-lane-smoke/Smoke.tla` and `formal/b15-s7-lane-smoke/Smoke.cfg` cover sign-in, replay, access, balance and cleanup.
 The matrix in `formal/b15-s7-lane-smoke/spec-drift.json` links each criterion to its tests.
 
+For B25/S1 (#744), `formal/b25-s1-dcr-hardening/Dcr.tla` and `formal/b25-s1-dcr-hardening/Dcr.cfg` check registration, redirects and expiry.
+Two IPs can reach call 11. One client can request consent, exchange a code and rotate once.
+The model advances time between requests. Only a static client can use its registration at or after the cutoff.
+
 #### Category composition
 
 For Session bookkeeping, `checkSessionLog` maps parsed documents and readonly commit history to ordered diagnostics without effects.
@@ -998,6 +1002,11 @@ They use structural equality and introduce no custom composition, functor, or mo
 > It gives the same verdict for equal graphs and defines no custom composition, functor or monad.
 > The typed witness is `packages/e2e/sankey.test.ts`.
 
+> **Note 2026-12-30, B25/S1, callback matching (#744)**
+> In `apps/api/src/services/access/oauth.ts`, `matchesRegisteredRedirect` maps registered URIs and one requested URI to a boolean.
+> Equal inputs give the same result. The function defines no custom composition, functor or monad.
+> The typed witness is `apps/api/src/__tests__/oauth-allowlist.test.ts`.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
@@ -1689,6 +1698,11 @@ ADR 0026 remains Proposed. Its planned procedure is a checked candidate rather t
 > `ClearVault` precedes `DropUser` even after a failed assertion.
 > See `formal/b15-s7-lane-smoke/contract.md` for the criteria.
 
+> **Note 2026-12-30, B25/S1, registration age (#744)**
+> `Call` and `Reset` represent `dcrRateLimit`. `Register` represents the single insert in `registerDcrClient`.
+> `Preview`, `Consent`, `Exchange`, `Refresh` and `Revoke` check the age of the registration with `activeRegistration`.
+> The API tests also cover revocation by token alone. See `formal/b25-s1-dcr-hardening/contract.md` for the bounds.
+
 #### Verification
 
 Run the three adoption controls through the tooling test script.
@@ -1752,6 +1766,10 @@ Restore the guard and compare the two positive runs.
 
 For B15/S7 (#407), let `Replay` append the three rows again. This must violate `SingleBatch`.
 Restore the guard and compare the two positive runs.
+
+For B25/S1 (#744), `formal/b25-s1-dcr-hardening/spec-drift.json` links the criteria to the OAuth tests.
+Let `Exchange` issue tokens after expiry. This must violate `Lifetime`.
+Restore the age check. Compare both positive runs.
 
 ### D5 — Landed ledgers
 

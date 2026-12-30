@@ -1,261 +1,107 @@
 {
   "version": 1,
-  "change": "B15/S7 The lane smoke proves CSV-to-report consistency",
-  "base": "d11e6e4bc0c1326a3fb27e049c93c47c913fbbee",
+  "change": "B25/S1 Registration enforces client expiry and validated redirects",
+  "base": "8159e93e0c191d2cfb2d0a88b671b60b5123f5d0",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "S7-ROWS",
-      "modelRefs": ["TypeOK", "Discovery", "Ownership", "SingleBatch", "Balance", "Cleanup"]
+      "obligation": "DCR-AGE",
+      "modelRefs": ["TypeOK", "Rate", "Atomic", "BoundRedirect", "Lifetime"]
     },
     {
-      "path": ".github/workflows/production.yml",
-      "obligation": "S7-WIRING",
-      "modelRefs": ["TypeOK", "Discovery"]
+      "path": "apps/api/src/__tests__/oauth-allowlist.test.ts",
+      "obligation": "DCR-URI",
+      "modelRefs": ["BoundRedirect"]
     },
     {
-      "path": "apps/api/src/__tests__/dashboard-readback.ts",
-      "obligation": "S7-GRAPH",
-      "modelRefs": ["Ownership", "Balance"]
+      "path": "apps/api/src/__tests__/oauth-dcr.test.ts",
+      "obligation": "DCR-INPUT",
+      "modelRefs": ["TypeOK", "Rate", "Atomic", "BoundRedirect", "Lifetime"]
     },
     {
-      "path": "apps/dashboard/e2e/fixtures/csv-reports.ts",
-      "obligation": "S7-GRAPH",
-      "modelRefs": ["Ownership", "Balance"]
+      "path": "apps/api/src/__tests__/oauth-pkce.test.ts",
+      "obligation": "DCR-URI",
+      "modelRefs": ["BoundRedirect"]
     },
     {
-      "path": "apps/dashboard/e2e/fixtures/csv-space.ts",
-      "obligation": "S7-SPACE",
-      "modelRefs": ["Ownership", "Cleanup"]
+      "path": "apps/api/src/rest/routers/oauth.ts",
+      "obligation": "DCR-RATE",
+      "modelRefs": ["Rate", "Lifetime"]
     },
     {
-      "path": "apps/dashboard/e2e/fixtures/statement.ts",
-      "obligation": "S7-ROWS",
-      "modelRefs": ["SingleBatch", "Balance", "Cleanup"]
-    },
-    {
-      "path": "apps/dashboard/e2e/flow.spec.ts",
-      "obligation": "S7-ROWS",
-      "modelRefs": ["TypeOK", "Discovery", "Ownership", "SingleBatch", "Balance", "Cleanup"]
-    },
-    {
-      "path": "apps/dashboard/e2e/import.spec.ts",
-      "obligation": "S7-ROWS",
-      "modelRefs": ["SingleBatch", "Balance", "Cleanup"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/flow--as-other--state-csv__dark__1440.png",
-      "obligation": "S7-SPACE",
-      "modelRefs": ["Ownership", "Cleanup"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/flow--as-other--state-csv__dark__390.png",
-      "obligation": "S7-SPACE",
-      "modelRefs": ["Ownership", "Cleanup"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/flow--as-other--state-csv__light__1440.png",
-      "obligation": "S7-SPACE",
-      "modelRefs": ["Ownership", "Cleanup"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/flow--as-other--state-csv__light__390.png",
-      "obligation": "S7-SPACE",
-      "modelRefs": ["Ownership", "Cleanup"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/flow--state-csv__dark__1440.png",
-      "obligation": "S7-GRAPH",
-      "modelRefs": ["Ownership", "Balance"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/flow--state-csv__dark__390.png",
-      "obligation": "S7-GRAPH",
-      "modelRefs": ["Ownership", "Balance"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/flow--state-csv__light__1440.png",
-      "obligation": "S7-GRAPH",
-      "modelRefs": ["Ownership", "Balance"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/flow--state-csv__light__390.png",
-      "obligation": "S7-GRAPH",
-      "modelRefs": ["Ownership", "Balance"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/home--as-other--state-csv__dark__1440.png",
-      "obligation": "S7-SPACE",
-      "modelRefs": ["Ownership", "Cleanup"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/home--as-other--state-csv__dark__390.png",
-      "obligation": "S7-SPACE",
-      "modelRefs": ["Ownership", "Cleanup"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/home--as-other--state-csv__light__1440.png",
-      "obligation": "S7-SPACE",
-      "modelRefs": ["Ownership", "Cleanup"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/home--as-other--state-csv__light__390.png",
-      "obligation": "S7-SPACE",
-      "modelRefs": ["Ownership", "Cleanup"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/home--state-csv__dark__1440.png",
-      "obligation": "S7-GRAPH",
-      "modelRefs": ["Ownership", "Balance"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/home--state-csv__dark__390.png",
-      "obligation": "S7-GRAPH",
-      "modelRefs": ["Ownership", "Balance"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/home--state-csv__light__1440.png",
-      "obligation": "S7-GRAPH",
-      "modelRefs": ["Ownership", "Balance"]
-    },
-    {
-      "path": "apps/dashboard/e2e/screens/home--state-csv__light__390.png",
-      "obligation": "S7-GRAPH",
-      "modelRefs": ["Ownership", "Balance"]
-    },
-    {
-      "path": "apps/dashboard/e2e/search.spec.ts",
-      "obligation": "S7-WIRING",
-      "modelRefs": ["TypeOK", "Discovery"]
-    },
-    {
-      "path": "apps/dashboard/e2e/transactions.spec.ts",
-      "obligation": "S7-WIRING",
-      "modelRefs": ["TypeOK", "Discovery"]
-    },
-    {
-      "path": "apps/dashboard/package.json",
-      "obligation": "S7-WIRING",
-      "modelRefs": ["TypeOK", "Discovery"]
-    },
-    {
-      "path": "bun.lock",
-      "obligation": "S7-WIRING",
-      "modelRefs": ["TypeOK", "Discovery"]
+      "path": "apps/api/src/services/access/oauth.ts",
+      "obligation": "DCR-INPUT",
+      "modelRefs": ["Atomic", "BoundRedirect", "Lifetime"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "S7-ROWS",
-      "modelRefs": ["TypeOK", "Discovery", "Ownership", "SingleBatch", "Balance", "Cleanup"]
+      "obligation": "DCR-AGE",
+      "modelRefs": ["TypeOK", "Rate", "Atomic", "BoundRedirect", "Lifetime"]
     },
     {
-      "path": "docs/adr/0013-sankey-allocation-balancing-flow-type-precedence.md",
-      "obligation": "S7-ROWS",
-      "modelRefs": ["TypeOK", "Discovery", "Ownership", "SingleBatch", "Balance", "Cleanup"]
+      "path": "docs/adr/0011-mcp-sdk-v2-in-hono-descriptors-oauth-contract-test.md",
+      "obligation": "DCR-AGE",
+      "modelRefs": ["TypeOK", "Rate", "Atomic", "BoundRedirect", "Lifetime"]
     },
     {
-      "path": "docs/product/blocks/B15.md",
-      "obligation": "S7-ROWS",
-      "modelRefs": ["TypeOK", "Discovery", "Ownership", "SingleBatch", "Balance", "Cleanup"]
+      "path": "docs/product/blocks/B25.md",
+      "obligation": "DCR-AGE",
+      "modelRefs": ["TypeOK", "Rate", "Atomic", "BoundRedirect", "Lifetime"]
     },
     {
-      "path": "docs/product/pending/alex-b15-s7-lane-smoke.md",
-      "obligation": "S7-ROWS",
-      "modelRefs": ["TypeOK", "Discovery", "Ownership", "SingleBatch", "Balance", "Cleanup"]
+      "path": "docs/product/pending/alex-b25-s1-dcr-hardening.md",
+      "obligation": "DCR-AGE",
+      "modelRefs": ["Lifetime"]
     },
     {
-      "path": "formal/b15-s7-lane-smoke/Smoke.cfg",
-      "obligation": "S7-ROWS",
-      "modelRefs": ["TypeOK", "Discovery", "Ownership", "SingleBatch", "Balance", "Cleanup"]
+      "path": "formal/b25-s1-dcr-hardening/Dcr.cfg",
+      "obligation": "DCR-AGE",
+      "modelRefs": ["TypeOK", "Rate", "Atomic", "BoundRedirect", "Lifetime"]
     },
     {
-      "path": "formal/b15-s7-lane-smoke/Smoke.tla",
-      "obligation": "S7-ROWS",
-      "modelRefs": ["TypeOK", "Discovery", "Ownership", "SingleBatch", "Balance", "Cleanup"]
+      "path": "formal/b25-s1-dcr-hardening/Dcr.tla",
+      "obligation": "DCR-AGE",
+      "modelRefs": ["TypeOK", "Rate", "Atomic", "BoundRedirect", "Lifetime"]
     },
     {
-      "path": "formal/b15-s7-lane-smoke/contract.md",
-      "obligation": "S7-ROWS",
-      "modelRefs": ["TypeOK", "Discovery", "Ownership", "SingleBatch", "Balance", "Cleanup"]
+      "path": "formal/b25-s1-dcr-hardening/contract.md",
+      "obligation": "DCR-AGE",
+      "modelRefs": ["TypeOK", "Rate", "Atomic", "BoundRedirect", "Lifetime"]
     },
     {
-      "path": "formal/b15-s7-lane-smoke/spec-drift.json",
-      "obligation": "S7-ROWS",
-      "modelRefs": ["TypeOK", "Discovery", "Ownership", "SingleBatch", "Balance", "Cleanup"]
-    },
-    {
-      "path": "packages/e2e/package.json",
-      "obligation": "S7-WIRING",
-      "modelRefs": ["TypeOK", "Discovery"]
-    },
-    {
-      "path": "packages/e2e/sankey.spec.ts",
-      "obligation": "S7-ROWS",
-      "modelRefs": ["SingleBatch", "Balance", "Cleanup"]
-    },
-    {
-      "path": "packages/e2e/sankey.test.ts",
-      "obligation": "S7-ROWS",
-      "modelRefs": ["TypeOK", "Discovery", "Ownership", "SingleBatch", "Balance", "Cleanup"]
-    },
-    {
-      "path": "packages/e2e/src/db.ts",
-      "obligation": "S7-ROWS",
-      "modelRefs": ["SingleBatch", "Balance", "Cleanup"]
-    },
-    {
-      "path": "packages/e2e/src/login.ts",
-      "obligation": "S7-SPACE",
-      "modelRefs": ["Ownership", "Cleanup"]
-    },
-    {
-      "path": "packages/e2e/src/space.ts",
-      "obligation": "S7-SPACE",
-      "modelRefs": ["Ownership", "Cleanup"]
-    },
-    {
-      "path": "packages/e2e/tsconfig.json",
-      "obligation": "S7-WIRING",
-      "modelRefs": ["TypeOK", "Discovery"]
-    },
-    {
-      "path": "tooling/ci/select-affected.test.ts",
-      "obligation": "S7-WIRING",
-      "modelRefs": ["TypeOK", "Discovery"]
+      "path": "formal/b25-s1-dcr-hardening/spec-drift.json",
+      "obligation": "DCR-AGE",
+      "modelRefs": ["TypeOK", "Rate", "Atomic", "BoundRedirect", "Lifetime"]
     }
   ],
   "domain": {
-    "context": "Insights and reports",
+    "context": "Agentic surface",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "packages/e2e/sankey.spec.ts",
-      "symbol": "csvToReports"
+      "path": "apps/api/src/services/access/oauth.ts",
+      "symbol": "registerDcrClient"
     },
-    "terms": ["User", "Space", "Import batch", "Report", "Sankey", "Door", "Scope"],
+    "terms": ["User", "Space", "Scope", "OAuth token", "AI client"],
     "invariants": [
       {
         "name": "TypeOK",
         "modelRef": "TypeOK"
       },
       {
-        "name": "Discovery",
-        "modelRef": "Discovery"
+        "name": "Rate",
+        "modelRef": "Rate"
       },
       {
-        "name": "Ownership",
-        "modelRef": "Ownership"
+        "name": "Atomic",
+        "modelRef": "Atomic"
       },
       {
-        "name": "SingleBatch",
-        "modelRef": "SingleBatch"
+        "name": "BoundRedirect",
+        "modelRef": "BoundRedirect"
       },
       {
-        "name": "Balance",
-        "modelRef": "Balance"
-      },
-      {
-        "name": "Cleanup",
-        "modelRef": "Cleanup"
+        "name": "Lifetime",
+        "modelRef": "Lifetime"
       }
     ],
     "adrs": [
@@ -265,8 +111,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b15-s7-lane-smoke/spec-drift.json",
-      "criteria": ["S7-WIRING", "S7-SPACE", "S7-ROWS", "S7-GRAPH"]
+      "matrix": "formal/b25-s1-dcr-hardening/spec-drift.json",
+      "criteria": ["DCR-INPUT", "DCR-RATE", "DCR-URI", "DCR-AGE"]
     }
   },
   "category": {
@@ -275,179 +121,179 @@
     },
     "objects": [
       {
-        "name": "AllocationGraph",
+        "name": "RedirectRequest",
         "link": {
-          "path": "packages/e2e/sankey.spec.ts",
-          "symbol": "assertAllocation"
+          "path": "apps/api/src/services/access/oauth.ts",
+          "symbol": "matchesRegisteredRedirect"
         }
       },
       {
-        "name": "BalanceCheck",
+        "name": "RedirectMatch",
         "link": {
-          "path": "packages/e2e/sankey.spec.ts",
-          "symbol": "assertAllocation"
+          "path": "apps/api/src/services/access/oauth.ts",
+          "symbol": "matchesRegisteredRedirect"
         }
       }
     ],
     "arrows": [
       {
-        "name": "assertAllocation",
+        "name": "matchesRegisteredRedirect",
         "link": {
-          "path": "packages/e2e/sankey.spec.ts",
-          "symbol": "assertAllocation"
+          "path": "apps/api/src/services/access/oauth.ts",
+          "symbol": "matchesRegisteredRedirect"
         },
         "effects": [],
-        "from": "AllocationGraph",
-        "to": "BalanceCheck"
+        "from": "RedirectRequest",
+        "to": "RedirectMatch"
       }
     ],
     "composites": [],
-    "equality": "The same nodes and links give the same result for each intermediate amount and both totals.",
+    "equality": "Equal registered lists and requested URIs produce the same boolean.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "The balance check defines no custom composition, functor or monad."
+        "reason": "URI matching defines no custom composition, functor or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "The balance check defines no custom composition, functor or monad."
+        "reason": "URI matching defines no custom composition, functor or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "The balance check defines no custom composition, functor or monad."
+        "reason": "URI matching defines no custom composition, functor or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "The balance check defines no custom composition, functor or monad."
+        "reason": "URI matching defines no custom composition, functor or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "The balance check defines no custom composition, functor or monad."
+        "reason": "URI matching defines no custom composition, functor or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "The balance check defines no custom composition, functor or monad."
+        "reason": "URI matching defines no custom composition, functor or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "The balance check defines no custom composition, functor or monad."
+        "reason": "URI matching defines no custom composition, functor or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "The balance check defines no custom composition, functor or monad."
+        "reason": "URI matching defines no custom composition, functor or monad."
       }
     ],
-    "typedWitness": "packages/e2e/sankey.test.ts"
+    "typedWitness": "apps/api/src/__tests__/oauth-allowlist.test.ts"
   },
   "abstraction": {
-    "hides": "The fixture owns the User, Space and file from sign-in through cleanup.",
+    "hides": "Access checks registration age and callback identity before it grants access.",
     "callersKnow": [
-      "Register once with a lane adapter.",
-      "Compare the committed rows on both bases."
+      "Send public metadata with all callbacks.",
+      "Use the chosen callback for exchange and register again after expiry."
     ],
-    "deletionTest": "Each caller would need to check the mail, batch and teardown order.",
+    "deletionTest": "Each route would have to decide when a registration expires and which callback can receive a code.",
     "alternatives": [
       {
-        "name": "Share a seed Account",
-        "rejectedBecause": "A concurrent import can change the figures or block a second run."
+        "name": "Use the refresh deadline",
+        "rejectedBecause": "Rotation would extend the registration and a new client has no token."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "packages/e2e/sankey.spec.ts",
-          "symbol": "registerSankey"
+          "path": "apps/api/src/rest/routers/oauth.ts",
+          "symbol": "dcrRateLimit"
+        },
+        "modelAction": "Call"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/rest/routers/oauth.ts",
+          "symbol": "dcrRateLimit"
+        },
+        "modelAction": "Reset"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/access/oauth.ts",
+          "symbol": "registerDcrClient"
         },
         "modelAction": "Register"
       },
       {
         "concrete": {
-          "path": "packages/e2e/src/login.ts",
-          "symbol": "login"
+          "path": "apps/api/src/services/access/oauth.ts",
+          "symbol": "readAuthorizationRequest"
         },
-        "modelAction": "Login"
+        "modelAction": "Preview"
       },
       {
         "concrete": {
-          "path": "apps/dashboard/e2e/fixtures/statement.ts",
-          "symbol": "importStatement"
+          "path": "apps/api/src/services/access/oauth.ts",
+          "symbol": "decideAuthorization"
         },
-        "modelAction": "Upload"
+        "modelAction": "Consent"
       },
       {
         "concrete": {
-          "path": "packages/e2e/src/db.ts",
-          "symbol": "committedRows"
+          "path": "apps/api/src/services/access/oauth.ts",
+          "symbol": "exchangeAuthorizationCode"
         },
-        "modelAction": "Commit"
+        "modelAction": "Exchange"
       },
       {
         "concrete": {
-          "path": "packages/e2e/sankey.spec.ts",
-          "symbol": "csvToReports"
+          "path": "apps/api/src/services/access/oauth.ts",
+          "symbol": "exchangeRefreshToken"
         },
-        "modelAction": "Replay"
+        "modelAction": "Refresh"
       },
       {
         "concrete": {
-          "path": "packages/e2e/sankey.spec.ts",
-          "symbol": "assertAllocation"
+          "path": "apps/api/src/services/access/oauth.ts",
+          "symbol": "revokeOAuthToken"
         },
-        "modelAction": "Read"
-      },
-      {
-        "concrete": {
-          "path": "apps/dashboard/e2e/fixtures/csv-space.ts",
-          "symbol": "clearVault"
-        },
-        "modelAction": "ClearVault"
-      },
-      {
-        "concrete": {
-          "path": "packages/e2e/src/space.ts",
-          "symbol": "withSpace"
-        },
-        "modelAction": "DropUser"
+        "modelAction": "Revoke"
       }
     ],
     "omitted": [
-      "The selector and deploy tests cover the package graph. Playwright checks the rendered figures and refusals."
+      "The API tests check each concrete URI, error body, wait time and token-only revocation."
     ]
   },
   "model": {
-    "module": "formal/b15-s7-lane-smoke/Smoke.tla",
-    "config": "formal/b15-s7-lane-smoke/Smoke.cfg",
+    "module": "formal/b25-s1-dcr-hardening/Dcr.tla",
+    "config": "formal/b25-s1-dcr-hardening/Dcr.cfg",
     "dependencies": [],
     "bounds": [
-      "One dashboard registration and five choices of a single changed file.",
-      "Three mail cases, two Users, two Scope choices and two bases.",
-      "One file with three valid rows, one replay and one failure at any active step."
+      "Two IPs, up to eleven calls each per minute and a reset.",
+      "One static or dynamic registration, three metadata classes and three callback classes.",
+      "Three ages, one code, one exchange, one rotation and revocation with a client ID."
     ],
     "fairness": [],
-    "invariants": ["TypeOK", "Discovery", "Ownership", "SingleBatch", "Balance", "Cleanup"],
+    "invariants": ["TypeOK", "Rate", "Atomic", "BoundRedirect", "Lifetime"],
     "properties": []
   },
   "negative": {
-    "file": "formal/b15-s7-lane-smoke/Smoke.tla",
-    "action": "Replay",
-    "original": "  /\\ rows' = rows /\\ stage' = \"replayed\"",
-    "replacement": "  /\\ rows' = rows + 3 /\\ stage' = \"replayed\"",
-    "defect": "A second import doubles the Transaction count.",
+    "file": "formal/b25-s1-dcr-hardening/Dcr.tla",
+    "action": "Exchange",
+    "original": "  /\\ tokens' = IF Active /\\ sameUri' THEN 1 ELSE 0",
+    "replacement": "  /\\ tokens' = IF sameUri' THEN 1 ELSE 0",
+    "defect": "An expired client can exchange a code for tokens.",
     "expect": {
       "kind": "invariant",
-      "name": "SingleBatch"
+      "name": "Lifetime"
     }
   },
   "limits": [
-    "The model assumes that Storage and Auth accept the teardown requests. The fixture checks each response.",
-    "One allocation represents the October CSV. The tests check each link and compare six reports on four Doors."
+    "The model assumes a valid User, Scopes and PKCE. The API tests cover refusals and replay.",
+    "The clock represents request time. The model does not simulate concurrent database transactions or separate API processes."
   ]
 }
