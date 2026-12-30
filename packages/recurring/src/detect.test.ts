@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 
-import { detect, type HistoryRow, type MigrationHint } from "./index";
+import { amountMargin } from "./amounts";
+import { detect, type HistoryRow, type MigrationHint, type SeriesEvent } from "./index";
 
 function payment(id: string, bookedDate: string, amountMinor = -100n): HistoryRow {
   return {
@@ -275,6 +276,52 @@ for (const dates of [
   });
 }
 
+for (const { dates, next } of [
+  {
+    dates: ["2026-01-15", "2026-01-31", "2026-02-15", "2026-02-28", "2026-03-15"],
+    next: "2026-03-31",
+  },
+  {
+    dates: ["2024-01-15", "2024-01-31", "2024-02-15", "2024-02-29", "2024-03-15"],
+    next: "2024-03-31",
+  },
+  {
+    dates: ["2026-01-15", "2026-01-28", "2026-02-15", "2026-02-28", "2026-03-15"],
+    next: "2026-03-28",
+  },
+  {
+    dates: ["2026-04-15", "2026-04-30", "2026-05-15", "2026-05-30", "2026-06-15"],
+    next: "2026-06-30",
+  },
+  {
+    dates: ["2026-01-15", "2026-01-30", "2026-02-15", "2026-02-28", "2026-03-15"],
+    next: "2026-03-30",
+  },
+]) {
+  test(`[control:I8-SEMIMONTHLY] retain both payment days through ${next}`, () => {
+    const history = dated(...dates);
+    const result = detect({ history, asOf: next });
+    expect(result).toMatchObject([
+      { cadence: "semi_monthly", nextExpected: next, matchRule: { dayWindow: 3 } },
+    ]);
+    expect(detect({ history: [...history].reverse(), asOf: next })).toEqual(result);
+  });
+}
+
+test("[control:I8-SEMIMONTHLY-WINDOW] a payment on 1 April meets the 31 March deadline", () => {
+  const history = dated(
+    "2026-01-15",
+    "2026-01-31",
+    "2026-02-15",
+    "2026-02-28",
+    "2026-03-15",
+    "2026-04-01",
+  );
+  const [series] = detect({ history, asOf: "2026-04-01" });
+  expect(series?.events.map((event) => event.kind)).toEqual(["matured"]);
+  expect(series?.nextExpected).toBe("2026-04-15");
+});
+
 test("[control:I8-YEAR] clamp January to February and accept the leap day next year", () => {
   const history = dated("2025-01-31", "2025-02-28", "2025-03-31");
   expect(detect({ asOf: "2025-03-31", history })).toMatchObject([
@@ -285,10 +332,13 @@ test("[control:I8-YEAR] clamp January to February and accept the leap day next y
   ]);
 });
 
-test("[control:I8-PERIOD] a payment on 28 February gives a 28-day monthly period", () => {
-  const history = dated("2025-12-28", "2026-01-28", "2026-02-28");
-  expect(detect({ asOf: "2026-04-11", history })).toMatchObject([{ status: "mature" }]);
-  expect(detect({ asOf: "2026-04-12", history })).toMatchObject([{ status: "tombstoned" }]);
+test("[control:I8-PERIOD] measure the half period in the month of the due date", () => {
+  const history = dated("2025-11-28", "2025-12-28", "2026-01-28");
+  expect(detect({ asOf: "2026-03-14", history })[0]?.status).toBe("mature");
+  expect(detect({ asOf: "2026-03-15", history })[0]?.status).toBe("tombstoned");
+  const paid = [...history, payment("3", "2026-02-28")];
+  expect(detect({ asOf: "2026-04-12", history: paid })[0]?.status).toBe("mature");
+  expect(detect({ asOf: "2026-04-13", history: paid })[0]?.status).toBe("tombstoned");
 });
 
 test("[control:I8-MISS] the first and fifteenth survive a missed March payment", () => {
@@ -364,9 +414,9 @@ for (const dates of [
 }
 
 test.each([3, 4, 5, 6, 7, 8, 10])(
-  "[control:I8-GRID] %i biweekly payments from any start in 2026 allow a one-day shift",
+  "[control:I8-GRID] %i biweekly payments from any start in 2025 allow a one-day shift",
   (length) => {
-    const date = (day: number) => new Date(Date.UTC(2026, 0, day)).toISOString().slice(0, 10);
+    const date = (day: number) => new Date(Date.UTC(2025, 0, day)).toISOString().slice(0, 10);
     for (let start = 1; start <= 365; start++) {
       const dates = Array.from({ length }, (_, i) => date(start + 14 * i));
       expectBiweekly(dates);
@@ -485,4 +535,681 @@ test("[control:I8-CLOSEST] overlapping price windows choose the nearest payment,
   const result = detect({ asOf, history });
   expect(result).toMatchObject([{ memberIds: ["a", "c"] }, { memberIds: ["b", "d"] }]);
   expect(detect({ asOf, history: [...history].reverse() })).toEqual(result);
+});
+
+test("[control:I8-PRICE] keep the boundary payment and compare with the previous expectation", () => {
+  const base = 10000000000000000n;
+  for (const amount of [(base * 3n) / 4n, (base * 5n) / 4n]) {
+    const history = [payment("a", "2026-04-01", -base), payment("b", "2026-04-08", -amount)];
+    expect(detect({ asOf: "2026-04-08", history })).toMatchObject([
+      {
+        memberIds: ["a", "b"],
+        membershipTolerancePct: 25,
+        expectedTolerancePct: 2,
+        expectedMinor: amount,
+        events: [
+          {
+            kind: "amount_changed",
+            at: "2026-04-08",
+            payload: { transactionId: "b", from: base, to: amount },
+          },
+        ],
+      },
+    ]);
+  }
+});
+
+test("[control:I8-CV] learn each price from earlier samples only, with exact integer boundaries", () => {
+  const scale = 10000000000000000n;
+  const fixed = (delta: bigint) => [
+    payment("a", "2026-04-01", -scale),
+    payment("b", "2026-04-08", -scale - delta),
+  ];
+  const two = scale / 50n;
+  for (const sign of [-1n, 1n]) {
+    expect(detect({ asOf: "2026-04-08", history: fixed(sign * two) })[0]?.events).toEqual([]);
+    expect(
+      detect({ asOf: "2026-04-08", history: fixed(sign * (two + 1n)) })[0]?.events,
+    ).toMatchObject([{ kind: "amount_changed" }]);
+  }
+  const history = [
+    payment("a", "2026-04-01", -90n),
+    payment("b", "2026-04-08"),
+    payment("c", "2026-04-15", -110n),
+  ];
+  const series = detect({ asOf: "2026-04-15", history })[0];
+  expect(series?.expectedTolerancePct).toBe(9);
+  expect(series?.events.filter((e) => e.kind === "amount_changed")).toHaveLength(2);
+  for (const amount of [119n, 120n]) {
+    const changed = detect({
+      asOf: "2026-04-22",
+      history: [...history, payment("d", "2026-04-22", -amount)],
+    })[0];
+    expect(changed?.events.filter((e) => e.kind === "amount_changed")).toHaveLength(
+      amount === 119n ? 2 : 3,
+    );
+  }
+});
+
+test("[control:I8-VARIABLE] apply the variable seed to payments and income without widening membership", () => {
+  for (const sign of [-1n, 1n]) {
+    const history = [100n, 125n, 100n, 141n, 141n].map((amount, i) => ({
+      ...payment(String(i), "2026-0" + (i + 3) + "-01", sign * amount),
+      variableAmount: true,
+    }));
+    expect(detect({ asOf: "2026-04-01", history })).toMatchObject([
+      { expectedTolerancePct: 40, events: [{ kind: "amount_changed" }] },
+    ]);
+    expect(detect({ asOf: "2026-07-01", history })).toMatchObject([
+      { memberIds: ["0", "1", "2"], expectedTolerancePct: 11 },
+      { memberIds: ["3", "4"], expectedTolerancePct: 40 },
+    ]);
+  }
+});
+
+for (const { pattern, amounts, maximum } of [
+  { pattern: "swing", amounts: [-10000n, -18000n, -17500n, -9500n], maximum: 22500n },
+  { pattern: "ramp", amounts: [-8000n, -11000n, -15000n, -21000n], maximum: 26250n },
+  {
+    pattern: "curve",
+    amounts: [-8000n, -8500n, -11500n, -16000n, -21000n, -22000n],
+    maximum: 27500n,
+  },
+]) {
+  test(`[control:I8-SEASON] a seasonal ${pattern} keeps every bill without a price alert`, () => {
+    const history = amounts.map((amount, i) => ({
+      ...payment(String(i), `2026-0${i + 1}-01`, amount),
+      amountAgnostic: true,
+    }));
+    const result = detect({ history, asOf: `2026-0${amounts.length}-01` });
+    expect(result.map((series) => series.memberIds)).toEqual([history.map((row) => row.id)]);
+    expect(result[0]).toMatchObject({
+      status: "mature",
+      matchRule: { amountMinMinor: 0n, amountMaxMinor: maximum },
+      events: [{ kind: "matured" }],
+    });
+  });
+}
+
+test("[control:I8-BOUNDARY] fixed and variable payments and income share the exact 25 percent boundary", () => {
+  for (const sign of [-1n, 1n]) {
+    for (const variableAmount of [true, false]) {
+      const pair = (amount: bigint) =>
+        detect({
+          asOf: "2026-04-01",
+          history: [100n, amount].map((value, i) => ({
+            ...payment(String(i), `2026-0${i + 3}-01`, sign * value),
+            variableAmount,
+          })),
+        });
+      for (const amount of [75n, 125n]) {
+        expect(pair(amount)[0]?.events.map((e) => e.kind)).toEqual(["amount_changed"]);
+      }
+      expect(pair(74n)).toEqual([]);
+      expect(pair(126n)).toEqual([]);
+      if (variableAmount) expect(pair(124n)[0]?.events).toEqual([]);
+    }
+  }
+});
+
+test("[control:I8-UTILITY] a Category can suppress price alerts without suppressing payer changes", () => {
+  const history = [100n, 125n, 100n, 124n].map((amount, i) => ({
+    ...payment(String(i), "2026-0" + (i + 1) + "-01", -amount),
+    amountAgnostic: true,
+    accountId: i < 2 ? "old" : "new",
+  }));
+  const input = { asOf: "2026-04-01", history };
+  const result = detect(input);
+  expect(result).toMatchObject([
+    {
+      expectedTolerancePct: 40,
+      amountAgnostic: true,
+      memberIds: ["0", "1", "2", "3"],
+      events: [
+        {
+          kind: "account_changed",
+          at: "2026-03-01",
+          payload: { transactionId: "2", from: "old", to: "new" },
+        },
+        { kind: "matured", at: "2026-03-01", payload: { transactionId: "2", count: 3 } },
+      ],
+    },
+  ]);
+  expect(detect({ ...input, history: [...history, ...history].reverse() })).toEqual(result);
+});
+
+test("[control:I8-RULE] keep the target distinct from the payer and round the bounds inwards", () => {
+  const history = weekly.map((row) =>
+    debit({ ...row, amountMinor: -101n, accountId: row.id === "c" ? "a2" : "a1" }, "loan"),
+  );
+  const [series] = detect({ asOf, history });
+  expect(series?.matchRule).toEqual({
+    targetAccountId: "loan",
+    accountId: "a2",
+    amountMinMinor: 76n,
+    amountMaxMinor: 126n,
+    dayWindow: 2,
+  });
+  expect(series?.events).toMatchObject([{ kind: "account_changed" }, { kind: "matured" }]);
+  expect(
+    detect({ asOf, history: weekly.map((row) => ({ ...row, nameKey: " MÁRKET " })) })[0]?.matchRule,
+  ).toEqual({
+    nameKey: "market",
+    accountId: "a1",
+    amountMinMinor: 75n,
+    amountMaxMinor: 125n,
+    dayWindow: 2,
+  });
+  expect(detect({ asOf, history: weekly })[0]?.matchRule.nameKey).toBe("merchant:m1");
+});
+
+test("[control:I8-DATES] miss after the window, end after 1.5 periods, resume once on payment", () => {
+  const history = dated("2026-02-01", "2026-03-01", "2026-04-01", "2026-06-01");
+  const through = (date: string) => detect({ asOf: date, history })[0];
+  const matured: SeriesEvent = {
+    kind: "matured",
+    at: "2026-04-01",
+    payload: { transactionId: "2", count: 3 },
+  };
+  const missed: SeriesEvent = {
+    kind: "missed",
+    at: "2026-05-06",
+    payload: { expectedDate: "2026-05-01", missedBy: 5 },
+  };
+  const tombstoned: SeriesEvent = {
+    kind: "tombstoned",
+    at: "2026-05-17",
+    payload: { expectedDate: "2026-05-01", missedBy: 16 },
+  };
+  expect(through("2026-05-05")?.events).toEqual([matured]);
+  expect(through("2026-05-06")?.events).toEqual([matured, missed]);
+  expect(through("2026-05-16")).toMatchObject({
+    nextExpected: "2026-05-01",
+    status: "mature",
+    events: [matured, missed],
+  });
+  const ended = through("2026-05-17");
+  expect(ended).toMatchObject({ status: "tombstoned", events: [matured, missed, tombstoned] });
+  expect(through("2026-05-31")).toEqual(ended);
+  expect(through("2026-06-01")).toMatchObject({
+    status: "mature",
+    nextExpected: "2026-07-01",
+    events: [
+      matured,
+      missed,
+      tombstoned,
+      {
+        kind: "resumed",
+        at: "2026-06-01",
+        payload: { transactionId: "3", expectedDate: "2026-05-01" },
+      },
+    ],
+  });
+  if (!ended) throw new Error("missing series");
+  expect(
+    detect({ asOf: "2026-05-31", history, decisions: new Map([[ended.key, "muted"]]) }),
+  ).toMatchObject([{ status: "muted", events: [matured] }]);
+});
+
+test("[control:I8-MONTHS] an April start skips two months and keeps the April due date after replay", () => {
+  for (const cadenceHint of [
+    { every: "month", count: 10, starts: "04" },
+    { months: ["01", "04", "05", "06", "07", "08", "09", "10", "11", "12"] },
+  ] satisfies NonNullable<HistoryRow["cadenceHint"]>[]) {
+    const history = dated("2025-12-01", "2026-01-01", "2026-04-01").map((row) => ({
+      ...row,
+      cadenceHint,
+    }));
+    for (const date of ["2026-01-01", "2026-02-28", "2026-03-31"]) {
+      expect(detect({ asOf: date, history })).toMatchObject([
+        { nextExpected: "2026-04-01", status: "early_detection", events: [] },
+      ]);
+    }
+    expect(detect({ asOf: "2026-04-06", history: history.slice(0, 2) })).toMatchObject([
+      {
+        events: [{ kind: "missed", at: "2026-04-06", payload: { expectedDate: "2026-04-01" } }],
+      },
+    ]);
+    expect(detect({ asOf: "2026-04-01", history })).toMatchObject([
+      {
+        cadence: "monthly",
+        nextExpected: "2026-05-01",
+        events: [{ kind: "matured" }],
+      },
+    ]);
+  }
+});
+
+test("[control:I8-ONCE] annual maturity survives a later change in cadence", () => {
+  const history = dated("2025-01-01", "2026-01-01", "2026-02-01");
+  const result = detect({ asOf: "2026-02-01", history });
+  expect(result[0]?.events).toEqual([
+    { kind: "matured", at: "2026-01-01", payload: { transactionId: "1", count: 2 } },
+  ]);
+  expect(result[0]?.nextExpected).toBeNull();
+});
+
+test("[control:I8-LATE] a late payment can resume before a tombstone", () => {
+  const history = dated("2026-04-01", "2026-04-08", "2026-04-15", "2026-04-25");
+  expect(detect({ asOf: "2026-04-25", history })[0]?.events.map((e) => e.kind)).toEqual([
+    "matured",
+    "missed",
+    "resumed",
+  ]);
+});
+
+test("[control:I8-SEEDS] round the variable and fixed margins in minor units before membership", () => {
+  const base = 10000000000000000n;
+  for (const variableAmount of [true, false]) {
+    const history = weekly
+      .slice(0, 2)
+      .map((row) => ({ ...row, amountMinor: base, variableAmount }));
+    const [series] = detect({ asOf: "2026-04-23", history });
+    if (!series) throw new Error("missing income");
+    const pct = series.expectedTolerancePct;
+    const margin = variableAmount ? 4000000000000000n : 200000000000000n;
+    expect(amountMargin(base, pct)).toBe(margin);
+    expect(amountMargin(base - 1n, pct)).toBe(margin - 1n);
+    expect(amountMargin(base + 1n, pct)).toBe(margin);
+  }
+});
+
+test("[control:I8-ORDER] conflicting repeated IDs have a stable Category and name", () => {
+  const duplicate = weekly.map(
+    (row) =>
+      ({
+        ...row,
+        amountAgnostic: true,
+        nameKey: "changed",
+        variableAmount: true,
+        cadenceHint: { every: "month", count: 10, starts: "04" },
+      }) satisfies HistoryRow,
+  );
+  const history = [...weekly, ...duplicate];
+  expect(detect({ asOf, history })).toEqual(detect({ asOf, history: [...history].reverse() }));
+});
+
+test("[control:I8-SLOTS] a Category bounds the month without moving an earlier weekly slot", () => {
+  const history = dated("2026-01-01", "2026-01-08").map(
+    (row) =>
+      ({ ...row, cadenceHint: { every: "month", count: 10, starts: "04" } }) satisfies HistoryRow,
+  );
+  expect(detect({ asOf: "2026-01-08", history })[0]?.nextExpected).toBe("2026-01-15");
+  const later = history.map((row) => ({
+    ...row,
+    bookedDate: row.id === "0" ? "2026-01-22" : "2026-01-29",
+  }));
+  expect(detect({ asOf: "2026-03-31", history: later })).toMatchObject([
+    { nextExpected: "2026-04-02", events: [] },
+  ]);
+});
+
+test("[control:I8-PAUSE] a semi-monthly series respects the same skipped months", () => {
+  const history = dated("2025-12-01", "2025-12-15", "2026-01-01", "2026-01-15").map(
+    (row) =>
+      ({ ...row, cadenceHint: { every: "month", count: 10, starts: "04" } }) satisfies HistoryRow,
+  );
+  const [series] = detect({ asOf: "2026-03-31", history });
+  expect(series?.cadence).toBe("semi_monthly");
+  expect(series?.nextExpected).toBe("2026-04-01");
+  expect(series?.events.map((e) => e.kind)).toEqual(["matured"]);
+});
+
+const tenMonths = { every: "month", count: 10, starts: "04" } satisfies HistoryRow["cadenceHint"];
+
+function scheduled(cadenceHint: NonNullable<HistoryRow["cadenceHint"]>, ...dates: string[]) {
+  return dated(...dates).map((row) => ({ ...row, cadenceHint }));
+}
+
+for (const { dates, through, cadence, nextExpected } of [
+  {
+    dates: ["2025-04-01", "2026-04-01"],
+    through: "2026-12-31",
+    cadence: "annual",
+    nextExpected: "2027-04-01",
+  },
+  {
+    dates: ["2025-04-01", "2025-07-01", "2025-10-01"],
+    through: "2025-12-31",
+    cadence: "quarterly",
+    nextExpected: "2026-01-01",
+  },
+  {
+    dates: ["2026-01-01", "2026-04-01", "2026-07-01"],
+    through: "2026-07-01",
+    cadence: "quarterly",
+    nextExpected: "2026-10-01",
+  },
+  {
+    dates: ["2025-08-01", "2025-11-01", "2026-04-01"],
+    through: "2026-04-01",
+    cadence: "quarterly",
+    nextExpected: "2026-07-01",
+  },
+]) {
+  test(`[control:I8-STEPS] keep the ${cadence} step from ${dates[0]} inside a ten-month plan`, () => {
+    const [series] = detect({ asOf: through, history: scheduled(tenMonths, ...dates) });
+    expect([series?.cadence, series?.nextExpected]).toEqual([cadence, nextExpected]);
+    expect(series?.events.map((event) => event.kind)).toEqual(["matured"]);
+    expect(series?.status).toBe("mature");
+  });
+}
+
+test("[control:I8-WRAP] December and January form a monthly plan across the year", () => {
+  const history = scheduled({ months: ["01", "12"] }, "2025-01-01", "2025-12-01", "2026-01-01");
+  const [series] = detect({ history, asOf: "2026-01-01" });
+  expect(series?.cadence).toBe("monthly");
+  expect(series?.nextExpected).toBe("2026-12-01");
+  expect(series?.events.map((event) => event.kind)).toEqual(["matured"]);
+});
+
+const estimatedTax = { months: ["01", "04", "06", "09"] } satisfies HistoryRow["cadenceHint"];
+
+for (const { name, history, due, shift, lastOnTime, firstMiss, window } of [
+  {
+    name: "Self Assessment",
+    history: scheduled({ months: ["01", "07"] }, "2025-01-31", "2025-07-31"),
+    due: "2026-01-31",
+    shift: "2026-02-01",
+    lastOnTime: "2026-02-14",
+    firstMiss: "2026-02-15",
+    window: 14,
+  },
+  {
+    name: "IMU",
+    history: scheduled({ months: ["06", "12"] }, "2025-06-16", "2025-12-16"),
+    due: "2026-06-16",
+    shift: "2026-06-17",
+    lastOnTime: "2026-06-30",
+    firstMiss: "2026-07-01",
+    window: 14,
+  },
+  {
+    name: "Estimated Tax",
+    history: scheduled(estimatedTax, "2025-04-15", "2025-06-15", "2025-09-15"),
+    due: "2026-01-15",
+    shift: "2026-01-16",
+    lastOnTime: "2026-01-29",
+    firstMiss: "2026-01-30",
+    window: 14,
+  },
+  {
+    name: "Estimated Tax in June",
+    history: scheduled(estimatedTax, "2025-01-15", "2025-04-15"),
+    due: "2025-06-15",
+    shift: "2025-06-16",
+    lastOnTime: "2025-06-22",
+    firstMiss: "2025-06-23",
+    window: 7,
+  },
+]) {
+  test(`[control:I8-GRACE] ${name} allows a shifted payment and records a miss after ${window} days`, () => {
+    const onTime = detect({ asOf: lastOnTime, history })[0];
+    expect([onTime?.cadence, onTime?.nextExpected, onTime?.matchRule.dayWindow]).toEqual([
+      "irregular",
+      due,
+      window,
+    ]);
+    expect(onTime?.events.some((event) => event.kind === "missed")).toBe(false);
+    const late = detect({ asOf: firstMiss, history })[0];
+    expect(late?.events.at(-1)).toEqual({
+      kind: "missed",
+      at: firstMiss,
+      payload: { expectedDate: due, missedBy: window + 1 },
+    });
+    const shifted = { ...payment("late", shift), cadenceHint: history[0]?.cadenceHint };
+    const [paid] = detect({ asOf: shift, history: [...history, shifted] });
+    expect(paid?.events.map((event) => event.kind)).toEqual(["matured"]);
+  });
+}
+
+test("[control:I8-UNSCHEDULED] an irregular payment needs a plan for a payment window", () => {
+  const dates = ["2026-04-01", "2026-04-20"];
+  const asOf = "2026-04-20";
+  const [unknown] = detect({ asOf, history: dated(...dates) });
+  expect(unknown).toMatchObject({ nextExpected: null, matchRule: { dayWindow: 0 } });
+  const [planned] = detect({ asOf, history: scheduled(tenMonths, ...dates) });
+  expect(planned?.matchRule.dayWindow).toBe(4);
+});
+
+for (const year of [2024, 2026]) {
+  test(`[control:I8-SKIP] the April bill stays active through 15 May ${year}`, () => {
+    const history = scheduled(
+      tenMonths,
+      `${year - 1}-10-31`,
+      `${year - 1}-11-30`,
+      `${year - 1}-12-31`,
+      `${year}-01-31`,
+    );
+    const [active] = detect({ history, asOf: `${year}-05-15` });
+    expect(active?.nextExpected).toBe(`${year}-04-30`);
+    expect(active?.status).toBe("mature");
+    const [ended] = detect({ history, asOf: `${year}-05-16` });
+    expect(ended?.events.at(-1)).toEqual({
+      kind: "tombstoned",
+      at: `${year}-05-16`,
+      payload: { expectedDate: `${year}-04-30`, missedBy: 16 },
+    });
+  });
+}
+
+for (const { dates, due, lastActive, after } of [
+  {
+    dates: ["2025-04-30", "2025-07-31", "2025-10-31"],
+    due: "2026-01-31",
+    lastActive: "2026-03-16",
+    after: "2026-03-17",
+  },
+  {
+    dates: ["2020-02-29", "2021-02-28", "2022-02-28", "2023-02-28"],
+    due: "2024-02-29",
+    lastActive: "2024-08-29",
+    after: "2024-08-30",
+  },
+  {
+    dates: ["2025-10-01", "2026-01-01", "2026-04-01"],
+    due: "2026-07-01",
+    lastActive: "2026-08-16",
+    after: "2026-08-17",
+  },
+  {
+    dates: ["2021-03-01", "2022-03-01"],
+    due: "2023-03-01",
+    lastActive: "2023-08-31",
+    after: "2023-09-01",
+  },
+]) {
+  test(`[control:I8-DUE] the period starts on ${due} for a longer cadence`, () => {
+    const history = dated(...dates);
+    const [active] = detect({ history, asOf: lastActive });
+    expect(active?.nextExpected).toBe(due);
+    expect(active?.status).toBe("mature");
+    expect(detect({ history, asOf: after })[0]?.status).toBe("tombstoned");
+  });
+}
+
+for (const { dates, due, missed, ended, missedBy } of [
+  {
+    dates: ["2025-11-15", "2025-11-28", "2025-12-15", "2025-12-28", "2026-01-15", "2026-01-25"],
+    due: "2026-02-15",
+    missed: "2026-02-19",
+    ended: "2026-02-22",
+    missedBy: 7,
+  },
+  {
+    dates: ["2025-11-02", "2025-11-15", "2025-12-02", "2025-12-15", "2026-01-02", "2026-01-12"],
+    due: "2026-02-02",
+    missed: "2026-02-06",
+    ended: "2026-02-09",
+    missedBy: 7,
+  },
+  {
+    dates: ["2025-11-01", "2025-11-15", "2025-12-01", "2025-12-15", "2026-01-01", "2026-01-12"],
+    due: "2026-02-01",
+    missed: "2026-02-05",
+    ended: "2026-02-09",
+    missedBy: 8,
+  },
+  {
+    dates: ["2025-12-15", "2025-12-31", "2026-01-15", "2026-01-31", "2026-02-15", "2026-02-25"],
+    due: "2026-03-15",
+    missed: "2026-03-19",
+    ended: "2026-03-24",
+    missedBy: 9,
+  },
+  {
+    dates: ["2025-11-15", "2025-11-30", "2025-12-15", "2025-12-31", "2026-01-15", "2026-01-31"],
+    due: "2026-02-15",
+    missed: "2026-02-19",
+    ended: "2026-02-22",
+    missedBy: 7,
+  },
+]) {
+  test(`[control:I8-EXPIRY] semi-monthly expiry after ${dates.at(-1)} counts from ${due}`, () => {
+    const history = dated(...dates);
+    const miss: SeriesEvent = {
+      kind: "missed",
+      at: missed,
+      payload: { expectedDate: due, missedBy: 4 },
+    };
+    const [active] = detect({ history, asOf: missed });
+    expect(active?.events.at(-1)).toEqual(miss);
+    expect(active).toMatchObject({ cadence: "semi_monthly", nextExpected: due, status: "mature" });
+    const [expired] = detect({ history, asOf: ended });
+    expect(expired?.events.slice(-2)).toEqual([
+      miss,
+      { kind: "tombstoned", at: ended, payload: { expectedDate: due, missedBy } },
+    ]);
+    expect(expired?.status).toBe("tombstoned");
+  });
+}
+
+test("[control:I8-EXPIRY-PAUSE] semi-monthly expiry uses the next regular slot during a pause", () => {
+  const history = scheduled(
+    tenMonths,
+    "2025-11-15",
+    "2025-11-28",
+    "2025-12-15",
+    "2025-12-28",
+    "2026-01-15",
+  );
+  const [series] = detect({ history, asOf: "2026-02-07" });
+  expect(series?.events.at(-1)).toEqual({
+    kind: "tombstoned",
+    at: "2026-02-07",
+    payload: { expectedDate: "2026-01-28", missedBy: 10 },
+  });
+});
+
+test("[control:I8-EXPIRY-SHIFT] semi-monthly expiry follows the miss for every shift in the window", () => {
+  const dates = ["2025-11-15", "2025-11-28", "2025-12-15", "2025-12-28"];
+  for (const { day, prior, due } of [
+    { day: 15, prior: dates, due: "2026-01-28" },
+    { day: 28, prior: [...dates, "2026-01-15"], due: "2026-04-15" },
+  ]) {
+    for (let shift = -3; shift <= 3; shift++) {
+      const last = new Date(Date.UTC(2026, 0, day + shift)).toISOString().slice(0, 10);
+      const history = scheduled(tenMonths, ...prior, last);
+      const [series] = detect({ history, asOf: "2026-04-30" });
+      expect(series, last).toMatchObject({ cadence: "semi_monthly", matchRule: { dayWindow: 3 } });
+      const missed = series?.events.at(-2);
+      const ended = series?.events.at(-1);
+      if (missed?.kind !== "missed" || ended?.kind !== "tombstoned")
+        throw new Error(`missing expiry events after ${last}`);
+      expect(missed.payload, last).toEqual({ expectedDate: due, missedBy: 4 });
+      expect(ended.at > missed.at, last).toBe(true);
+    }
+  }
+});
+
+for (const { cadence, dates, due, lastActive, ended, missedBy } of [
+  {
+    cadence: "quarterly",
+    dates: ["2025-05-31", "2025-08-31", "2025-11-30"],
+    due: "2026-02-28",
+    lastActive: "2026-04-15",
+    ended: "2026-04-16",
+    missedBy: 47,
+  },
+  {
+    cadence: "quarterly",
+    dates: ["2023-05-31", "2023-08-31", "2023-11-30"],
+    due: "2024-02-29",
+    lastActive: "2024-04-15",
+    ended: "2024-04-16",
+    missedBy: 47,
+  },
+  {
+    cadence: "annual",
+    dates: ["2024-02-29", "2025-02-28", "2026-02-28"],
+    due: "2027-02-28",
+    lastActive: "2027-08-30",
+    ended: "2027-08-31",
+    missedBy: 184,
+  },
+  {
+    cadence: "annual",
+    dates: ["2024-02-28", "2025-02-28", "2026-02-28"],
+    due: "2027-02-28",
+    lastActive: "2027-08-29",
+    ended: "2027-08-30",
+    missedBy: 183,
+  },
+  {
+    cadence: "monthly",
+    dates: ["2025-11-30", "2025-12-31", "2026-01-31"],
+    due: "2026-02-28",
+    lastActive: "2026-03-14",
+    ended: "2026-03-15",
+    missedBy: 15,
+  },
+]) {
+  test(`[control:I8-DEADLINE] the ${cadence} series due on ${due} ends on ${ended}`, () => {
+    const history = dated(...dates);
+    const [series] = detect({ history, asOf: ended });
+    expect(series?.events.at(-1)).toEqual({
+      kind: "tombstoned",
+      at: ended,
+      payload: { expectedDate: due, missedBy },
+    });
+    expect(series?.status).toBe("tombstoned");
+    expect(detect({ history, asOf: lastActive })).toMatchObject([
+      { cadence, nextExpected: due, status: "mature" },
+    ]);
+  });
+}
+
+for (const { dates, next } of [
+  {
+    dates: ["2025-10-31", "2025-11-30", "2025-12-31", "2026-01-31", "2026-02-28"],
+    next: "2026-03-31",
+  },
+  { dates: ["2024-01-31", "2024-02-29"], next: "2024-03-31" },
+  { dates: ["2026-01-30", "2026-02-28"], next: "2026-03-30" },
+  { dates: ["2026-02-28", "2026-03-28", "2026-04-28"], next: "2026-05-28" },
+  { dates: ["2026-03-30", "2026-04-30"], next: "2026-05-30" },
+  { dates: ["2026-03-31", "2026-04-30"], next: "2026-05-31" },
+  { dates: ["2025-08-31", "2025-11-30", "2026-02-28"], next: "2026-05-31" },
+  { dates: ["2024-02-29", "2025-02-28", "2026-02-28", "2027-02-28"], next: "2028-02-29" },
+]) {
+  test(`[control:I8-ANCHOR] the observed day gives ${next} after a short month`, () => {
+    const last = dates.at(-1);
+    if (!last) throw new Error("missing payment dates");
+    expect(detect({ history: dated(...dates), asOf: last })[0]?.nextExpected).toBe(next);
+  });
+}
+
+test("[control:I8-APRIL] a payment on 2 April meets the 31 March deadline", () => {
+  const history = dated(
+    "2025-10-31",
+    "2025-11-30",
+    "2025-12-31",
+    "2026-01-31",
+    "2026-02-28",
+    "2026-04-02",
+  );
+  const [series] = detect({ history, asOf: "2026-04-02" });
+  expect(series?.events.map((event) => event.kind)).toEqual(["matured"]);
+  expect(series?.nextExpected).toBe("2026-04-30");
+  expect(series?.lastSeen).toBe("2026-04-02");
 });
