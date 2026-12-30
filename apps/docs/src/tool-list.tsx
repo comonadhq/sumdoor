@@ -1,5 +1,5 @@
 "use client";
-import { Input } from "@sumdoor/ui/components/input";
+import { Input } from "@ui-sdk/react/input";
 import Link from "next/link";
 import { useState } from "react";
 
@@ -23,7 +23,7 @@ export function ToolList({ tools }: { readonly tools: typeof inventory }) {
         id="tool-search"
         value={query}
         onValueChange={setQuery}
-        className="mt-2 border-fd-muted-foreground focus-visible:outline-2"
+        className="mt-2 h-9 w-full min-w-0 rounded-md border border-fd-muted-foreground bg-transparent px-3 py-1 text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fd-foreground md:text-sm"
       />
       <p role="status" className="my-3 text-sm text-fd-muted-foreground">
         {matches.length} of {tools.length} tools
