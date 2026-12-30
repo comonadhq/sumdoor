@@ -909,3 +909,25 @@ export type InboxWriters = Pick<
   typeof import("./write-contracts"),
   "linkInboxAttachment" | "unlinkInboxAttachment"
 >;
+
+export async function canonicalRecurringMembers(db: Db, spaceId: string, ids: readonly string[]) {
+  if (!ids.length) return new Map<string, string>();
+  const result = await db.execute(sql`
+    with recursive history(original, id, successor, eligible) as (
+      select id, id, coalesce(merged_into_id,superseded_by_id),
+             removed_at is null and status='posted' and not synthetic
+      from public.transactions where space_id=${spaceId} and id = any(${sql.param(ids)}::uuid[])
+      union
+      select h.original, t.id, coalesce(t.merged_into_id,t.superseded_by_id),
+             t.removed_at is null and t.status='posted' and not t.synthetic
+      from history h join public.transactions t on t.space_id=${spaceId} and t.id=h.successor
+    )
+    select original, id from history where successor is null and eligible
+  `);
+  return new Map(
+    result.map((row) => {
+      const { original, id } = z.object({ original: z.guid(), id: z.guid() }).parse(row);
+      return [original, id];
+    }),
+  );
+}

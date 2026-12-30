@@ -4,6 +4,7 @@ import "./inbox/events";
 import "./ledger/events";
 import "./insights/events";
 import "./platform/events";
+import "./recurring/events";
 
 import type { ActivityEnvelope, DomainEvent } from "./notifications/events";
 

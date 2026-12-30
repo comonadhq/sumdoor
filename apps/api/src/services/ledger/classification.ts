@@ -14,13 +14,14 @@ type Signals = Pick<
 export function derivedFlow(
   row: Signals,
   categoryFlowTypeDefault: FlowTypeInput["categoryFlowTypeDefault"],
+  series: FlowTypeInput["series"] = null,
 ) {
   return deriveFlowType({
     flowTypeOverride: row.flowTypeOverride,
     kind: row.kind,
     providerCategory: row.providerCategory,
     providerMode: row.providerMode,
-    series: null,
+    series,
     categoryFlowTypeDefault,
     amountMinor: row.amountMinor ?? 0,
   });

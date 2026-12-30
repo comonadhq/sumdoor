@@ -1,0 +1,397 @@
+import { afterAll, expect, test } from "bun:test";
+
+import type { Db } from "@sumdoor/db/queries/db";
+import {
+  accounts,
+  attachments,
+  billOccurrences,
+  inboxItems,
+  merchants,
+  recurringEvents,
+  recurringRejections,
+  recurringSeries,
+  transactions,
+} from "@sumdoor/db/schema";
+import { openOwnerTestDb } from "@sumdoor/db/test/owner";
+import type { Series } from "@sumdoor/recurring";
+import { eq, inArray } from "drizzle-orm";
+
+import "../services/emission";
+import { proposals } from "../services/enrichment/enrich";
+import { enrichmentRows } from "../services/ledger/read-contracts";
+import { classifyTransactions } from "../services/ledger/refunds";
+import type { DomainEvent } from "../services/notifications/events";
+import { defaultActivityRegistry } from "../services/notifications/registry";
+import { backfillInvoices } from "../services/recurring/invoices";
+import {
+  confirmedMembership,
+  invoiceFiles,
+  recurringMerchantSpaces,
+} from "../services/recurring/read-contracts";
+import { dismissSeries, recordSeries } from "../services/recurring/series";
+
+const store = await openOwnerTestDb();
+afterAll(() => store.close());
+const {
+  owner: { spaceId },
+  other,
+} = await store.seededPersonas();
+const uuid = () => crypto.randomUUID();
+
+async function deliver(db: Db, name: string, payload: DomainEvent["payload"], space = spaceId) {
+  const handler = defaultActivityRegistry
+    .consumersFor(name)
+    .find((c) => c.id === "recurring.storage");
+  if (handler?.kind !== "inline") throw new Error("Missing Recurring consumer for " + name);
+  await handler.run(
+    {
+      envelope: { spaceId: space, actorKind: "system", door: null, correlationId: uuid() },
+      event: { event: name, keyParts: [uuid()], payload },
+      idempotencyKey: uuid(),
+    },
+    {
+      transact: (work) => work(db),
+      log: { info() {}, error() {} },
+      triggerChildrenAndWait: async () => {
+        throw new Error("Unexpected task");
+      },
+    },
+  );
+}
+
+async function fixture(db: Db) {
+  const payer = uuid(),
+    second = uuid(),
+    target = uuid(),
+    another = uuid();
+  await db.insert(accounts).values(
+    [payer, second, target, another].map((id) => ({
+      id,
+      spaceId,
+      name: id,
+      kind: "checking" as const,
+      classification: "asset" as const,
+      currency: "EUR",
+    })),
+  );
+  const first = uuid(),
+    next = uuid(),
+    survivor = uuid(),
+    replacement = uuid();
+  await db.insert(transactions).values(
+    [first, next, survivor, replacement].map((id, i) => ({
+      spaceId,
+      id,
+      accountId: payer,
+      amountMinor: -500,
+      currency: "EUR",
+      status: "posted" as const,
+      bookedDate: i === 1 ? "2026-02-01" : "2026-01-01",
+    })),
+  );
+  function candidate(targetAccountId: string, accountId = payer): Series {
+    return {
+      key: first,
+      spaceId,
+      direction: "outflow",
+      currency: "EUR",
+      primaryAccountId: accountId,
+      identity: { kind: "target", targetAccountId },
+      lastSeen: "2026-02-01",
+      nextExpected: "2026-03-01",
+      matchRule: {
+        targetAccountId,
+        accountId,
+        amountMinMinor: 375n,
+        amountMaxMinor: 625n,
+        dayWindow: 4,
+      },
+      expectedMinor: 500n,
+      membershipTolerancePct: 25,
+      expectedTolerancePct: 2,
+      amountAgnostic: false,
+      memberIds: [first, next],
+      gaps: [31],
+      cadence: "monthly",
+      status: "early_detection",
+      corroborated: false,
+      events: [
+        {
+          kind: "amount_changed",
+          at: "2026-02-01",
+          payload: { transactionId: next, from: 450n, to: 500n },
+        },
+      ],
+    };
+  }
+  return { payer, second, target, another, first, next, survivor, replacement, candidate };
+}
+
+test("[control:B20-REFUSAL] a new payer preserves one decision and a different target stays eligible", () =>
+  store.withRolledBackTransaction(async (db) => {
+    const { candidate, target, another, second, first, survivor, replacement } = await fixture(db);
+    const declined = candidate(target);
+    await dismissSeries(db, spaceId, declined);
+    await dismissSeries(db, spaceId, candidate(target, second));
+    expect(
+      await recordSeries(db, spaceId, {
+        ...candidate(target, second),
+        memberIds: [survivor, replacement],
+      }),
+    ).toBeNull();
+    const rows = await db
+      .select()
+      .from(recurringRejections)
+      .where(eq(recurringRejections.targetAccountId, target));
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.accountId).toBe(declined.primaryAccountId);
+    const id = await recordSeries(db, spaceId, candidate(another));
+    if (!id) throw new Error("Missing second target");
+    expect(await recordSeries(db, spaceId, candidate(another))).toBe(id);
+    expect(
+      await db.select().from(recurringEvents).where(eq(recurringEvents.seriesId, id)),
+    ).toHaveLength(1);
+    expect(await confirmedMembership(db, spaceId, first)).toBeNull();
+    await db
+      .update(recurringSeries)
+      .set({ userConfirmed: true, importance: "essential" })
+      .where(eq(recurringSeries.id, id));
+    expect(await confirmedMembership(db, spaceId, first)).toMatchObject({
+      importance: "essential",
+      userConfirmed: true,
+    });
+    expect(await confirmedMembership(db, other.spaceId, first)).toBeNull();
+    await expect(recordSeries(db, other.spaceId, declined)).rejects.toThrow();
+  }));
+
+test("[control:B20-HISTORY] supersession, merge, import removal, restore and Undo use current evidence", () =>
+  store.withRolledBackTransaction(async (db) => {
+    const { candidate, target, first, next, survivor, replacement } = await fixture(db);
+    const row = candidate(target);
+    const id = await recordSeries(db, spaceId, row);
+    await dismissSeries(db, spaceId, row);
+    async function check(expected: string[]) {
+      for (const table of [recurringSeries, recurringRejections]) {
+        const rows = await db
+          .select({ ids: table.memberTransactionIds })
+          .from(table)
+          .where(eq(table.targetAccountId, target));
+        expect(rows).toEqual([{ ids: expected }]);
+      }
+    }
+    await db.update(transactions).set({ mergedIntoId: survivor }).where(eq(transactions.id, first));
+    const move = { canonicalId: survivor, loserId: first };
+    await deliver(db, "duplicate.merged", move);
+    await deliver(db, "transaction.canonical_moved", { ...move, direction: "forward" });
+    await check([survivor, next]);
+    await db
+      .update(transactions)
+      .set({ supersededById: replacement })
+      .where(eq(transactions.id, survivor));
+    await deliver(db, "transaction.canonical_moved", {
+      loserId: survivor,
+      canonicalId: replacement,
+      direction: "forward",
+    });
+    await check([replacement, next]);
+    const importBatchId = uuid();
+    await db
+      .update(transactions)
+      .set({ removedAt: "2026-03-01" })
+      .where(eq(transactions.id, replacement));
+    await deliver(db, "import.undone", {
+      importBatchId,
+      softDeletedIds: [replacement],
+      keptForReviewIds: [next],
+    });
+    await check([next]);
+    await db.update(transactions).set({ removedAt: null }).where(eq(transactions.id, replacement));
+    await deliver(db, "import.restored", { importBatchId, restoredIds: [replacement] });
+    await deliver(db, "import.undone", { importBatchId, softDeletedIds: [replacement] });
+    await check([replacement, next]);
+    await db.update(transactions).set({ mergedIntoId: null }).where(eq(transactions.id, first));
+    await deliver(db, "transaction.canonical_moved", {
+      canonicalId: first,
+      loserId: survivor,
+      direction: "undo",
+    });
+    await deliver(db, "duplicate.merged", move);
+    await check([first, next]);
+    expect(id).toBeTruthy();
+    expect(await recordSeries(db, spaceId, row)).toBeNull();
+  }));
+
+test("[control:B20-MERGE] both Merchant series, refusals, locks and confirmation survive a repeat", () =>
+  store.withRolledBackTransaction(async (db) => {
+    const { candidate, target, first, survivor, replacement } = await fixture(db);
+    const loserId = uuid(),
+      winnerId = uuid();
+    await db.insert(merchants).values(
+      [loserId, winnerId].map((id) => ({
+        id,
+        canonicalName: id,
+        slug: id,
+        status: "approved" as const,
+      })),
+    );
+    const base = candidate(target);
+    function named(merchantId: string, nameKey: string, memberIds: string[]): Series {
+      return {
+        ...base,
+        memberIds,
+        identity: { kind: "merchant", merchantId },
+        matchRule: { nameKey, dayWindow: 4, amountMinMinor: 375n, amountMaxMinor: 625n },
+      };
+    }
+    const old = named(loserId, "paper", base.memberIds);
+    const kept = named(winnerId, "paper plus", [survivor, replacement]);
+    const one = await recordSeries(db, spaceId, old);
+    const two = await recordSeries(db, spaceId, kept);
+    if (!one || !two) throw new Error("Missing Merchant streams");
+    await db
+      .update(recurringSeries)
+      .set({ userConfirmed: true })
+      .where(eq(recurringSeries.id, one));
+    await dismissSeries(db, spaceId, old);
+    expect(await recurringMerchantSpaces(db, loserId)).toEqual([spaceId]);
+    await db
+      .update(transactions)
+      .set({ merchantId: loserId, merchantSource: "user", lockedFields: ["merchant_id"] })
+      .where(eq(transactions.id, first));
+    const payload = { loserId, winnerId, skippedTransactionIds: [first] };
+    await deliver(db, "merchant.merged", payload, other.spaceId);
+    expect(await recurringMerchantSpaces(db, loserId)).toEqual([spaceId]);
+    await deliver(db, "merchant.merged", payload);
+    await deliver(db, "merchant.merged", payload);
+    const rows = await db
+      .select()
+      .from(recurringSeries)
+      .where(eq(recurringSeries.merchantId, winnerId));
+    expect(rows).toHaveLength(2);
+    expect(rows).toContainEqual(
+      expect.objectContaining({
+        id: one,
+        userConfirmed: true,
+        memberTransactionIds: old.memberIds,
+        matchRule: expect.objectContaining({ name_key: "paper" }),
+      }),
+    );
+    expect(rows).toContainEqual(
+      expect.objectContaining({
+        id: two,
+        userConfirmed: false,
+        memberTransactionIds: kept.memberIds,
+      }),
+    );
+    expect(await recordSeries(db, spaceId, { ...old, identity: kept.identity })).toBeNull();
+    expect(await recordSeries(db, spaceId, kept)).toBe(two);
+    expect(await recurringMerchantSpaces(db, loserId)).toEqual([]);
+    expect(
+      await db
+        .select({ merchantId: transactions.merchantId })
+        .from(transactions)
+        .where(eq(transactions.id, first)),
+    ).toEqual([{ merchantId: loserId }]);
+  }));
+
+test("[control:B20-INVOICE] one occurrence per file across pages, delivery, stale decisions and replay", () =>
+  store.withRolledBackTransaction(async (db) => {
+    const { first, next } = await fixture(db);
+    const ids = Array.from({ length: 101 }, uuid).sort();
+    const id = ids.at(-1);
+    if (!id) throw new Error("Missing last page");
+    const number = uuid();
+    await db.insert(inboxItems).values(
+      ids.map((inboxItemId) => ({
+        id: inboxItemId,
+        spaceId,
+        source: "upload" as const,
+        type: "invoice" as const,
+        status: "pending" as const,
+        dueDate: "2027-01-01",
+        filePaths: [spaceId + "/inbox/" + inboxItemId],
+        extracted: { invoiceNumber: number },
+      })),
+    );
+    const extracted = { inboxItemId: id, dueDate: "2027-01-01", type: "invoice" };
+    const read = () => db.select().from(billOccurrences).where(eq(billOccurrences.inboxItemId, id));
+    await deliver(db, "receipt.extracted", extracted, other.spaceId);
+    expect(await read()).toEqual([]);
+    await deliver(db, "receipt.extracted", extracted);
+    expect(await read()).toMatchObject([
+      { status: "expected", expectedMinor: null, currency: null },
+    ]);
+    await backfillInvoices(db, spaceId);
+    expect(
+      await db.select().from(billOccurrences).where(inArray(billOccurrences.inboxItemId, ids)),
+    ).toHaveLength(101);
+    expect(await invoiceFiles(db, spaceId, id)).toEqual(ids);
+    expect(await invoiceFiles(db, other.spaceId, id)).toEqual([]);
+    const attachmentId = uuid();
+    const decision = { inboxItemId: id, transactionId: first, attachmentId };
+    await deliver(db, "receipt.match_confirmed", decision);
+    expect(await read()).toMatchObject([{ status: "expected" }]);
+    await db.insert(attachments).values({
+      id: attachmentId,
+      spaceId,
+      inboxItemId: id,
+      transactionId: first,
+      kind: "invoice",
+      path: spaceId + "/inbox/" + id,
+    });
+    await deliver(db, "receipt.match_confirmed", decision);
+    const paid = await read();
+    expect(paid).toMatchObject([{ status: "paid", transactionId: first }]);
+    await backfillInvoices(db, spaceId);
+    await deliver(db, "receipt.extracted", extracted);
+    expect(await read()).toEqual(paid);
+    await db
+      .update(attachments)
+      .set({ transactionId: next })
+      .where(eq(attachments.id, attachmentId));
+    await deliver(db, "transaction.canonical_moved", {
+      canonicalId: next,
+      loserId: first,
+      direction: "forward",
+    });
+    expect(await read()).toMatchObject([{ status: "paid", transactionId: next }]);
+    await deliver(db, "receipt.unmatched", decision);
+    expect(await read()).toMatchObject([{ status: "paid", transactionId: next }]);
+    await db.delete(attachments).where(eq(attachments.id, attachmentId));
+    await deliver(db, "receipt.unmatched", decision);
+    expect(await read()).toMatchObject([{ status: "paid", transactionId: next }]);
+    await deliver(db, "receipt.unmatched", { ...decision, transactionId: next });
+    await deliver(db, "receipt.match_confirmed", decision);
+    expect(await read()).toMatchObject([{ status: "expected", transactionId: null }]);
+    await db
+      .update(billOccurrences)
+      .set({ status: "paid" })
+      .where(eq(billOccurrences.inboxItemId, id));
+    await backfillInvoices(db, spaceId);
+    expect(await read()).toMatchObject([{ status: "paid", transactionId: null }]);
+  }));
+
+test("[control:B20-SIGNAL] Ledger and Enrichment read confirmed membership and preserve Kind", () =>
+  store.withRolledBackTransaction(async (db) => {
+    const { candidate, target, first } = await fixture(db);
+    const id = await recordSeries(db, spaceId, candidate(target));
+    if (!id) throw new Error("Missing Recurring series");
+    await db
+      .update(recurringSeries)
+      .set({ importance: "subscription" })
+      .where(eq(recurringSeries.id, id));
+    for (const confirmed of [false, true]) {
+      await db
+        .update(recurringSeries)
+        .set({ userConfirmed: confirmed })
+        .where(eq(recurringSeries.id, id));
+      const flowType = confirmed ? "essential_regular" : "uncategorised";
+      const [expected] = await enrichmentRows(db, spaceId, { transactionId: first });
+      if (!expected) throw new Error("Missing Transaction");
+      const [proposal] = await proposals(db, spaceId, [{ expected, patch: {} }]);
+      expect(proposal?.flowFor(null)).toBe(flowType);
+      await classifyTransactions(db, spaceId, [first]);
+      const [row] = await db.select().from(transactions).where(eq(transactions.id, first));
+      expect(row).toMatchObject({ kind: "standard", flowType });
+    }
+  }));

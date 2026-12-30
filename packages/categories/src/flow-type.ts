@@ -1,11 +1,10 @@
 import type {
   CategoryFlowTypeDefault,
   FlowType,
+  Importance,
   TransactionKind,
   TransactionProviderMode,
 } from "@sumdoor/db/vocabularies";
-
-export type Importance = "essential" | "subscription" | "income" | "transfer" | "other";
 
 export type SeriesSignal = {
   readonly userConfirmed: boolean;

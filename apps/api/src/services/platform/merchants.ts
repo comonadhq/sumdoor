@@ -28,6 +28,7 @@ import {
 } from "../enrichment/read-contracts";
 import { merchantEvidenceSpaces } from "../inbox/read-contracts";
 import { merchantSpaces, mergeTransactions } from "../ledger/read-contracts";
+import { recurringMerchantSpaces } from "../recurring/read-contracts";
 import { auditedWrite, type SuperAdminContext } from "./audit";
 import { privateCount } from "./merchant-review";
 
@@ -476,6 +477,7 @@ async function lockMerge(db: Db, loserId: string, winnerId: string) {
     ...locked.keys(),
     ...(await mergePreferenceSpaces(db, loserId)),
     ...(await merchantEvidenceSpaces(db, loserId)),
+    ...(await recurringMerchantSpaces(db, loserId)),
   ]);
   const spaceCount = privateCount(spaces.size);
   const transactionCount = privateCount(rows.reduce((total, row) => total + row.count, 0));

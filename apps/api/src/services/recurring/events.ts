@@ -1,0 +1,78 @@
+import { rekeyMerchant } from "@sumdoor/db/queries/recurring";
+import { z } from "zod";
+
+import { registerActivityConsumer } from "../notifications/events";
+import { recheckInvoiceLinks, syncInvoice } from "./invoices";
+import { recheckHistory } from "./series";
+import { withRecurringWrite } from "./write";
+
+const guid = z.guid();
+const pair = z.object({ canonicalId: guid, loserId: guid });
+const change = z.discriminatedUnion("event", [
+  z.object({ event: z.literal("receipt.extracted"), payload: z.object({ inboxItemId: guid }) }),
+  z.object({
+    event: z.literal("receipt.match_confirmed"),
+    payload: z.object({ inboxItemId: guid, transactionId: guid }),
+  }),
+  z.object({
+    event: z.literal("receipt.unmatched"),
+    payload: z.object({ inboxItemId: guid, transactionId: guid }),
+  }),
+  z.object({
+    event: z.literal("merchant.merged"),
+    payload: z.object({ loserId: guid, winnerId: guid }),
+  }),
+  z.object({ event: z.literal("duplicate.merged"), payload: pair }),
+  z.object({ event: z.literal("transaction.canonical_moved"), payload: pair }),
+  z.object({
+    event: z.literal("import.undone"),
+    payload: z.object({ importBatchId: guid, softDeletedIds: z.array(guid) }),
+  }),
+  z.object({
+    event: z.literal("import.restored"),
+    payload: z.object({ importBatchId: guid, restoredIds: z.array(guid) }),
+  }),
+]);
+
+for (const schema of change.options) {
+  registerActivityConsumer({
+    id: "recurring.storage",
+    kind: "inline",
+    event: schema.shape.event.value,
+    async run({ envelope: { spaceId }, event }, runtime) {
+      const input = change.parse(event);
+      await runtime.transact((db) =>
+        withRecurringWrite(db, spaceId, async (write) => {
+          switch (input.event) {
+            case "receipt.extracted":
+            case "receipt.match_confirmed":
+              return syncInvoice(write, spaceId, input.payload.inboxItemId);
+            case "receipt.unmatched":
+              return syncInvoice(
+                write,
+                spaceId,
+                input.payload.inboxItemId,
+                input.payload.transactionId,
+              );
+            case "merchant.merged":
+              return rekeyMerchant(write, spaceId, input.payload.loserId, input.payload.winnerId);
+            case "duplicate.merged":
+            case "transaction.canonical_moved":
+              await recheckInvoiceLinks(write, spaceId, [
+                input.payload.loserId,
+                input.payload.canonicalId,
+              ]);
+              return recheckHistory(write, spaceId);
+            case "import.undone":
+            case "import.restored":
+              return recheckHistory(write, spaceId);
+            default: {
+              const unknown: never = input;
+              return unknown;
+            }
+          }
+        }),
+      );
+    },
+  });
+}

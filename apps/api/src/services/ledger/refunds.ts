@@ -9,6 +9,7 @@ import { transactions as t, transactionSplits } from "@sumdoor/db/schema";
 import { and, eq, inArray } from "drizzle-orm";
 
 import { categoriesByIds } from "../enrichment/read-contracts";
+import { confirmedMemberships } from "../recurring/read-contracts";
 import { derivedFlow, refundKind } from "./classification";
 import { resnapshotTransactions } from "./fx";
 import {
@@ -50,9 +51,15 @@ export async function classifyTransactions(
   ids: readonly string[],
   {
     previous = [],
+    move,
     userOverrideId,
     locked,
-  }: { previous?: readonly Previous[]; userOverrideId?: string; locked?: RefundLocks } = {},
+  }: {
+    move?: { from: string; to: string };
+    previous?: readonly Previous[];
+    userOverrideId?: string;
+    locked?: RefundLocks;
+  } = {},
 ) {
   await holdSpaceBaseCurrency(db, spaceId);
   const scope =
@@ -99,6 +106,10 @@ export async function classifyTransactions(
     [...rows, ...splits].flatMap((row) => row.categoryId ?? []),
   );
   const defaults = new Map(categories.map((row) => [row.id, row.flowTypeDefault]));
+  const memberships = await confirmedMemberships(db, spaceId, [
+    ...rows.map((row) => row.id),
+    ...(move ? [move.from] : []),
+  ]);
   const events: DomainEvent[] = [];
   const refresh: string[] = [];
   for (const row of rows) {
@@ -117,6 +128,7 @@ export async function classifyTransactions(
       derivedFlow(
         { ...row, kind, amountMinor: part.amountMinor },
         defaults.get(part.categoryId ?? "") ?? null,
+        memberships.get(row.id) ?? (move?.to === row.id ? memberships.get(move.from) : null),
       );
     const flowLocked = lockedFields.includes("flow_type");
     const derived = valueFor(row);

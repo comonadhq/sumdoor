@@ -13,6 +13,7 @@ import { ABSENT_FX_SNAPSHOT } from "@sumdoor/ledger/fx";
 import { inArray } from "drizzle-orm";
 import type { z } from "zod";
 
+import { confirmedMemberships } from "../recurring/read-contracts";
 import { derivedFlow, refundKind } from "./classification";
 import { holdBaseCurrency, snapshotBaseOfRows, storedSnapshot } from "./fx";
 import { creditsAfter, historyFor, purchasesFor } from "./refund-history";
@@ -125,6 +126,11 @@ export async function projectRuleChanges(
     spaceId,
     plans.map((plan) => plan.input),
   );
+  const memberships = await confirmedMemberships(
+    db,
+    spaceId,
+    plans.map(({ row }) => row.id),
+  );
   const updates = new Map<string, ProjectedChange>(requests);
   for (const [index, { row, kind, change, match }] of plans.entries()) {
     const snapshot = TRANSACTION_FX_SNAPSHOT_COLUMNS.some((key) => row.lockedFields.includes(key))
@@ -141,7 +147,11 @@ export async function projectRuleChanges(
       !row.lockedFields.some((key) => key === "flow_type" || key === "flow_type_override")
     ) {
       const flow = (amountMinor: number | null, categoryId: string | null) =>
-        derivedFlow({ ...row, kind, amountMinor }, defaults.get(categoryId ?? "") ?? null);
+        derivedFlow(
+          { ...row, kind, amountMinor },
+          defaults.get(categoryId ?? "") ?? null,
+          memberships.get(row.id),
+        );
       const next = flow(row.amountMinor, change?.actions.categoryId ?? row.categoryId);
       if (next === row.flowType) delete result.actions.flowType;
       else result.actions.flowType = next;
