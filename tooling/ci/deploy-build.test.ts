@@ -1,8 +1,16 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 
 import { z } from "zod";
 
@@ -56,14 +64,29 @@ if (command === "logs") console.log("error: Cannot find package 'zod'");
 if (command === "rm") try { process.kill(Number(readFileSync(pid, "utf8"))); } catch {}
 `;
 
-async function start(name: string) {
+function dockerCase(name: string) {
   const state = mkdtempSync(join(temp, "case-"));
   writeFileSync(join(state, "docker"), STAND_IN, { mode: 0o755 });
+  return { state, env: { PATH: `${state}:${process.env.PATH}`, STATE: state, CASE: name } };
+}
+
+function runCommand(target: string, env: Readonly<Record<string, string>>) {
+  const command = join(ROOT, "tooling/ci/deploy-build.ts");
+  const { status, stdout, stderr } = spawnSync(process.execPath, [command, target, temp], {
+    encoding: "utf8",
+    env: { ...env, GITHUB_SHA: SHA },
+  });
+  const errors = [...stderr.matchAll(/^::error::(.*)$/gm)].map(([, message]) => message);
+  return { status, errors, last: stdout.trimEnd().split("\n").at(-1) };
+}
+
+async function start(name: string) {
+  const { state, env } = dockerCase(name);
   const failure = await checkApiImage({
     root: temp,
     sha: SHA,
     startLimitMs: name === "silent" ? 600 : 10_000,
-    env: { PATH: `${state}:${process.env.PATH}`, STATE: state, CASE: name },
+    env,
   }).catch((error: unknown) => String(error));
   const calls = readFileSync(join(state, "calls"), "utf8")
     .trim()
@@ -182,6 +205,81 @@ describe("[control:DEPLOY-BUILD-START] the API image must start and answer /heal
     expect(failure).toContain("docker build exited with code 17");
     expect(calls).toHaveLength(1);
     expect(existsSync(join(state, "pid"))).toBe(false);
+  });
+});
+
+describe("the api command of deploy-build", () => {
+  test("exits 0 and says so when the image answers with the commit of the run", () => {
+    expect(runCommand("api", dockerCase("healthy").env)).toEqual({
+      status: 0,
+      errors: [],
+      last: "The api build is ready to deploy.",
+    });
+  });
+
+  test.each([
+    ["crash", "the API image exited with code 1 at its start"],
+    ["no-build", "docker build exited with code 17"],
+  ])("exits 1 and names the failure of the %s case", (name, message) => {
+    const { status, errors, last } = runCommand("api", dockerCase(name).env);
+    expect({ status, errors }).toEqual({ status: 1, errors: [message] });
+    expect(last).not.toContain("ready to deploy");
+  });
+});
+
+const TRIGGER_TASKS = [{ id: "ledger.export" }, { id: "fx.daily", schedule: { timezone: "UTC" } }];
+
+function triggerCase(tasks: readonly unknown[], install = "npm i --no-audit") {
+  const state = mkdtempSync(join(temp, "case-"));
+  const cli = "modules/trigger.dev/dist/esm";
+  const containerfile = JSON.stringify(`FROM node AS build\nRUN ${install}\n`);
+  const files = {
+    bun: '#!/bin/sh\n[ "$1" = install ] && cp -R "$(dirname "$0")/modules" node_modules\n',
+    npm: '#!/bin/sh\n[ "$2" != --broken ]\n',
+    "modules/package.json": '{"type":"module"}',
+    [`${cli}/config.js`]: `export const loadConfig = async ({ cwd }) => {
+      if (!cwd.endsWith("/apps/jobs")) throw new Error("no trigger.config.ts in " + cwd);
+      return {};
+    };`,
+    [`${cli}/build/buildWorker.js`]: `import { writeFileSync } from "node:fs";
+    export const buildWorker = async ({ destination }) => {
+      writeFileSync(destination + "/Containerfile", ${containerfile});
+      return { runtime: "node-24", indexWorkerEntryPoint: "index.mjs", build: {} };
+    };`,
+    [`${cli}/indexing/indexWorkerManifest.js`]: `export const indexWorkerManifest = async () =>
+      (${JSON.stringify({ tasks })});`,
+    "modules/@trigger.dev/core/dist/esm/v3/build/index.js":
+      'export const alwaysExternal = []; export const execOptionsForRuntime = () => "";',
+  };
+  for (const [file, text] of Object.entries(files)) {
+    mkdirSync(dirname(join(state, file)), { recursive: true });
+    writeFileSync(join(state, file), text, { mode: 0o755 });
+  }
+  return { PATH: `${state}:${process.env.PATH}`, HOME: state };
+}
+
+describe("the trigger command of deploy-build", () => {
+  test("exits 0 and says so when the service accepts each schedule", () => {
+    expect(runCommand("trigger", triggerCase(TRIGGER_TASKS))).toEqual({
+      status: 0,
+      errors: [],
+      last: "The trigger build is ready to deploy.",
+    });
+  });
+
+  test("exits 1 and names each schedule that the service refuses", () => {
+    const refused = { id: "ledger.snapshot", schedule: { timezone: "Etc/UTC" } };
+    const { status, errors } = runCommand("trigger", triggerCase([...TRIGGER_TASKS, refused]));
+    expect({ status, errors }).toEqual({
+      status: 1,
+      errors: ['ledger.snapshot: Trigger.dev refuses the timezone "Etc/UTC"'],
+    });
+  });
+
+  test("exits 1 when the image cannot install the external packages", () => {
+    const { status, errors } = runCommand("trigger", triggerCase(TRIGGER_TASKS, "npm i --broken"));
+    expect(status).toBe(1);
+    expect(errors).toHaveLength(1);
   });
 });
 
