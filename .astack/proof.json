@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "B20/S3 Series, invoices and dismissals survive replay and Merchant merges",
-  "base": "d69d43fe71887af15df200d3475f22774c30f817",
+  "base": "0927939db2f6f713086d0168191aa1e4503cc2dd",
   "scope": [
     {
       "path": ".astack/proof.json",
@@ -620,7 +620,7 @@
     "dependencies": [],
     "bounds": [
       "One active Space and one protected Space, two Merchant streams with the same name, two targets and two payers. Payment 4 is separate from the dismissed stream.",
-      "Three payment dates can arrive in any order. Undo and restore can leave any subset visible. One original Transaction can disappear, return or move twice. One invoice can have a link or a manual payment.",
+      "Three payment dates can arrive in any order. On the same evidence, detection can advance from early detection to maturity and then to a tombstone. Undo and restore can leave any subset visible. One original Transaction can disappear, return or move twice. One invoice can have a link or a manual payment.",
       "One confirmed classification competes with one structural Kind."
     ],
     "fairness": [],
