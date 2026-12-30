@@ -492,6 +492,7 @@ export const LANE_C_ACTIVITY_TYPES = [
   "inbox_address_rotated",
   "inbox_deleted",
   "inbox_no_match",
+  "api_key_tools_updated",
 ] as const;
 export type LaneCActivityType = (typeof LANE_C_ACTIVITY_TYPES)[number];
 

@@ -31,6 +31,7 @@ import { useMemo, useRef, useState } from "react";
 
 import { useRouterRefresh, useTRPC } from "../../trpc/client";
 import { Aal2VerifyDialog } from "./aal2-verify-dialog";
+import { DisabledTools, type EditableKey, EditToolsDialog } from "./disabled-tools";
 import {
   classifyApiKey,
   expiryIsoFromPreset,
@@ -82,6 +83,7 @@ export function DeveloperSettings({ sessionAal }: { readonly sessionAal: "aal1" 
   const revokeKeyMutation = useMutation(trpc.developer.apiKeys.revoke.mutationOptions());
   const revokeClientMutation = useMutation(trpc.developer.oauthClients.revoke.mutationOptions());
 
+  const [editing, setEditing] = useState<EditableKey | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [keyName, setKeyName] = useState("");
   const [scopePreset, setScopePreset] = useState<ScopePreset>("read");
@@ -141,18 +143,6 @@ export function DeveloperSettings({ sessionAal }: { readonly sessionAal: "aal1" 
         next.add(scope);
       } else {
         next.delete(scope);
-      }
-      return next;
-    });
-  }
-
-  function toggleDisabledTool(toolName: string, checked: boolean) {
-    setDisabledTools((previous) => {
-      const next = new Set(previous);
-      if (checked) {
-        next.add(toolName);
-      } else {
-        next.delete(toolName);
       }
       return next;
     });
@@ -326,78 +316,113 @@ export function DeveloperSettings({ sessionAal }: { readonly sessionAal: "aal1" 
             }
           />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm" data-slot="api-keys-table">
-              <thead>
-                <tr className="border-b border-border text-xs text-muted-foreground">
-                  <th className="py-2 pr-4 font-medium">{t("apiKeys.colName")}</th>
-                  <th className="py-2 pr-4 font-medium">{t("apiKeys.colKey")}</th>
-                  <th className="py-2 pr-4 font-medium">{t("apiKeys.colScopes")}</th>
-                  <th className="py-2 pr-4 font-medium">{t("apiKeys.colLastUsed")}</th>
-                  <th className="py-2 pr-4 font-medium">{t("apiKeys.colExpires")}</th>
-                  <th className="py-2 pr-4 font-medium">{t("apiKeys.colStatus")}</th>
-                  <th className="py-2 text-right font-medium">{t("apiKeys.colActions")}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {apiKeys.map((key) => {
-                  const lifecycle = classifyApiKey(key);
-                  const statusLabel =
-                    lifecycle === "active"
-                      ? t("apiKeys.statusActive")
-                      : lifecycle === "revoked"
-                        ? t("apiKeys.statusRevoked")
-                        : t("apiKeys.statusExpired");
-                  const statusVariant =
-                    lifecycle === "active"
-                      ? "positive"
-                      : lifecycle === "revoked"
-                        ? "neutral"
-                        : "warning";
+          <ul className="divide-y divide-border">
+            {apiKeys.map((key) => {
+              const lifecycle = classifyApiKey(key);
+              const statusLabel =
+                lifecycle === "active"
+                  ? t("apiKeys.statusActive")
+                  : lifecycle === "revoked"
+                    ? t("apiKeys.statusRevoked")
+                    : t("apiKeys.statusExpired");
+              const statusVariant =
+                lifecycle === "active"
+                  ? "positive"
+                  : lifecycle === "revoked"
+                    ? "neutral"
+                    : "warning";
 
-                  return (
-                    <tr key={key.id} data-slot="api-key-row" data-key-id={key.id}>
-                      <td className="py-3 pr-4 font-medium text-foreground">{key.name}</td>
-                      <td className="py-3 pr-4 font-mono text-xs text-muted-foreground">
-                        {`${key.prefix}…${key.hint}`}
-                      </td>
-                      <td className="py-3 pr-4 text-xs text-muted-foreground">
+              return (
+                <li
+                  key={key.id}
+                  data-slot="api-key-row"
+                  data-key-id={key.id}
+                  className="flex flex-wrap items-center justify-between gap-4 border-t border-border pt-4 pb-4 last:pb-0"
+                >
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-medium wrap-anywhere">{key.name}</span>
+                      <StatusChip word={statusLabel} variant={statusVariant} />
+                    </div>
+                    <p className="font-mono text-xs text-muted-foreground">{`${key.prefix}…${key.hint}`}</p>
+                  </div>
+                  <dl className="grid grid-cols-2 gap-x-6 gap-y-3 text-xs sm:grid-cols-4">
+                    <div>
+                      <dt className="text-muted-foreground">{t("apiKeys.colScopes")}</dt>
+                      <dd className="mt-1">
                         {t("apiKeys.scopeCount", { count: key.scopes.length })}
-                      </td>
-                      <td className="py-3 pr-4 text-xs text-muted-foreground">
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-muted-foreground">{t("apiKeys.tools")}</dt>
+                      <dd className="mt-1">
+                        {t("apiKeys.disabledCount", { count: key.disabledTools.length })}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-muted-foreground">{t("apiKeys.colLastUsed")}</dt>
+                      <dd className="mt-1 font-mono tabular-nums">
                         {key.lastUsedAt === null
                           ? t("apiKeys.neverUsed")
                           : formatShortDate(key.lastUsedAt, locale)}
-                      </td>
-                      <td className="py-3 pr-4 text-xs text-muted-foreground">
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-muted-foreground">{t("apiKeys.colExpires")}</dt>
+                      <dd className="mt-1 font-mono tabular-nums">
                         {key.expiresAt === null
                           ? t("apiKeys.noExpiry")
                           : formatShortDate(key.expiresAt, locale)}
-                      </td>
-                      <td className="py-3 pr-4">
-                        <StatusChip word={statusLabel} variant={statusVariant} />
-                      </td>
-                      <td className="py-3 text-right">
-                        {lifecycle === "active" ? (
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            disabled={!isAal2}
-                            data-testid="revoke-api-key-trigger"
-                            onClick={() => setPendingKeyRevoke({ id: key.id, name: key.name })}
-                          >
-                            {t("apiKeys.revokeAction")}
-                          </Button>
-                        ) : null}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                      </dd>
+                    </div>
+                  </dl>
+                  {lifecycle === "active" ? (
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={!isAal2 || !toolsQuery.isSuccess}
+                        onClick={() => {
+                          setActionError(null);
+                          setEditing(key);
+                        }}
+                      >
+                        {t("apiKeys.editAction")}
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={!isAal2}
+                        data-testid="revoke-api-key-trigger"
+                        onClick={() => setPendingKeyRevoke({ id: key.id, name: key.name })}
+                      >
+                        {t("apiKeys.revokeAction")}
+                      </Button>
+                    </div>
+                  ) : null}
+                </li>
+              );
+            })}
+          </ul>
         )}
+        {toolsQuery.isError ? (
+          <p role="alert" className="text-sm text-destructive">
+            {t("errors.loadFailed")}
+          </p>
+        ) : null}
+        {editing ? (
+          <EditToolsDialog
+            apiKey={editing}
+            tools={availableTools}
+            close={() => setEditing(null)}
+            unavailable={() => {
+              setEditing(null);
+              setActionError(t("errors.keyUnavailable"));
+            }}
+          />
+        ) : null}
       </section>
 
       <section
@@ -562,33 +587,11 @@ export function DeveloperSettings({ sessionAal }: { readonly sessionAal: "aal1" 
                 {t("errors.loadFailed")}
               </p>
             ) : availableTools.length > 0 ? (
-              <fieldset className="space-y-2">
-                <legend className="text-xs font-medium text-foreground">
-                  {t("apiKeys.disabledToolsLabel")}
-                </legend>
-                <p className="text-xs text-muted-foreground">
-                  {t("apiKeys.disabledToolsDescription")}
-                </p>
-                <div className="grid max-h-36 gap-2 overflow-y-auto rounded-md border border-border p-3">
-                  {availableTools.map((tool) => {
-                    const toolId = `disable-tool-${tool.name}`;
-                    return (
-                      <div key={tool.name} className="flex items-center gap-2">
-                        <Checkbox
-                          id={toolId}
-                          checked={disabledTools.has(tool.name)}
-                          onCheckedChange={(checked) =>
-                            toggleDisabledTool(tool.name, checked === true)
-                          }
-                        />
-                        <Label htmlFor={toolId} className="cursor-pointer font-mono text-xs">
-                          {tool.name}
-                        </Label>
-                      </div>
-                    );
-                  })}
-                </div>
-              </fieldset>
+              <DisabledTools
+                names={availableTools.map((tool) => tool.name)}
+                selected={disabledTools}
+                onChange={setDisabledTools}
+              />
             ) : null}
 
             <div className="space-y-1.5">

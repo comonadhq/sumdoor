@@ -202,6 +202,10 @@ The model advances time between requests. Only a static client can use its regis
 For B20/S1 (#756), `formal/b20-s1-recurring-detector/Detector.tla` and `formal/b20-s1-recurring-detector/Detector.cfg` check I8.
 The matrix in `formal/b20-s1-recurring-detector/spec-drift.json` links the rules to tests.
 
+For B25/S2 (#745), `formal/b25-s2-api-keys-polish/KeyTools.tla` and `formal/b25-s2-api-keys-polish/KeyTools.cfg` check one key with two tools.
+Only an owner with AAL2 can edit an active key in the same Space. Each MCP request uses the current selection.
+Creation sends one security email. An edit cannot change the Scopes or send a second email.
+
 For B21/S5 (#730), `formal/b21-s5-review-queue/ReviewQueue.tla` and `formal/b21-s5-review-queue/ReviewQueue.cfg` cover counts, access, confirmation, dismissal and Undo.
 The matrix in `formal/b21-s5-review-queue/spec-drift.json` links each criterion to its tests.
 
@@ -1026,6 +1030,11 @@ They use structural equality and introduce no custom composition, functor, or mo
 > The tests in `packages/recurring/src/detect.test.ts` check the same result after a replay or a change in input order.
 > The function defines no custom composition, functor or monad.
 
+> **Note 2026-12-30, B25/S2, tool selection (#745)**
+> In `apps/api/src/services/access/api-keys.ts`, `validateDisabledTools` checks names against the registry and keeps the first occurrence of each name.
+> Equal inputs give the same list or the same refusal. This function defines no custom composition, functor or monad.
+> The typed witness is `apps/api/src/services/access/api-keys.test.ts`.
+
 > **Note 2026-12-30, B21/S5, review counts (#730)**
 > In `apps/api/src/services/ledger/review.ts`, `reviewSummary` counts all open cards and finds the earliest time.
 > The order of the cards does not affect the result. The function defines no custom composition, functor or monad.
@@ -1736,6 +1745,11 @@ ADR 0026 remains Proposed. Its planned procedure is a checked candidate rather t
 > `Classify` checks the status from `lifecycle`. `Corroborate` checks the hint in `detect`.
 > See `formal/b20-s1-recurring-detector/contract.md` for the bounds.
 
+> **Note 2026-12-30, B25/S2, key changes (#745)**
+> `Create` represents `createApiKey`. `Edit` represents the locked transaction in `updateDisabledTools`.
+> `Deactivate` represents revocation or expiry. `Read` represents the current permissions from `createPrincipalResolver` for MCP.
+> See `formal/b25-s2-api-keys-polish/contract.md` for the bounds.
+
 > **Note 2026-12-30, B21/S5, review queue (#730)**
 > `Read` represents `reviewCards`. `Preview` and `Confirm` cover `previewMerge` and `confirmMerge`. `Dismiss` represents `dismissDuplicate`. `Undo` represents `unmerge`.
 > A changed principal, input or plan requires a new preview. See `formal/b21-s5-review-queue/contract.md` for the bounds.
@@ -1810,6 +1824,10 @@ Restore the age check. Compare both positive runs.
 
 For B20/S1 (#756), let `Corroborate` count a matching hint as a payment. This must violate `HistoryOnly`.
 Restore the count and compare the two positive runs.
+
+For B25/S2 (#745), `formal/b25-s2-api-keys-polish/spec-drift.json` links the criteria to the API and dashboard tests.
+Let discovery return the previous view from another process. This must violate `Visible`.
+Restore the current lookup. Compare both positive runs.
 
 ### D5 — Landed ledgers
 

@@ -52,10 +52,17 @@ export const API_KEY_SUMMARY = z.object({
 
 export type ApiKeySummary = z.output<typeof API_KEY_SUMMARY>;
 
+const DISABLED_TOOLS = z.array(z.string().trim().min(1)).max(200);
+
+export const API_KEY_UPDATE_DISABLED_TOOLS_INPUT = z.strictObject({
+  id: z.guid(),
+  disabledTools: DISABLED_TOOLS,
+});
+
 export const API_KEY_CREATE_INPUT = z.object({
   name: z.string().trim().min(1).max(MAX_KEY_NAME_LENGTH),
   scopes: z.array(z.string().trim().min(1)).min(1).max(100),
-  disabledTools: z.array(z.string().trim().min(1)).max(200).optional(),
+  disabledTools: DISABLED_TOOLS.optional(),
   expiresAt: z.iso.datetime().nullable().optional(),
 });
 
@@ -177,11 +184,11 @@ function toSummary(row: z.output<typeof API_KEY_DB_ROW>): ApiKeySummary {
   };
 }
 
-type RevokingContext = PrivilegedMutationContext & {
+type CredentialChangeContext = PrivilegedMutationContext & {
   readonly evictCredential: (credentialHash: string) => void;
 };
 
-function evictAfterCommit(ctx: RevokingContext, hashes: readonly string[]): void {
+function evictAfterCommit(ctx: CredentialChangeContext, hashes: readonly string[]): void {
   ctx.onAfterCommit(() => {
     for (const hash of hashes) ctx.evictCredential(hash);
   });
@@ -213,11 +220,7 @@ export type CreateApiKeyOutcome =
   | { readonly ok: true; readonly result: ApiKeyCreateResult }
   | { readonly ok: false; readonly refusal: CreateApiKeyRefusal; readonly detail: string };
 
-export async function listApiKeys(
-  db: Transaction,
-  principal: SpacePrincipal,
-): Promise<ApiKeySummary[]> {
-  const rows = await db.execute(sql`select
+const SUMMARY_COLUMNS = sql`
       id,
       name,
       prefix,
@@ -227,7 +230,27 @@ export async function listApiKeys(
       to_char(last_used_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as last_used_at,
       to_char(expires_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as expires_at,
       to_char(revoked_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as revoked_at,
-      to_char(created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as created_at
+      to_char(created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as created_at`;
+
+export function validateDisabledTools(tools: readonly string[], allowed: ReadonlySet<string>) {
+  const unique = [...new Set(tools)];
+  const unknown = unique.find((tool) => !allowed.has(tool));
+  if (unknown !== undefined) {
+    return {
+      ok: false,
+      refusal: "unknown_tool",
+      detail: `disabledTools: unknown tool "${unknown}"`,
+    } as const;
+  }
+  return { ok: true, tools: unique } as const;
+}
+
+export async function listApiKeys(
+  db: Transaction,
+  principal: SpacePrincipal,
+): Promise<ApiKeySummary[]> {
+  const rows = await db.execute(sql`select
+      ${SUMMARY_COLUMNS}
     from private.api_keys
     where space_id = ${principal.spaceId}::uuid
       and user_id = ${principal.userId}::uuid
@@ -262,21 +285,9 @@ export async function createApiKey(
     };
   }
 
-  const disabledTools: string[] = [];
-  const seenTools = new Set<string>();
-  for (const tool of input.disabledTools ?? []) {
-    if (!allowedToolNames.has(tool)) {
-      return {
-        ok: false,
-        refusal: "unknown_tool",
-        detail: `disabledTools: unknown tool "${tool}"`,
-      };
-    }
-    if (!seenTools.has(tool)) {
-      seenTools.add(tool);
-      disabledTools.push(tool);
-    }
-  }
+  const validated = validateDisabledTools(input.disabledTools ?? [], allowedToolNames);
+  if (!validated.ok) return validated;
+  const disabledTools = validated.tools;
 
   const expiresAtIso = input.expiresAt ?? null;
   if (expiresAtIso !== null && Date.parse(expiresAtIso) <= now()) {
@@ -305,16 +316,7 @@ export async function createApiKey(
       ${expiresAtIso}::timestamptz
     )
     returning
-      id,
-      name,
-      prefix,
-      hint,
-      scopes,
-      disabled_tools,
-      to_char(last_used_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as last_used_at,
-      to_char(expires_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as expires_at,
-      to_char(revoked_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as revoked_at,
-      to_char(created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as created_at`);
+      ${SUMMARY_COLUMNS}`);
 
   const summary = toSummary(API_KEY_DB_ROW.parse(inserted));
 
@@ -340,11 +342,66 @@ export async function createApiKey(
   return { ok: true, result: { key: summary, secret } };
 }
 
+const EDITABLE_KEY_ROW = API_KEY_DB_ROW.extend({ hash: z.string() });
+
+export async function updateDisabledTools(
+  ctx: CredentialChangeContext,
+  input: z.output<typeof API_KEY_UPDATE_DISABLED_TOOLS_INPUT>,
+  allowedToolNames: ReadonlySet<string>,
+) {
+  const validated = validateDisabledTools(input.disabledTools, allowedToolNames);
+  if (!validated.ok) return validated;
+  const activeOwnedKey = sql`id = ${input.id}::uuid
+    and user_id = ${ctx.principal.userId}::uuid
+    and space_id = ${ctx.principal.spaceId}::uuid
+    and revoked_at is null
+    and (expires_at is null or expires_at > clock_timestamp())`;
+  const [current] = await ctx.db.execute(sql`select ${SUMMARY_COLUMNS}, hash
+    from private.api_keys where ${activeOwnedKey} for update`);
+  if (!current) return { ok: false, refusal: "forbidden" } as const;
+  const row = EDITABLE_KEY_ROW.parse(current);
+  const disabledTools = validated.tools;
+  if (
+    row.disabled_tools.length === disabledTools.length &&
+    disabledTools.every((tool) => row.disabled_tools.includes(tool))
+  ) {
+    afterMutation(ctx, []);
+    return { ok: true, result: toSummary(row) } as const;
+  }
+
+  const [updated] = await ctx.db.execute(sql`update private.api_keys
+    set disabled_tools = ${textArray(disabledTools)}
+    where ${activeOwnedKey} returning ${SUMMARY_COLUMNS}`);
+  if (!updated) return { ok: false, refusal: "forbidden" } as const;
+  const summary = toSummary(API_KEY_DB_ROW.parse(updated));
+  evictAfterCommit(ctx, [row.hash]);
+  await afterPrivilegedMutation(
+    ctx,
+    {
+      targetKind: "api_key",
+      targetId: row.id,
+      before: { disabledTools: row.disabled_tools },
+      after: { event: "api_key_tools_updated", disabledTools },
+    },
+    [
+      {
+        event: "api_key.tools_updated",
+        keyParts: [row.id],
+        payload: { keyId: row.id, disabledTools },
+      },
+    ],
+  );
+  return { ok: true, result: summary } as const;
+}
+
 export type RevokeApiKeyOutcome =
   | { readonly ok: true; readonly result: ApiKeyRevokeResult }
   | { readonly ok: false; readonly refusal: "forbidden" };
 
-export async function revokeApiKey(ctx: RevokingContext, id: string): Promise<RevokeApiKeyOutcome> {
+export async function revokeApiKey(
+  ctx: CredentialChangeContext,
+  id: string,
+): Promise<RevokeApiKeyOutcome> {
   const [updated] = await ctx.db.execute(sql`update private.api_keys
     set revoked_at = now()
     where id = ${id}::uuid
@@ -442,7 +499,7 @@ export async function listAuthorizedOAuthClients(
 }
 
 export async function revokeOAuthClient(
-  ctx: RevokingContext,
+  ctx: CredentialChangeContext,
   clientId: string,
 ): Promise<OAuthClientRevokeResult> {
   await lockClientGrant(ctx.db, clientId, ctx.principal.userId, ctx.principal.spaceId);

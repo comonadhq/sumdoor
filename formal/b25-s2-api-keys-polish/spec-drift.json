@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "specs": ["formal/b25-s2-api-keys-polish/contract.md"],
+  "tests": [
+    "apps/api/src/__tests__/api-key-tools.test.ts",
+    "apps/api/src/__tests__/api-keys.test.ts",
+    "apps/api/src/services/access/api-keys.test.ts",
+    "apps/dashboard/e2e/developer.spec.ts"
+  ],
+  "links": [
+    { "criterion": "KEY-OWNER", "controls": ["KEY-refuse", "B05-S6"] },
+    { "criterion": "KEY-SAVE", "controls": ["KEY-selection", "KEY-edit", "KEY-refuse"] },
+    { "criterion": "KEY-SCOPE", "controls": ["KEY-presets", "KEY-edit"] },
+    { "criterion": "KEY-MCP", "controls": ["KEY-cache", "KEY-edit"] },
+    { "criterion": "KEY-EMAIL", "controls": ["KEY-notice"] },
+    { "criterion": "KEY-UI", "controls": ["KEY-ui"] }
+  ],
+  "exemptions": []
+}

@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "B21/S5 The review queue explains each statement overlap before merge",
-  "base": "eba102411d1b97d63a4316d7ef889f97a49f482b",
+  "base": "27fff509729f663735b3e6fc653166a2d1431fff",
   "scope": [
     {
       "path": ".astack/proof.json",
