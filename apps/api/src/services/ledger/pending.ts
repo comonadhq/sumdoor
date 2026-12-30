@@ -10,11 +10,12 @@ import {
 } from "@sumdoor/db/queries/transactions";
 import { transactions as t } from "@sumdoor/db/schema";
 import { snapshotKey } from "@sumdoor/ledger/balances";
-import { pairKey } from "@sumdoor/ledger/candidates";
+import { calendarDay, pairKey } from "@sumdoor/ledger/candidates";
 import { fingerprint } from "@sumdoor/ledger/fingerprint";
 import { assignPendingLinks, pendingTie, planSupersession } from "@sumdoor/matching";
 import type { NoticeSource } from "@sumdoor/notifications/policy";
 import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
+import { z } from "zod";
 
 import type { DomainEvent } from "../emission";
 import { categoriesByIds } from "../enrichment/read-contracts";
@@ -24,7 +25,8 @@ import { duplicateNotices, duplicateRules } from "./duplicates";
 import { previewSnapshot } from "./fx";
 import { classifyTransactions, derivedFlow, refreshPurchaseCredits } from "./refunds";
 import { balanceSnapshot } from "./snapshot-trigger";
-import { isProviderFee } from "./transfers";
+import { detachRemovedTransactions, isProviderFee } from "./transfers";
+import { canonicalRow, providerChainIds } from "./upsert";
 import { withLedgerWrite } from "./write-contracts";
 
 type Input = {
@@ -32,7 +34,12 @@ type Input = {
   accountId: string;
   provider: "saltedge" | "plaid";
   source: NoticeSource;
-} & ({ kind: "link" } | { kind: "modify"; providerTxnId: string; amountMinor: number });
+} & (
+  | { kind: "link" }
+  | { kind: "reset"; provider: "saltedge"; asOf: string; currentPendingIds: readonly string[] }
+  | { kind: "modify"; providerTxnId: string; amountMinor: number }
+  | { kind: "remove"; providerTxnId: string; removedAt: string }
+);
 
 type Batch = NonNullable<Awaited<ReturnType<typeof lockState>>>;
 
@@ -40,7 +47,7 @@ type Result = {
   moved: string[];
   missingRateIds: string[];
   review: (
-    | { transactionId: string; reason: "tie" | "splits_stale" }
+    | { transactionId: string; reason: "tie" | "splits_stale" | "pending_expired" }
     | {
         transactionId: string;
         pendingId: string;
@@ -62,19 +69,12 @@ async function candidateIds(db: Db, input: Input) {
         eq(t.synthetic, false),
         eq(t.manual, false),
         isNull(t.importBatchId),
-        eq(t.splitsStale, false),
-        input.kind === "modify"
-          ? and(
-              eq(t.providerTxnId, input.providerTxnId),
-              input.provider === "plaid"
-                ? inArray(t.status, ["pending", "posted"])
-                : eq(t.status, "posted"),
-            )
-          : or(
-              eq(t.status, "pending"),
-              and(
-                eq(t.status, "posted"),
-                sql`exists (
+        input.kind === "reset" ? undefined : eq(t.splitsStale, false),
+        or(
+          eq(t.status, "pending"),
+          and(
+            eq(t.status, "posted"),
+            sql`exists (
           select from public.transactions p
           where p.space_id = ${t.spaceId} and p.account_id = ${t.accountId}
           and p.status = 'pending' and p.superseded_by_id is null
@@ -82,11 +82,111 @@ async function candidateIds(db: Db, input: Input) {
           and (p.provider_txn_id = ${t.pendingProviderId}
             or abs(p.effective_date - ${t.effectiveDate}) <= ${duplicateRules.windowDays})
       )`,
-              ),
-            ),
+          ),
+        ),
       ),
     );
   return rows.map(({ id }) => id);
+}
+
+function reviewNotice(
+  input: Input,
+  result: Result,
+  transactionId: string,
+  reason: "splits_stale" | "pending_expired",
+): DomainEvent {
+  result.review.push({ transactionId, reason });
+  return {
+    event: "transaction.needs_review",
+    keyParts: [transactionId, reason],
+    payload: { transactionId, reason },
+    noticeSource: input.source,
+  };
+}
+
+const PENDING_WINDOW_DAYS = 7;
+
+async function currentPendingSet(db: Db, input: Extract<Input, { kind: "reset" }>) {
+  const ids = new Set(
+    z
+      .array(z.guid())
+      .parse(input.currentPendingIds)
+      .map((id) => id.toLowerCase()),
+  );
+  if (!ids.size) return ids;
+  const rows = await db
+    .select({ id: t.id })
+    .from(t)
+    .where(
+      and(
+        eq(t.spaceId, input.spaceId),
+        eq(t.accountId, input.accountId),
+        inArray(t.id, [...ids]),
+        visibleTransactionsWhere(),
+        eq(t.status, "pending"),
+        eq(t.synthetic, false),
+        eq(t.manual, false),
+        isNull(t.importBatchId),
+      ),
+    );
+  if (rows.length !== ids.size) throw new Error("Pending set unavailable");
+  return ids;
+}
+
+async function resetPending(
+  db: Db,
+  input: Extract<Input, { kind: "reset" }>,
+  batch: Batch,
+  result: Result,
+) {
+  const { spaceId } = input;
+  const { asOf } = input;
+  const current = await currentPendingSet(db, input);
+  const carried = await linkRows(db, input, batch, result);
+  const { rows, tags, documents, splits, pairs } = result.moved.length
+    ? await mergeState(
+        db,
+        spaceId,
+        batch.state.rows.map((row) => row.id),
+      )
+    : batch.state;
+  const expired = rows.filter(
+    (row) =>
+      row.status === "pending" &&
+      !row.removedAt &&
+      !row.mergedIntoId &&
+      !row.supersededById &&
+      !current.has(row.id) &&
+      calendarDay(asOf) - calendarDay(row.effectiveDate) > PENDING_WINDOW_DAYS,
+  );
+  const [first, ...rest] = expired.map((row) => row.id);
+  if (!first) return carried;
+  const ids: [string, ...string[]] = [first, ...rest];
+  const detached = await detachRemovedTransactions(db, spaceId, new Set(ids), batch.locked);
+  const update = await updateTransactions(db, spaceId, {
+    ids,
+    actor: "system",
+    patch: { status: "excluded", removedAt: asOf + "T00:00:00.000Z" },
+  });
+  if (!update.ok || update.items.some((item) => item.skippedLockedFields.length))
+    throw new Error("Pending expiry unavailable");
+  const linked = new Set([...tags, ...documents, ...splits].map((part) => part.transactionId));
+  const fees = new Set(pairs.flatMap((pair) => pair.feeTxnIds));
+  const notices = expired
+    .filter(
+      (row) =>
+        row.lockedFields.length ||
+        row.notes !== null ||
+        row.transferId ||
+        fees.has(row.id) ||
+        row.recurringSeriesId ||
+        row.flowTypeOverride ||
+        row.merchantSource === "user" ||
+        linked.has(row.id),
+    )
+    .map((row) => reviewNotice(input, result, row.id, "pending_expired"));
+  const credits = await refreshPurchaseCredits(db, spaceId, ids, batch.locked, expired);
+  return [...carried, ...detached, ...update.events, ...notices, ...credits];
 }
 
 async function markStale(
@@ -102,37 +202,38 @@ async function markStale(
     patch: { splitsStale: true },
   });
   if (!update.ok || !update.events.length) throw new Error("Cannot flag a changed Transaction");
-  const reason = "splits_stale";
-  result.review.push({ transactionId, reason });
-  const notice: DomainEvent = {
-    event: "transaction.needs_review",
-    keyParts: [transactionId, reason],
-    payload: { transactionId, reason },
-    noticeSource: input.source,
-  };
+  const notice = reviewNotice(input, result, transactionId, "splits_stale");
   const credits = await refreshPurchaseCredits(db, input.spaceId, [transactionId], locked);
   return [...update.events, ...credits, notice];
 }
 
-async function modifyAmount(
+async function applyChange(
   db: Db,
-  input: Extract<Input, { kind: "modify" }>,
+  input: Extract<Input, { providerTxnId: string }>,
   { state, locked }: Batch,
   result: Result,
 ) {
-  const [row] = state.rows;
+  const row = canonicalRow(state.rows, input);
+  if (!row) return [];
+  if (input.kind === "remove") {
+    if (
+      !planTransactionUpdateColumns(row.lockedFields, ["removed_at"], "system").columnsToWrite
+        .length
+    )
+      return [];
+    const detached = await detachRemovedTransactions(db, input.spaceId, new Set([row.id]), locked);
+    const update = await updateTransactions(db, input.spaceId, {
+      ids: [row.id],
+      actor: "system",
+      patch: { removedAt: input.removedAt },
+    });
+    if (!update.ok || !update.events.length) throw new Error("Transaction unavailable");
+    const credits = await refreshPurchaseCredits(db, input.spaceId, [row.id], locked, [row]);
+    return [...detached, ...update.events, ...credits];
+  }
   if (
-    !row ||
     row.amountMinor === input.amountMinor ||
     row.splitsStale ||
-    row.removedAt ||
-    row.supersededById ||
-    row.mergedIntoId ||
-    row.synthetic ||
-    row.manual ||
-    row.importBatchId ||
-    row.accountId !== input.accountId ||
-    row.providerTxnId !== input.providerTxnId ||
     (row.status !== "posted" && !(row.status === "pending" && input.provider === "plaid"))
   )
     return [];
@@ -142,7 +243,15 @@ async function modifyAmount(
     "system",
   );
   if (!columnsToWrite.length) return [];
-  if (state.splits.length || state.pairs.length)
+  if (
+    state.splits.some((split) => split.transactionId === row.id) ||
+    state.pairs.some(
+      (pair) =>
+        pair.inflowTxnId === row.id ||
+        pair.outflowTxnId === row.id ||
+        pair.feeTxnIds.includes(row.id),
+    )
+  )
     return markStale(db, input, row.id, result, locked);
   const candidate = { ...row, amountMinor: input.amountMinor };
   const fx = await previewSnapshot(db, input.spaceId, candidate);
@@ -261,33 +370,84 @@ async function linkRows(db: Db, input: Input, batch: Batch, result: Result) {
   return events;
 }
 
-export async function applyPending(ctx: ExplicitJobContext, input: Input) {
+function applyBatch(db: Db, input: Input, batch: Batch, result: Result) {
+  switch (input.kind) {
+    case "link":
+      return linkRows(db, input, batch, result);
+    case "reset":
+      return resetPending(db, input, batch, result);
+    case "modify":
+    case "remove":
+      return applyChange(db, input, batch, result);
+    default: {
+      const unhandled: never = input;
+      return unhandled;
+    }
+  }
+}
+
+async function lockProviderChain(
+  db: Db,
+  input: Extract<Input, { providerTxnId: string }>,
+  initial: string[],
+) {
+  const ids = new Set(initial);
+  const options = input.kind === "modify" ? { nextAmountMinor: input.amountMinor } : {};
+  const expanded = new Error("Canonical chain expanded");
+  for (;;) {
+    try {
+      return await db.transaction(async (write) => {
+        const batch = await lockState(write, input.spaceId, [...ids].sort(), options);
+        if (!batch) throw new Error("Transaction unavailable");
+        const incomplete = batch.state.rows.some((row) => {
+          const next = row.mergedIntoId ?? row.supersededById;
+          return next !== null && !ids.has(next);
+        });
+        if (!incomplete) return batch;
+        const previousSize = ids.size;
+        for (const id of await providerChainIds(write, input)) ids.add(id);
+        if (ids.size === previousSize) throw new Error("Canonical target unavailable");
+        throw expanded;
+      });
+    } catch (error) {
+      if (error !== expanded) throw error;
+    }
+  }
+}
+
+export async function replayPending(db: Db, input: Input) {
+  if (input.kind === "reset") z.iso.date().parse(input.asOf);
+  if (input.kind === "remove") z.iso.datetime({ offset: true }).parse(input.removedAt);
   const { spaceId, accountId } = input;
   const result: Result = { moved: [], missingRateIds: [], review: [] };
-  const snapshot = await ctx.withTransaction(async (db, record) => {
-    await holdSpaceBaseCurrency(db, spaceId);
-    if (!(await lockAccount(db, spaceId, accountId))) throw new Error("Account unavailable");
-    const ids = await candidateIds(db, input);
-    if (!ids.length) return null;
-    const batch = await lockState(
-      db,
-      spaceId,
-      ids,
-      input.kind === "modify" ? { nextAmountMinor: input.amountMinor } : {},
-    );
-    if (!batch) throw new Error("Transaction unavailable");
-    const events =
-      input.kind === "modify"
-        ? await modifyAmount(db, input, batch, result)
-        : await linkRows(db, input, batch, result);
-    if (!events.length) return null;
-    record(
-      spaceId,
-      events.map((event) => ({ ...event, undo: null })),
-    );
-    return events.some((event) => event.event !== "duplicate.found")
-      ? balanceSnapshot(db, spaceId)
+  await holdSpaceBaseCurrency(db, spaceId);
+  const strength = "providerTxnId" in input ? "no key update" : "update";
+  if (!(await lockAccount(db, spaceId, accountId, strength)))
+    throw new Error("Account unavailable");
+  const ids =
+    "providerTxnId" in input ? await providerChainIds(db, input) : await candidateIds(db, input);
+  if (!ids.length) {
+    if (input.kind === "reset") await currentPendingSet(db, input);
+    return { result, events: [] };
+  }
+  const batch =
+    "providerTxnId" in input
+      ? await lockProviderChain(db, input, ids)
+      : await lockState(db, spaceId, ids);
+  if (!batch) throw new Error("Transaction unavailable");
+  const events = await applyBatch(db, input, batch, result);
+  return { result, events: events.map((event) => ({ ...event, undo: null })) };
+}
+
+export async function applyPending(ctx: ExplicitJobContext, input: Input) {
+  const { spaceId } = input;
+  const { snapshot, result } = await ctx.withTransaction(async (db, record) => {
+    const { result, events } = await replayPending(db, input);
+    if (events.length) record(spaceId, events);
+    const snapshot = events.some((event) => event.event !== "duplicate.found")
+      ? await balanceSnapshot(db, spaceId)
       : null;
+    return { result, snapshot };
   });
   if (snapshot)
     await ctx.triggerTask("ledger.snapshot_balances", snapshot, {

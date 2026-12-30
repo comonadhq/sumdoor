@@ -1,0 +1,88 @@
+{
+  "version": 1,
+  "specs": [
+    "formal/b21-s8-canonical-replay/contract.md"
+  ],
+  "tests": [
+    "apps/api/src/services/ledger/__tests__/canonical-replay.test.ts",
+    "apps/api/src/services/ledger/__tests__/pending-carry.test.ts",
+    "packages/db/__tests__/invariants/I4_provider_identity.test.ts"
+  ],
+  "links": [
+    {
+      "criterion": "B21-WINDOW",
+      "controls": [
+        "B21-DROP",
+        "B21-RESET-SPACE",
+        "B21-EXPIRE",
+        "B21-REMOVE-LEG",
+        "B21-REMOVE-FEE",
+        "B21-I4-RESET",
+        "B21-ARRIVAL",
+        "B21-CARRY-EDITS",
+        "B21-CARRY-LINKS",
+        "B21-ABSENT",
+        "B21-AUTHORIZED",
+        "B21-INBOX-CARRY",
+        "B21-SOURCE-CARRY",
+        "B21-INVALID-DATE",
+        "B21-SELF",
+        "B21-DISMISSED",
+        "B21-REFUSAL",
+        "B21-SIGN",
+        "B21-TIE",
+        "B21-TIE-DOORS",
+        "B21-TIE-LEG",
+        "B21-TIE-LOCK",
+        "B21-TIE-TIP",
+        "B21-LATE-FETCH",
+        "B21-VISIBLE-SET",
+        "B21-INPUT-DATE"
+      ]
+    },
+    {
+      "criterion": "B21-PATH",
+      "controls": [
+        "B21-FORWARD",
+        "B21-TOMBSTONE",
+        "B21-PATH-REFUSAL",
+        "B21-REPLAY-RLS",
+        "B21-I4-PATH",
+        "B21-I4-REFUSE",
+        "B07-S8-I4",
+        "B21-CARRY-SPACE",
+        "B21-STABLE-STATUS",
+        "B21-STABLE-LOSER",
+        "B21-EXPANDED"
+      ]
+    },
+    {
+      "criterion": "B21-MONEY",
+      "controls": [
+        "B21-LOCKED-REPLAY",
+        "B21-TOMBSTONE",
+        "B21-FORWARD",
+        "B21-DZ91",
+        "B21-COMPATIBLE",
+        "B21-FLIP",
+        "B21-RATE",
+        "B21-TIP",
+        "B21-TRANSFER-AMOUNT",
+        "B21-VALID-FEE",
+        "B21-REMOVE-LEG",
+        "B21-LOCKED-LEG",
+        "B21-REMOVE-FEE",
+        "B21-HELD-FEE"
+      ]
+    },
+    {
+      "criterion": "B21-FLAG-WRITE",
+      "controls": [
+        "B21-FLAG",
+        "B21-FLAG-PAIR",
+        "B21-FLAG-IDS"
+      ]
+    }
+  ],
+  "exemptions": []
+}
