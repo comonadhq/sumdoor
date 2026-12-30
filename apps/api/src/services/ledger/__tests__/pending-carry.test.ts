@@ -17,19 +17,28 @@ import {
   transfers,
 } from "@sumdoor/db/schema";
 import { orderedIds } from "@sumdoor/ledger/candidates";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 
+import { openDatabase, userPrincipal } from "../../../__tests__/harness";
+import { rlsContextStatement } from "../../../api/roles";
 import { dispatchConsumers } from "../../emission";
 import { match } from "../../inbox/match";
+import { createRecordedTransaction } from "../../jobs/context";
 import { applyPending } from "../pending";
-import { canonicalMove, linkPair } from "../transfers";
-import { openRecomputeStores } from "./recompute-commits";
+import { reviewCards } from "../review";
+import { canonicalMove, linkPair, moveCanonical } from "../transfers";
+import { moveLedgerAttachments } from "../write-contracts";
+import { openRecomputeStores, type Transact } from "./recompute-commits";
 import { insertInBase, type MintedAccount } from "./recompute-fixture";
 import { mintAccount, NO_SNAPSHOT } from "./snapshot-fixture";
 
 const stores = openRecomputeStores(3);
 const db = stores.owner;
-afterAll(() => stores.close());
+const api = openDatabase();
+afterAll(async () => {
+  await api.$client.end();
+  await stores.close();
+});
 
 const before = {
   providerTxnId: "temporary",
@@ -494,5 +503,108 @@ test("[control:B21-COMPATIBLE] a compatible same-ID change refreshes money once 
       splitsStale: false,
     });
     expect(await recorded(spaceId, "transaction_updated")).toHaveLength(1);
+  });
+});
+
+function asOwner({ userId, spaceId }: MintedAccount): Transact {
+  return (work) =>
+    api.transaction(async (write) => {
+      await write.execute(rlsContextStatement(userPrincipal(userId, spaceId)));
+      const result = await work(write);
+      expect(await write.execute(sql`select current_user as role`)).toMatchObject([
+        { role: "authenticated" },
+      ]);
+      return result;
+    });
+}
+
+function userContext(space: MintedAccount) {
+  const ctx = stores.jobContext(crypto.randomUUID());
+  return {
+    ...ctx,
+    withTransaction: createRecordedTransaction({
+      correlationId: ctx.correlationId,
+      actor: { actorKind: "user", actorId: space.userId, door: "trpc" },
+      transact: asOwner(space),
+      triggerChildrenAndWait: ctx.triggerChildrenAndWait,
+    }),
+  };
+}
+
+test("[control:B21-CARRY-SPACE] only the owner can carry an Inbox link and see the stale posted amount", async () => {
+  await stores.withCommittedSpace("EUR", "EUR", async (space) => {
+    const { accountId, spaceId } = space;
+    const from = await insertInBase(db, space, before);
+    const to = await insertInBase(db, space, { ...after, amountMinor: -1250 });
+    const id = crypto.randomUUID();
+    const inboxItemId = crypto.randomUUID();
+    const path = spaceId + "/inbox/" + inboxItemId + ".pdf";
+    await db.insert(inboxItems).values({
+      id: inboxItemId,
+      spaceId,
+      filePaths: [path],
+      source: "upload",
+      type: "receipt",
+      status: "matched",
+    });
+    await db
+      .insert(attachments)
+      .values({ id, spaceId, path, kind: "receipt", transactionId: from, inboxItemId });
+    const command = {
+      spaceId,
+      accountId,
+      kind: "link",
+      provider: "saltedge",
+      source: { origin: "live" },
+    } as const;
+    await stores.withCommittedSpace("EUR", "EUR", async (other) => {
+      await expect(link({ ...other, accountId })).rejects.toThrow("Account unavailable");
+      await expect(applyPending(userContext(other), command)).rejects.toThrow(
+        "Account unavailable",
+      );
+      await asOwner(other)(async (write) => {
+        await expect(
+          moveCanonical(write, spaceId, from, to, "supersession", undefined, moveLedgerAttachments),
+        ).rejects.toThrow("Transfer leg unavailable");
+        expect(await write.select().from(attachments).where(eq(attachments.id, id))).toEqual([]);
+      });
+      expect(await applyPending(userContext(space), command)).toMatchObject({
+        moved: [to],
+        review: [{ transactionId: to, reason: "splits_stale" }],
+      });
+      await asOwner(space)(async (write) => {
+        expect(await getTransactionById(write, spaceId, from)).toBeNull();
+        expect((await reviewCards(write, spaceId)).cards).toMatchObject([
+          {
+            kind: "splits_stale",
+            reason: "amount_changed",
+            id: to,
+            transaction: { amountMinor: -1250 },
+          },
+        ]);
+        expect(await getTransactionById(write, spaceId, to)).toMatchObject({
+          attachments: [{ id, inboxItemId, path }],
+        });
+        await expect(
+          moveLedgerAttachments(write, spaceId, from, to, [id], "forward"),
+        ).rejects.toThrow("Incomplete canonical Attachment move");
+        expect(await write.execute(sql`select current_user as role`)).toMatchObject([
+          { role: "authenticated" },
+        ]);
+      });
+      await asOwner(other)(async (write) => {
+        expect(await write.select().from(tx).where(eq(tx.id, from))).toEqual([]);
+        expect((await reviewCards(write, spaceId)).cards).toEqual([]);
+        await expect(
+          moveLedgerAttachments(write, spaceId, from, to, [id], "forward"),
+        ).rejects.toThrow("Invalid canonical pair");
+        expect(await write.execute(sql`select current_user as role`)).toMatchObject([
+          { role: "authenticated" },
+        ]);
+      });
+    });
+    expect(await db.select().from(attachments).where(eq(attachments.id, id))).toMatchObject([
+      { transactionId: to, spaceId, inboxItemId, path },
+    ]);
   });
 });
