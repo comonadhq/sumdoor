@@ -36,6 +36,10 @@
         "I8-MAJORITY",
         "I8-TIE",
         "I8-CALENDAR",
+        "I8-FEBRUARY",
+        "I8-CLAMP",
+        "I8-YEAR",
+        "I8-PERIOD",
         "I8-STATUS"
       ]
     },

@@ -15,11 +15,21 @@ function monthStart({ date }: Observation, offset: number) {
   );
 }
 
-function anniversary(row: Observation, months: number) {
-  const dayIndex = row.day - monthStart(row, 0);
+function dayOfMonth(row: Observation) {
+  return Number(row.date.slice(8));
+}
+
+function anniversary(row: Observation, months: number, anchor = dayOfMonth(row)) {
   const end = monthStart(row, months + 1) - 1;
-  if (row.day === monthStart(row, 1) - 1) return end;
-  return Math.min(monthStart(row, months) + dayIndex, end);
+  return Math.min(monthStart(row, months) + anchor - 1, end);
+}
+
+function sameSlot(previous: Observation, current: Observation) {
+  const anchor = Math.max(dayOfMonth(previous), dayOfMonth(current));
+  return (
+    previous.day === anniversary(previous, 0, anchor) &&
+    current.day === anniversary(previous, 1, anchor)
+  );
 }
 
 function bin(previous: Observation, gap: number): Cadence {
@@ -47,7 +57,7 @@ export function inferCadence(members: readonly Observation[]): {
     const cadence = bin(previous, gap);
     histogram.set(cadence, (histogram.get(cadence) ?? 0) + 1);
     const otherMonth = members[i - 2];
-    if (cadence !== "biweekly" || (otherMonth && current.day !== anniversary(otherMonth, 1)))
+    if (cadence !== "biweekly" || (otherMonth && !sameSlot(otherMonth, current)))
       alternating = false;
   }
   if (alternating && gaps.some((gap) => gap !== 14)) return { gaps, cadence: "semi_monthly" };

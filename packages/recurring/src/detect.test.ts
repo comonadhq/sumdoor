@@ -154,24 +154,24 @@ function dated(...dates: string[]) {
 }
 
 test.each([
-  ["2026-01-06", "weekly"],
-  ["2026-01-10", "weekly"],
-  ["2026-01-11", "irregular"],
-  ["2026-01-12", "biweekly"],
-  ["2026-01-18", "biweekly"],
-  ["2026-01-19", "irregular"],
-  ["2026-01-27", "irregular"],
-  ["2026-01-28", "monthly"],
-  ["2026-02-05", "monthly"],
-  ["2026-02-06", "irregular"],
-  ["2026-03-25", "quarterly"],
-  ["2026-04-08", "quarterly"],
-  ["2026-04-09", "irregular"],
-  ["2026-12-18", "annual"],
-  ["2027-01-15", "annual"],
-  ["2027-01-16", "irregular"],
+  ["2025-01-06", "weekly"],
+  ["2025-01-10", "weekly"],
+  ["2025-01-11", "irregular"],
+  ["2025-01-12", "biweekly"],
+  ["2025-01-18", "biweekly"],
+  ["2025-01-19", "irregular"],
+  ["2025-01-27", "irregular"],
+  ["2025-01-28", "monthly"],
+  ["2025-02-05", "monthly"],
+  ["2025-02-06", "irregular"],
+  ["2025-03-25", "quarterly"],
+  ["2025-04-08", "quarterly"],
+  ["2025-04-09", "irregular"],
+  ["2025-12-18", "annual"],
+  ["2026-01-15", "annual"],
+  ["2026-01-16", "irregular"],
 ])("[control:I8-GAPS] from 1 January to %s is %s", (date, cadence) => {
-  expect(detect({ history: dated("2026-01-01", date), asOf: date })).toMatchObject([{ cadence }]);
+  expect(detect({ history: dated("2025-01-01", date), asOf: date })).toMatchObject([{ cadence }]);
 });
 
 test("[control:I8-MAJORITY] a majority tolerates one missed week and a tie stays irregular", () => {
@@ -202,6 +202,44 @@ test("[control:I8-CALENDAR] two calendar slots differ from a fortnight across sh
   expect(detect({ asOf, history: monthly })).toMatchObject([
     { cadence: "monthly", gaps: [31, 30] },
   ]);
+});
+
+test.each([
+  ["2026-03-26", "monthly"],
+  ["2026-04-04", "irregular"],
+  ["2026-05-21", "quarterly"],
+  ["2026-05-31", "quarterly"],
+])("[control:I8-FEBRUARY] from 28 February to %s is %s", (date, cadence) => {
+  expect(detect({ asOf: date, history: dated("2026-02-28", date) })).toMatchObject([{ cadence }]);
+});
+
+for (const dates of [
+  ["2026-04-15", "2026-04-30", "2026-05-15", "2026-05-30"],
+  ["2026-01-15", "2026-01-30", "2026-02-15", "2026-02-28", "2026-03-15", "2026-03-30"],
+  ["2026-01-14", "2026-01-28", "2026-02-14", "2026-02-28", "2026-03-14", "2026-03-28"],
+  ["2026-01-15", "2026-01-31", "2026-02-15", "2026-02-28", "2026-03-15", "2026-03-31"],
+]) {
+  test(`[control:I8-CLAMP] preserve the slots ${dates[0]} and ${dates[1]} across a short month`, () => {
+    expect(detect({ asOf: "2026-05-30", history: dated(...dates) })).toMatchObject([
+      { cadence: "semi_monthly" },
+    ]);
+  });
+}
+
+test("[control:I8-YEAR] clamp January to February and accept the leap day next year", () => {
+  const history = dated("2025-01-31", "2025-02-28", "2025-03-31");
+  expect(detect({ asOf: "2025-03-31", history })).toMatchObject([
+    { cadence: "monthly", gaps: [28, 31] },
+  ]);
+  expect(detect({ asOf: "2024-02-29", history: dated("2023-02-28", "2024-02-29") })).toMatchObject([
+    { cadence: "annual", status: "mature" },
+  ]);
+});
+
+test("[control:I8-PERIOD] a payment on 28 February gives a 28-day monthly period", () => {
+  const history = dated("2025-12-28", "2026-01-28", "2026-02-28");
+  expect(detect({ asOf: "2026-04-11", history })).toMatchObject([{ status: "mature" }]);
+  expect(detect({ asOf: "2026-04-12", history })).toMatchObject([{ status: "tombstoned" }]);
 });
 
 test("[control:I8-STATUS] annual needs two, other cadences need three, exactly 1.5 periods stays active", () => {
