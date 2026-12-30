@@ -471,3 +471,54 @@ test("[control:B20-DATE] T minus three uses local calendar days through a leap d
   expect(reminderDate("2024-02-27")).toBe("2024-03-01");
   expect(reminderDate("2026-10-24")).toBe("2026-10-27");
 });
+
+test("[control:B20-PERSONAS] the assigned job makes one owner group and the foreign User reads none", async () => {
+  const database = openDatabase();
+  const job = reminderJob();
+  const owner = await mintUser(`owner-${uuid()}@sumdoor.localhost`);
+  const foreign = await mintUser(`other-${uuid()}@sumdoor.localhost`);
+  try {
+    const home = await spaceIdOf(database, owner.id);
+    const away = await spaceIdOf(database, foreign.id);
+    await asService(database, "read write", async (db) => {
+      await pendingPair(db, home);
+      await pendingPair(db, away);
+    });
+    expect(await job.run(home, "2026-10-25T09:00Z")).toEqual({ spaceId: home });
+    const visible = (user: string, space: string) =>
+      database.transaction(async (db) => {
+        await db.execute(rlsContextStatement(userPrincipal(user, space)));
+        return db
+          .select({ type: activities.type, group: activities.groupId, owner: activities.userId })
+          .from(activities)
+          .where(eq(activities.band, "notify"))
+          .orderBy(activities.type);
+      });
+    expect(await visible(owner.id, home)).toEqual([
+      { type: "bill_due", group: "bills:2026-10-28", owner: owner.id },
+      { type: "invoice_due", group: "bills:2026-10-28", owner: owner.id },
+    ]);
+    expect(await visible(foreign.id, away)).toEqual([]);
+    await database.transaction(async (db) => {
+      await db.execute(rlsContextStatement(userPrincipal(foreign.id, away)));
+      expect(await recurringDetection(db, home)).toBeNull();
+      expect(await setRecurringDetection(db, home, "off")).toBe(false);
+      expect(await recurringDetection(db, away)).toBe("auto");
+    });
+    await asService(database, "read only", async (db) => {
+      expect(
+        await db.select().from(recurringSeries).where(eq(recurringSeries.spaceId, away)),
+      ).toEqual([]);
+      expect(await db.select().from(deliveries).where(eq(deliveries.spaceId, away))).toEqual([]);
+      expect(
+        await db.select().from(billOccurrences).where(eq(billOccurrences.spaceId, away)),
+      ).toMatchObject([{ source: "invoice", status: "expected" }]);
+      expect(await recurringDetection(db, home)).toBe("auto");
+    });
+  } finally {
+    await job.close();
+    await owner.drop();
+    await foreign.drop();
+    await database.$client.end();
+  }
+});
