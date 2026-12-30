@@ -14,7 +14,7 @@ import { z } from "zod";
 
 import { useTRPC } from "../../trpc/client";
 import type { MoneyFormat } from "../accounts/use-money-format";
-import { SignedMoney } from "./cells";
+import { AbsentWord, SignedMoney } from "./cells";
 import type { ReviewCard } from "./door-types";
 import { reviewChallenge } from "./review-challenge";
 
@@ -178,7 +178,6 @@ function Differences({ result, format }: { result: Plan; format: MoneyFormat }) 
   const currencyChange = result.conflicts.find(({ field }) => field === "baseCurrency");
   const originalCurrency = currencyChange ? currencyChange.survivor : fields.baseCurrency;
   const display = (field: keyof typeof fieldKeys, v: unknown, currency: unknown) => {
-    if (v == null || v === "") return t("missing");
     if (field === "baseAmountMinor")
       return typeof currency === "string" && typeof v === "number" ? (
         <SignedMoney
@@ -186,8 +185,9 @@ function Differences({ result, format }: { result: Plan; format: MoneyFormat }) 
           format={format}
         />
       ) : (
-        t("unavailable")
+        <AbsentWord />
       );
+    if (v == null || v === "") return t("missing");
     if (typeof v !== "object") return String(v);
     const parts = z.array(split).parse(v);
     if (!parts.length) return t("missing");
@@ -203,7 +203,7 @@ function Differences({ result, format }: { result: Plan; format: MoneyFormat }) 
       <div className="rounded-md border border-border bg-muted p-3">
         <h3 className="font-semibold">{t("result")}</h3>
         <p>
-          {fields.rawDescription} · {fields.bookedDate}
+          {fields.rawDescription ?? <AbsentWord />} · {fields.bookedDate ?? <AbsentWord />}
         </p>
         {fields.notes && <p>{fields.notes}</p>}
         <p className="text-xs text-muted-foreground">

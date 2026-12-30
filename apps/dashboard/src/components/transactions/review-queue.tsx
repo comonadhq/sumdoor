@@ -20,7 +20,7 @@ import { useTRPC } from "../../trpc/client";
 import { LoadFailed } from "../accounts/load-failed";
 import { MoneyOrNa } from "../accounts/money-or-na";
 import { type MoneyFormat, useMoneyFormat } from "../accounts/use-money-format";
-import { DateText, SignedMoney } from "./cells";
+import { AbsentWord, DateText, SignedMoney } from "./cells";
 import type { ReviewCard } from "./door-types";
 import { MergePreview, useMerge } from "./merge-preview";
 import { OverlapEvidence } from "./overlap-evidence";
@@ -56,9 +56,9 @@ function RowDetails({
   return (
     <div className="min-w-0 space-y-1">
       <p className="text-xs text-muted-foreground">{heading}</p>
-      <p className="font-medium wrap-anywhere">{description ?? t("unavailable")}</p>
+      <p className="font-medium wrap-anywhere">{description ?? <AbsentWord />}</p>
       <div className="flex flex-wrap items-baseline justify-between gap-2 font-mono tabular-nums">
-        {bookedDate ? <DateText date={bookedDate} locale={format.locale} /> : t("unavailable")}
+        {bookedDate ? <DateText date={bookedDate} locale={format.locale} /> : <AbsentWord />}
         {currency && amountMinor !== null ? (
           receipt ? (
             <MoneyOrNa
@@ -73,7 +73,7 @@ function RowDetails({
             />
           )
         ) : (
-          t("unavailable")
+          <AbsentWord />
         )}
       </div>
     </div>

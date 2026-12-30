@@ -54,6 +54,7 @@ import type {
   TransactionDetail,
   TransactionFigure,
 } from "./door-types";
+import { MergePreview, type useMerge } from "./merge-preview";
 import { TRANSACTION_PLACES, type TransactionPlace, type TransactionPlaceRow } from "./registry";
 import { ReviewQueue } from "./review-queue";
 import { SplitAmount, SplitEditor, updateSplitLine } from "./split-editor";
@@ -1421,6 +1422,106 @@ test("receipt review shows an unsigned total beside the signed purchase", async 
     await close();
   }
 });
+
+test("review shows a neutral status for a missing Transaction amount", async () => {
+  const { queryClient, api, render, doc, close } = actionDialog();
+  try {
+    queryClient.setQueryData(
+      api.duplicates.find.queryKey({ offset: 0 }),
+      reviewQueue([
+        {
+          id: purchase.id,
+          kind: "needs_review",
+          createdAt: checkedAt,
+          reason: "missing_amount",
+          transaction: { ...purchase, amountMinor: null },
+        },
+      ]),
+    );
+    await render(<ReviewQueue />);
+    const card = doc.querySelector('[data-review-card="needs_review"]');
+    expect(card?.textContent).toContain(enGB.status.notAvailable);
+    const chip = card
+      ?.querySelectorAll('[data-slot="status-chip"]')
+      .find((node) => node.textContent === enGB.status.notAvailable);
+    expect(chip?.className ?? "").toContain("text-neutral-ink");
+  } finally {
+    await close();
+  }
+});
+
+const duplicate = {
+  id: "10000000-0000-4000-8000-000000000005",
+  kind: "duplicate",
+  createdAt: checkedAt,
+  tier: 4,
+  score: 1,
+  evidence: { sameAmount: true, daysApart: 1, descriptorSimilarity: 1 },
+  a: purchase,
+  b: { ...purchase, id: "10000000-0000-4000-8000-000000000006", bookedDate: "2026-10-30" },
+} satisfies ReviewCard;
+
+const survivor = {
+  baseCurrency: "EUR",
+  rawDescription: purchase.description,
+  bookedDate: purchase.bookedDate,
+  notes: null,
+  attachments: [],
+  tags: [],
+  splits: [],
+};
+
+type MergePlan = Extract<
+  NonNullable<ReturnType<typeof useMerge>["confirmation"]>,
+  { kind: "merge" }
+>["plan"];
+
+function mergePreview(plan: Pick<MergePlan, "survivingFields" | "conflicts" | "loserValues">) {
+  return (
+    <MergePreview
+      format={FORMAT}
+      action={{
+        busy: false,
+        failed: false,
+        lastMerge: null,
+        preview: mock(),
+        previewUndo: mock(),
+        confirm: mock(),
+        cancel: mock(),
+        confirmation: {
+          kind: "merge",
+          pair: duplicate,
+          choice: purchase.id,
+          token: "preview",
+          plan: { canonicalId: purchase.id, loserId: duplicate.b.id, ...plan },
+        },
+      }}
+    />
+  );
+}
+
+test.each([null, -990])(
+  "merge preview shows a neutral status for an unavailable base amount (%s)",
+  async (loser) => {
+    const { render, doc, close } = actionDialog();
+    try {
+      await render(
+        mergePreview({
+          survivingFields: { ...survivor, baseAmountMinor: -1000 },
+          loserValues: { baseCurrency: null },
+          conflicts: [{ field: "baseAmountMinor", survivor: -1000, loser, winner: "survivor" }],
+        }),
+      );
+      const dialog = doc.querySelector('[role="dialog"]');
+      expect(dialog?.textContent).toContain("€10.00");
+      const chip = dialog?.querySelector('[data-slot="status-chip"]');
+      expect(chip?.textContent).toBe(enGB.status.notAvailable);
+      expect(chip?.className ?? "").toContain("text-neutral-ink");
+    } finally {
+      await close();
+    }
+  },
+);
 
 test("a completed similar Rule refreshes Transactions once after the pending run", async () => {
   const {
