@@ -169,6 +169,45 @@ test("even a flat balance needs an explicit adjustment amount", () => {
   expect(() => changeOnSecondDay(day)).toThrow("adjustmentMinor must be a safe integer");
 });
 
+const invalidDates = ["", "2026-02-30"];
+
+test.each(invalidDates)("a rate dated '%s' cannot price a balance", (rateDate) => {
+  const rate = { baseCurrency: "EUR", rate: "1.0", rateDate };
+  expect(changeFor([{ ...first, rate }, second, third])).toEqual({
+    state: "not_available",
+    reason: "missing_rate",
+  });
+});
+
+test.each(invalidDates)("history cannot start on '%s'", (historyCompleteFrom) => {
+  expect(
+    decomposeNetWorth({
+      ...PRICED_HISTORY,
+      accounts: [{ ...PRICED_ACCOUNT, historyCompleteFrom }],
+    }),
+  ).toEqual({ state: "not_available", reason: "invalid_range" });
+});
+
+test.each(invalidDates)("a closing date of '%s' cannot remove an Account", (closedOn) => {
+  expect(
+    decomposeNetWorth({
+      ...PRICED_HISTORY,
+      accounts: [emptyAccount, { ...PRICED_ACCOUNT, closedOn }],
+    }),
+  ).toEqual({ state: "not_available", reason: "invalid_range" });
+});
+
+test("a flow with a timestamp cannot become a Valuation adjustment", () => {
+  const flows = [{ date: `${third.date}T12:00:00Z`, amountMinor: -2 }];
+  expect(
+    decomposeNetWorth({
+      ...PRICED_HISTORY,
+      from: second.date,
+      accounts: [{ ...PRICED_ACCOUNT, flows }],
+    }),
+  ).toEqual({ state: "not_available", reason: "invalid_range" });
+});
+
 test("[control:S1-ZERO] a true 0 remains a figure and a day before history has no figure", () => {
   expect(decomposeNetWorth({ ...PRICED_HISTORY, accounts: [emptyAccount] })).toEqual({
     state: "ready",

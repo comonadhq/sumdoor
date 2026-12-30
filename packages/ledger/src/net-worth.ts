@@ -62,6 +62,14 @@ export type NetWorthChange =
       readonly adjustmentsMinor: number;
     };
 
+function validAccountDates({ historyCompleteFrom, closedOn, flows }: NetWorthAccount) {
+  return (
+    (historyCompleteFrom === null || Number.isFinite(calendarDay(historyCompleteFrom))) &&
+    (closedOn == null || Number.isFinite(calendarDay(closedOn))) &&
+    flows.every(({ date }) => Number.isFinite(calendarDay(date)))
+  );
+}
+
 function postedFlows({ flows }: NetWorthAccount, from: string, asOf: string) {
   const totals = new Map<string, bigint>();
   for (const { date, amountMinor } of flows) {
@@ -98,8 +106,9 @@ function balancesFor(
 type Position = { readonly balance: bigint; readonly worth: bigint };
 
 function rateFor(day: NetWorthDay, currency: MoneyCurrency, base: MoneyCurrency) {
-  if (currency.code === base.code) return "1";
   const { rate } = day;
+  if (rate != null && !Number.isFinite(calendarDay(rate.rateDate))) return null;
+  if (currency.code === base.code) return "1";
   return rate?.baseCurrency === base.code && rate.rateDate <= day.date ? rate.rate : null;
 }
 
@@ -111,7 +120,7 @@ function rateFor(day: NetWorthDay, currency: MoneyCurrency, base: MoneyCurrency)
  */
 export function decomposeNetWorth({ from, asOf, base, accounts }: NetWorthRange): NetWorthChange {
   if (base === null) return { state: "not_available", reason: "onboarding_incomplete" };
-  if (!(calendarDay(from) <= calendarDay(asOf))) {
+  if (!(calendarDay(from) <= calendarDay(asOf)) || !accounts.every(validAccountDates)) {
     return { state: "not_available", reason: "invalid_range" };
   }
   const active = accounts.filter(({ closedOn }) => closedOn == null || closedOn >= from);
