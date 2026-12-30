@@ -114,3 +114,26 @@ test("[control:B20-MODE] suggestions stay silent, auto admits maturity and off p
         ?.settings,
     ).toEqual({ recurring: { detection: "off", keep: true }, unrelated: 42 });
   }));
+
+test("[control:B20-LIFECYCLE] history records each transition once without replaying old notices", () =>
+  store.withRolledBackTransaction(async (db) => {
+    const { ids } = await history(db, spaceId);
+    const last = ids.at(-1);
+    if (!last) throw new Error("Missing payment");
+    await db.update(transactions).set({ amountMinor: -600 }).where(eq(transactions.id, last));
+    await setRecurringDetection(db, spaceId, "auto");
+    const found = await detectSeries(db, spaceId, asOf);
+    const detected = found.find(
+      (e) =>
+        e.event === "series.detected" &&
+        Array.isArray(e.payload.evidenceIds) &&
+        e.payload.evidenceIds.includes(last),
+    );
+    if (!detected) throw new Error("Missing detection");
+    const forSeries = (e: typeof detected) => e.payload.seriesId === detected.payload.seriesId;
+    expect(found.filter(forSeries).map((e) => e.event)).toEqual([
+      "series.detected",
+      "series.matured",
+    ]);
+    expect((await detectSeries(db, spaceId, asOf)).filter(forSeries)).toEqual([]);
+  }));

@@ -1,15 +1,30 @@
 import type { Db } from "@sumdoor/db/queries/db";
+import { recurringEvents } from "@sumdoor/db/schema";
+import { minorUnitsFromDriver } from "@sumdoor/db/types";
 import { detect, type HistoryRow } from "@sumdoor/recurring";
+import { and, eq, sql } from "drizzle-orm";
+import { z } from "zod";
 
 import { recurringDetection } from "../access/read-contracts";
+import type { DomainEvent } from "../emission";
 import { categoriesByIds } from "../enrichment/read-contracts";
 import { recurringHistory } from "../ledger/read-contracts";
-import { recordSeries } from "./series";
+import { saveSeries } from "./series";
 
-export async function detectSeries(db: Db, spaceId: string, asOf: string) {
+type Source = { transactionId: string } | { importBatchId: string } | "daily" | "history";
+
+export async function detectSeries(
+  db: Db,
+  spaceId: string,
+  asOf: string,
+  source: Source = "history",
+): Promise<DomainEvent[]> {
   const mode = await recurringDetection(db, spaceId);
-  if (!mode || mode === "off") return;
-  const history: HistoryRow[] = [];
+  if (!mode || mode === "off") return [];
+  await db.execute(
+    sql`select pg_advisory_xact_lock(hashtextextended(${spaceId} || ':recurring',0))`,
+  );
+  const history: (HistoryRow & { importBatchId: string | null })[] = [];
   let after: string | undefined;
   for (;;) {
     const page = await recurringHistory(db, spaceId, asOf, after);
@@ -36,5 +51,113 @@ export async function detectSeries(db: Db, spaceId: string, asOf: string) {
       });
     }
   }
-  for (const proposal of detect({ history, asOf })) await recordSeries(db, spaceId, proposal);
+  if (
+    typeof source === "object" &&
+    !history.some((row) =>
+      "transactionId" in source
+        ? row.id === source.transactionId
+        : row.importBatchId === source.importBatchId,
+    )
+  )
+    return [];
+  const events: DomainEvent[] = [];
+  for (const proposal of detect({ history, asOf })) {
+    const result = await saveSeries(db, spaceId, proposal);
+    if (!result?.change) continue;
+    const { created, saved, transitions } = result.change;
+    const seriesId = result.id;
+    const { importance, status, userConfirmed } = saved;
+    if (created) {
+      const { kind: _kind, ...subject } = proposal.identity;
+      events.push({
+        event: "series.detected",
+        keyParts: [seriesId],
+        payload: {
+          seriesId,
+          ...subject,
+          cadence: proposal.cadence,
+          evidenceIds: proposal.memberIds,
+          expected: {
+            amountMinor: minorUnitsFromDriver(proposal.expectedMinor),
+            currency: proposal.currency,
+          },
+        },
+      });
+    }
+    for (const change of transitions) {
+      if (change.kind === "matured")
+        events.push({
+          event: "series.matured",
+          keyParts: [seriesId, "matured"],
+          payload: { seriesId, importance, nextExpected: proposal.nextExpected },
+        });
+      if (change.kind === "tombstoned") {
+        const data = z
+          .object({ expectedDate: z.iso.date(), missedBy: z.int() })
+          .parse(change.payload);
+        events.push({
+          event: "series.tombstoned",
+          keyParts: [seriesId, data.expectedDate],
+          payload: { seriesId, ...data },
+        });
+      }
+    }
+    if (
+      status === "muted" ||
+      status === "tombstoned" ||
+      !(userConfirmed || (mode === "auto" && status === "mature"))
+    )
+      continue;
+    for (const change of proposal.events) {
+      const noticeSource = { origin: "live" } as const;
+      if (
+        change.kind === "missed" &&
+        source === "daily" &&
+        change.at === asOf &&
+        proposal.nextExpected === change.payload.expectedDate &&
+        importance === "essential"
+      ) {
+        events.push({
+          event: "series.missed",
+          keyParts: [seriesId, change.payload.expectedDate],
+          noticeSource,
+          payload: { seriesId, importance, ...change.payload },
+        });
+      }
+      if (change.kind !== "amount_changed" && change.kind !== "account_changed") continue;
+      if (
+        typeof source !== "object" ||
+        !("transactionId" in source) ||
+        change.payload.transactionId !== source.transactionId
+      )
+        continue;
+      const [stored] = await db
+        .select({ id: recurringEvents.id })
+        .from(recurringEvents)
+        .where(
+          and(
+            eq(recurringEvents.spaceId, spaceId),
+            eq(recurringEvents.seriesId, seriesId),
+            eq(recurringEvents.kind, change.kind),
+            eq(recurringEvents.at, change.at),
+            sql`${recurringEvents.payload}->>'transactionId' = ${source.transactionId}`,
+          ),
+        );
+      if (!stored) continue;
+      const amounts =
+        change.kind === "amount_changed"
+          ? {
+              from: minorUnitsFromDriver(change.payload.from),
+              to: minorUnitsFromDriver(change.payload.to),
+            }
+          : change.payload;
+      events.push({
+        event: `series.${change.kind}`,
+        keyParts: [stored.id],
+        noticeSource,
+        payload: { seriesId, eventId: stored.id, from: amounts.from, to: amounts.to },
+      });
+    }
+  }
+  return events;
 }

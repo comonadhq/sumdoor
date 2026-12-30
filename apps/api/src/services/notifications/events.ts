@@ -494,6 +494,7 @@ function planActivities(
 
     const data = { dedupKey, payload: domainEvent.payload, groupId };
     for (const spec of registration.activities) {
+      if (spec.band === "notify" && spec.when && !spec.when(domainEvent.payload)) continue;
       const batchKey = `${spec.band}\u001f${spec.type}\u001f${dedupKey}`;
       if (seenKeys.has(batchKey)) {
         throw new DuplicateActivityEventError(spec.band, spec.type, dedupKey);

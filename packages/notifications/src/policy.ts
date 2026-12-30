@@ -56,6 +56,10 @@ export function channelEnabled(
 const transactionNotices = new Set([
   "large_spend",
   "series_missed",
+  "series_amount_changed",
+  "series_account_changed",
+  "bill_due",
+  "invoice_due",
   "envelope_overspent",
   "duplicate_found",
   "transaction_needs_review",

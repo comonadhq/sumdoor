@@ -13,6 +13,7 @@ import { captureUnhandledException } from "../../instrument";
 import type { Transaction } from "../../trpc/context";
 import type { WithServiceTransaction } from "../../trpc/init";
 import { readNotificationPreferences, timeZone } from "../access/read-contracts";
+import { currentOccurrence } from "../recurring/read-contracts";
 import { dueEmailLeader, MAX_ATTEMPTS } from "./jobs";
 import { type EmailConfig, type Outcome, stale, transmit } from "./transport";
 import { canUnsubscribe, currentSubscriptionKeyVersion } from "./unsubscribe";
@@ -26,6 +27,7 @@ const exportPayload = z.object({
   signedUrlExpiresAt: z.iso.datetime({ offset: true }).optional(),
 });
 const email = z.email();
+const reminder = z.object({ occurrenceId: z.guid(), dueDate: z.iso.date(), source: z.string() });
 
 type Claim = typeof deliveries.$inferSelect;
 type Mail = Parameters<typeof transmit>[1];
@@ -87,6 +89,7 @@ async function evaluate(
     .from(cells)
     .where(and(eq(cells.spaceId, spaceId), eq(cells.channel, "email")));
   const notices = [];
+  let disabled = false;
   for (const { type, payload } of group) {
     const row = requireDefinition(type);
     if (
@@ -95,13 +98,28 @@ async function evaluate(
         "email",
         overrides.filter((cell) => cell.type === type),
       )
-    )
-      return { outcome: { status: "skipped", reason: "setting_off" } };
+    ) {
+      disabled = true;
+      continue;
+    }
     if (preferences.email_paused && row.class !== "legal")
       return { outcome: { status: "skipped", reason: "paused" } };
     const facts = z.record(z.string(), z.unknown()).parse(payload);
-    if (row.stillRelevant && !row.stillRelevant(facts))
-      return { outcome: { status: "skipped", reason: "resolved" } };
+    if (row.event === "bill.due_soon") {
+      const notice = reminder.safeParse(facts);
+      if (!notice.success) continue;
+      const current = await currentOccurrence(db, spaceId, notice.data.occurrenceId);
+      if (
+        !current ||
+        current.source !== notice.data.source ||
+        !row.stillRelevant?.({
+          dueDate: notice.data.dueDate,
+          expectedDate: current.expectedDate,
+          status: current.status,
+        })
+      )
+        continue;
+    } else if (row.stillRelevant && !row.stillRelevant(facts)) continue;
     if (type === "export_completed") {
       const data = exportPayload.safeParse(facts);
       if (
@@ -112,7 +130,10 @@ async function evaluate(
       notices.push({ type, jobId: data.data.jobId });
     } else notices.push({ type });
   }
-  if (await capped(db, leader, primary.type, now))
+  const first = notices[0];
+  if (!first)
+    return { outcome: { status: "skipped", reason: disabled ? "setting_off" : "resolved" } };
+  if (await capped(db, leader, first.type, now))
     return { outcome: { status: "skipped", reason: "cap" } };
   const [address] = await db.execute(sql`select private.user_email(${spaceId}) as email`);
   const to = email.safeParse(address?.email);

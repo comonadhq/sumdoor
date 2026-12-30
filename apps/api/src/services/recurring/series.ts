@@ -135,6 +135,10 @@ function eventPayload(event: SeriesEvent) {
 }
 
 export async function recordSeries(db: Db, spaceId: string, proposal: Series) {
+  return (await saveSeries(db, spaceId, proposal))?.id ?? null;
+}
+
+export async function saveSeries(db: Db, spaceId: string, proposal: Series) {
   const row = evidence(spaceId, proposal);
   return withRecurringWrite(db, spaceId, async (write) => {
     const canonical = await canonicalRecurringMembers(write, spaceId, row.evidenceIds);
@@ -160,7 +164,8 @@ export async function recordSeries(db: Db, spaceId: string, proposal: Series) {
       .limit(1)
       .for("update");
     if (await isDismissed(write, row, memberTransactionIds, previous)) return null;
-    if (canonical.size !== row.evidenceIds.length) return previous?.id ?? null;
+    if (canonical.size !== row.evidenceIds.length)
+      return previous ? { id: previous.id, change: null } : null;
     const evidenceIds = previous
       ? [
           ...new Set([
@@ -208,30 +213,37 @@ export async function recordSeries(db: Db, spaceId: string, proposal: Series) {
           status: sql`case when ${series.status} = 'muted' then 'muted' else excluded.status end`,
         },
       })
-      .returning({ id: series.id });
+      .returning({
+        id: series.id,
+        importance: series.importance,
+        status: series.status,
+        userConfirmed: series.userConfirmed,
+      });
     if (!saved) {
-      if (previous) return previous.id;
+      if (previous) return { id: previous.id, change: null };
       const [current] = await write
         .select({ id: series.id })
         .from(series)
         .where(and(eq(series.spaceId, spaceId), eq(series.amountClusterId, amountClusterId)));
       if (!current) throw new Error("Missing Recurring series");
-      return current.id;
+      return { id: current.id, change: null };
     }
-    if (proposal.events.length)
-      await write
-        .insert(recurringEvents)
-        .values(
-          proposal.events.map((event) => ({
-            spaceId,
-            seriesId: saved.id,
-            kind: event.kind,
-            at: event.at,
-            payload: eventPayload(event),
-          })),
-        )
-        .onConflictDoNothing();
-    return saved.id;
+    const transitions = proposal.events.length
+      ? await write
+          .insert(recurringEvents)
+          .values(
+            proposal.events.map((event) => ({
+              spaceId,
+              seriesId: saved.id,
+              kind: event.kind,
+              at: event.at,
+              payload: eventPayload(event),
+            })),
+          )
+          .onConflictDoNothing()
+          .returning({ kind: recurringEvents.kind, payload: recurringEvents.payload })
+      : [];
+    return { id: saved.id, change: { created: !previous, saved, transitions } };
   });
 }
 

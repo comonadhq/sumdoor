@@ -17,6 +17,13 @@ export type NoticeEmailInput = {
 
 function actionPath({ type, jobId }: Notice) {
   switch (type) {
+    case "bill_due":
+    case "invoice_due":
+      return "/calendar";
+    case "series_missed":
+    case "series_amount_changed":
+    case "series_account_changed":
+      return "/recurring";
     case "export_completed":
       if (!jobId) throw new Error("Missing export id");
       return `/transactions?sheet=export&id=${encodeURIComponent(jobId)}`;

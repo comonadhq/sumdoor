@@ -1,0 +1,41 @@
+{
+  "accountChanged": {
+    "action": "View recurring payments",
+    "body": "Check which Account now pays this bill.",
+    "preview": "Check your recurring payments in Sumdoor.",
+    "subject": "A payment came from a different Account",
+    "title": "A payment came from a different Account"
+  },
+  "amountChanged": {
+    "action": "View recurring payments",
+    "body": "Check the new amount for this recurring payment.",
+    "preview": "Check your recurring payments in Sumdoor.",
+    "subject": "A regular payment amount changed",
+    "title": "A regular payment amount changed"
+  },
+  "billDue": {
+    "action": "View calendar",
+    "body": "Check the bill on your calendar before the payment date.",
+    "preview": "Check the upcoming payments on your calendar.",
+    "subject": "You have payments due soon",
+    "title": "A bill is due soon"
+  },
+  "invoiceDue": {
+    "action": "View calendar",
+    "body": "Check the invoice on your calendar before the payment date.",
+    "preview": "Check the upcoming payments on your calendar.",
+    "subject": "You have payments due soon",
+    "title": "An invoice is due soon"
+  },
+  "missed": {
+    "action": "View recurring payments",
+    "body": "Check whether an essential payment went through.",
+    "preview": "Check your recurring payments in Sumdoor.",
+    "subject": "An expected payment is missing",
+    "title": "An expected payment is missing"
+  },
+  "undo": {
+    "confirm": "Remove confirmation from this recurring payment.",
+    "mute": "Restore reminders for this recurring payment."
+  }
+}
