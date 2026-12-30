@@ -9,6 +9,7 @@ import {
   importBatches,
   inboxItems,
   notificationDeliveries as deliveries,
+  recurringEvents,
   recurringRejections,
   recurringSeries,
   spaces,
@@ -898,6 +899,73 @@ test("[control:B20-CADENCE] a new Category hint moves the next instalment past t
     await detectSeries(db, spaceId, date, "daily");
     expect((await read())?.nextExpected).toBe("2026-02-01");
   }));
+
+test.each(["2026-10-28", "2026-10-30"])(
+  "[control:B20-MUTED] a muted monthly bill due on %s stays silent through expiry and replay",
+  async (nextExpected) => {
+    const database = openDatabase();
+    const person = await mintUser(`muted-${uuid()}@sumdoor.localhost`);
+    const job = reminderJob();
+    try {
+      const home = await spaceIdOf(database, person.id);
+      const id = await asService(database, "read write", async (db) => {
+        const { accountId } = await history(db, home);
+        await setRecurringDetection(db, home, "auto");
+        await detectSeries(db, home, asOf);
+        const [row] = await db
+          .select()
+          .from(recurringSeries)
+          .where(eq(recurringSeries.primaryAccountId, accountId));
+        if (!row) throw new Error("Missing monthly bill");
+        expect(row).toMatchObject({ status: "mature", nextExpected: "2026-10-28" });
+        await db
+          .update(recurringSeries)
+          .set({ status: "muted", importance: "essential", userConfirmed: true, nextExpected })
+          .where(eq(recurringSeries.id, row.id));
+        return row.id;
+      });
+      const due = Temporal.PlainDate.from(nextExpected);
+      for (const day of [
+        due.subtract({ days: 3 }),
+        due.add({ days: 5 }),
+        "2027-02-01",
+        "2027-02-01",
+      ])
+        await job.run(home, `${day}T09:00Z`);
+      await asService(database, "read only", async (db) => {
+        const [series] = await db
+          .select({ status: recurringSeries.status, nextExpected: recurringSeries.nextExpected })
+          .from(recurringSeries)
+          .where(eq(recurringSeries.id, id));
+        const events = await db
+          .select({ kind: recurringEvents.kind })
+          .from(recurringEvents)
+          .where(eq(recurringEvents.seriesId, id))
+          .orderBy(recurringEvents.at);
+        const recorded = await db
+          .select({ type: activities.type })
+          .from(activities)
+          .where(
+            and(eq(activities.spaceId, home), eq(activities.correlationId, job.correlationId)),
+          );
+        const notices = await db
+          .select({ channel: deliveries.channel })
+          .from(deliveries)
+          .where(eq(deliveries.spaceId, home));
+        expect({ series, events, recorded, notices }).toEqual({
+          series: { status: "muted", nextExpected },
+          events: [{ kind: "matured" }],
+          recorded: [],
+          notices: [],
+        });
+      });
+    } finally {
+      await job.close();
+      await person.drop();
+      await database.$client.end();
+    }
+  },
+);
 
 test.each([2, 3])(
   "[control:B20-ADJUSTED] an adjusted date still permits a tombstone after %i payments",

@@ -123,8 +123,14 @@ function evidence({ history, detection }: DetectionInput, cutoff: number): Evide
   });
 }
 
-function groupKey(row: Evidence) {
+type SeriesGroup = Pick<Series, "spaceId" | "currency" | "direction" | "identity">;
+
+function groupKey(row: SeriesGroup) {
   return JSON.stringify([row.spaceId, row.currency, row.direction, row.identity]);
+}
+
+export function seriesKey(group: SeriesGroup, firstPaymentId: string) {
+  return JSON.stringify([groupKey(group), firstPaymentId]);
 }
 
 interface Cluster {
@@ -317,7 +323,7 @@ export function detect(input: DetectionInput): Series[] {
   for (const cluster of clusterAmounts(evidence(input, cutoff))) {
     const { first, last, members } = cluster;
     if (members.length < 2) continue;
-    const key = JSON.stringify([groupKey(first), first.id]);
+    const key = seriesKey(first, first.id);
     const decision = input.decisions?.get(key);
     if (decision === "dismissed") continue;
     const timeline = lifecycle(cluster, cutoff, decision === "muted", input.expectedByLastPayment);

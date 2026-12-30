@@ -231,11 +231,17 @@ export async function saveSeries(db: Db, spaceId: string, proposal: Series, hint
       if (!current) throw new Error("Missing Recurring series");
       return { id: current.id, change: null };
     }
-    const transitions = proposal.events.length
+    const events =
+      saved.status === "muted"
+        ? proposal.events.filter(
+            ({ kind }) => kind !== "missed" && kind !== "tombstoned" && kind !== "resumed",
+          )
+        : proposal.events;
+    const transitions = events.length
       ? await write
           .insert(recurringEvents)
           .values(
-            proposal.events.map((event) => ({
+            events.map((event) => ({
               spaceId,
               seriesId: saved.id,
               kind: event.kind,

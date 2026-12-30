@@ -19,6 +19,11 @@
       "modelRefs": ["TypeOK", "Isolation", "Admission", "Timing", "Quiet", "Current", "OneEmail"]
     },
     {
+      "path": "apps/api/src/__tests__/recurring-storage.test.ts",
+      "obligation": "B20-ADMISSION",
+      "modelRefs": ["Isolation", "Admission", "Timing"]
+    },
+    {
       "path": "apps/api/src/services/access/read-contracts.ts",
       "obligation": "B20-ISOLATION",
       "modelRefs": ["Isolation", "Admission", "Current"]
@@ -252,6 +257,11 @@
       "path": "packages/recurring/src/detect.ts",
       "obligation": "B20-TIMING",
       "modelRefs": ["Admission", "Timing", "Isolation"]
+    },
+    {
+      "path": "packages/recurring/src/index.ts",
+      "obligation": "B20-ADMISSION",
+      "modelRefs": ["Isolation", "Admission", "Timing"]
     },
     {
       "path": "packages/recurring/src/types.ts",

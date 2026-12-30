@@ -3,7 +3,7 @@ import { isDeepStrictEqual } from "node:util";
 import type { Db } from "@sumdoor/db/queries/db";
 import { recurringEvents, recurringSeries } from "@sumdoor/db/schema";
 import { minorUnitsFromDriver } from "@sumdoor/db/types";
-import { detect, type HistoryRow, type Series } from "@sumdoor/recurring";
+import { detect, type HistoryRow, type Identity, type Series, seriesKey } from "@sumdoor/recurring";
 import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 
@@ -79,6 +79,12 @@ export async function detectSeries(
   const schedules = await withRecurringWrite(db, spaceId, (write) =>
     write
       .select({
+        status: recurringSeries.status,
+        currency: recurringSeries.currency,
+        direction: recurringSeries.direction,
+        merchantId: recurringSeries.merchantId,
+        targetAccountId: recurringSeries.targetAccountId,
+        nameKey: recurringSeries.nameKey,
         memberIds: recurringSeries.memberTransactionIds,
         lastSeen: recurringSeries.lastSeen,
         nextExpected: recurringSeries.nextExpected,
@@ -93,13 +99,25 @@ export async function detectSeries(
     string,
     Pick<Series, "spaceId" | "lastSeen" | "memberIds" | "nextExpected">
   >();
-  for (const { memberIds, lastSeen, nextExpected, hint } of schedules) {
+  const decisions = new Map<string, "muted">();
+  for (const schedule of schedules) {
+    const { memberIds, lastSeen, nextExpected, hint } = schedule;
+    const first = memberIds[0];
+    if (first && schedule.status === "muted") {
+      const { merchantId, targetAccountId, nameKey, currency, direction } = schedule;
+      let identity: Identity;
+      if (merchantId) identity = { kind: "merchant", merchantId };
+      else if (targetAccountId) identity = { kind: "target", targetAccountId };
+      else if (nameKey) identity = { kind: "name", nameKey };
+      else throw new Error("Missing Recurring series identity");
+      decisions.set(seriesKey({ spaceId, currency, direction, identity }, first), "muted");
+    }
     const last = memberIds.at(-1);
     if (last && lastSeen && isDeepStrictEqual(hint, cadenceHints.get(last) ?? null))
       expectedByLastPayment.set(last, { spaceId, memberIds, lastSeen, nextExpected });
   }
   const events: DomainEvent[] = [];
-  for (const proposal of detect({ history, asOf, expectedByLastPayment })) {
+  for (const proposal of detect({ history, asOf, expectedByLastPayment, decisions })) {
     const last = proposal.memberIds.at(-1);
     const result = await saveSeries(
       db,
@@ -135,7 +153,7 @@ export async function detectSeries(
           keyParts: [seriesId, "matured"],
           payload: { seriesId, importance, nextExpected: proposal.nextExpected },
         });
-      if (change.kind === "tombstoned") {
+      if (change.kind === "tombstoned" && status !== "muted") {
         const data = z
           .object({ expectedDate: z.iso.date(), missedBy: z.int() })
           .parse(change.payload);
