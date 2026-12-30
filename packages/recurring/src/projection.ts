@@ -253,13 +253,12 @@ export function projectBills(input: ProjectionInput) {
   const committed = new Map<string, bigint>();
   const income = new Map<string, bigint>();
   const reasons = new Set<Gap>();
+  const checking = input.accounts.filter((a) => a.cashCoverage);
   if (input.unavailable) reasons.add("no_space");
   else if (
     !accounts.size ||
-    input.accounts.some(
-      (a) =>
-        a.cashCoverage &&
-        (!a.historyCompleteFrom || calendarDay(asOf) - calendarDay(a.historyCompleteFrom) < 60),
+    (checking.length ? checking : input.accounts).some(
+      (a) => !a.historyCompleteFrom || calendarDay(asOf) - calendarDay(a.historyCompleteFrom) < 60,
     )
   )
     reasons.add("history_shallow");

@@ -1,6 +1,7 @@
 import type { Db } from "@sumdoor/db/queries/db";
-import { billOccurrences as bills, type recurringSeries } from "@sumdoor/db/schema";
+import { billOccurrences as bills, recurringSeries } from "@sumdoor/db/schema";
 import { minorUnitsFromDriver } from "@sumdoor/db/types";
+import { matchingKey } from "@sumdoor/merchants";
 import { type HistoryRow, nextDueDate, paymentDates, paymentStatus } from "@sumdoor/recurring";
 import { and, eq, inArray, isNull, or } from "drizzle-orm";
 import { z } from "zod";
@@ -87,6 +88,7 @@ export async function settleSeries(
   memberIds: readonly string[],
   history: ReadonlyMap<string, HistoryRow>,
   dayWindow: number,
+  evidence: "member" | "candidate" = "member",
 ) {
   const { spaceId, id, targetAccountId, cadence, lastSeen } = previous;
   const known = new Set(previous.memberTransactionIds);
@@ -98,8 +100,8 @@ export async function settleSeries(
       ? [{ id: member, amountMinor: row.amountMinor, effectiveDate, currency: row.currency }]
       : [];
   });
-  if (!payments.length) return [];
-  const matches = paymentDates(previous, payments, dayWindow);
+  const matches = paymentDates(previous, payments, dayWindow, evidence);
+  if (!matches.length) return { events: [], matches };
   return withRecurringWrite(db, spaceId, async (write) => {
     const events: DomainEvent[] = [];
     for (const { dueDate, payment } of matches) {
@@ -138,11 +140,82 @@ export async function settleSeries(
       const event = await settlePayment(write, bill, payment, previous.expectedTolerancePct);
       if (event) events.push(event);
     }
-    return events;
+    return { events, matches };
   });
 }
 
-const paymentRule = z.object({ day_window: z.int().nonnegative() });
+const paymentRule = z.object({
+  day_window: z.int().nonnegative(),
+  amount_min_minor: z.int().nonnegative(),
+  amount_max_minor: z.int().nonnegative(),
+});
+
+function matchesConfirmed(
+  series: typeof recurringSeries.$inferSelect,
+  rule: z.output<typeof paymentRule>,
+  row: HistoryRow,
+) {
+  if (row.amountMinor === null || row.amountMinor >= 0n || row.currency !== series.currency)
+    return false;
+  if (series.accountId && row.accountId !== series.accountId) return false;
+  const amount = -row.amountMinor;
+  if (
+    !series.amountAgnostic &&
+    (amount < BigInt(rule.amount_min_minor) || amount > BigInt(rule.amount_max_minor))
+  )
+    return false;
+  if (series.targetAccountId)
+    return row.leg === "debit" && row.targetAccountId === series.targetAccountId;
+  if (row.leg !== "unpaired") return false;
+  return series.merchantId
+    ? row.merchantId === series.merchantId
+    : matchingKey(row.nameKey ?? "") === series.nameKey;
+}
+
+export async function settleConfirmed(
+  db: Db,
+  spaceId: string,
+  confirmed: readonly (typeof recurringSeries.$inferSelect)[],
+  history: readonly HistoryRow[],
+) {
+  return withRecurringWrite(db, spaceId, async (write) => {
+    const available = new Map(history.map((row) => [row.id, row]));
+    for (const stored of confirmed)
+      for (const id of stored.memberTransactionIds) available.delete(id);
+    const events: DomainEvent[] = [];
+    for (const stored of confirmed) {
+      const rule = paymentRule.parse(stored.matchRule);
+      const candidates = [...available.values()]
+        .filter((row) => matchesConfirmed(stored, rule, row))
+        .map((row) => row.id);
+      if (!candidates.length) continue;
+      const schedule = calendarSeries(stored);
+      const settled = await settleSeries(
+        write,
+        schedule,
+        candidates,
+        available,
+        rule.day_window,
+        "candidate",
+      );
+      const last = settled.matches.at(-1);
+      if (!last) continue;
+      const ids = settled.matches.map(({ payment }) => payment.id);
+      for (const id of ids) available.delete(id);
+      await write
+        .update(recurringSeries)
+        .set({
+          memberTransactionIds: [...stored.memberTransactionIds, ...ids],
+          evidenceIds: [...new Set([...stored.evidenceIds, ...ids])],
+          lastSeen: last.payment.effectiveDate,
+          nextExpected: nextDueDate(schedule, last.dueDate),
+        })
+        .where(and(eq(recurringSeries.spaceId, spaceId), eq(recurringSeries.id, stored.id)));
+      events.push(...settled.events);
+    }
+    return events;
+  });
+}
 
 export async function reconcileSeriesPayments(
   db: Db,

@@ -39,6 +39,7 @@ export function paymentDates(
   series: CalendarSeries,
   payments: readonly Payment[],
   dayWindow: number,
+  evidence: "member" | "candidate" = "member",
 ) {
   const ordered = [...payments].sort(
     (a, b) => a.effectiveDate.localeCompare(b.effectiveDate) || a.id.localeCompare(b.id),
@@ -59,8 +60,11 @@ export function paymentDates(
       if (!next || calendarDay(next) > actual + dayWindow) break;
       i++;
     }
-    const dueDate = dates[i++];
-    if (dueDate) matches.push({ payment, dueDate });
+    const dueDate = dates[i];
+    if (!dueDate || (evidence === "candidate" && actual > calendarDay(dueDate) + dayWindow))
+      continue;
+    matches.push({ payment, dueDate });
+    i++;
   }
   return matches;
 }

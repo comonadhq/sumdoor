@@ -11,7 +11,7 @@ import { recurringDetection } from "../access/read-contracts";
 import type { DomainEvent } from "../emission";
 import { categoriesByIds } from "../enrichment/read-contracts";
 import { recurringHistory } from "../ledger/read-contracts";
-import { initialSchedule, settleSeries } from "./payments";
+import { initialSchedule, settleConfirmed, settleSeries } from "./payments";
 import { calendarSeries, eligibleSeries, outstandingEssential } from "./read-contracts";
 import { saveSeries } from "./series";
 import { withRecurringWrite } from "./write";
@@ -134,10 +134,24 @@ export async function detectSeries(
   source: Source = "history",
 ): Promise<DomainEvent[]> {
   const mode = await recurringDetection(db, spaceId);
-  if (!mode || mode === "off") return [];
+  if (!mode || (mode === "off" && source === "history")) return [];
   await db.execute(
     sql`select pg_advisory_xact_lock(hashtextextended(${spaceId} || ':recurring',0))`,
   );
+  const confirmed =
+    mode === "off"
+      ? await withRecurringWrite(db, spaceId, (write) =>
+          write
+            .select()
+            .from(recurringSeries)
+            .where(
+              and(eligibleSeries(write, spaceId, "off"), eq(recurringSeries.direction, "outflow")),
+            )
+            .orderBy(recurringSeries.id)
+            .for("update"),
+        )
+      : undefined;
+  if (confirmed?.length === 0) return [];
   const history: (HistoryRow & { transferId: string | null; fromSource: boolean })[] = [];
   const sourceTransfers = new Set<string>();
   const cadenceHints = new Map<string, NonNullable<HistoryRow["cadenceHint"]>>();
@@ -148,7 +162,8 @@ export async function detectSeries(
     if (!last) break;
     after = last.id;
     const categoryIds = page.flatMap((row) => (row.categoryId ? [row.categoryId] : []));
-    const categories = categoryIds.length ? await categoriesByIds(db, spaceId, categoryIds) : [];
+    const categories =
+      mode !== "off" && categoryIds.length ? await categoriesByIds(db, spaceId, categoryIds) : [];
     const hints = new Map(categories.map((c) => [c.id, c]));
     for (const { destination, transferId, categoryId, amountMinor, ...row } of page) {
       if (amountMinor === null) continue;
@@ -176,13 +191,13 @@ export async function detectSeries(
       });
     }
   }
-  const trigger =
-    typeof source === "object"
-      ? history.find(
-          (row) => row.fromSource || (row.transferId && sourceTransfers.has(row.transferId)),
-        )
-      : undefined;
+  const triggered = history.filter(
+    (row) => row.fromSource || (row.transferId && sourceTransfers.has(row.transferId)),
+  );
+  const [trigger] = triggered;
   if (typeof source === "object" && !trigger) return [];
+  if (confirmed)
+    return settleConfirmed(db, spaceId, confirmed, source === "daily" ? history : triggered);
   const schedules = await lockedSchedules(db, spaceId);
   const eligible = new Set(
     (
@@ -234,7 +249,7 @@ export async function detectSeries(
     ) {
       const wasEligible = previous && eligible.has(previous.id);
       const [admitted] =
-        !wasEligible && mode === "auto" && saved.status === "mature"
+        !wasEligible && saved.status === "mature" && (mode === "auto" || saved.userConfirmed)
           ? await db
               .select()
               .from(recurringSeries)
@@ -244,16 +259,16 @@ export async function detectSeries(
         previous && (wasEligible || admitted)
           ? calendarSeries(previous)
           : admitted && initialSchedule(admitted, byId);
-      if (schedule)
-        events.push(
-          ...(await settleSeries(
-            db,
-            schedule,
-            proposal.memberIds,
-            byId,
-            proposal.matchRule.dayWindow,
-          )),
+      if (schedule) {
+        const settled = await settleSeries(
+          db,
+          schedule,
+          proposal.memberIds,
+          byId,
+          proposal.matchRule.dayWindow,
         );
+        events.push(...settled.events);
+      }
     }
     const seriesId = result.id;
     const { importance, status, userConfirmed } = saved;

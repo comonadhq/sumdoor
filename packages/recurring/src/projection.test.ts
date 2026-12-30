@@ -377,6 +377,11 @@ test("[control:B20-CARD-GAP] a known non-current payer needs no cash balance but
   const series = [{ ...monthly(), primaryAccountId: card.accountId }];
   const project = (accounts: ProjectionInput["accounts"]) =>
     projectBills({ ...range, accounts, series, occurrences: [] });
+  expect(project([card]).coverage).toEqual({ state: "partial", reasons: ["history_shallow"] });
+  expect(project([{ ...card, historyCompleteFrom: payer.historyCompleteFrom }]).coverage).toEqual({
+    state: "ready",
+    reasons: [],
+  });
   const result = project([payer, card]);
   expect(result.coverage).toEqual({ state: "ready", reasons: [] });
   expect(result.rows).toMatchObject([{ projectedBalanceMinor: null, mayNotBeCovered: null }]);
