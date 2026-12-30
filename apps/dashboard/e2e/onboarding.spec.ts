@@ -278,6 +278,7 @@ async function checkSurface(page: Page, prefix: string) {
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
         width,
       );
+      await expect(page).toHaveTitle(/\S/);
       const { violations } = await new AxeBuilder({ page }).analyze();
       expect(violations, `${prefix} ${theme} ${width}`).toEqual([]);
       const aiClient = prefix === "onboarding--state-ai_client";
