@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "B20/S5 The projection counts each monthly obligation once",
-  "base": "9f7a4843c43eefeccdb7966e73c95c07a953b44b",
+  "base": "74896566807152e0a6e975a082dd579728a2c7dd",
   "scope": [
     {
       "path": ".astack/proof.json",
