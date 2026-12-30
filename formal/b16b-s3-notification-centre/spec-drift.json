@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "specs": ["formal/b16b-s3-notification-centre/contract.md"],
+  "tests": [
+    "apps/api/src/services/notifications/__tests__/centre.test.ts",
+    "apps/dashboard/e2e/notifications.spec.ts"
+  ],
+  "links": [
+    {"criterion": "CENTRE-SCOPE", "controls": ["B16B-SCOPE"]},
+    {"criterion": "CENTRE-READ", "controls": ["B16B-ISOLATION", "B16B-DOORS"]},
+    {"criterion": "CENTRE-SETTINGS", "controls": ["B16B-LOCKS", "B16B-SIBLINGS"]},
+    {"criterion": "CENTRE-LIVE", "controls": ["B16B-LIVE"]}
+  ],
+  "exemptions": []
+}

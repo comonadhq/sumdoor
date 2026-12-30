@@ -1,310 +1,369 @@
 {
   "version": 1,
-  "change": "B20/S4 Only eligible bills produce a reminder three days before the due date",
-  "base": "f214a0dcb860c1cc7d09d92b4b67b1dbd5d662b4",
+  "change": "B16b/S3 Notification centre v1",
+  "base": "1a0f0669a40becdbf4550715cd5b24bd840c593a",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "B20-CURRENT",
-      "modelRefs": ["TypeOK", "Isolation", "Admission", "Timing", "Quiet", "Current", "OneEmail"]
+      "obligation": "CENTRE-SCOPE",
+      "modelRefs": ["RowScope", "AllOrNone", "Once", "Preferences", "PrivateView", "Completion"]
     },
     {
-      "path": "apps/api/package.json",
-      "obligation": "B20-ORDER",
-      "modelRefs": ["TypeOK", "Isolation", "Timing"]
+      "path": "apps/api/src/__snapshots__/openapi.json",
+      "obligation": "CENTRE-SCOPE",
+      "modelRefs": ["RowScope", "AllOrNone", "Once", "Preferences", "PrivateView", "Completion"]
     },
     {
-      "path": "apps/api/src/__tests__/recurring-reminders.test.ts",
-      "obligation": "B20-CURRENT",
-      "modelRefs": ["TypeOK", "Isolation", "Admission", "Timing", "Quiet", "Current", "OneEmail"]
+      "path": "apps/api/src/mcp/filter.test.ts",
+      "obligation": "CENTRE-SCOPE",
+      "modelRefs": ["RowScope", "AllOrNone", "Once", "Preferences", "PrivateView", "Completion"]
     },
     {
-      "path": "apps/api/src/__tests__/recurring-storage.test.ts",
-      "obligation": "B20-ADMISSION",
-      "modelRefs": ["Isolation", "Admission", "Timing"]
+      "path": "apps/api/src/mcp/tools.snapshot.json",
+      "obligation": "CENTRE-SCOPE",
+      "modelRefs": ["RowScope", "AllOrNone", "Once", "Preferences", "PrivateView", "Completion"]
     },
     {
       "path": "apps/api/src/services/access/read-contracts.ts",
-      "obligation": "B20-ISOLATION",
-      "modelRefs": ["Isolation", "Admission", "Current"]
-    },
-    {
-      "path": "apps/api/src/services/access/write-contracts.ts",
-      "obligation": "B20-ISOLATION",
-      "modelRefs": ["Isolation", "Admission", "Current"]
-    },
-    {
-      "path": "apps/api/src/services/insights/__tests__/rollup.test.ts",
-      "obligation": "B20-ORDER",
-      "modelRefs": ["TypeOK", "Isolation", "Timing"]
-    },
-    {
-      "path": "apps/api/src/services/jobs/inline-bodies.ts",
-      "obligation": "B20-ORDER",
-      "modelRefs": ["TypeOK", "Isolation", "Timing"]
-    },
-    {
-      "path": "apps/api/src/services/jobs/run-events.test.ts",
-      "obligation": "B20-ORDER",
-      "modelRefs": ["TypeOK", "Isolation", "Timing"]
-    },
-    {
-      "path": "apps/api/src/services/ledger/events.ts",
-      "obligation": "B20-ORDER",
-      "modelRefs": ["TypeOK", "Isolation", "Timing"]
+      "obligation": "CENTRE-SETTINGS",
+      "modelRefs": ["Preferences"]
     },
     {
       "path": "apps/api/src/services/ledger/read-contracts.ts",
-      "obligation": "B20-ADMISSION",
-      "modelRefs": ["Isolation", "Admission", "Timing"]
+      "obligation": "CENTRE-SCOPE",
+      "modelRefs": ["RowScope"]
     },
     {
-      "path": "apps/api/src/services/notifications/consumers.test.ts",
-      "obligation": "B20-ORDER",
-      "modelRefs": ["TypeOK", "Isolation", "Timing"]
+      "path": "apps/api/src/services/notifications/__tests__/centre.test.ts",
+      "obligation": "CENTRE-READ",
+      "modelRefs": ["RowScope", "AllOrNone", "Once", "Preferences", "PrivateView", "Completion"]
+    },
+    {
+      "path": "apps/api/src/services/notifications/centre.ts",
+      "obligation": "CENTRE-SCOPE",
+      "modelRefs": ["RowScope", "AllOrNone", "Once", "Preferences", "PrivateView", "Completion"]
     },
     {
       "path": "apps/api/src/services/notifications/events.ts",
-      "obligation": "B20-CURRENT",
-      "modelRefs": ["Quiet", "Current", "OneEmail"]
+      "obligation": "CENTRE-READ",
+      "modelRefs": ["RowScope", "AllOrNone", "Once", "Preferences", "PrivateView", "Completion"]
     },
     {
-      "path": "apps/api/src/services/notifications/registry.ts",
-      "obligation": "B20-CURRENT",
-      "modelRefs": ["Quiet", "Current", "OneEmail"]
+      "path": "apps/api/src/services/notifications/read-contracts.ts",
+      "obligation": "CENTRE-SCOPE",
+      "modelRefs": ["RowScope", "AllOrNone", "Once", "Preferences", "PrivateView", "Completion"]
     },
     {
-      "path": "apps/api/src/services/notifications/send.ts",
-      "obligation": "B20-CURRENT",
-      "modelRefs": ["Quiet", "Current", "OneEmail"]
+      "path": "apps/api/src/services/notifications/settings.ts",
+      "obligation": "CENTRE-SETTINGS",
+      "modelRefs": ["Preferences"]
     },
     {
-      "path": "apps/api/src/services/recurring/detection.ts",
-      "obligation": "B20-ADMISSION",
-      "modelRefs": ["Isolation", "Admission", "Timing"]
+      "path": "apps/api/src/trpc/routers/notifications.ts",
+      "obligation": "CENTRE-SCOPE",
+      "modelRefs": ["RowScope", "AllOrNone", "Once", "Preferences", "PrivateView", "Completion"]
     },
     {
-      "path": "apps/api/src/services/recurring/events.ts",
-      "obligation": "B20-CURRENT",
-      "modelRefs": ["Quiet", "Current", "OneEmail"]
+      "path": "apps/dashboard/e2e/notifications.spec.ts",
+      "obligation": "CENTRE-LIVE",
+      "modelRefs": ["RowScope", "AllOrNone", "Once", "Preferences", "PrivateView", "Completion"]
     },
     {
-      "path": "apps/api/src/services/recurring/jobs/index.ts",
-      "obligation": "B20-ORDER",
-      "modelRefs": ["TypeOK", "Isolation", "Timing"]
+      "path": "apps/dashboard/e2e/screens/home--state-notifications__dark__1440.png",
+      "obligation": "CENTRE-LIVE",
+      "modelRefs": ["PrivateView", "Completion"]
     },
     {
-      "path": "apps/api/src/services/recurring/read-contracts.ts",
-      "obligation": "B20-ISOLATION",
-      "modelRefs": ["Isolation", "Admission", "Current"]
+      "path": "apps/dashboard/e2e/screens/home--state-notifications__dark__390.png",
+      "obligation": "CENTRE-LIVE",
+      "modelRefs": ["PrivateView", "Completion"]
     },
     {
-      "path": "apps/api/src/services/recurring/reminders.ts",
-      "obligation": "B20-TIMING",
-      "modelRefs": ["Admission", "Timing", "Isolation"]
+      "path": "apps/dashboard/e2e/screens/home--state-notifications__light__1440.png",
+      "obligation": "CENTRE-LIVE",
+      "modelRefs": ["PrivateView", "Completion"]
     },
     {
-      "path": "apps/api/src/services/recurring/series.ts",
-      "obligation": "B20-ADMISSION",
-      "modelRefs": ["Isolation", "Admission", "Timing"]
+      "path": "apps/dashboard/e2e/screens/home--state-notifications__light__390.png",
+      "obligation": "CENTRE-LIVE",
+      "modelRefs": ["PrivateView", "Completion"]
     },
     {
-      "path": "apps/api/src/services/recurring/undo.ts",
-      "obligation": "B20-ADMISSION",
-      "modelRefs": ["Isolation", "Admission", "Timing"]
+      "path": "apps/dashboard/e2e/screens/notifications--state-empty__dark__1440.png",
+      "obligation": "CENTRE-LIVE",
+      "modelRefs": ["PrivateView", "Completion"]
     },
     {
-      "path": "apps/jobs/src/tasks/recurring/detect.ts",
-      "obligation": "B20-ORDER",
-      "modelRefs": ["TypeOK", "Isolation", "Timing"]
+      "path": "apps/dashboard/e2e/screens/notifications--state-empty__dark__390.png",
+      "obligation": "CENTRE-LIVE",
+      "modelRefs": ["PrivateView", "Completion"]
     },
     {
-      "path": "apps/jobs/src/tasks/recurring/remind-space.ts",
-      "obligation": "B20-ORDER",
-      "modelRefs": ["TypeOK", "Isolation", "Timing"]
+      "path": "apps/dashboard/e2e/screens/notifications--state-empty__light__1440.png",
+      "obligation": "CENTRE-LIVE",
+      "modelRefs": ["PrivateView", "Completion"]
     },
     {
-      "path": "apps/jobs/src/tasks/recurring/remind.ts",
-      "obligation": "B20-ORDER",
-      "modelRefs": ["TypeOK", "Isolation", "Timing"]
+      "path": "apps/dashboard/e2e/screens/notifications--state-empty__light__390.png",
+      "obligation": "CENTRE-LIVE",
+      "modelRefs": ["PrivateView", "Completion"]
     },
     {
-      "path": "apps/jobs/src/tasks/tasks.test.ts",
-      "obligation": "B20-ORDER",
-      "modelRefs": ["TypeOK", "Isolation", "Timing"]
+      "path": "apps/dashboard/e2e/screens/notifications__dark__1440.png",
+      "obligation": "CENTRE-LIVE",
+      "modelRefs": ["PrivateView", "Completion"]
     },
     {
-      "path": "apps/jobs/src/trigger-context.test.ts",
-      "obligation": "B20-ORDER",
-      "modelRefs": ["TypeOK", "Isolation", "Timing"]
+      "path": "apps/dashboard/e2e/screens/notifications__dark__390.png",
+      "obligation": "CENTRE-LIVE",
+      "modelRefs": ["PrivateView", "Completion"]
     },
     {
-      "path": "docs/adr/0005-trigger-jobs-over-api-services-one-migration-runner-per-runtime-secrets.md",
-      "obligation": "B20-ORDER",
-      "modelRefs": ["TypeOK", "Isolation", "Timing"]
+      "path": "apps/dashboard/e2e/screens/notifications__light__1440.png",
+      "obligation": "CENTRE-LIVE",
+      "modelRefs": ["PrivateView", "Completion"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/notifications__light__390.png",
+      "obligation": "CENTRE-LIVE",
+      "modelRefs": ["PrivateView", "Completion"]
+    },
+    {
+      "path": "apps/dashboard/src/app/[locale]/(app)/(sidebar)/layout.tsx",
+      "obligation": "CENTRE-LIVE",
+      "modelRefs": ["RowScope", "AllOrNone", "Once", "Preferences", "PrivateView", "Completion"]
+    },
+    {
+      "path": "apps/dashboard/src/app/[locale]/(app)/(sidebar)/notifications/page.tsx",
+      "obligation": "CENTRE-LIVE",
+      "modelRefs": ["RowScope", "AllOrNone", "Once", "Preferences", "PrivateView", "Completion"]
+    },
+    {
+      "path": "apps/dashboard/src/components/notification-center/index.tsx",
+      "obligation": "CENTRE-LIVE",
+      "modelRefs": ["RowScope", "AllOrNone", "Once", "Preferences", "PrivateView", "Completion"]
+    },
+    {
+      "path": "apps/dashboard/src/components/notification-center/notices.test.ts",
+      "obligation": "CENTRE-LIVE",
+      "modelRefs": ["RowScope", "AllOrNone", "Once", "Preferences", "PrivateView", "Completion"]
+    },
+    {
+      "path": "apps/dashboard/src/components/notification-center/notices.ts",
+      "obligation": "CENTRE-LIVE",
+      "modelRefs": ["RowScope", "AllOrNone", "Once", "Preferences", "PrivateView", "Completion"]
+    },
+    {
+      "path": "apps/dashboard/src/lib/search-params/notifications.ts",
+      "obligation": "CENTRE-LIVE",
+      "modelRefs": ["RowScope", "AllOrNone", "Once", "Preferences", "PrivateView", "Completion"]
+    },
+    {
+      "path": "apps/docs/src/lib/inventory.test.ts",
+      "obligation": "CENTRE-SCOPE",
+      "modelRefs": ["RowScope", "AllOrNone", "Once", "Preferences", "PrivateView", "Completion"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "B20-TIMING",
-      "modelRefs": ["Timing", "Quiet", "Current", "OneEmail"]
+      "obligation": "CENTRE-SCOPE",
+      "modelRefs": ["RowScope", "AllOrNone", "Once", "Preferences", "PrivateView", "Completion"]
     },
     {
       "path": "docs/adr/0019-notifications-are-a-matrix-as-data-over-an-outbox-service-mail-sent-only-by-the-api.md",
-      "obligation": "B20-CURRENT",
-      "modelRefs": ["Quiet", "Current", "OneEmail"]
+      "obligation": "CENTRE-SCOPE",
+      "modelRefs": ["RowScope", "AllOrNone", "Once", "Preferences", "PrivateView", "Completion"]
     },
     {
-      "path": "docs/adr/0023-copy-is-keyed-icu-in-namespaced-catalogues-and-locales-open-per-residence.md",
-      "obligation": "B20-CURRENT",
-      "modelRefs": ["Quiet", "Current", "OneEmail"]
-    },
-    {
-      "path": "docs/product/blocks/B20.md",
-      "obligation": "B20-CURRENT",
-      "modelRefs": ["TypeOK", "Isolation", "Admission", "Timing", "Quiet", "Current", "OneEmail"]
+      "path": "docs/product/blocks/B16b.md",
+      "obligation": "CENTRE-SCOPE",
+      "modelRefs": ["RowScope", "AllOrNone", "Once", "Preferences", "PrivateView", "Completion"]
     },
     {
       "path": "docs/product/domain/events.md",
-      "obligation": "B20-CURRENT",
-      "modelRefs": ["TypeOK", "Isolation", "Admission", "Timing", "Quiet", "Current", "OneEmail"]
+      "obligation": "CENTRE-READ",
+      "modelRefs": ["RowScope", "AllOrNone", "Once", "Preferences", "PrivateView", "Completion"]
     },
     {
-      "path": "docs/product/pending/alex-b20-s4-detection-reminders.md",
-      "obligation": "B20-CURRENT",
-      "modelRefs": ["TypeOK", "Isolation", "Admission", "Timing", "Quiet", "Current", "OneEmail"]
+      "path": "docs/product/pending/alex-b16b-s3-notification-centre.md",
+      "obligation": "CENTRE-SCOPE",
+      "modelRefs": ["RowScope", "AllOrNone", "Once", "Preferences", "PrivateView", "Completion"]
     },
     {
-      "path": "formal/b20-s4-detection-reminders/Reminders.cfg",
-      "obligation": "B20-CURRENT",
-      "modelRefs": ["TypeOK", "Isolation", "Admission", "Timing", "Quiet", "Current", "OneEmail"]
+      "path": "formal/b16b-s3-notification-centre/Centre.cfg",
+      "obligation": "CENTRE-SCOPE",
+      "modelRefs": ["RowScope", "AllOrNone", "Once", "Preferences", "PrivateView", "Completion"]
     },
     {
-      "path": "formal/b20-s4-detection-reminders/Reminders.tla",
-      "obligation": "B20-CURRENT",
-      "modelRefs": ["TypeOK", "Isolation", "Admission", "Timing", "Quiet", "Current", "OneEmail"]
+      "path": "formal/b16b-s3-notification-centre/Centre.tla",
+      "obligation": "CENTRE-SCOPE",
+      "modelRefs": ["RowScope", "AllOrNone", "Once", "Preferences", "PrivateView", "Completion"]
     },
     {
-      "path": "formal/b20-s4-detection-reminders/contract.md",
-      "obligation": "B20-CURRENT",
-      "modelRefs": ["TypeOK", "Isolation", "Admission", "Timing", "Quiet", "Current", "OneEmail"]
+      "path": "formal/b16b-s3-notification-centre/contract.md",
+      "obligation": "CENTRE-SCOPE",
+      "modelRefs": ["RowScope", "AllOrNone", "Once", "Preferences", "PrivateView", "Completion"]
     },
     {
-      "path": "formal/b20-s4-detection-reminders/spec-drift.json",
-      "obligation": "B20-CURRENT",
-      "modelRefs": ["TypeOK", "Isolation", "Admission", "Timing", "Quiet", "Current", "OneEmail"]
+      "path": "formal/b16b-s3-notification-centre/spec-drift.json",
+      "obligation": "CENTRE-SCOPE",
+      "modelRefs": ["RowScope", "AllOrNone", "Once", "Preferences", "PrivateView", "Completion"]
+    },
+    {
+      "path": "packages/cli/src/__snapshots__/commands.json",
+      "obligation": "CENTRE-READ",
+      "modelRefs": ["RowScope", "AllOrNone", "Once", "Preferences", "PrivateView", "Completion"]
+    },
+    {
+      "path": "packages/cli/src/cli.test.ts",
+      "obligation": "CENTRE-READ",
+      "modelRefs": ["RowScope", "AllOrNone", "Once", "Preferences", "PrivateView", "Completion"]
+    },
+    {
+      "path": "packages/cli/src/commands.ts",
+      "obligation": "CENTRE-READ",
+      "modelRefs": ["RowScope", "AllOrNone", "Once", "Preferences", "PrivateView", "Completion"]
+    },
+    {
+      "path": "packages/cli/src/door-usage.ts",
+      "obligation": "CENTRE-READ",
+      "modelRefs": ["RowScope", "AllOrNone", "Once", "Preferences", "PrivateView", "Completion"]
+    },
+    {
+      "path": "packages/db/src/queries/space-notification-settings.ts",
+      "obligation": "CENTRE-SETTINGS",
+      "modelRefs": ["Preferences"]
+    },
+    {
+      "path": "packages/db/src/vocabularies.test.ts",
+      "obligation": "CENTRE-READ",
+      "modelRefs": ["AllOrNone", "Once"]
     },
     {
       "path": "packages/db/src/vocabularies.ts",
-      "obligation": "B20-CURRENT",
-      "modelRefs": ["Quiet", "Current", "OneEmail"]
+      "obligation": "CENTRE-READ",
+      "modelRefs": ["AllOrNone", "Once"]
     },
     {
-      "path": "packages/email/src/NoticeEmail.tsx",
-      "obligation": "B20-CURRENT",
-      "modelRefs": ["Quiet", "Current", "OneEmail"]
+      "path": "packages/i18n/messages/en-GB/notifications.json",
+      "obligation": "CENTRE-LIVE",
+      "modelRefs": ["PrivateView", "Completion"]
     },
     {
-      "path": "packages/email/src/__tests__/subject.test.ts",
-      "obligation": "B20-CURRENT",
-      "modelRefs": ["Quiet", "Current", "OneEmail"]
-    },
-    {
-      "path": "packages/i18n/messages/en-GB/recurring.json",
-      "obligation": "B20-CURRENT",
-      "modelRefs": ["Quiet", "Current", "OneEmail"]
+      "path": "packages/i18n/messages/en-GB/shell.json",
+      "obligation": "CENTRE-LIVE",
+      "modelRefs": ["PrivateView", "Completion"]
     },
     {
       "path": "packages/i18n/src/namespaces.ts",
-      "obligation": "B20-CURRENT",
-      "modelRefs": ["Quiet", "Current", "OneEmail"]
-    },
-    {
-      "path": "packages/jobs/src/ids.ts",
-      "obligation": "B20-ORDER",
-      "modelRefs": ["TypeOK", "Isolation", "Timing"]
-    },
-    {
-      "path": "packages/jobs/src/payloads.test.ts",
-      "obligation": "B20-ORDER",
-      "modelRefs": ["TypeOK", "Isolation", "Timing"]
-    },
-    {
-      "path": "packages/jobs/src/payloads.ts",
-      "obligation": "B20-ORDER",
-      "modelRefs": ["TypeOK", "Isolation", "Timing"]
-    },
-    {
-      "path": "packages/jobs/src/tasks.ts",
-      "obligation": "B20-ORDER",
-      "modelRefs": ["TypeOK", "Isolation", "Timing"]
+      "obligation": "CENTRE-LIVE",
+      "modelRefs": ["PrivateView", "Completion"]
     },
     {
       "path": "packages/notifications/src/policy.test.ts",
-      "obligation": "B20-CURRENT",
-      "modelRefs": ["Quiet", "Current", "OneEmail"]
+      "obligation": "CENTRE-SETTINGS",
+      "modelRefs": ["Preferences"]
     },
     {
       "path": "packages/notifications/src/policy.ts",
-      "obligation": "B20-TIMING",
-      "modelRefs": ["Admission", "Timing", "Isolation"]
+      "obligation": "CENTRE-SETTINGS",
+      "modelRefs": ["Preferences"]
     },
     {
-      "path": "packages/notifications/src/registry.ts",
-      "obligation": "B20-CURRENT",
-      "modelRefs": ["Quiet", "Current", "OneEmail"]
+      "path": "packages/supabase/supabase/seed/lanes/b.sql",
+      "obligation": "CENTRE-LIVE",
+      "modelRefs": ["RowScope", "AllOrNone", "Once", "Preferences", "PrivateView", "Completion"]
     },
     {
-      "path": "packages/recurring/src/detect.ts",
-      "obligation": "B20-TIMING",
-      "modelRefs": ["Admission", "Timing", "Isolation"]
+      "path": "tooling/boundaries.test.ts",
+      "obligation": "CENTRE-SETTINGS",
+      "modelRefs": ["RowScope", "AllOrNone", "Once", "Preferences", "PrivateView", "Completion"]
     },
     {
-      "path": "packages/recurring/src/index.ts",
-      "obligation": "B20-ADMISSION",
-      "modelRefs": ["Isolation", "Admission", "Timing"]
-    },
-    {
-      "path": "packages/recurring/src/types.ts",
-      "obligation": "B20-TIMING",
-      "modelRefs": ["Admission", "Timing", "Isolation"]
+      "path": "tooling/parity/report.md",
+      "obligation": "CENTRE-SCOPE",
+      "modelRefs": ["RowScope", "AllOrNone", "Once", "Preferences", "PrivateView", "Completion"]
     }
   ],
+  "abstraction": {
+    "hides": "Each Activity retains its own Scope check inside a group. A read request validates its whole selection before any status change.",
+    "callersKnow": [
+      "The principal supplies the Space and Scopes.",
+      "A null value resets a setting. The bell counts unread notices."
+    ],
+    "deletionTest": "A Scope check on the first notice alone can disclose a second notice in the same group.",
+    "alternatives": [
+      {
+        "name": "Group before projection",
+        "rejectedBecause": "The first row cannot authorize detail on another row."
+      },
+      {
+        "name": "Replace the settings object",
+        "rejectedBecause": "A concurrent update can lose a sibling setting."
+      }
+    ],
+    "relation": [
+      {
+        "concrete": {
+          "path": "apps/api/src/services/notifications/centre.ts",
+          "symbol": "listNotices"
+        },
+        "modelAction": "List"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/notifications/centre.ts",
+          "symbol": "markRead"
+        },
+        "modelAction": "Mark"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/notifications/settings.ts",
+          "symbol": "updateSettings"
+        },
+        "modelAction": "Patch"
+      },
+      {
+        "concrete": {
+          "path": "packages/db/src/queries/space-notification-settings.ts",
+          "symbol": "patchNotificationSettings"
+        },
+        "modelAction": "Patch"
+      }
+    ],
+    "omitted": [
+      "Tests exercise database locks, the private channel and the four Door transports.",
+      "The model assumes successful audit delivery after commit."
+    ]
+  },
   "domain": {
-    "context": "Recurring and calendar",
+    "context": "Notifications and audit",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "apps/api/src/services/recurring/reminders.ts",
-      "symbol": "reminderEvents"
+      "path": "apps/api/src/services/notifications/centre.ts",
+      "symbol": "markRead"
     },
-    "terms": ["Space", "Transaction", "Recurring series", "Bill occurrence", "Inbox item"],
+    "terms": ["Space", "Activity", "Scope", "Door", "Notification setting", "Notification matrix"],
     "invariants": [
       {
-        "name": "TypeOK",
-        "modelRef": "TypeOK"
+        "name": "RowScope",
+        "modelRef": "RowScope"
       },
       {
-        "name": "Isolation",
-        "modelRef": "Isolation"
+        "name": "AllOrNone",
+        "modelRef": "AllOrNone"
       },
       {
-        "name": "Admission",
-        "modelRef": "Admission"
+        "name": "Once",
+        "modelRef": "Once"
       },
       {
-        "name": "Timing",
-        "modelRef": "Timing"
+        "name": "Preferences",
+        "modelRef": "Preferences"
       },
       {
-        "name": "Quiet",
-        "modelRef": "Quiet"
-      },
-      {
-        "name": "Current",
-        "modelRef": "Current"
-      },
-      {
-        "name": "OneEmail",
-        "modelRef": "OneEmail"
+        "name": "PrivateView",
+        "modelRef": "PrivateView"
       }
     ],
     "adrs": [
@@ -314,8 +373,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b20-s4-detection-reminders/spec-drift.json",
-      "criteria": ["B20-ADMISSION", "B20-ORDER", "B20-TIMING", "B20-CURRENT", "B20-ISOLATION"]
+      "matrix": "formal/b16b-s3-notification-centre/spec-drift.json",
+      "criteria": ["CENTRE-SCOPE", "CENTRE-READ", "CENTRE-SETTINGS", "CENTRE-LIVE"]
     }
   },
   "category": {
@@ -324,174 +383,103 @@
     },
     "objects": [
       {
-        "name": "SpaceDate",
+        "name": "NoticeGroups",
         "link": {
-          "path": "apps/api/src/services/recurring/reminders.ts",
-          "symbol": "reminderDate"
+          "path": "apps/dashboard/src/components/notification-center/notices.ts",
+          "symbol": "visibleGroups"
         }
       },
       {
-        "name": "DueDate",
+        "name": "VisibleGroups",
         "link": {
-          "path": "apps/api/src/services/recurring/reminders.ts",
-          "symbol": "reminderDate"
+          "path": "apps/dashboard/src/components/notification-center/notices.ts",
+          "symbol": "visibleGroups"
         }
       }
     ],
     "arrows": [
       {
-        "name": "reminderDate",
+        "name": "visibleGroups",
+        "from": "NoticeGroups",
+        "to": "VisibleGroups",
         "link": {
-          "path": "apps/api/src/services/recurring/reminders.ts",
-          "symbol": "reminderDate"
+          "path": "apps/dashboard/src/components/notification-center/notices.ts",
+          "symbol": "visibleGroups"
         },
-        "effects": [],
-        "from": "SpaceDate",
-        "to": "DueDate"
+        "effects": []
       }
     ],
     "composites": [],
-    "equality": "The same local ISO calendar date yields the same due date three calendar days later.",
+    "equality": "For a fixed view, filtering again keeps the same groups, notices and order.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "This single calendar function introduces no custom composition, functor or monad."
+        "reason": "The view selects rows and defines no custom composition, functor or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "This single calendar function introduces no custom composition, functor or monad."
+        "reason": "The view selects rows and defines no custom composition, functor or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "This single calendar function introduces no custom composition, functor or monad."
+        "reason": "The view selects rows and defines no custom composition, functor or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "This single calendar function introduces no custom composition, functor or monad."
+        "reason": "The view selects rows and defines no custom composition, functor or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "This single calendar function introduces no custom composition, functor or monad."
+        "reason": "The view selects rows and defines no custom composition, functor or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "This single calendar function introduces no custom composition, functor or monad."
+        "reason": "The view selects rows and defines no custom composition, functor or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "This single calendar function introduces no custom composition, functor or monad."
+        "reason": "The view selects rows and defines no custom composition, functor or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "This single calendar function introduces no custom composition, functor or monad."
+        "reason": "The view selects rows and defines no custom composition, functor or monad."
       }
     ],
-    "typedWitness": "apps/api/src/__tests__/recurring-reminders.test.ts"
-  },
-  "abstraction": {
-    "hides": "Notifications receives current expected occurrences without reading the series or rejection tables.",
-    "callersKnow": [
-      "Use the assigned Space and its local date.",
-      "Dispatch after commit. Check each payment before the first attempt. Recheck email permission for every notice on retry. Send the same group under the same delivery ID or skip the whole delivery."
-    ],
-    "deletionTest": "A second eligibility rule in the sender could keep a bill after the User mutes its series.",
-    "alternatives": [
-      {
-        "name": "Check the leader only",
-        "rejectedBecause": "A paid leader would suppress the remaining live invoice."
-      }
-    ],
-    "relation": [
-      {
-        "concrete": {
-          "path": "apps/api/src/services/recurring/detection.ts",
-          "symbol": "detectSeries"
-        },
-        "modelAction": "Detect"
-      },
-      {
-        "concrete": {
-          "path": "apps/api/src/services/recurring/reminders.ts",
-          "symbol": "reminderEvents"
-        },
-        "modelAction": "Enqueue"
-      },
-      {
-        "concrete": {
-          "path": "apps/api/src/services/notifications/events.ts",
-          "symbol": "emitNotice"
-        },
-        "modelAction": "Enqueue"
-      },
-      {
-        "concrete": {
-          "path": "apps/api/src/services/recurring/read-contracts.ts",
-          "symbol": "expectedBills"
-        },
-        "modelAction": "Cancel"
-      },
-      {
-        "concrete": {
-          "path": "packages/notifications/src/policy.ts",
-          "symbol": "quietUntil"
-        },
-        "modelAction": "Release"
-      },
-      {
-        "concrete": {
-          "path": "apps/api/src/services/notifications/send.ts",
-          "symbol": "evaluate"
-        },
-        "modelAction": "Deliver"
-      },
-      {
-        "concrete": {
-          "path": "apps/api/src/services/notifications/send.ts",
-          "symbol": "claim"
-        },
-        "modelAction": "Retry"
-      }
-    ],
-    "omitted": [
-      "The implementation checks roles and reads payment facts from SQL. The model represents cancellation as removal from the remaining set.",
-      "The clock and ordered job chain have concrete tests. The model starts from the resulting local date and source."
-    ]
+    "typedWitness": "apps/dashboard/src/components/notification-center/notices.test.ts"
   },
   "model": {
-    "module": "formal/b20-s4-detection-reminders/Reminders.tla",
-    "config": "formal/b20-s4-detection-reminders/Reminders.cfg",
+    "module": "formal/b16b-s3-notification-centre/Centre.tla",
+    "config": "formal/b16b-s3-notification-centre/Centre.cfg",
     "dependencies": [],
     "bounds": [
-      "One assigned Space and one foreign Space. One series and one invoice share a date.",
-      "Three settings, two confirmation states, five series states, live and historical sources, and two to four calendar days before payment.",
-      "Annual and other cadences have zero to three canonical payments. Either payment can leave before or after the first attempt. One retry checks all combinations of enabled notices and paused email."
+      "Two notices in one group, one foreign ID and one audit ID.",
+      "Four Scope sets and four selections. One retry, one sibling write and a locked or editable patch."
     ],
-    "fairness": [],
-    "invariants": ["TypeOK", "Isolation", "Admission", "Timing", "Quiet", "Current", "OneEmail"],
-    "properties": []
+    "fairness": ["Weak fairness of Next completes each finite sequence."],
+    "invariants": ["RowScope", "AllOrNone", "Once", "Preferences", "PrivateView"],
+    "properties": ["Completion"]
   },
   "negative": {
-    "file": "formal/b20-s4-detection-reminders/Reminders.tla",
-    "action": "Deliver",
-    "original": "  /\\ sent' = queued \\cap remaining",
-    "replacement": "  /\\ sent' = queued",
-    "defect": "Ignoring cancellations would send a stale occurrence after quiet hours.",
+    "file": "formal/b16b-s3-notification-centre/Centre.tla",
+    "action": "List",
+    "original": "detail' = {r \\in rows' : entity(r) \\in scopes}",
+    "replacement": "detail' = rows'",
+    "defect": "The list exposes every detail in the group without checking the Scope of each notice.",
     "expect": {
       "kind": "invariant",
-      "name": "Current"
+      "name": "RowScope"
     }
   },
   "limits": [
-    "The model checks one due date and one channel. Tests verify both channel defaults and cross-Space isolation.",
-    "The model checks the selected notices across retries. The tests compare the delivery ID, headers and request bytes. Delivery depends on the provider.",
-    "The model treats the time zone calculation and history detector as inputs. Integration tests exercise those rules."
+    "The model checks a fixed pair of notices. Door tests also cover ungrouped notices.",
+    "The model assumes delivery succeeds. Playwright checks actual Broadcast isolation and refresh."
   ]
 }

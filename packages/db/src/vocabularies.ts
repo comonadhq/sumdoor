@@ -398,6 +398,8 @@ export const LANE_B_ACTIVITY_TYPES = [
   "reconciliation_started",
   "transaction_canonical_moved",
   "transaction_needs_review",
+  "notification_marked_read",
+  "notification_preferences_changed",
 ] as const;
 export type LaneBActivityType = (typeof LANE_B_ACTIVITY_TYPES)[number];
 

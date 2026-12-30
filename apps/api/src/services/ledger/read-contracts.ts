@@ -27,6 +27,7 @@ import { type Leg, transferRows } from "@sumdoor/db/queries/transfers";
 import {
   accounts,
   duplicateCandidates,
+  exports as exportJobs,
   importBatches,
   transactions,
   transactionSplits,
@@ -191,6 +192,21 @@ export async function enrichmentRows(
     )
     .orderBy(asc(transactions.id))
     .limit(ENRICHMENT_BATCH_SIZE);
+}
+
+export async function completedTransactionExports(db: Db, spaceId: string, ids: string[]) {
+  const rows = await db
+    .select({ id: exportJobs.id })
+    .from(exportJobs)
+    .where(
+      and(
+        eq(exportJobs.spaceId, spaceId),
+        eq(exportJobs.kind, "transactions"),
+        eq(exportJobs.status, "completed"),
+        inArray(exportJobs.id, ids),
+      ),
+    );
+  return new Set(rows.map((row) => row.id));
 }
 
 export async function descriptorsByIds(db: Db, spaceId: string, ids: readonly string[]) {
