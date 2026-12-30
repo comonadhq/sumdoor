@@ -7,7 +7,6 @@ import { z } from "zod";
 
 const PRODUCTION = ".github/workflows/production.yml";
 const IMAGE = "sumdoor-api:deploy-build";
-const START_LIMIT_MS = 30_000;
 
 // Fake values that the start and the config loader ask for. Neither names a real service.
 const PLACEHOLDER_DATABASE_URL = "postgresql://placeholder:placeholder@127.0.0.1:1/placeholder";
@@ -28,7 +27,6 @@ export interface TriggerDeploy {
 export interface ApiImageInput {
   readonly root: string;
   readonly sha: string;
-  readonly startLimitMs: number;
   readonly env: Env;
 }
 
@@ -42,6 +40,11 @@ const workflow = z.looseObject({
     }),
   ),
 });
+
+const milliseconds = z
+  .string()
+  .regex(/^\d+s$/)
+  .transform((text) => Number.parseInt(text, 10) * 1000);
 
 // Strict tables refuse a build setting that the PR build does not copy.
 const flyConfig = z.strictObject({
@@ -60,7 +63,7 @@ const flyConfig = z.strictObject({
     concurrency: z.looseObject({}),
     checks: z.tuple([
       z.strictObject({
-        interval: z.string(),
+        interval: milliseconds,
         timeout: z.string(),
         grace_period: z.string(),
         method: z.literal("GET"),
@@ -208,10 +211,10 @@ function readFlyConfig(root: string, file: string) {
 
 /** Builds the image of deploy-api, starts it as Fly does and gives the failure, if any. */
 export async function checkApiImage(input: ApiImageInput): Promise<string | undefined> {
-  const { root, sha, startLimitMs, env } = input;
+  const { root, sha, env } = input;
   const deploy = parseApiDeploy(readFileSync(join(root, PRODUCTION), "utf8"));
   const fly = readFlyConfig(root, deploy.config);
-  const [{ path }] = fly.http_service.checks;
+  const [{ interval, path }] = fly.http_service.checks;
   const port = fly.http_service.internal_port;
   const build = [
     "build",
@@ -238,7 +241,7 @@ export async function checkApiImage(input: ApiImageInput): Promise<string | unde
   const container = capture("docker", start, env);
   if (container === undefined) return "docker could not start the API image";
   const outcome = async (): Promise<string | undefined> => {
-    const limit = Date.now() + startLimitMs;
+    const limit = Date.now() + interval;
     while (Date.now() < limit) {
       const format = "{{.State.Status}} {{.State.ExitCode}}";
       const state = capture("docker", ["inspect", "--format", format, container], env);
@@ -253,7 +256,7 @@ export async function checkApiImage(input: ApiImageInput): Promise<string | unde
       }
       await Bun.sleep(200);
     }
-    return `the API image gave no answer on ${path} in ${startLimitMs / 1000} s`;
+    return `the API image gave no answer on ${path} in ${interval / 1000} s`;
   };
   try {
     const failure = await outcome();
@@ -286,8 +289,7 @@ async function main(target: string | undefined, root: string): Promise<readonly 
   switch (target) {
     case "api": {
       const sha = process.env.GITHUB_SHA ?? "local";
-      const input = { root, sha, startLimitMs: START_LIMIT_MS, env: process.env };
-      const failure = await checkApiImage(input);
+      const failure = await checkApiImage({ root, sha, env: process.env });
       return failure === undefined ? [] : [failure];
     }
     case "trigger":

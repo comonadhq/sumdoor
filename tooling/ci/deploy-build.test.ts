@@ -86,12 +86,9 @@ function runCommand(target: string, root: string, env: Readonly<Record<string, s
 
 async function start(name: string, editFly?: Edit) {
   const { state, env } = dockerCase(name, editFly);
-  const failure = await checkApiImage({
-    root: state,
-    sha: SHA,
-    startLimitMs: name === "silent" ? 600 : 10_000,
-    env,
-  }).catch((error: unknown) => String(error));
+  const failure = await checkApiImage({ root: state, sha: SHA, env }).catch((error: unknown) =>
+    String(error),
+  );
   const log = join(state, "calls");
   const calls = (existsSync(log) ? readFileSync(log, "utf8") : "")
     .split("\n")
@@ -191,7 +188,6 @@ describe("[control:DEPLOY-BUILD-START] the API image must start and answer /heal
 
   test.each([
     ["crash", "the API image exited with code 1 at its start"],
-    ["silent", "the API image gave no answer on /health in 0.6 s"],
     [
       "old",
       `/health answered {"service":"api","status":"ok","sha":"old"}, not the build of ${SHA}`,
@@ -216,6 +212,16 @@ describe("[control:DEPLOY-BUILD-START] the API image must start and answer /heal
     const { failure, calls } = await start("healthy", (text) => `${text}\n${table}\n`);
     expect(failure).toContain(`Unrecognized key: "${key}"`);
     expect(calls).toEqual([]);
+  });
+
+  test("fails with no answer in the check interval of fly.toml", async () => {
+    const before = Date.now();
+    const { failure, calls } = await start("silent", (text) =>
+      text.replace('interval = "30s"', 'interval = "1s"'),
+    );
+    expect(failure).toBe("the API image gave no answer on /health in 1 s");
+    expect(Date.now() - before).toBeLessThan(10_000);
+    expect(calls.at(-1)).toEqual(["rm", "--force", "container-1"]);
   });
 
   test("fails when the build fails, and starts nothing", async () => {
