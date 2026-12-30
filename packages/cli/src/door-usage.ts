@@ -318,8 +318,8 @@ export const DOOR_USAGE: ReadonlyMap<string, DoorUsage> = new Map([
   [
     "reports.netWorth",
     {
-      description: "Read the net worth of the Space in its Base currency",
-      flags: [text("range", "range", "Range of the report; 1Y when left out")],
+      description: "Read current net worth and dated balances by Wrapper in the Base currency",
+      flags: [text("range", "range", "1M, 3M, 1Y or All (default 1Y)")],
     },
   ],
   [
