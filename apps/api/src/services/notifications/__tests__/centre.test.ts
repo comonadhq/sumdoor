@@ -118,10 +118,31 @@ test("[control:B16B-ISOLATION] foreign and audit IDs refuse the whole batch, inc
   const [audit] = await admin.execute(
     sql`select id from public.activities where space_id=${owner.spaceId} and band='audit' limit 1`,
   );
-  for (const rejected of [foreign, audit?.id]) {
-    expect(refusalOf(await call("rest", "markRead", { activityIds: [id, rejected] })).code).toBe(
-      "NOT_FOUND",
-    );
+  const missing = crypto.randomUUID();
+  const requestId = crypto.randomUUID();
+  const mark = (activityIds: string[]) => ({
+    procedure: "notifications.markRead",
+    bearer: token,
+    requestId,
+    input: { activityIds },
+  });
+  const denied = await doors.call("rest", mark([foreign]));
+  for (const rejected of [foreign, missing, z.uuid().parse(audit?.id)]) {
+    for (const activityIds of [[rejected], [id, rejected]]) {
+      const result = await doors.call("rest", mark(activityIds));
+      const { exitCode } = await doors.cli(token, [
+        "notifications",
+        "mark-read",
+        "--activity-ids",
+        JSON.stringify(activityIds),
+      ]);
+      expect({ result, exitCode }).toMatchObject({
+        result: { status: 403, refusal: { code: "FORBIDDEN" } },
+        exitCode: 3,
+      });
+      expect(result).toEqual(denied);
+      expect(refusalOf(await doors.call("cli", mark(activityIds)))).toEqual({ code: "FORBIDDEN" });
+    }
   }
   for (const elevated of [false, true]) {
     if (elevated)
@@ -132,7 +153,7 @@ test("[control:B16B-ISOLATION] foreign and audit IDs refuse the whole batch, inc
     expect(seen).toContain(foreign);
     expect(seen).not.toContain(id);
     expect(refusalOf(await call("trpc", "markRead", { activityIds: [id] }, other.jwt)).code).toBe(
-      "NOT_FOUND",
+      "FORBIDDEN",
     );
   }
   expect(

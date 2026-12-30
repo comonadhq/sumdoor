@@ -64,7 +64,7 @@ export const notificationsRouter = router({
     .mutation(async ({ ctx, input }) => {
       const spaceId = ctx.principal.spaceId;
       const activityIds = await markRead(ctx.db, spaceId, input.activityIds);
-      if (!activityIds) throw doorError({ code: "NOT_FOUND" });
+      if (!activityIds) throw doorError({ code: "FORBIDDEN" });
       afterMutation(
         ctx,
         activityIds.length
@@ -102,7 +102,7 @@ export const notificationsRouter = router({
     .output(SETTINGS)
     .query(async ({ ctx }) => {
       const settings = await getSettings(ctx.db, ctx.principal.spaceId);
-      if (!settings) throw doorError({ code: "NOT_FOUND" });
+      if (!settings) throw doorError({ code: "FORBIDDEN" });
       return settings;
     }),
   settingsUpdate: spaceProcedure

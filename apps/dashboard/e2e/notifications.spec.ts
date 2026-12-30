@@ -132,7 +132,8 @@ test(
         headers,
         data: { activityIds: [id] },
       });
-      expect(denied.status()).toBe(404);
+      expect(denied.status()).toBe(403);
+      expect(await denied.json()).toMatchObject({ code: "FORBIDDEN" });
       await page.getByRole("button", { name: "Mark 2 as read" }).press("Enter");
       await expect(badge(live)).toHaveCount(0);
       await expect(live.getByText("Read", { exact: true })).toHaveCount(3);
