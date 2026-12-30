@@ -36,9 +36,8 @@ const readTriggerBundleFiles = () =>
     "node",
   );
 
-// `turbo prune` copies whole packages, and the API reads none of these files.
-const isInert = (file: string) =>
-  file.endsWith(".gitignore") || file.startsWith("packages/supabase/supabase/");
+// `turbo prune` copies whole packages, and the API reads no file of the Supabase stack.
+const isInert = (file: string) => file.startsWith("packages/supabase/supabase/");
 
 /** What the API imports, and what `turbo prune` and each COPY of its Dockerfile put in the image. */
 async function readApiImageFiles(): Promise<readonly string[]> {
@@ -55,12 +54,15 @@ async function readApiImageFiles(): Promise<readonly string[]> {
       .map(([, path = ""]) => path)
       .filter((path) => !path.startsWith("out/"))
       .flatMap((path) => gitFiles(path));
-    const pruned = [...new Bun.Glob("**").scanSync({ cwd: join(out, "full"), dot: true })];
+    const pruned = ["full", "json"].flatMap((folder) => [
+      ...new Bun.Glob("**").scanSync({ cwd: join(out, folder), dot: true }),
+    ]);
     return [
       ...new Set([
         "apps/api/Dockerfile",
         "apps/api/fly.toml",
         ".dockerignore",
+        ".npmrc",
         "bun.lock",
         ...copied,
         ...imported,
@@ -105,7 +107,7 @@ const missedBy = (patterns: readonly string[], files: readonly string[]) => {
 describe("the inputs of the deploy builds", () => {
   test("[control:DEPLOY-BUILD-INPUTS] the trigger and api filters hold each file that the two builds read", async () => {
     const { trigger, api } = filters;
-    const installed = ["bun.lock", "bunfig.toml", "package.json"];
+    const installed = [".npmrc", "bun.lock", "bunfig.toml", "package.json"];
     const bundle = [
       ...installed,
       "apps/jobs/trigger.config.ts",
@@ -120,7 +122,10 @@ describe("the inputs of the deploy builds", () => {
       [trigger, bundle, "packages/db/**", "packages/db/src/client.ts"],
       [trigger, bundle, "apps/api/package.json", "apps/api/package.json"],
       [trigger, bundle, "apps/api/tsconfig.json", "apps/api/tsconfig.json"],
+      [trigger, bundle, ".npmrc", ".npmrc"],
       [api, image, ".dockerignore", ".dockerignore"],
+      [api, image, ".gitignore", ".gitignore"],
+      [api, image, ".npmrc", ".npmrc"],
       [api, image, "bunfig.toml", "bunfig.toml"],
       [api, image, "packages/i18n/**", "packages/i18n/package.json"],
       [api, image, "tooling/stubs/sharp/**", "tooling/stubs/sharp/package.json"],
@@ -135,6 +140,8 @@ describe("the inputs of the deploy builds", () => {
       ["docs/DEPLOYMENT.md", []],
       ["apps/dashboard/src/app/layout.tsx", []],
       ["packages/supabase/supabase/seed.sql", []],
+      [".gitignore", ["api"]],
+      [".npmrc", ["trigger", "api"]],
       ["apps/api/Dockerfile", ["api"]],
       ["tooling/stubs/sharp/index.js", ["api"]],
       ["apps/api/package.json", ["trigger", "api"]],
