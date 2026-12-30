@@ -19,6 +19,7 @@ import {
 import { orderedIds } from "@sumdoor/ledger/candidates";
 import { planSupersession } from "@sumdoor/matching";
 import { and, eq, isNull, sql } from "drizzle-orm";
+import { ZodError } from "zod";
 
 import { dataOf, DOORS, openFourDoors } from "../../../__tests__/four-doors";
 import { openDatabase, userPrincipal } from "../../../__tests__/harness";
@@ -1506,3 +1507,25 @@ test("a superseded pending ID cannot belong to the current set", async () => {
     ]);
   });
 });
+
+test.each(["reset", "remove"] as const)(
+  "an empty Account cannot hide an invalid %s date",
+  async (kind) => {
+    await stores.withCommittedSpace("EUR", "EUR", async (space) => {
+      const { spaceId, accountId } = space;
+      const operation =
+        kind === "reset"
+          ? reset(space, "not-a-date")
+          : applyPending(stores.jobContext(crypto.randomUUID()), {
+              spaceId,
+              accountId,
+              kind,
+              provider: "plaid",
+              source: { origin: "live" },
+              providerTxnId: "absent",
+              removedAt: "not-a-timestamp",
+            });
+      await expect(operation).rejects.toThrow(ZodError);
+    });
+  },
+);

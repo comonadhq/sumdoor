@@ -140,7 +140,7 @@ async function resetPending(
   result: Result,
 ) {
   const { spaceId } = input;
-  const asOf = z.iso.date().parse(input.asOf);
+  const { asOf } = input;
   const current = await currentPendingSet(db, input);
   const carried = await linkRows(db, input, batch, result);
   const { rows, tags, documents, splits, pairs } = result.moved.length
@@ -423,6 +423,8 @@ async function lockProviderChain(
 }
 
 export async function replayPending(db: Db, input: Input) {
+  if (input.kind === "reset") z.iso.date().parse(input.asOf);
+  if (input.kind === "remove") z.iso.datetime({ offset: true }).parse(input.removedAt);
   const { spaceId, accountId } = input;
   const result: Result = { moved: [], missingRateIds: [], review: [] };
   await holdSpaceBaseCurrency(db, spaceId);
