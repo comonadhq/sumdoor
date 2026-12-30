@@ -356,6 +356,37 @@ describe("accounts.update", () => {
     expect((await listed(who)).find(({ id }) => id === expected.id)).toEqual(expected);
   });
 
+  test.each(DOORS)(
+    "%s gives the figures of a changed Account only with accounts.read",
+    async (door) => {
+      const { id } = await created(who, { name: `Figures ${door}`, currency: "GBP" });
+      await asServiceRole(
+        database,
+        sql`update public.accounts
+          set current_minor = 700, available_minor = 650, credit_limit_minor = 1000
+          where id = ${id}`,
+      );
+      const change = async (bearer: string, enabled: boolean) =>
+        dataOf(
+          await doors.call(door, { bearer, procedure: "accounts.update", input: { id, enabled } }),
+        );
+      const both = await doors.mintKey(who, ["accounts.read", "accounts.write"]);
+      const writeOnly = await doors.mintKey(who, ["accounts.write"]);
+
+      const full = await change(both, false);
+      const { current, available, creditLimit, ...facts } = ACCOUNT.parse(full);
+      expect([current, available, creditLimit]).toEqual(
+        [700, 650, 1000].map((amountMinor) => ({
+          state: "ready",
+          data: { amountMinor, currency: "GBP" },
+        })),
+      );
+      expect(await change(writeOnly, false)).toStrictEqual(facts);
+      expect(await change(writeOnly, true)).toStrictEqual({ ...facts, enabled: true });
+      expect(await change(who.jwt, false)).toEqual(full);
+    },
+  );
+
   test("a new kind never moves the classification, and leaving cash keeps manual", async () => {
     const cash = await created(who, { name: "Jar", kind: "cash", currency: "GBP" });
     expect(await updated(cash.id, { kind: "loan" })).toEqual({ ...cash, kind: "loan" });

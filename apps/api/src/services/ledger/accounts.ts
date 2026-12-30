@@ -96,6 +96,11 @@ export const ACCOUNT = z.object({
 
 export type Account = z.output<typeof ACCOUNT>;
 
+const FIGURES = { current: true, available: true, creditLimit: true } as const;
+const ACCOUNT_FACTS = ACCOUNT.omit(FIGURES);
+export const ACCOUNT_CHANGED = ACCOUNT.partial(FIGURES);
+export const withoutFigures = (account: Account) => ACCOUNT_FACTS.parse(account);
+
 export const ACCOUNT_READ = z.object({ state: z.literal("ready"), data: ACCOUNT });
 export const ACCOUNTS_READ = z.object({ state: z.literal("ready"), data: z.array(ACCOUNT) });
 
