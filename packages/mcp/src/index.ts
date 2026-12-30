@@ -11,6 +11,7 @@ export {
   SANKEY_TOOL,
   filterDescriptors,
   guardToolRegistration,
+  isReadTool,
   isToolDisabled,
   isToolVisible,
   type McpDoor,
@@ -29,9 +30,9 @@ export {
   type HostOriginCheck,
   type HostOriginPolicy,
   isJsonMediaType,
-  moneyFlowPrompt,
   sankeyResponseBodies,
   type SumdoorMcpFactory,
   type SumdoorMcpHttpHandler,
   validateMcpHostAndOrigin,
 } from "./server";
+export { catalogueDependencies, moneyFlowPrompt } from "./resources";

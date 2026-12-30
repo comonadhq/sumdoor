@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "B20/S2 A price or paying Account change keeps the series history",
-  "base": "27fff509729f663735b3e6fc653166a2d1431fff",
+  "base": "bb83d9f8efb509e0a8884e74c9824e7ef79ed81b",
   "scope": [
     {
       "path": ".astack/proof.json",
