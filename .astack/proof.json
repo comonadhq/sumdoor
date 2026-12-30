@@ -55,6 +55,11 @@
       "modelRefs": ["TypeOK", "Isolation", "PaidStaysPaid"]
     },
     {
+      "path": "apps/api/src/services/insights/__tests__/rollup.test.ts",
+      "obligation": "B20-CURRENT",
+      "modelRefs": ["Current", "Isolation"]
+    },
+    {
       "path": "apps/api/src/services/ledger/classification.ts",
       "obligation": "B20-FLOW",
       "modelRefs": ["TypeOK", "ConfirmedOnly"]
