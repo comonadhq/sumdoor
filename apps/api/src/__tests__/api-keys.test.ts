@@ -5,6 +5,7 @@ import { sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { createApp } from "../app";
+import { API_KEY_CREATE_RESULT } from "../services/access/api-keys";
 import { appRouter } from "../trpc/routers/_app";
 import {
   ADMIN_ID,
@@ -297,6 +298,21 @@ describe("developer.* Doors, API keys, OAuth client revocation, and persona isol
       .parse(TRPC_OK.parse(created.body).result.data.json);
     createdKeyIds.push(minted.key.id);
 
+    for (const bearer of [ownerAal1Jwt, otherAal2Jwt, adminAal2Jwt, minted.secret]) {
+      const response = await callTrpc(
+        app,
+        "developer.apiKeys.updateDisabledTools",
+        "POST",
+        bearer,
+        {
+          id: minted.key.id,
+          disabledTools: ["profile_get"],
+        },
+      );
+      expect(response.status).toBe(403);
+      expect(JSON.stringify(response.body)).not.toContain(minted.key.id);
+    }
+
     const keyListAttempt = await callTrpc(app, "developer.apiKeys.list", "GET", minted.secret);
     expect(keyListAttempt.status).toBe(403);
     expect(TRPC_ERR.parse(keyListAttempt.body).error.json.data.code).toBe("SCOPE_REQUIRED");
@@ -380,6 +396,20 @@ describe("developer.* Doors, API keys, OAuth client revocation, and persona isol
       headers: { authorization: `Bearer ${rawAccess}` },
     });
     expect(beforeRevoke.status).toBe(200);
+
+    const created = await callTrpc(app, "developer.apiKeys.create", "POST", ownerAal2Jwt, {
+      name: "Owner only",
+      scopes: ["read"],
+    });
+    const { key } = API_KEY_CREATE_RESULT.parse(TRPC_OK.parse(created.body).result.data.json);
+    createdKeyIds.push(key.id);
+    const edit = await callTrpc(app, "developer.apiKeys.updateDisabledTools", "POST", rawAccess, {
+      id: key.id,
+      disabledTools: ["profile_get"],
+    });
+    expect(edit.status).toBe(403);
+    expect(TRPC_ERR.parse(edit.body).error.json.data.code).toBe("SCOPE_REQUIRED");
+    expect((await callTrpc(app, "developer.apiKeys.list", "GET", rawAccess)).status).toBe(403);
 
     const ownerClients = await callTrpc(app, "developer.oauthClients.list", "GET", ownerAal2Jwt);
     expect(ownerClients.status).toBe(200);

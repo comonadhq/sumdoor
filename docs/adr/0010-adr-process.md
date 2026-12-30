@@ -202,6 +202,10 @@ The model advances time between requests. Only a static client can use its regis
 For B20/S1 (#756), `formal/b20-s1-recurring-detector/Detector.tla` and `formal/b20-s1-recurring-detector/Detector.cfg` check I8.
 The matrix in `formal/b20-s1-recurring-detector/spec-drift.json` links the rules to tests.
 
+For B25/S2 (#745), `formal/b25-s2-api-keys-polish/KeyTools.tla` and `formal/b25-s2-api-keys-polish/KeyTools.cfg` check one key with two tools.
+Only an owner with AAL2 can edit an active key in the same Space. Each MCP request uses the current selection.
+Creation sends one security email. An edit cannot change the Scopes or send a second email.
+
 For B20/S2 (#757), `formal/b20-s2-events-tolerances/Lifecycle.tla` and `formal/b20-s2-events-tolerances/Lifecycle.cfg` check I8.
 The matrix in `formal/b20-s2-events-tolerances/spec-drift.json` links the rules to tests.
 
@@ -1026,6 +1030,11 @@ They use structural equality and introduce no custom composition, functor, or mo
 > The tests in `packages/recurring/src/detect.test.ts` check the same result after a replay or a change in input order.
 > The function defines no custom composition, functor or monad.
 
+> **Note 2026-12-30, B25/S2, tool selection (#745)**
+> In `apps/api/src/services/access/api-keys.ts`, `validateDisabledTools` checks names against the registry and keeps the first occurrence of each name.
+> Equal inputs give the same list or the same refusal. This function defines no custom composition, functor or monad.
+> The typed witness is `apps/api/src/services/access/api-keys.test.ts`.
+
 > **Note 2026-12-30, B20/S2, series changes (#757)**
 > `detect` in `packages/recurring/src/detect.ts` maps dated history to series with rules and events.
 > The typed witness in `packages/recurring/src/detect.test.ts` checks the order and the dates on replay.
@@ -1736,6 +1745,11 @@ ADR 0026 remains Proposed. Its planned procedure is a checked candidate rather t
 > `Classify` checks the status from `lifecycle`. `Corroborate` checks the hint in `detect`.
 > See `formal/b20-s1-recurring-detector/contract.md` for the bounds.
 
+> **Note 2026-12-30, B25/S2, key changes (#745)**
+> `Create` represents `createApiKey`. `Edit` represents the locked transaction in `updateDisabledTools`.
+> `Deactivate` represents revocation or expiry. `Read` represents the current permissions from `createPrincipalResolver` for MCP.
+> See `formal/b25-s2-api-keys-polish/contract.md` for the bounds.
+
 > **Note 2026-12-30, B20/S2, expected dates (#757)**
 > `Schedule` represents `forecast`. `Advance` checks the dates in `lifecycle`.
 > `Receive` covers `clusterAmounts`, `changes`, `tolerancePct` and the repeated ID check in `evidence`.
@@ -1811,6 +1825,10 @@ Restore the age check. Compare both positive runs.
 
 For B20/S1 (#756), let `Corroborate` count a matching hint as a payment. This must violate `HistoryOnly`.
 Restore the count and compare the two positive runs.
+
+For B25/S2 (#745), `formal/b25-s2-api-keys-polish/spec-drift.json` links the criteria to the API and dashboard tests.
+Let discovery return the previous view from another process. This must violate `Visible`.
+Restore the current lookup. Compare both positive runs.
 
 For B20/S2 (#757), let `Schedule` ignore the two months without payments. This must violate `Calendar`.
 Restore the month check. Compare the two positive runs.
