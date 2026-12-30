@@ -3441,3 +3441,83 @@ for (const mode of ["suggest", "auto"] as const) {
     );
   }
 }
+
+for (const path of ["detection", "reconciliation"] as const) {
+  test.each(["suggest", "auto"] as const)(
+    `[control:B20-NEAREST-STORED] ${path} pays the October 8 bill beside paid October 10 rent under %s`,
+    (mode) =>
+      withProjection(async (db, spaceId) => {
+        const rent = await unpaidRent(db, spaceId, mode, rentHistory);
+        const octoberId = await rent.pay();
+        const expectedDate = "2026-10-08";
+        await db.insert(billOccurrences).values({
+          spaceId,
+          seriesId: rent.series.id,
+          source: "series",
+          expectedDate,
+          status: "overdue",
+          currency: "EUR",
+          expectedMinor: 50_000,
+        });
+        const { transactionId, paid } = await postRent(
+          db,
+          spaceId,
+          rent,
+          expectedDate,
+          afterOctober.asOf,
+          path,
+        );
+        const bills = await rent.stored();
+        expect(bills).toMatchObject([
+          overdueSeptember,
+          { expectedDate, status: "paid", transactionId },
+          { expectedDate: octoberPayment, status: "paid", transactionId: octoberId },
+        ]);
+        expect(paid).toMatchObject(
+          path === "detection" ? [{ payload: { occurrenceId: bills[1]?.id, transactionId } }] : [],
+        );
+        expect((await recurringProjection(db, spaceId, afterOctober)).overdue).toMatchObject([
+          septemberDebt,
+        ]);
+      }),
+  );
+}
+
+test.each(["suggest", "auto", "off", "reconciliation"] as const)(
+  "[control:B20-NEAREST-DRIFT] October 10 rent settles after the November 12 payment under %s",
+  (mode) =>
+    withProjection(async (db, spaceId) => {
+      const rent = await unpaidRent(db, spaceId, mode === "auto" ? "auto" : "suggest", rentHistory);
+      const asOf = "2026-11-13";
+      const november = await postRent(db, spaceId, rent, "2026-11-12", asOf);
+      expect(november.dayRule).toMatchObject({ day: 12 });
+      const before = await rent.stored();
+      expect(before).toMatchObject([
+        overdueSeptember,
+        { expectedDate: octoberPayment, status: "overdue", transactionId: null },
+        { expectedDate: "2026-11-10", status: "late", transactionId: november.transactionId },
+      ]);
+      if (mode === "off") await setRecurringDetection(db, spaceId, "off");
+      const { transactionId, paid } = await postRent(
+        db,
+        spaceId,
+        rent,
+        octoberPayment,
+        asOf,
+        mode === "reconciliation" ? mode : "detection",
+      );
+      expect(await rent.stored()).toMatchObject([
+        overdueSeptember,
+        { id: before[1]?.id, status: "paid", transactionId },
+        { transactionId: november.transactionId },
+      ]);
+      expect(paid).toMatchObject(
+        mode === "reconciliation"
+          ? []
+          : [{ payload: { occurrenceId: before[1]?.id, transactionId } }],
+      );
+      expect(
+        (await recurringProjection(db, spaceId, { ...afterOctober, asOf })).overdue,
+      ).toMatchObject([septemberDebt]);
+    }),
+);

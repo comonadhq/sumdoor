@@ -64,16 +64,21 @@ export function matchDates(
   let i = 0;
   for (const payment of ordered) {
     const actual = calendarDay(payment.effectiveDate);
-    const due = dates[i];
-    if (!due || actual < calendarDay(due) - dayWindow) continue;
+    let dueDate = dates[i];
+    if (!dueDate) break;
+    let dueDay = calendarDay(dueDate);
+    if (actual < dueDay - dayWindow) continue;
     while (i + 1 < dates.length) {
       const next = dates[i + 1];
-      if (!next || calendarDay(next) > actual + dayWindow) break;
+      if (!next) break;
+      const nextDay = calendarDay(next);
+      if (nextDay > actual + dayWindow) break;
+      if (nextDay > actual && nextDay - actual >= Math.abs(actual - dueDay)) break;
+      dueDate = next;
+      dueDay = nextDay;
       i++;
     }
-    const dueDate = dates[i];
-    if (!dueDate || (evidence === "candidate" && actual > calendarDay(dueDate) + dayWindow))
-      continue;
+    if (evidence === "candidate" && actual > dueDay + dayWindow) continue;
     matches.push({ payment, dueDate });
     i++;
   }

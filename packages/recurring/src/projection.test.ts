@@ -559,6 +559,25 @@ test.each([
   ]);
 });
 
+const closeDates = ["2026-09-10", "2026-10-08", "2026-10-10"];
+test.each([
+  { dates: closeDates, effectiveDate: "2026-10-07", dueDate: "2026-10-08" },
+  { dates: closeDates, effectiveDate: "2026-10-08", dueDate: "2026-10-08" },
+  { dates: closeDates, effectiveDate: "2026-10-09", dueDate: "2026-10-08" },
+  { dates: closeDates, effectiveDate: "2026-10-10", dueDate: "2026-10-10" },
+  {
+    dates: ["2026-09-10", "2026-10-10", "2026-10-12"],
+    effectiveDate: "2026-10-10",
+    dueDate: "2026-10-10",
+  },
+])(
+  "[control:B20-NEAREST] a payment on $effectiveDate matches $dueDate in $dates",
+  ({ dates, effectiveDate, dueDate }) => {
+    const payment = { id: "rent", effectiveDate, amountMinor: -50_000n, currency: "EUR" };
+    expect(matchDates(dates, [payment], 4, "member")).toEqual([{ payment, dueDate }]);
+  },
+);
+
 test("[control:B20-TOLERANCE] compare the absolute payment with the edited amount, late takes precedence", () => {
   const classify = (amountMinor: bigint, effectiveDate = "2026-04-10") =>
     paymentStatus(
