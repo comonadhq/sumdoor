@@ -4,8 +4,9 @@ import {
   type SnapshotRowCounts,
 } from "@sumdoor/db/queries/base_currency_snapshots";
 import type { Db } from "@sumdoor/db/queries/db";
+import { fxRatesForDates } from "@sumdoor/db/queries/fx_rates";
 import { currencyExponents } from "@sumdoor/db/queries/fx_snapshots";
-import type { DatedRate } from "@sumdoor/ledger/fx";
+import { type DatedRate, pairRate } from "@sumdoor/ledger/fx";
 import { convert } from "@sumdoor/ledger/money";
 import type { Read } from "@sumdoor/permissions/read";
 
@@ -86,6 +87,26 @@ export async function rateOn(
 ): Promise<RateRead<DatedRate>> {
   const rate = await lookupRate(db, pair);
   return rate === null ? MISSING_RATE : { state: "ready", data: rate };
+}
+
+export async function ratesForDates(
+  db: Db,
+  quote: string,
+  requests: ReadonlyMap<string, ReadonlySet<string>>,
+) {
+  const pairs = Array.from(requests, ([currency, dates]) =>
+    Array.from(dates, (date) => ({ currency, date })),
+  ).flat();
+  const rates = new Map<string, Map<string, DatedRate>>();
+  if (pairs.length === 0) return rates;
+  for (const row of await fxRatesForDates(db, quote, pairs)) {
+    const rate = pairRate(row);
+    if (rate === null) continue;
+    const dated = rates.get(row.currency) ?? new Map<string, DatedRate>();
+    dated.set(row.date, { rate, rateDate: row.rateDate });
+    rates.set(row.currency, dated);
+  }
+  return rates;
 }
 
 /**

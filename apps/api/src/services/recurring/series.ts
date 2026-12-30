@@ -1,0 +1,276 @@
+import type { Db } from "@sumdoor/db/queries/db";
+import {
+  recurringEvents,
+  recurringRejections as refusals,
+  recurringSeries as series,
+} from "@sumdoor/db/schema";
+import { minorUnitsFromDriver as minor } from "@sumdoor/db/types";
+import type { Series, SeriesEvent } from "@sumdoor/recurring";
+import { and, arrayOverlaps, eq, isNull, or, sql } from "drizzle-orm";
+
+import {
+  canonicalRecurringMembers,
+  recurringEvidenceIds,
+  type RecurringMember,
+} from "../ledger/read-contracts";
+import { withRecurringWrite } from "./write";
+
+function evidence(spaceId: string, proposal: Series) {
+  const { matchRule: rule, memberIds, direction, currency, identity } = proposal;
+  if (spaceId !== proposal.spaceId || !memberIds.length) throw new Error("Invalid series evidence");
+  const matchRule = {
+    name_key: rule.nameKey,
+    target_account_id: rule.targetAccountId,
+    amount_min_minor: minor(rule.amountMinMinor),
+    amount_max_minor: minor(rule.amountMaxMinor),
+    day_window: rule.dayWindow,
+    account_id: rule.accountId,
+  };
+  return {
+    spaceId,
+    direction,
+    currency,
+    matchRule,
+    merchantId: identity.kind === "merchant" ? identity.merchantId : null,
+    evidenceIds: [...new Set(memberIds)],
+  };
+}
+
+export function members(ids: readonly string[], canonical: ReadonlyMap<string, RecurringMember>) {
+  const active = new Set<string>();
+  let lastSeen: string | null = null;
+  for (const id of ids) {
+    const member = canonical.get(id);
+    if (!member) continue;
+    active.add(member.id);
+    if (lastSeen === null || member.effectiveDate > lastSeen) lastSeen = member.effectiveDate;
+  }
+  return { memberTransactionIds: [...active], lastSeen };
+}
+
+export async function dismissSeries(db: Db, spaceId: string, proposal: Series) {
+  const row = evidence(spaceId, proposal);
+  await withRecurringWrite(db, spaceId, async (write) => {
+    const current = await canonicalRecurringMembers(write, spaceId, row.evidenceIds);
+    const { memberTransactionIds } = members(row.evidenceIds, current);
+    await write
+      .insert(refusals)
+      .values({ ...row, memberTransactionIds })
+      .onConflictDoUpdate({
+        target: [
+          refusals.spaceId,
+          refusals.direction,
+          refusals.currency,
+          refusals.merchantId,
+          refusals.rejectionKey,
+        ],
+        set: {
+          evidenceIds: sql`array(
+            select distinct id from unnest(${refusals.evidenceIds} || excluded.evidence_ids) as evidence(id)
+            order by id
+          )`,
+          memberTransactionIds: sql`array(
+            select distinct id from unnest(${refusals.memberTransactionIds} || excluded.member_transaction_ids) as members(id)
+            order by id
+          )`,
+        },
+      });
+  });
+}
+
+function sameRule({ merchantId, matchRule }: ReturnType<typeof evidence>) {
+  const rule = sql`${JSON.stringify(matchRule)}::jsonb`;
+  if (matchRule.target_account_id) return sql`${refusals.rejectionKey} = (${rule} - 'account_id')`;
+  const fallback = merchantId && matchRule.name_key === "merchant:" + merchantId;
+  const renamedProposal = fallback
+    ? and(
+        sql`${refusals.matchRule}->>'name_key' like 'merchant:%'`,
+        sql`(${refusals.matchRule} - 'name_key') = (${rule} - 'name_key')`,
+      )
+    : undefined;
+  return and(
+    merchantId ? eq(refusals.merchantId, merchantId) : isNull(refusals.merchantId),
+    or(eq(refusals.rejectionKey, matchRule), renamedProposal),
+  );
+}
+
+async function isDismissed(
+  db: Db,
+  row: ReturnType<typeof evidence>,
+  memberIds: string[],
+  previous: Pick<typeof series.$inferSelect, "memberTransactionIds" | "evidenceIds"> | undefined,
+) {
+  const { spaceId, currency, direction, matchRule, evidenceIds } = row;
+  const target = matchRule.target_account_id;
+  const sameTarget = target
+    ? eq(refusals.targetAccountId, target)
+    : isNull(refusals.targetAccountId);
+  const overlap = arrayOverlaps(
+    refusals.memberTransactionIds,
+    previous ? [...previous.memberTransactionIds, ...memberIds] : memberIds,
+  );
+  const evidenceOverlap = arrayOverlaps(
+    refusals.evidenceIds,
+    previous ? [...previous.evidenceIds, ...evidenceIds] : evidenceIds,
+  );
+  const [found] = await db
+    .select({ id: refusals.id })
+    .from(refusals)
+    .where(
+      and(
+        eq(refusals.spaceId, spaceId),
+        eq(refusals.currency, currency),
+        eq(refusals.direction, direction),
+        sameTarget,
+        or(overlap, evidenceOverlap, previous ? undefined : sameRule(row)),
+      ),
+    )
+    .limit(1);
+  return !!found;
+}
+
+function eventPayload(event: SeriesEvent) {
+  if (event.kind !== "amount_changed") return event.payload;
+  return { ...event.payload, from: minor(event.payload.from), to: minor(event.payload.to) };
+}
+
+export async function recordSeries(db: Db, spaceId: string, proposal: Series) {
+  const row = evidence(spaceId, proposal);
+  return withRecurringWrite(db, spaceId, async (write) => {
+    const canonical = await canonicalRecurringMembers(write, spaceId, row.evidenceIds);
+    for (const [original, member] of canonical) {
+      if (member.id !== original) return null;
+    }
+    const { memberTransactionIds, lastSeen } = members(row.evidenceIds, canonical);
+    const [first] = row.evidenceIds;
+    if (!first || lastSeen === null || memberTransactionIds.length < 2) return null;
+    const [previous] = await write
+      .select()
+      .from(series)
+      .where(
+        and(
+          eq(series.spaceId, spaceId),
+          or(
+            eq(series.amountClusterId, first),
+            arrayOverlaps(series.memberTransactionIds, memberTransactionIds),
+          ),
+        ),
+      )
+      .orderBy(series.id)
+      .limit(1)
+      .for("update");
+    if (await isDismissed(write, row, memberTransactionIds, previous)) return null;
+    if (canonical.size !== row.evidenceIds.length) return previous?.id ?? null;
+    const evidenceIds = previous
+      ? [
+          ...new Set([
+            ...previous.evidenceIds,
+            ...row.evidenceIds.filter((id) => !previous.memberTransactionIds.includes(id)),
+          ]),
+        ]
+      : row.evidenceIds;
+    const timeline = {
+      evidenceIds,
+      memberTransactionIds,
+      primaryAccountId: proposal.primaryAccountId,
+      cadence: proposal.cadence,
+      lastSeen,
+      nextExpected: proposal.nextExpected,
+      expectedMinor: minor(proposal.expectedMinor),
+      expectedTolerancePct: proposal.expectedTolerancePct,
+      amountAgnostic: proposal.amountAgnostic,
+      status: proposal.status,
+    };
+    const amountClusterId = previous?.amountClusterId ?? first;
+    const [saved] = await write
+      .insert(series)
+      .values({
+        ...row,
+        ...timeline,
+        amountClusterId,
+        nameKey: proposal.identity.kind === "name" ? proposal.identity.nameKey : null,
+        dayRule: { day: Number(lastSeen.slice(-2)) },
+        membershipTolerancePct: proposal.membershipTolerancePct,
+      })
+      .onConflictDoUpdate({
+        target: [series.spaceId, series.amountClusterId],
+        setWhere: sql`${series.lastSeen} is null or excluded.last_seen > ${series.lastSeen}
+          or (excluded.last_seen = ${series.lastSeen}
+            and cardinality(excluded.member_transaction_ids) >= cardinality(${series.memberTransactionIds})
+            and (not (excluded.member_transaction_ids <@ ${series.memberTransactionIds})
+              or case ${series.status}
+                when 'tombstoned' then excluded.status in ('tombstoned', 'muted')
+                when 'mature' then excluded.status <> 'early_detection'
+                else true
+              end))`,
+        set: {
+          ...timeline,
+          status: sql`case when ${series.status} = 'muted' then 'muted' else excluded.status end`,
+        },
+      })
+      .returning({ id: series.id });
+    if (!saved) {
+      if (previous) return previous.id;
+      const [current] = await write
+        .select({ id: series.id })
+        .from(series)
+        .where(and(eq(series.spaceId, spaceId), eq(series.amountClusterId, amountClusterId)));
+      if (!current) throw new Error("Missing Recurring series");
+      return current.id;
+    }
+    if (proposal.events.length)
+      await write
+        .insert(recurringEvents)
+        .values(
+          proposal.events.map((event) => ({
+            spaceId,
+            seriesId: saved.id,
+            kind: event.kind,
+            at: event.at,
+            payload: eventPayload(event),
+          })),
+        )
+        .onConflictDoNothing();
+    return saved.id;
+  });
+}
+
+export async function recheckHistory(db: Db, spaceId: string, transactionId?: string) {
+  const affected = transactionId
+    ? await recurringEvidenceIds(db, spaceId, transactionId)
+    : undefined;
+  if (affected?.length === 0) return;
+  for (const table of [series, refusals]) {
+    const rows = await db
+      .select({
+        id: table.id,
+        original: table.evidenceIds,
+        active: table.memberTransactionIds,
+        lastSeen: table === series ? series.lastSeen : sql<null>`null`,
+      })
+      .from(table)
+      .where(
+        and(eq(table.spaceId, spaceId), affected && arrayOverlaps(table.evidenceIds, affected)),
+      )
+      .orderBy(table.id)
+      .for("update");
+    const canonical = await canonicalRecurringMembers(
+      db,
+      spaceId,
+      rows.flatMap((r) => r.original),
+    );
+    for (const row of rows) {
+      const { memberTransactionIds: ids, lastSeen } = members(row.original, canonical);
+      if (
+        (table !== series || row.lastSeen === lastSeen) &&
+        ids.length === row.active.length &&
+        ids.every((id, i) => id === row.active[i])
+      )
+        continue;
+      await db
+        .update(table)
+        .set({ memberTransactionIds: ids, ...(table === series ? { lastSeen } : {}) })
+        .where(and(eq(table.spaceId, spaceId), eq(table.id, row.id)));
+    }
+  }
+}

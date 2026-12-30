@@ -16,6 +16,7 @@ import {
   type MerchantProposal,
   type MerchantWriter,
 } from "../ledger/read-contracts";
+import { confirmedMemberships } from "../recurring/read-contracts";
 import { enrichmentEnabled, enrichmentProvider } from "./env";
 import { type ModelCache, modelNames, sharedModelCache } from "./model";
 import {
@@ -123,6 +124,11 @@ export async function proposals(
   );
   const categories = await categoriesByIds(db, spaceId, ids);
   const defaults = new Map(categories.map((c) => [c.id, c.flowTypeDefault]));
+  const memberships = await confirmedMemberships(
+    db,
+    spaceId,
+    changes.map(({ expected }) => expected.id),
+  );
   return changes.map(({ expected, patch }) => ({
     expected,
     patch,
@@ -130,7 +136,7 @@ export async function proposals(
       deriveFlowType({
         kind: expected.kind,
         flowTypeOverride: expected.flowTypeOverride,
-        series: null,
+        series: memberships.get(expected.id) ?? null,
         amountMinor: expected.amountMinor ?? 0,
         providerCategory: expected.providerCategory,
         providerMode: expected.providerMode,

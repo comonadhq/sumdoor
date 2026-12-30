@@ -6,7 +6,12 @@ import {
   getAccountSpaceId,
   listAccountFigures,
 } from "@sumdoor/db/queries/accounts";
-import { hasDailyBalance, listAccountBalances } from "@sumdoor/db/queries/balances";
+import {
+  hasDailyBalance,
+  listAccountBalances,
+  listDailyFlows,
+  listSpaceValuations,
+} from "@sumdoor/db/queries/balances";
 import type { Db } from "@sumdoor/db/queries/db";
 import {
   cardPaymentsForRefunds,
@@ -39,8 +44,7 @@ import { and, asc, between, desc, eq, gt, inArray, isNull, or, sql } from "drizz
 import { z } from "zod";
 
 import { baseCurrency as activeCurrency } from "../access/read-contracts";
-import { lookupRate } from "../fx/rate-read";
-import { type BaseCurrencyRun, baseCurrencyRun } from "../fx/read-contracts";
+import { type BaseCurrencyRun, baseCurrencyRun, rateOn } from "../fx/read-contracts";
 import { NO_CURRENCY } from "./accounts";
 import { refundDateAmounts, storedSnapshot } from "./fx";
 import { creditsAfter, purchasesFor } from "./refund-history";
@@ -68,7 +72,8 @@ async function ratesInto(
   ]);
   for (const base of codes) {
     if (!rates.has(base)) {
-      rates.set(base, await lookupRate(db, { base, quote: baseCurrency, date }));
+      const read = await rateOn(db, { base, quote: baseCurrency, date });
+      rates.set(base, read.state === "ready" ? read.data : null);
     }
   }
   return rates;
@@ -88,6 +93,41 @@ export async function netWorthParts(
   const rates = await ratesInto(db, baseCurrency, codes, date);
   return figures.map((figure) => ({ ...figure, rate: rates.get(figure.currency) ?? null }));
 }
+
+export async function netWorthHistory(
+  db: Db,
+  spaceId: string,
+  parts: readonly NetWorthPart[],
+  from: string,
+  to: string,
+) {
+  const enabled = parts.filter((part) => part.enabled);
+  const accountIds = enabled.map((part) => part.accountId);
+  const range = { accountIds, from, to };
+  const days = await listAccountBalances(db, spaceId, accountIds, range);
+  const flows = await listDailyFlows(db, spaceId, to, range);
+  const anchors = await listSpaceValuations(db, spaceId, range);
+  function byAccount<T extends { readonly accountId: string }>(rows: readonly T[]) {
+    const groups = new Map<string, T[]>();
+    for (const row of rows) {
+      const group = groups.get(row.accountId);
+      if (group) group.push(row);
+      else groups.set(row.accountId, [row]);
+    }
+    return groups;
+  }
+  const balances = byAccount(days);
+  const posted = byAccount(flows);
+  const valuations = byAccount(anchors);
+  return enabled.map((part) => ({
+    part,
+    days: balances.get(part.accountId) ?? [],
+    flows: posted.get(part.accountId) ?? [],
+    valuations: valuations.get(part.accountId) ?? [],
+  }));
+}
+
+export type NetWorthHistory = Awaited<ReturnType<typeof netWorthHistory>>;
 
 /** Hidden Transactions and their Splits still hold their Category keys. */
 export async function referencesCategory(db: Db, spaceId: string, categoryId: string) {
@@ -909,3 +949,42 @@ export type InboxWriters = Pick<
   typeof import("./write-contracts"),
   "linkInboxAttachment" | "unlinkInboxAttachment"
 >;
+
+const recurringMember = z.object({ original: z.guid(), id: z.guid(), effectiveDate: z.iso.date() });
+export type RecurringMember = Omit<z.output<typeof recurringMember>, "original">;
+
+export async function recurringEvidenceIds(db: Db, spaceId: string, transactionId: string) {
+  const rows = await db.execute(sql`
+    with recursive evidence(id) as (
+      select id from public.transactions where space_id = ${spaceId} and id = ${transactionId}
+      union
+      select t.id from public.transactions t join evidence e
+        on t.merged_into_id = e.id or t.superseded_by_id = e.id
+      where t.space_id = ${spaceId}
+    )
+    select id from evidence
+  `);
+  return rows.map(({ id }) => recurringMember.shape.original.parse(id));
+}
+
+export async function canonicalRecurringMembers(db: Db, spaceId: string, ids: readonly string[]) {
+  const members = new Map<string, RecurringMember>();
+  if (!ids.length) return members;
+  const result = await db.execute(sql`
+    with recursive history(original, id, successor, effective_date, eligible) as (
+      select id, id, coalesce(merged_into_id,superseded_by_id), effective_date,
+             removed_at is null and status='posted' and not synthetic
+      from public.transactions where space_id=${spaceId} and id = any(${sql.param(ids)}::uuid[])
+      union
+      select h.original, t.id, coalesce(t.merged_into_id,t.superseded_by_id), t.effective_date,
+             t.removed_at is null and t.status='posted' and not t.synthetic
+      from history h join public.transactions t on t.space_id=${spaceId} and t.id=h.successor
+    )
+    select original, id, effective_date::text as "effectiveDate" from history where successor is null and eligible
+  `);
+  for (const row of result) {
+    const { original, ...member } = recurringMember.parse(row);
+    members.set(original, member);
+  }
+  return members;
+}

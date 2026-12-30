@@ -524,6 +524,8 @@ describe("packages/db/src/queries/accounts.ts", () => {
         return id;
       };
       const yen = await add({
+        kind: "savings",
+        wrapperCode: "gb.isa.cash",
         currency: "JPY",
         currentMinor: 5_000,
         historyCompleteFrom: "2026-05-01",
@@ -541,6 +543,9 @@ describe("packages/db/src/queries/accounts.ts", () => {
       expect([yen, owed, dinar].map((id) => byId.get(id))).toEqual([
         {
           accountId: yen,
+          name: "Figure",
+          kind: "savings",
+          wrapperCode: "gb.isa.cash",
           currency: "JPY",
           exponent: 0,
           classification: "asset",
@@ -550,6 +555,9 @@ describe("packages/db/src/queries/accounts.ts", () => {
         },
         {
           accountId: owed,
+          name: "Figure",
+          kind: "other",
+          wrapperCode: null,
           currency: "GBP",
           exponent: 2,
           classification: "liability",
@@ -559,6 +567,9 @@ describe("packages/db/src/queries/accounts.ts", () => {
         },
         {
           accountId: dinar,
+          name: "Figure",
+          kind: "other",
+          wrapperCode: null,
           currency: "KWD",
           exponent: 3,
           classification: "asset",

@@ -2,7 +2,13 @@ import { afterAll, beforeAll, describe, expect, setSystemTime, spyOn, test } fro
 
 import type { Db } from "@sumdoor/db/queries/db";
 import * as fxQueries from "@sumdoor/db/queries/fx_rates";
-import { accounts } from "@sumdoor/db/schema";
+import {
+  accountBalancesDaily,
+  accounts,
+  baseCurrencyRuns,
+  transactions,
+  valuations,
+} from "@sumdoor/db/schema";
 import { SEEDED_TODAY } from "@sumdoor/supabase";
 import { sql } from "drizzle-orm";
 
@@ -33,6 +39,9 @@ const LONG_AGO = "2020-01-01";
 
 const part = (change: Partial<NetWorthPart> = {}): NetWorthPart => ({
   accountId: crypto.randomUUID(),
+  name: "Part",
+  kind: "other",
+  wrapperCode: null,
   currency: "GBP",
   exponent: 2,
   classification: "asset",
@@ -259,21 +268,399 @@ describe("readNetWorth over the stored Accounts and rates", () => {
     });
   }
 
+  test("[control:S2-HISTORY] prices both dates once and explains a posted flow, FX and an anchor", async () => {
+    await withRates(
+      [
+        ["2026-10-29", "GBP", "0.5"],
+        ["2026-10-30", "GBP", "0.8"],
+      ],
+      async ({ tx, add }) => {
+        const start = "2026-10-29";
+        const id = await add({
+          kind: "savings",
+          wrapperCode: "gb.isa.cash",
+          currency: "EUR",
+          currentMinor: 150,
+          historyCompleteFrom: start,
+        });
+        const other = await add({
+          classification: "liability",
+          currentMinor: 50,
+          historyCompleteFrom: start,
+        });
+        await add({ enabled: false, currentMinor: 5000, historyCompleteFrom: LONG_AGO });
+        await tx.insert(accountBalancesDaily).values([
+          {
+            spaceId: mine.spaceId,
+            accountId: id,
+            date: start,
+            currency: "EUR",
+            source: "derived",
+            balanceMinor: 100,
+          },
+          {
+            spaceId: mine.spaceId,
+            accountId: id,
+            date: "2026-10-30",
+            currency: "EUR",
+            source: "derived",
+            balanceMinor: 120,
+          },
+          {
+            spaceId: mine.spaceId,
+            accountId: id,
+            date: SEEDED_TODAY,
+            currency: "EUR",
+            source: "valuation",
+            balanceMinor: 150,
+          },
+          ...[start, "2026-10-30", SEEDED_TODAY].map((date) => ({
+            spaceId: mine.spaceId,
+            accountId: other,
+            date,
+            currency: "GBP",
+            source: "reverse_derived" as const,
+            balanceMinor: 50,
+          })),
+        ]);
+        await tx.insert(valuations).values({
+          spaceId: mine.spaceId,
+          accountId: id,
+          date: SEEDED_TODAY,
+          currency: "EUR",
+          valueMinor: 150,
+          kind: "current_anchor",
+        });
+        await tx.insert(transactions).values({
+          spaceId: mine.spaceId,
+          accountId: id,
+          bookedDate: SEEDED_TODAY,
+          authorizedDate: "2026-10-30",
+          amountMinor: 20,
+          currency: "EUR",
+          status: "posted",
+          manual: true,
+        });
+        const report = await withPinnedDay(SEEDED_TODAY, () =>
+          readNetWorth(tx, mine.spaceId, NET_WORTH_QUERY.parse({ range: "All" })),
+        );
+        expect(report).toMatchObject({
+          state: "ready",
+          data: {
+            from: start,
+            asOf: SEEDED_TODAY,
+            total: { amountMinor: 70, currency: "GBP" },
+            basis: "report_date",
+            change: {
+              state: "ready",
+              openingMinor: 0,
+              closingMinor: 70,
+              deltaMinor: 70,
+              flowsMinor: 16,
+              fxMinor: 30,
+              adjustmentsMinor: 24,
+              marketMinor: 0,
+            },
+            groups: expect.arrayContaining([
+              expect.objectContaining({ group: "cash", liquidity: "instant", netWorthMinor: 120 }),
+              expect.objectContaining({ group: "other", liquidity: null, netWorthMinor: -50 }),
+            ]),
+            series: [
+              {
+                date: start,
+                state: "ready",
+                assetsMinor: 50,
+                liabilitiesMinor: 50,
+                netWorthMinor: 0,
+              },
+              { date: "2026-10-30", state: "ready", netWorthMinor: 46 },
+              {
+                date: SEEDED_TODAY,
+                state: "ready",
+                netWorthMinor: 70,
+                sources: expect.arrayContaining(["valuation", "reverse_derived"]),
+                rates: expect.arrayContaining([
+                  expect.objectContaining({
+                    currency: "EUR",
+                    rateDate: "2026-10-30",
+                    rate: "0.8000000000",
+                  }),
+                ]),
+              },
+            ],
+          },
+        });
+      },
+    );
+  });
+
+  test("[control:S2-CLOSING] a later current balance cannot explain a different dated close", async () => {
+    await withRates([], async ({ tx, add }) => {
+      const id = await add({ historyCompleteFrom: SEEDED_TODAY, currentMinor: 42 });
+      await tx.insert(accountBalancesDaily).values({
+        spaceId: mine.spaceId,
+        accountId: id,
+        currency: "GBP",
+        date: SEEDED_TODAY,
+        source: "derived",
+        balanceMinor: 40,
+      });
+      const read = await withPinnedDay(SEEDED_TODAY, () =>
+        readNetWorth(tx, mine.spaceId, { range: "All" }),
+      );
+      expect(read).toMatchObject({
+        data: {
+          total: { amountMinor: 42 },
+          series: [{ netWorthMinor: 40 }],
+          change: { state: "not_available", reason: "unexplained" },
+        },
+      });
+    });
+  });
+
+  test("[control:S2-WRAPPER] an invalid Wrapper leaves the confirmed group unchanged", async () => {
+    await withRates([], async ({ tx, add, read }) => {
+      const id = await add({ kind: "savings", wrapperCode: "gb.isa.cash", currentMinor: 42 });
+      await expect(
+        tx.transaction(async (savepoint) => {
+          await savepoint.execute(
+            sql`update public.accounts set wrapper_code='unknown' where id=${id}`,
+          );
+        }),
+      ).rejects.toMatchObject({ cause: { code: "23503" } });
+      expect(await read()).toMatchObject({
+        data: { groups: [{ group: "cash", liquidity: "instant", netWorthMinor: 42 }] },
+      });
+    });
+  });
+
+  test("[control:S2-COVERAGE] distinct starts, gaps and unknown history never supply a missing balance", async () => {
+    await withRates([], async ({ tx, add }) => {
+      const from = "2026-10-29";
+      const asset = await add({
+        historyCompleteFrom: from,
+        currentMinor: 0,
+        kind: "pension",
+        wrapperCode: "gb.sipp",
+      });
+      const late = await add({ historyCompleteFrom: SEEDED_TODAY, currentMinor: 7 });
+      await tx.insert(accountBalancesDaily).values([
+        {
+          spaceId: mine.spaceId,
+          accountId: asset,
+          currency: "GBP",
+          date: from,
+          balanceMinor: 0,
+          source: "derived",
+        },
+        {
+          spaceId: mine.spaceId,
+          accountId: late,
+          currency: "GBP",
+          date: SEEDED_TODAY,
+          balanceMinor: 7,
+          source: "provider",
+        },
+      ]);
+      const report = () =>
+        withPinnedDay(SEEDED_TODAY, () => readNetWorth(tx, mine.spaceId, { range: "All" }));
+      expect(await report()).toMatchObject({
+        state: "partial",
+        completeFrom: SEEDED_TODAY,
+        reason: "no_balance",
+        data: {
+          earliestCompleteFrom: from,
+          total: { amountMinor: 7 },
+          coverage: { enabled: 2, covered: 2, history_shallow: 1, no_balance: 1 },
+          groups: expect.arrayContaining([
+            expect.objectContaining({ group: "pension", liquidity: "locked", netWorthMinor: 0 }),
+          ]),
+          series: [
+            {
+              date: from,
+              state: "partial",
+              reason: "history_shallow",
+              netWorthMinor: 0,
+              coverage: { covered: 1 },
+            },
+            {
+              date: "2026-10-30",
+              state: "not_available",
+              reason: "no_balance",
+              coverage: { no_balance: 1, history_shallow: 1 },
+            },
+            {
+              date: SEEDED_TODAY,
+              state: "partial",
+              netWorthMinor: 7,
+              coverage: { covered: 1, no_balance: 1 },
+            },
+          ],
+          change: { state: "not_available" },
+        },
+      });
+      await add({ historyCompleteFrom: null, currentMinor: 0 });
+      expect(await report()).not.toHaveProperty("completeFrom");
+    });
+  });
+
+  test("[control:S2-SWITCH] the open and failed runs keep the previous base and only the committed switch reprices balances", async () => {
+    await withRates([[SEEDED_TODAY, "GBP", "0.8"]], async ({ tx, add }) => {
+      const id = await add({
+        currency: "EUR",
+        currentMinor: 100,
+        historyCompleteFrom: SEEDED_TODAY,
+      });
+      await tx.insert(accountBalancesDaily).values({
+        spaceId: mine.spaceId,
+        accountId: id,
+        currency: "EUR",
+        date: SEEDED_TODAY,
+        balanceMinor: 100,
+        source: "provider",
+      });
+      await tx.insert(transactions).values({
+        spaceId: mine.spaceId,
+        accountId: id,
+        bookedDate: SEEDED_TODAY,
+        status: "posted",
+        amountMinor: 100,
+        currency: "EUR",
+        baseAmountMinor: 75,
+        baseCurrency: "GBP",
+        fxRate: "0.7500000000",
+        fxRateDate: SEEDED_TODAY,
+        lockedFields: ["base_amount_minor"],
+      });
+      const runId = crypto.randomUUID();
+      await tx
+        .insert(baseCurrencyRuns)
+        .values({ id: runId, spaceId: mine.spaceId, fromCurrency: "GBP", toCurrency: "EUR" });
+      const report = () =>
+        withPinnedDay(SEEDED_TODAY, () => readNetWorth(tx, mine.spaceId, { range: "All" }));
+      const old = {
+        total: { amountMinor: 80, currency: "GBP" },
+        series: [{ netWorthMinor: 80 }],
+        change: { state: "ready", currency: "GBP", closingMinor: 80 },
+      };
+      expect(await report()).toMatchObject({
+        state: "ready",
+        data: { ...old, currencySwitch: { status: "updating", to: "EUR" } },
+      });
+      await tx.execute(
+        sql`update public.base_currency_runs set status='failed',finished_at=now() where id=${runId}`,
+      );
+      expect(await report()).toMatchObject({
+        state: "ready",
+        data: { ...old, currencySwitch: { status: "failed", to: "EUR" } },
+      });
+      await tx.execute(
+        sql`update public.base_currency_runs set status='completed' where id=${runId}`,
+      );
+      await tx.execute(sql`update public.spaces set base_currency='EUR' where id=${mine.spaceId}`);
+      const committed = await report();
+      expect(committed).toMatchObject({
+        state: "ready",
+        data: {
+          total: { amountMinor: 100, currency: "EUR" },
+          series: [{ netWorthMinor: 100 }],
+          change: { currency: "EUR", closingMinor: 100 },
+        },
+      });
+      expect(committed).not.toHaveProperty("data.currencySwitch");
+    });
+  });
+
+  test("[control:S2-FX] an absent rate leaves a dated gap even when both Accounts have a current figure", async () => {
+    await withRates([[SEEDED_TODAY, "GBP", "0.8"]], async ({ tx, add }) => {
+      const from = "2026-10-30";
+      for (const amount of [30, 70]) {
+        const id = await add({ historyCompleteFrom: from, currency: "EUR", currentMinor: amount });
+        await tx.insert(accountBalancesDaily).values(
+          [from, SEEDED_TODAY].map((date) => ({
+            spaceId: mine.spaceId,
+            accountId: id,
+            currency: "EUR",
+            date,
+            balanceMinor: amount,
+            source: "derived" as const,
+          })),
+        );
+      }
+      const headline = spyOn(fxQueries, "fxRatesOn");
+      const series = spyOn(fxQueries, "fxRatesForDates");
+      try {
+        const report = await withPinnedDay(SEEDED_TODAY, () =>
+          readNetWorth(tx, mine.spaceId, { range: "All" }),
+        );
+        expect(report).toMatchObject({
+          state: "partial",
+          reason: "missing_rate",
+          detail: "missing_rate: 2",
+          data: {
+            total: { amountMinor: 80 },
+            change: { state: "not_available", reason: "missing_rate" },
+            series: [
+              {
+                date: from,
+                state: "not_available",
+                reason: "missing_rate",
+                coverage: { covered: 0, missing_rate: 2 },
+              },
+              { date: SEEDED_TODAY, state: "ready", netWorthMinor: 80 },
+            ],
+          },
+        });
+        expect(headline).toHaveBeenCalledTimes(1);
+        expect(series.mock.calls.map(([, quote, dates]) => [quote, dates])).toEqual([
+          ["GBP", [{ currency: "EUR", date: from }]],
+        ]);
+      } finally {
+        headline.mockRestore();
+        series.mockRestore();
+      }
+    });
+  });
+
+  test("[control:S2-UNDATED] All with an unknown start preserves the current figure and has no dated comparison", async () => {
+    await withRates([], async ({ tx, add }) => {
+      await add({ currentMinor: 0, historyCompleteFrom: null });
+      const report = await withPinnedDay(SEEDED_TODAY, () =>
+        readNetWorth(tx, mine.spaceId, { range: "All" }),
+      );
+      expect(report).toMatchObject({
+        state: "partial",
+        reason: "history_shallow",
+        data: {
+          from: SEEDED_TODAY,
+          total: { amountMinor: 0 },
+          series: [{ state: "not_available", reason: "history_shallow" }],
+          change: { state: "not_available", reason: "history_shallow" },
+        },
+      });
+      expect(report).not.toHaveProperty("completeFrom");
+      expect(report).not.toHaveProperty("data.earliestCompleteFrom");
+    });
+  });
+
   test("[control:B08-S4-FIGURE] an asset and a liability in the Base currency and an asset in a second currency give the hand-derived figure at the latest rate on or before the day", async () => {
     const rates = [
       ["2026-10-29", "GBP", "0.9000000000"],
       ["2026-10-30", "GBP", "0.8338000000"],
-      ["2026-11-01", "GBP", "0.1000000000"],
     ] as const;
     await withRates(rates, async ({ add, read }) => {
       await add({ currentMinor: 125_050 });
       await add({ classification: "liability", currentMinor: 42_500 });
       await add({ currency: "EUR", currentMinor: 10_001 });
       const euros = 8_339;
-      expect(await read()).toEqual({
-        state: "ready",
+      expect(await read()).toMatchObject({
+        state: "partial",
+        reason: "no_balance",
         data: {
           ...AXIS,
+          series: [
+            { date: FROM, through: SEEDED_TODAY, state: "not_available", reason: "no_balance" },
+          ],
           total: { amountMinor: 125_050 - 42_500 + euros, currency: "GBP" },
           earliestCompleteFrom: LONG_AGO,
         },
@@ -282,7 +669,7 @@ describe("readNetWorth over the stored Accounts and rates", () => {
   });
 
   test("[control:B08-S4-MISSING-RATE] I10_missing_rate_blocks: a currency with no rate on or before the day is left out and never converted 1:1", async () => {
-    await withRates([["2026-11-01", "GBP", "0.8338000000"]], async ({ add, read }) => {
+    await withRates([], async ({ add, read }) => {
       await add({ currentMinor: 500 });
       await add({ currency: "EUR", currentMinor: 10_000 });
       expect(await read()).toMatchObject({
@@ -290,12 +677,12 @@ describe("readNetWorth over the stored Accounts and rates", () => {
         data: { total: { amountMinor: 500, currency: "GBP" } },
         completeFrom: LONG_AGO,
         reason: "missing_rate",
-        detail: "missing_rate: 1",
+        detail: "missing_rate: 1, no_balance: 2",
       });
       await add({ currentMinor: null });
       expect(await read()).toMatchObject({
         reason: "missing_rate",
-        detail: "missing_rate: 1, no_balance: 1",
+        detail: "missing_rate: 1, no_balance: 3",
       });
     });
   });
@@ -368,15 +755,15 @@ describe("readNetWorth over the stored Accounts and rates", () => {
   });
 
   test.each([
-    ["Pacific/Kiritimati", "2026-10-31T23:30:00Z", "2026-11-01", 2_000],
-    ["Pacific/Pago_Pago", "2026-11-01T00:30:00Z", "2026-10-31", 1_000],
-    [null, "2026-10-31T23:30:00Z", "2026-10-31", 1_000],
+    ["Pacific/Kiritimati", "2026-10-30T23:30:00Z", "2026-10-31", 2_000],
+    ["Pacific/Pago_Pago", "2026-10-31T00:30:00Z", "2026-10-30", 1_000],
+    [null, "2026-10-30T23:30:00Z", "2026-10-30", 1_000],
   ])(
     "[control:B08-S4-DAY] in %s at %s the day is %s, and the rate is that of the day",
     async (timezone, now, asOf, amountMinor) => {
       const rates = [
-        ["2026-10-31", "GBP", "0.1000000000"],
-        ["2026-11-01", "GBP", "0.2000000000"],
+        ["2026-10-30", "GBP", "0.1000000000"],
+        ["2026-10-31", "GBP", "0.2000000000"],
       ] as const;
       await withRates(rates, async ({ tx, add }) => {
         await add({ currency: "EUR", currentMinor: 10_000 });

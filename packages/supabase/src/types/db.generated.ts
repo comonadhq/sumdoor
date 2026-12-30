@@ -159,6 +159,7 @@ export type Database = {
           space_id: string
           sync_from_date: string | null
           wallet_id: string | null
+          wrapper_code: string | null
         }
         Insert: {
           available_minor?: number | null
@@ -181,6 +182,7 @@ export type Database = {
           space_id: string
           sync_from_date?: string | null
           wallet_id?: string | null
+          wrapper_code?: string | null
         }
         Update: {
           available_minor?: number | null
@@ -203,6 +205,7 @@ export type Database = {
           space_id?: string
           sync_from_date?: string | null
           wallet_id?: string | null
+          wrapper_code?: string | null
         }
         Relationships: [
           {
@@ -225,6 +228,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "wallets"
             referencedColumns: ["space_id", "id"]
+          },
+          {
+            foreignKeyName: "accounts_wrapper_code_fkey"
+            columns: ["wrapper_code"]
+            isOneToOne: false
+            referencedRelation: "account_wrappers"
+            referencedColumns: ["code"]
           },
         ]
       }
@@ -436,6 +446,97 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "currencies"
             referencedColumns: ["code"]
+          },
+        ]
+      }
+      bill_occurrences: {
+        Row: {
+          cadence: string | null
+          currency: string | null
+          expected_date: string
+          expected_minor: number | null
+          id: string
+          inbox_item_id: string | null
+          override_amount_minor: number | null
+          series_id: string | null
+          source: string
+          space_id: string
+          status: string
+          target_account_id: string | null
+          transaction_id: string | null
+        }
+        Insert: {
+          cadence?: string | null
+          currency?: string | null
+          expected_date: string
+          expected_minor?: number | null
+          id?: string
+          inbox_item_id?: string | null
+          override_amount_minor?: number | null
+          series_id?: string | null
+          source: string
+          space_id: string
+          status?: string
+          target_account_id?: string | null
+          transaction_id?: string | null
+        }
+        Update: {
+          cadence?: string | null
+          currency?: string | null
+          expected_date?: string
+          expected_minor?: number | null
+          id?: string
+          inbox_item_id?: string | null
+          override_amount_minor?: number | null
+          series_id?: string | null
+          source?: string
+          space_id?: string
+          status?: string
+          target_account_id?: string | null
+          transaction_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bill_occurrences_currency_fkey"
+            columns: ["currency"]
+            isOneToOne: false
+            referencedRelation: "currencies"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "bill_occurrences_space_id_fkey"
+            columns: ["space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "bill_occurrences_space_id_inbox_item_id_fkey"
+            columns: ["space_id", "inbox_item_id"]
+            isOneToOne: true
+            referencedRelation: "inbox_items"
+            referencedColumns: ["space_id", "id"]
+          },
+          {
+            foreignKeyName: "bill_occurrences_space_id_series_id_fkey"
+            columns: ["space_id", "series_id"]
+            isOneToOne: false
+            referencedRelation: "recurring_series"
+            referencedColumns: ["space_id", "id"]
+          },
+          {
+            foreignKeyName: "bill_occurrences_space_id_target_account_id_fkey"
+            columns: ["space_id", "target_account_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["space_id", "id"]
+          },
+          {
+            foreignKeyName: "bill_occurrences_space_id_transaction_id_fkey"
+            columns: ["space_id", "transaction_id"]
+            isOneToOne: false
+            referencedRelation: "transactions"
+            referencedColumns: ["space_id", "id"]
           },
         ]
       }
@@ -1365,6 +1466,262 @@ export type Database = {
           },
         ]
       }
+      recurring_events: {
+        Row: {
+          at: string
+          id: string
+          kind: string
+          payload: Json
+          series_id: string
+          space_id: string
+        }
+        Insert: {
+          at: string
+          id?: string
+          kind: string
+          payload: Json
+          series_id: string
+          space_id: string
+        }
+        Update: {
+          at?: string
+          id?: string
+          kind?: string
+          payload?: Json
+          series_id?: string
+          space_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "recurring_events_space_id_fkey"
+            columns: ["space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "recurring_events_space_id_series_id_fkey"
+            columns: ["space_id", "series_id"]
+            isOneToOne: false
+            referencedRelation: "recurring_series"
+            referencedColumns: ["space_id", "id"]
+          },
+        ]
+      }
+      recurring_rejections: {
+        Row: {
+          account_id: string | null
+          at: string
+          currency: string
+          direction: string
+          evidence_ids: string[]
+          id: string
+          match_rule: Json
+          member_transaction_ids: string[]
+          merchant_id: string | null
+          rejection_key: Json | null
+          space_id: string
+          target_account_id: string | null
+        }
+        Insert: {
+          account_id?: string | null
+          at?: string
+          currency: string
+          direction: string
+          evidence_ids: string[]
+          id?: string
+          match_rule: Json
+          member_transaction_ids: string[]
+          merchant_id?: string | null
+          rejection_key?: Json | null
+          space_id: string
+          target_account_id?: string | null
+        }
+        Update: {
+          account_id?: string | null
+          at?: string
+          currency?: string
+          direction?: string
+          evidence_ids?: string[]
+          id?: string
+          match_rule?: Json
+          member_transaction_ids?: string[]
+          merchant_id?: string | null
+          rejection_key?: Json | null
+          space_id?: string
+          target_account_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "recurring_rejections_currency_fkey"
+            columns: ["currency"]
+            isOneToOne: false
+            referencedRelation: "currencies"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "recurring_rejections_merchant_id_fkey"
+            columns: ["merchant_id"]
+            isOneToOne: false
+            referencedRelation: "merchants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "recurring_rejections_space_id_account_id_fkey"
+            columns: ["space_id", "account_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["space_id", "id"]
+          },
+          {
+            foreignKeyName: "recurring_rejections_space_id_fkey"
+            columns: ["space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "recurring_rejections_space_id_target_account_id_fkey"
+            columns: ["space_id", "target_account_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["space_id", "id"]
+          },
+        ]
+      }
+      recurring_series: {
+        Row: {
+          account_id: string | null
+          amount_agnostic: boolean
+          amount_cluster_id: string
+          cadence: string
+          currency: string
+          day_rule: Json
+          direction: string
+          evidence_ids: string[]
+          expected_minor: number
+          expected_tolerance_pct: number
+          flow_type_override: string | null
+          id: string
+          importance: string
+          last_seen: string | null
+          match_rule: Json
+          member_transaction_ids: string[]
+          membership_tolerance_pct: number
+          merchant_id: string | null
+          name_key: string | null
+          next_expected: string | null
+          primary_account_id: string
+          provider_stream_id: string | null
+          source: string
+          space_id: string
+          status: string
+          target_account_id: string | null
+          user_confirmed: boolean
+        }
+        Insert: {
+          account_id?: string | null
+          amount_agnostic?: boolean
+          amount_cluster_id: string
+          cadence: string
+          currency: string
+          day_rule: Json
+          direction: string
+          evidence_ids: string[]
+          expected_minor: number
+          expected_tolerance_pct: number
+          flow_type_override?: string | null
+          id?: string
+          importance?: string
+          last_seen?: string | null
+          match_rule: Json
+          member_transaction_ids: string[]
+          membership_tolerance_pct?: number
+          merchant_id?: string | null
+          name_key?: string | null
+          next_expected?: string | null
+          primary_account_id: string
+          provider_stream_id?: string | null
+          source?: string
+          space_id: string
+          status: string
+          target_account_id?: string | null
+          user_confirmed?: boolean
+        }
+        Update: {
+          account_id?: string | null
+          amount_agnostic?: boolean
+          amount_cluster_id?: string
+          cadence?: string
+          currency?: string
+          day_rule?: Json
+          direction?: string
+          evidence_ids?: string[]
+          expected_minor?: number
+          expected_tolerance_pct?: number
+          flow_type_override?: string | null
+          id?: string
+          importance?: string
+          last_seen?: string | null
+          match_rule?: Json
+          member_transaction_ids?: string[]
+          membership_tolerance_pct?: number
+          merchant_id?: string | null
+          name_key?: string | null
+          next_expected?: string | null
+          primary_account_id?: string
+          provider_stream_id?: string | null
+          source?: string
+          space_id?: string
+          status?: string
+          target_account_id?: string | null
+          user_confirmed?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "recurring_series_currency_fkey"
+            columns: ["currency"]
+            isOneToOne: false
+            referencedRelation: "currencies"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "recurring_series_merchant_id_fkey"
+            columns: ["merchant_id"]
+            isOneToOne: false
+            referencedRelation: "merchants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "recurring_series_space_id_account_id_fkey"
+            columns: ["space_id", "account_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["space_id", "id"]
+          },
+          {
+            foreignKeyName: "recurring_series_space_id_fkey"
+            columns: ["space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "recurring_series_space_id_primary_account_id_fkey"
+            columns: ["space_id", "primary_account_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["space_id", "id"]
+          },
+          {
+            foreignKeyName: "recurring_series_space_id_target_account_id_fkey"
+            columns: ["space_id", "target_account_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["space_id", "id"]
+          },
+        ]
+      }
       rejected_transfers: {
         Row: {
           a_id: string
@@ -2129,6 +2486,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "currencies"
             referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "transactions_recurring_series_fkey"
+            columns: ["space_id", "recurring_series_id"]
+            isOneToOne: false
+            referencedRelation: "recurring_series"
+            referencedColumns: ["space_id", "id"]
           },
           {
             foreignKeyName: "transactions_space_id_fkey"
