@@ -149,3 +149,16 @@ export async function sankeyBasis(db: Db, spaceId: string) {
     .where(eq(spaces.id, spaceId));
   return SANKEY_BASIS.parse(row?.basis ?? "accrual");
 }
+
+export const detectionMode = z.enum(["suggest", "auto", "off"]);
+export type DetectionMode = z.infer<typeof detectionMode>;
+
+export async function recurringDetection(db: Db, spaceId: string) {
+  const [row] = await db
+    .select({
+      mode: sql<unknown>`${spaces.settings} #>> '{recurring,detection}'`,
+    })
+    .from(spaces)
+    .where(eq(spaces.id, spaceId));
+  return row ? detectionMode.parse(row.mode ?? "suggest") : null;
+}

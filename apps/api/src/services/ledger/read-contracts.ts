@@ -948,3 +948,42 @@ export async function canonicalRecurringMembers(db: Db, spaceId: string, ids: re
   }
   return members;
 }
+
+export async function recurringHistory(db: Db, spaceId: string, asOf: string, after?: string) {
+  return db
+    .select({
+      id: transactions.id,
+      spaceId: transactions.spaceId,
+      accountId: transactions.accountId,
+      categoryId: transactions.categoryId,
+      merchantId: transactions.merchantId,
+      nameKey: sql<
+        string | null
+      >`coalesce(nullif(${transactions.displayName}, ''), ${transactions.counterpartyName}, ${transactions.rawDescription})`,
+      currency: transactions.currency,
+      amountMinor: transactions.amountMinor,
+      status: transactions.status,
+      synthetic: transactions.synthetic,
+      bookedDate: transactions.bookedDate,
+      authorizedDate: transactions.authorizedDate,
+      transferId: transactions.transferId,
+      importBatchId: transactions.importBatchId,
+      destination: sql<string | null>`(select c.account_id from public.transactions c
+      where c.space_id=transactions.space_id and c.transfer_id=transactions.transfer_id
+        and c.id<>transactions.id and c.amount_minor>0 and c.status='posted'
+        and c.merged_into_id is null and c.superseded_by_id is null and c.removed_at is null)`,
+    })
+    .from(transactions)
+    .where(
+      and(
+        eq(transactions.spaceId, spaceId),
+        visibleTransactionsWhere(),
+        eq(transactions.status, "posted"),
+        eq(transactions.synthetic, false),
+        sql`${transactions.effectiveDate} <= ${asOf}`,
+        after ? gt(transactions.id, after) : undefined,
+      ),
+    )
+    .orderBy(transactions.id)
+    .limit(500);
+}

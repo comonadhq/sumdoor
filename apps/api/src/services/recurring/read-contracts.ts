@@ -1,9 +1,14 @@
 import type { SeriesSignal } from "@sumdoor/categories";
 import type { Db } from "@sumdoor/db/queries/db";
-import { recurringRejections, recurringSeries as series } from "@sumdoor/db/schema";
-import { and, arrayOverlaps, eq } from "drizzle-orm";
+import {
+  billOccurrences as bills,
+  recurringRejections,
+  recurringSeries as series,
+} from "@sumdoor/db/schema";
+import { and, arrayOverlaps, eq, inArray, isNull, notExists, or, sql } from "drizzle-orm";
 import { z } from "zod";
 
+import { type DetectionMode, recurringDetection } from "../access/read-contracts";
 import { getInboxItem, invoiceGroup } from "../inbox/read-contracts";
 
 export async function invoiceFiles(db: Db, spaceId: string, inboxItemId: string) {
@@ -56,4 +61,73 @@ export async function confirmedMemberships(db: Db, spaceId: string, ids: readonl
 
 export async function confirmedMembership(db: Db, spaceId: string, transactionId: string) {
   return (await confirmedMemberships(db, spaceId, [transactionId])).get(transactionId) ?? null;
+}
+
+export function eligibleSeries(db: Db, spaceId: string, mode: DetectionMode) {
+  return and(
+    eq(series.spaceId, spaceId),
+    inArray(series.status, ["early_detection", "mature"]),
+    or(eq(series.userConfirmed, true), mode === "auto" ? eq(series.status, "mature") : undefined),
+    notExists(
+      db
+        .select({ id: recurringRejections.id })
+        .from(recurringRejections)
+        .where(
+          and(
+            eq(recurringRejections.spaceId, spaceId),
+            eq(recurringRejections.direction, series.direction),
+            eq(recurringRejections.currency, series.currency),
+            sql`${recurringRejections.targetAccountId} is not distinct from ${series.targetAccountId}`,
+            or(
+              sql`${recurringRejections.memberTransactionIds} && ${series.memberTransactionIds}`,
+              sql`${recurringRejections.evidenceIds} && ${series.evidenceIds}`,
+            ),
+          ),
+        ),
+    ),
+  );
+}
+
+export async function expectedBills(
+  db: Db,
+  spaceId: string,
+  filter: { dueDate: string } | { occurrenceId: string },
+) {
+  const mode = await recurringDetection(db, spaceId);
+  if (!mode || mode === "off") return [];
+  return db
+    .select()
+    .from(bills)
+    .where(
+      and(
+        eq(bills.spaceId, spaceId),
+        "dueDate" in filter
+          ? eq(bills.expectedDate, filter.dueDate)
+          : eq(bills.id, filter.occurrenceId),
+        eq(bills.status, "expected"),
+        isNull(bills.transactionId),
+        or(
+          isNull(bills.seriesId),
+          inArray(
+            bills.seriesId,
+            db
+              .select({ id: series.id })
+              .from(series)
+              .where(
+                and(
+                  eligibleSeries(db, spaceId, mode),
+                  eq(series.direction, "outflow"),
+                  eq(series.nextExpected, bills.expectedDate),
+                ),
+              ),
+          ),
+        ),
+      ),
+    )
+    .orderBy(bills.id);
+}
+
+export async function currentOccurrence(db: Db, spaceId: string, occurrenceId: string) {
+  const [bill] = await expectedBills(db, spaceId, { occurrenceId });
+  return bill ?? null;
 }
