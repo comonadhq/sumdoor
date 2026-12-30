@@ -215,6 +215,9 @@ The matrix in `formal/b21-s5-review-queue/spec-drift.json` links each criterion 
 For B20/S2 (#757), `formal/b20-s2-events-tolerances/Lifecycle.tla` and `formal/b20-s2-events-tolerances/Lifecycle.cfg` check I8.
 The matrix in `formal/b20-s2-events-tolerances/spec-drift.json` links the rules to tests.
 
+For S0, CI noise, `formal/s0-ci-noise/CiNoise.tla` and `formal/s0-ci-noise/CiNoise.cfg` check `SetupNeverFails`, `SlowWorkFails` and `SlowSetupWarns`.
+The matrix in `formal/s0-ci-noise/spec-drift.json` links each criterion to its tests.
+
 #### Category composition
 
 For Session bookkeeping, `checkSessionLog` maps parsed documents and readonly commit history to ordered diagnostics without effects.
@@ -1074,6 +1077,10 @@ They use structural equality and introduce no custom composition, functor, or mo
 > The typed witness in `packages/matching/src/dedup.test.ts` compares both orders and checks a prior claim.
 > The function defines no custom composition, functor or monad.
 
+> **Note 2026-12-30, S0, CI noise**
+> `evaluateRunBudgets` in `tooling/ci/check-budgets.ts` maps recorded jobs and the budget file to a verdict with warnings.
+> The typed witness is `tooling/ci/check-budgets.test.ts`. The function defines no custom composition, functor or monad.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
@@ -1648,6 +1655,7 @@ ADR 0026 remains Proposed. Its planned procedure is a checked candidate rather t
 > `Assign` models one append in `assignShards`. Replacing the contents of a used shard loses a file and violates `NoOmissions`.
 > For DS-408, `CheckBudget` models the comparisons in `evaluateRunBudgets` after assignment.
 > `BudgetBoundary` rejects a DB step over 90 seconds or a full run over 260 seconds.
+> Since 2026-12-30 the full run limit is 115 seconds of work (`formal/s0-ci-noise/contract.md`).
 
 > **S0 broadcasts for a Space (#439), 2026-12-29**
 > `CheckLayout` models the owner test in `checkSchemas` and the migration as in `realtimeAmendments`.
@@ -1802,6 +1810,10 @@ ADR 0026 remains Proposed. Its planned procedure is a checked candidate rather t
 > `Arrive` represents the rows available to `candidateIds`. `Carry` covers `assignPendingLinks`, `planSupersession` and `linkRows`.
 > `Modify` represents `modifyAmount`. `Deliver` covers the effects of `applyPending` after commit.
 > See `formal/b21-s7-pending-carry/contract.md` for the bounds.
+
+> **Note 2026-12-30, S0, CI noise**
+> `Judge` represents `evaluateRunBudgets` with the split of `splitJobTime`. The budget of DS-408 now limits work, so `CheckBudget` in `formal/s0-ci-shard-scaling/ShardScaling.tla` tests 115 seconds of work.
+> See `formal/s0-ci-noise/contract.md` for the measure, the sample and the bounds.
 
 #### Verification
 

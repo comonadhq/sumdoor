@@ -1,19 +1,57 @@
 {
   "version": 1,
   "runner": "ubuntu-latest",
-  "notes": "Measured p95 + margin budgets for check.yml jobs and critical steps on 4-vCPU GitHub-hosted ubuntu-latest runners. Database jobs have a measured 63-84 s Supabase Docker container boot floor; affected non-DB pull requests finish in 63-75 s.",
-  "measuredFloors": {
-    "supabaseDockerBootSeconds": 84,
-    "fullWallSeconds": 188,
-    "affectedNonDbWallSeconds": 75
+  "notes": "Budgets for the work of check.yml jobs on 4-vCPU GitHub-hosted ubuntu-latest runners. Work is the whole job less checkout, tool, dependency and Supabase setup and the runner's own steps. A step that the checker does not know counts as work. Each job and wall limit is the maximum of the sample plus 10 seconds, rounded up to 5 seconds. Each setup warning is the 99th percentile of the setup time in the sample, rounded up to 5 seconds.",
+  "sample": {
+    "runs": "421 green first attempts of check.yml from 2026-12-24 to 2026-12-30, 326 in full mode and 95 in affected mode. Each one ran database jobs, so affectedNoDb takes the same runs without those jobs.",
+    "jobs": {
+      "plan": {
+        "median": 5,
+        "max": 8
+      },
+      "static": {
+        "median": 14,
+        "max": 36
+      },
+      "build": {
+        "median": 31,
+        "max": 79
+      },
+      "unit": {
+        "median": 39,
+        "max": 66
+      },
+      "db-test": {
+        "median": 59,
+        "max": 98
+      },
+      "db-integrity": {
+        "median": 10,
+        "max": 28
+      }
+    },
+    "effectiveWallSeconds": {
+      "full": {
+        "median": 79,
+        "max": 105
+      },
+      "affectedWithDb": {
+        "median": 30,
+        "max": 86
+      },
+      "affectedNoDb": {
+        "median": 49,
+        "max": 79
+      }
+    }
   },
   "jobs": {
-    "plan": 45,
-    "static": 120,
-    "build": 180,
-    "unit": 120,
-    "db-test": 240,
-    "db-integrity": 220
+    "plan": 20,
+    "static": 50,
+    "build": 90,
+    "unit": 80,
+    "db-test": 110,
+    "db-integrity": 40
   },
   "steps": {
     "static/lint": 10,
@@ -23,8 +61,16 @@
     "db-integrity/pgTAP": 30
   },
   "effectiveWallSeconds": {
-    "full": 260,
-    "affectedWithDb": 260,
-    "affectedNoDb": 180
+    "full": 115,
+    "affectedWithDb": 100,
+    "affectedNoDb": 90
+  },
+  "setupWarningSeconds": {
+    "plan": 20,
+    "static": 30,
+    "build": 30,
+    "unit": 25,
+    "db-test": 145,
+    "db-integrity": 170
   }
 }

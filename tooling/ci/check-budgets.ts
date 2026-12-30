@@ -11,6 +11,7 @@ export interface BudgetConfig {
     readonly affectedWithDb: number;
     readonly affectedNoDb: number;
   };
+  readonly setupWarningSeconds: Readonly<Record<string, number>>;
 }
 
 export interface ObservedStep {
@@ -33,10 +34,16 @@ export interface BudgetEvaluationInput {
   readonly jobs: readonly ObservedJob[];
 }
 
-export interface JobMeasurement {
+export interface JobTime {
+  readonly setupSeconds: number;
+  readonly workSeconds: number;
+}
+
+export interface JobMeasurement extends JobTime {
   readonly name: string;
   readonly budgetKey: string;
   readonly durationSeconds: number;
+  readonly slowSetup: boolean;
   readonly budgetSeconds: number;
 }
 
@@ -52,6 +59,7 @@ export type BudgetEvaluationVerdict =
       readonly kind: "pass";
       readonly effectiveWallSeconds: number;
       readonly wallBudgetSeconds: number;
+      readonly warnings: readonly string[];
       readonly checkedJobs: readonly JobMeasurement[];
       readonly checkedSteps: readonly StepMeasurement[];
     }
@@ -60,9 +68,19 @@ export type BudgetEvaluationVerdict =
       readonly effectiveWallSeconds: number;
       readonly wallBudgetSeconds: number;
       readonly violations: readonly string[];
+      readonly warnings: readonly string[];
       readonly checkedJobs: readonly JobMeasurement[];
       readonly checkedSteps: readonly StepMeasurement[];
     };
+
+export const SETUP_ACTIONS: ReadonlySet<string> = new Set([
+  "actions/checkout",
+  "oven-sh/setup-bun",
+  "./.github/actions/setup",
+  "./.github/actions/setup-supabase",
+]);
+const RUNNER_STEPS: ReadonlySet<string> = new Set(["Set up job", "Complete job"]);
+const POST_PREFIX = "Post ";
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -100,17 +118,41 @@ export function parseBudgetConfig(raw: unknown): BudgetConfig {
   if (full === undefined || affectedWithDb === undefined || affectedNoDb === undefined) {
     throw new Error("effectiveWallSeconds must define full, affectedWithDb, and affectedNoDb");
   }
+  const setupWarningSeconds = parsePositiveNumberMap(
+    raw.setupWarningSeconds,
+    "setupWarningSeconds",
+  );
+  const unwarned = Object.keys(jobs).find((key) => setupWarningSeconds[key] === undefined);
+  if (unwarned !== undefined) {
+    throw new Error(`setupWarningSeconds must define ${unwarned}`);
+  }
   return {
     version: 1,
     runner: raw.runner,
     jobs,
     steps,
     effectiveWallSeconds: { full, affectedWithDb, affectedNoDb },
+    setupWarningSeconds,
   };
 }
 
 export function normalizeJobKey(jobName: string): string {
   return jobName.replace(/\s+\(\d+\)$/, "");
+}
+
+function isSetupStep(name: string, jobSteps: ReadonlySet<string>): boolean {
+  if (RUNNER_STEPS.has(name)) return true;
+  if (name.startsWith(POST_PREFIX)) return jobSteps.has(name.slice(POST_PREFIX.length));
+  const action = /^Run ([^@\s]+)(?:@\S+)?$/.exec(name)?.[1];
+  return action !== undefined && SETUP_ACTIONS.has(action);
+}
+
+export function splitJobTime(job: ObservedJob): JobTime {
+  const jobSteps = new Set(job.steps.map((step) => step.name));
+  const setupSeconds = job.steps
+    .filter((step) => isSetupStep(step.name, jobSteps))
+    .reduce((total, step) => total + step.durationSeconds, 0);
+  return { setupSeconds, workSeconds: Math.max(0, job.durationSeconds - setupSeconds) };
 }
 
 function durationBetween(startIso: unknown, endIso: unknown): number {
@@ -154,6 +196,7 @@ export function parseGitHubJobsPayload(raw: unknown): readonly ObservedJob[] {
 
 export function evaluateRunBudgets(input: BudgetEvaluationInput): BudgetEvaluationVerdict {
   const violations: string[] = [];
+  const warnings: string[] = [];
   const checkedJobs: JobMeasurement[] = [];
   const checkedSteps: StepMeasurement[] = [];
 
@@ -171,30 +214,41 @@ export function evaluateRunBudgets(input: BudgetEvaluationInput): BudgetEvaluati
     const jobBudget = input.config.jobs[budgetKey];
     if (jobBudget === undefined) continue;
 
+    const { setupSeconds, workSeconds } = splitJobTime(job);
+    const setupWarning = input.config.setupWarningSeconds[budgetKey];
+    const slowSetup = setupWarning !== undefined && setupSeconds > setupWarning;
     checkedJobs.push({
       name: job.name,
       budgetKey,
       durationSeconds: job.durationSeconds,
+      setupSeconds,
+      workSeconds,
+      slowSetup,
       budgetSeconds: jobBudget,
     });
 
-    if (job.durationSeconds > jobBudget) {
+    if (slowSetup) {
+      warnings.push(
+        `job ${job.name} spent ${setupSeconds.toFixed(1)}s on setup, over the ${setupWarning}s warning level`,
+      );
+    }
+    if (workSeconds > jobBudget) {
       violations.push(
-        `job ${job.name} took ${job.durationSeconds.toFixed(1)}s, exceeding ${jobBudget}s budget`,
+        `job ${job.name} worked ${workSeconds.toFixed(1)}s, exceeding ${jobBudget}s budget`,
       );
     }
 
-    if (budgetKey === "plan") planMax = Math.max(planMax, job.durationSeconds);
-    if (budgetKey === "static") staticMax = Math.max(staticMax, job.durationSeconds);
-    if (budgetKey === "build") buildMax = Math.max(buildMax, job.durationSeconds);
-    if (budgetKey === "unit") unitMax = Math.max(unitMax, job.durationSeconds);
+    if (budgetKey === "plan") planMax = Math.max(planMax, workSeconds);
+    if (budgetKey === "static") staticMax = Math.max(staticMax, workSeconds);
+    if (budgetKey === "build") buildMax = Math.max(buildMax, workSeconds);
+    if (budgetKey === "unit") unitMax = Math.max(unitMax, workSeconds);
     if (budgetKey === "db-test") {
       ranDbJob = true;
-      dbTestMax = Math.max(dbTestMax, job.durationSeconds);
+      dbTestMax = Math.max(dbTestMax, workSeconds);
     }
     if (budgetKey === "db-integrity") {
       ranDbJob = true;
-      dbIntegrityMax = Math.max(dbIntegrityMax, job.durationSeconds);
+      dbIntegrityMax = Math.max(dbIntegrityMax, workSeconds);
     }
 
     for (const step of job.steps) {
@@ -235,7 +289,7 @@ export function evaluateRunBudgets(input: BudgetEvaluationInput): BudgetEvaluati
 
   if (effectiveWallSeconds > wallBudgetSeconds) {
     violations.push(
-      `effective critical-path wall time ${effectiveWallSeconds.toFixed(1)}s exceeded ${wallBudgetSeconds}s (${input.mode}) budget`,
+      `effective critical-path work time ${effectiveWallSeconds.toFixed(1)}s exceeded ${wallBudgetSeconds}s (${input.mode}) budget`,
     );
   }
 
@@ -244,6 +298,7 @@ export function evaluateRunBudgets(input: BudgetEvaluationInput): BudgetEvaluati
       kind: "pass",
       effectiveWallSeconds,
       wallBudgetSeconds,
+      warnings,
       checkedJobs,
       checkedSteps,
     };
@@ -253,6 +308,7 @@ export function evaluateRunBudgets(input: BudgetEvaluationInput): BudgetEvaluati
     effectiveWallSeconds,
     wallBudgetSeconds,
     violations,
+    warnings,
     checkedJobs,
     checkedSteps,
   };
@@ -320,19 +376,22 @@ async function fetchRunJobs(
   return mergeAttemptJobs(attempts);
 }
 
-function formatSummaryMarkdown(verdict: BudgetEvaluationVerdict, mode: string): string {
+export function formatSummaryMarkdown(verdict: BudgetEvaluationVerdict, mode: string): string {
   const lines = [
     `## CI Duration Budgets (${mode} mode)`,
     "",
-    `Effective critical path: **${verdict.effectiveWallSeconds.toFixed(1)} s** / ${verdict.wallBudgetSeconds} s budget`,
+    `Effective critical path of work: **${verdict.effectiveWallSeconds.toFixed(1)} s** / ${verdict.wallBudgetSeconds} s budget`,
     "",
-    "| Job | Duration | Budget | Status |",
-    "|---|---:|---:|---|",
+    "Work is the whole job less checkout, tool, dependency and Supabase setup and the runner's own steps. Only work has a budget.",
+    "",
+    "| Job | Whole job | Setup | Work | Work budget | Status |",
+    "|---|---:|---:|---:|---:|---|",
   ];
   for (const job of verdict.checkedJobs) {
-    const status = job.durationSeconds <= job.budgetSeconds ? "pass" : "FAIL";
+    const status = job.workSeconds <= job.budgetSeconds ? "pass" : "FAIL";
+    const setup = `${job.setupSeconds.toFixed(1)} s${job.slowSetup ? " (slow)" : ""}`;
     lines.push(
-      `| \`${job.name}\` | ${job.durationSeconds.toFixed(1)} s | ${job.budgetSeconds} s | ${status} |`,
+      `| \`${job.name}\` | ${job.durationSeconds.toFixed(1)} s | ${setup} | ${job.workSeconds.toFixed(1)} s | ${job.budgetSeconds} s | ${status} |`,
     );
   }
   if (verdict.checkedSteps.length > 0) {
@@ -384,6 +443,9 @@ async function main(): Promise<void> {
     appendFileSync(summaryFile, `${markdown}\n`);
   }
 
+  for (const warning of verdict.warnings) {
+    console.log(`::warning::CI setup time: ${warning}`);
+  }
   if (verdict.kind === "fail") {
     for (const violation of verdict.violations) {
       console.error(`::error::CI budget violation: ${violation}`);

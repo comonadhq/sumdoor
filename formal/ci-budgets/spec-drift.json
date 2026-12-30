@@ -16,5 +16,11 @@
       "controls": ["CI-BUDGET-WORKFLOW"]
     }
   ],
-  "exemptions": []
+  "exemptions": [
+    { "control": "DS408-BUDGET", "kind": "shared", "reason": "formal/s0-ci-shard-scaling links this control." },
+    { "control": "NOISE-REPLAY", "kind": "shared", "reason": "formal/s0-ci-noise links this control." },
+    { "control": "NOISE-WORK", "kind": "shared", "reason": "formal/s0-ci-noise links this control." },
+    { "control": "NOISE-SETUP", "kind": "shared", "reason": "formal/s0-ci-noise links this control." },
+    { "control": "NOISE-LIMIT", "kind": "shared", "reason": "formal/s0-ci-noise links this control." }
+  ]
 }

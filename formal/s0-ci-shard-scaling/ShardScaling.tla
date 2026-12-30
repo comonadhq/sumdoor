@@ -38,7 +38,7 @@ CheckBudget ==
   /\ \A p \in Pools : done[p] = FileCount(p)
   /\ budget = "pending"
   /\ step' \in 89..91
-  /\ wall' \in 259..261
+  /\ wall' \in 114..116
   /\ budget' = IF step' > StepBudget \/ wall' > WallBudget THEN "fail" ELSE "pass"
   /\ UNCHANGED <<flags, verdict, done, shards>>
 
@@ -61,7 +61,7 @@ NoOmissions == \A p \in Pools : Files(p) = 1..done[p]
 NoDuplicates == \A p \in Pools : Cardinality(Slots(p)) = Cardinality(Files(p))
 BudgetBoundary ==
   budget # "pending" =>
-    /\ budget = (IF step <= 90 /\ wall <= 260 THEN "pass" ELSE "fail")
+    /\ budget = (IF step <= 90 /\ wall <= 115 THEN "pass" ELSE "fail")
     /\ \A p \in Pools : Files(p) = 1..FileCount(p)
 Completion == <>Finished
 ====

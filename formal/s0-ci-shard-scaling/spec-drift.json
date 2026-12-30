@@ -18,6 +18,10 @@
     { "control": "CI-AFFECTED-SIDE-EFFECT", "kind": "shared", "reason": "This control checks import edges." },
     { "control": "S553-UNIT", "kind": "shared", "reason": "This control checks router selection." },
     { "control": "P8-CI", "kind": "shared", "reason": "This control selects Transfer and duplicate tests." },
-    { "control": "P10-CI", "kind": "shared", "reason": "This control selects Sankey tests." }
+    { "control": "P10-CI", "kind": "shared", "reason": "This control selects Sankey tests." },
+    { "control": "NOISE-REPLAY", "kind": "shared", "reason": "formal/s0-ci-noise links this control." },
+    { "control": "NOISE-WORK", "kind": "shared", "reason": "formal/s0-ci-noise links this control." },
+    { "control": "NOISE-SETUP", "kind": "shared", "reason": "formal/s0-ci-noise links this control." },
+    { "control": "NOISE-LIMIT", "kind": "shared", "reason": "formal/s0-ci-noise links this control." }
   ]
 }

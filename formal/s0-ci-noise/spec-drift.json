@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "specs": [
+    "formal/s0-ci-noise/contract.md"
+  ],
+  "tests": [
+    "tooling/ci/check-budgets.test.ts"
+  ],
+  "links": [
+    {
+      "criterion": "NOISE-WORK",
+      "controls": [
+        "NOISE-WORK",
+        "CI-BUDGET-EVAL"
+      ]
+    },
+    {
+      "criterion": "NOISE-SETUP",
+      "controls": [
+        "NOISE-SETUP"
+      ]
+    },
+    {
+      "criterion": "NOISE-LIMIT",
+      "controls": [
+        "NOISE-LIMIT",
+        "DS408-BUDGET"
+      ]
+    },
+    {
+      "criterion": "NOISE-REPLAY",
+      "controls": [
+        "NOISE-REPLAY"
+      ]
+    }
+  ],
+  "exemptions": [
+    {
+      "control": "CI-BUDGET-CONFIG",
+      "kind": "shared",
+      "reason": "formal/ci-budgets links this control to the budget file."
+    },
+    {
+      "control": "CI-BUDGET-WORKFLOW",
+      "kind": "shared",
+      "reason": "formal/ci-budgets links this control to the budget-check job."
+    }
+  ]
+}
