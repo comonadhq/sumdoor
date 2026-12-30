@@ -1,13 +1,14 @@
 import { afterAll, expect, test } from "bun:test";
 
 import { getTransactionById } from "@sumdoor/db/queries/transactions";
-import { transactions as t } from "@sumdoor/db/schema";
+import { transactions as t, transactionSplits } from "@sumdoor/db/schema";
 import { eq } from "drizzle-orm";
 
 import { eligibleForSaltEdgeDuplicate } from "../duplicates";
 import { applyPending } from "../pending";
 import { openRecomputeStores } from "./recompute-commits";
 import { insertInBase, type MintedAccount } from "./recompute-fixture";
+import { mintAccount } from "./snapshot-fixture";
 
 const stores = openRecomputeStores(3);
 const db = stores.owner;
@@ -153,4 +154,51 @@ test("[control:B21-FLAG] only the owner's confirmed Salt Edge merge permits a du
   expect(
     eligibleForSaltEdgeDuplicate(confirmed, canonical, { ...loser, providerTxnId: null }),
   ).toBe(false);
+});
+
+test("[control:B21-LOCKED-REPLAY] a forwarded amount respects the survivor's locks before checking its Splits", async () => {
+  await stores.withCommittedSpace("EUR", "EUR", async (space) => {
+    const { canonical } = await chain(space, ["amount_minor"]);
+    await db.insert(transactionSplits).values({
+      spaceId: space.spaceId,
+      transactionId: canonical,
+      amountMinor: -1000,
+      currency: "EUR",
+    });
+    const read = () => getTransactionById(db, space.spaceId, canonical);
+    const before = await read();
+    await replay(space, "hold", -1300);
+    expect(await read()).toEqual(before);
+    await db.update(t).set({ lockedFields: [] }).where(eq(t.id, canonical));
+    const results = await Promise.all([replay(space, "hold", -1300), replay(space, "old", -1300)]);
+    expect(results.flatMap((result) => result.review)).toEqual([
+      { transactionId: canonical, reason: "splits_stale" },
+    ]);
+    expect(await read()).toMatchObject({
+      splitsStale: true,
+      amountMinor: -1000,
+      splits: [{ amountMinor: -1000 }],
+    });
+    await remove(space, "old");
+    expect(await read()).toBeNull();
+    expect(await stored(canonical)).toMatchObject({ splitsStale: true, amountMinor: -1000 });
+  });
+});
+
+test("[control:B21-PATH-REFUSAL] cycles and a hop outside the Account reject both changes without partial writes", async () => {
+  await stores.withCommittedSpace("EUR", "EUR", async (space) => {
+    const { canonical, pending } = await chain(space);
+    const refuse = async (target: string, reason: string) => {
+      await db.update(t).set({ mergedIntoId: target }).where(eq(t.id, canonical));
+      const rows = () => db.select().from(t).where(eq(t.spaceId, space.spaceId)).orderBy(t.id);
+      const before = await rows();
+      await expect(replay(space, "hold", -800)).rejects.toThrow(reason);
+      await expect(remove(space, "old")).rejects.toThrow(reason);
+      expect(await rows()).toEqual(before);
+    };
+    await refuse(pending, "Canonical cycle");
+    const accountId = await mintAccount(db, space.spaceId, "EUR");
+    const elsewhere = await insertInBase(db, { ...space, accountId }, { providerTxnId: "hold" });
+    await refuse(elsewhere, "Canonical target unavailable");
+  });
 });
