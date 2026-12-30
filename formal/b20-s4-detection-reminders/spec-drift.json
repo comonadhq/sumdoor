@@ -26,6 +26,7 @@
         "B20-FANOUT",
         "B20-QUEUE",
         "B20-POSTED",
+        "B20-TRANSFER",
         "B04-JOBS-PAYLOADS",
         "B18-SCALARS",
         "MATCH-SOURCE",

@@ -6,12 +6,14 @@ import {
   activities,
   billOccurrences,
   categories,
+  importBatches,
   inboxItems,
   notificationDeliveries as deliveries,
   recurringRejections,
   recurringSeries,
   spaces,
   transactions,
+  transfers,
   users,
 } from "@sumdoor/db/schema";
 import { openOwnerTestDb } from "@sumdoor/db/test/owner";
@@ -175,6 +177,143 @@ test("[control:B20-HISTORY-EVENTS] history records each transition once without 
     ]);
     expect((await detectSeries(db, spaceId, asOf)).filter(forSeries)).toEqual([]);
   }));
+
+test.each(["live", "import"] as const)(
+  "[control:B20-TRANSFER] the %s credit completes a loan payment with one debit as evidence",
+  async (source) => {
+    const database = openDatabase();
+    const person = await mintUser(`loan-${uuid()}@sumdoor.localhost`);
+    try {
+      const spaceId = await spaceIdOf(database, person.id);
+      const payer = uuid(),
+        second = uuid(),
+        loan = uuid();
+      const batch = source === "import" ? uuid() : null;
+      const debits: string[] = [];
+      const pair = async (db: Db, month: number) => {
+        const outflowTxnId = uuid(),
+          inflowTxnId = uuid(),
+          transferId = uuid();
+        const amount = month === 4 ? 600 : 500;
+        const payment = {
+          spaceId,
+          transferId,
+          kind: "loan_payment",
+          status: "posted",
+          currency: "EUR",
+        } as const;
+        await db.insert(transactions).values([
+          {
+            ...payment,
+            id: outflowTxnId,
+            accountId: month === 4 ? second : payer,
+            bookedDate: `2026-0${month}-10`,
+            amountMinor: -amount,
+          },
+          {
+            ...payment,
+            id: inflowTxnId,
+            accountId: loan,
+            importBatchId: batch,
+            bookedDate: `2026-0${month}-11`,
+            amountMinor: amount,
+          },
+        ]);
+        await db.insert(transfers).values({
+          id: transferId,
+          spaceId,
+          outflowTxnId,
+          inflowTxnId,
+          kind: "loan_payment",
+          status: "confirmed",
+          score: "1",
+        });
+        debits.push(outflowTxnId);
+        return inflowTxnId;
+      };
+      const third = await asService(database, "read write", async (db) => {
+        await setRecurringDetection(db, spaceId, "auto");
+        await db.insert(accounts).values(
+          [payer, second, loan].map((id) => ({
+            id,
+            spaceId,
+            name: id,
+            currency: "EUR",
+            ...(id === loan
+              ? ({ kind: "loan", classification: "liability" } as const)
+              : ({ kind: "checking", classification: "asset" } as const)),
+          })),
+        );
+        if (batch)
+          await db.insert(importBatches).values({
+            id: batch,
+            spaceId,
+            accountId: loan,
+            source: "csv",
+            fileSha256: "f".repeat(64),
+            signage: "outflow_negative",
+            rowCount: 3,
+            status: "completed",
+          });
+        await pair(db, 1);
+        await pair(db, 2);
+        return pair(db, 3);
+      });
+      const run = (asOf: string, trigger: { transactionId: string } | { importBatchId: string }) =>
+        createRecordedTransaction<Transaction>({
+          correlationId: uuid(),
+          transact: (work) => asService(database, "read write", work),
+        })(async (db, record) => {
+          const events = await detectSeries(db, spaceId, asOf, trigger);
+          record(spaceId, events);
+          return events.map((e) => e.event);
+        });
+      const read = () =>
+        asService(database, "read only", (db) =>
+          db.select().from(recurringSeries).where(eq(recurringSeries.spaceId, spaceId)),
+        );
+      const trigger = batch ? { importBatchId: batch } : { transactionId: third };
+      expect(await run("2026-03-11", trigger)).toEqual(["series.detected", "series.matured"]);
+      expect(await run("2026-03-11", trigger)).toEqual([]);
+      expect(await read()).toMatchObject([
+        {
+          status: "mature",
+          targetAccountId: loan,
+          primaryAccountId: payer,
+          memberTransactionIds: debits,
+        },
+      ]);
+      if (batch) return;
+      const fourth = await asService(database, "read write", (db) => pair(db, 4));
+      const changes = ["series.amount_changed", "series.account_changed"];
+      expect(await run("2026-04-11", { transactionId: fourth })).toEqual(changes);
+      await run("2026-04-11", { transactionId: fourth });
+      const debit = debits.at(-1);
+      if (!debit) throw new Error("Missing loan payment");
+      expect(await run("2026-04-11", { transactionId: debit })).toEqual(changes);
+      expect(await read()).toMatchObject([
+        {
+          targetAccountId: loan,
+          primaryAccountId: second,
+          expectedMinor: 600,
+          memberTransactionIds: debits,
+        },
+      ]);
+      expect(
+        await asService(database, "read only", (db) =>
+          db
+            .select({ type: activities.type })
+            .from(activities)
+            .where(and(eq(activities.spaceId, spaceId), eq(activities.band, "notify")))
+            .orderBy(activities.type),
+        ),
+      ).toEqual([{ type: "series_account_changed" }, { type: "series_amount_changed" }]);
+    } finally {
+      await person.drop();
+      await database.$client.end();
+    }
+  },
+);
 
 test("[control:B20-MISS] only an unresolved essential bill can produce a missed payment notice", () =>
   store.withRolledBackTransaction(async (db) => {

@@ -25,7 +25,8 @@ export async function detectSeries(
   await db.execute(
     sql`select pg_advisory_xact_lock(hashtextextended(${spaceId} || ':recurring',0))`,
   );
-  const history: (HistoryRow & { importBatchId: string | null })[] = [];
+  const history: (HistoryRow & { transferId: string | null; fromSource: boolean })[] = [];
+  const sourceTransfers = new Set<string>();
   let after: string | undefined;
   for (;;) {
     const page = await recurringHistory(db, spaceId, asOf, after);
@@ -39,10 +40,21 @@ export async function detectSeries(
     );
     const hints = new Map(categories.map((c) => [c.id, c]));
     for (const { destination, transferId, categoryId, amountMinor, ...row } of page) {
-      if (amountMinor === null || (transferId && !destination)) continue;
+      if (amountMinor === null) continue;
+      const fromSource =
+        typeof source === "object" &&
+        ("transactionId" in source
+          ? row.id === source.transactionId && row.importBatchId === null
+          : row.importBatchId === source.importBatchId);
+      if (transferId && !destination) {
+        if (fromSource) sourceTransfers.add(transferId);
+        continue;
+      }
       const category = categoryId ? hints.get(categoryId) : undefined;
       history.push({
         ...row,
+        transferId,
+        fromSource,
         amountMinor: BigInt(amountMinor),
         amountAgnostic: category?.amountAgnostic,
         cadenceHint: category?.cadenceHint,
@@ -52,15 +64,13 @@ export async function detectSeries(
       });
     }
   }
-  if (
-    typeof source === "object" &&
-    !history.some((row) =>
-      "transactionId" in source
-        ? row.id === source.transactionId && row.importBatchId === null
-        : row.importBatchId === source.importBatchId,
-    )
-  )
-    return [];
+  const trigger =
+    typeof source === "object"
+      ? history.find(
+          (row) => row.fromSource || (row.transferId && sourceTransfers.has(row.transferId)),
+        )
+      : undefined;
+  if (typeof source === "object" && !trigger) return [];
   const events: DomainEvent[] = [];
   for (const proposal of detect({ history, asOf })) {
     const result = await saveSeries(db, spaceId, proposal, "detect");
@@ -128,7 +138,7 @@ export async function detectSeries(
       if (
         typeof source !== "object" ||
         !("transactionId" in source) ||
-        change.payload.transactionId !== source.transactionId
+        change.payload.transactionId !== trigger?.id
       )
         continue;
       const [stored] = await db
@@ -140,7 +150,7 @@ export async function detectSeries(
             eq(recurringEvents.seriesId, seriesId),
             eq(recurringEvents.kind, change.kind),
             eq(recurringEvents.at, change.at),
-            sql`${recurringEvents.payload}->>'transactionId' = ${source.transactionId}`,
+            sql`${recurringEvents.payload}->>'transactionId' = ${change.payload.transactionId}`,
           ),
         );
       if (!stored) continue;

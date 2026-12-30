@@ -157,7 +157,7 @@ Access reads and updates `spaces.settings.recurring.detection` without replacing
 The default `suggest` keeps proposals silent until confirmation. Under `auto`, mature series also qualify.
 Under `off`, detection and reminders stop. Confirmations remain stored.
 A muted, dismissed or tombstoned series cannot supply a reminder.
-Only a debit supplies a Transfer target. A target can identify a series without a Merchant or name.
+Either leg can trigger detection. Only the debit supplies evidence and the Transfer target. A target can identify a series without a Merchant or name.
 
 After commit, `transaction.posted` waits for `ledger.detect_duplicates`, `recurring.detect`, then `inbox.match` in that order.
 Each child receives the Space ID and one Transaction, Import or sync run ID. Its replay key includes the task, Space and digest of the event and source key.
