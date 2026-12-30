@@ -11,7 +11,7 @@ describe("[control:CI-PARALLEL-CHECK] check.yml parallel workflow contract", () 
     const yaml = readFileSync(resolve(ROOT, ".github/workflows/check.yml"), "utf8");
     expect(verifyCheckWorkflow(yaml)).toEqual({
       ok: true,
-      parallelJobs: ["plan", "static", "build", "unit", "db-test", "db-integrity"],
+      parallelJobs: ["plan", "static", "build", "unit", "db-test", "db-integrity", "deploy-build"],
     });
   });
 
@@ -49,8 +49,8 @@ describe("[control:CI-PARALLEL-CHECK] check.yml parallel workflow contract", () 
     });
 
     const droppedNeed = real.replace(
-      "needs: [plan, static, build, unit, db-test, db-integrity, budget-check]",
-      "needs: [plan, static, build, unit, db-test, budget-check]",
+      "needs: [plan, static, build, unit, db-test, db-integrity, deploy-build, budget-check]",
+      "needs: [plan, static, build, unit, db-test, deploy-build, budget-check]",
     );
     expect(verifyCheckWorkflow(droppedNeed)).toEqual({
       ok: false,

@@ -33,6 +33,9 @@ const recordedJob = z.object({
 const recordedRuns = z.object({
   runs: z.array(z.object({ run: z.number(), commit: z.string(), jobs: z.array(recordedJob) })),
 });
+const estimatedJobs = z.object({
+  estimates: z.record(z.string(), z.object({ seconds: z.number(), basis: z.string() })),
+});
 const workflow = z.object({
   jobs: z.record(
     z.string(),
@@ -180,7 +183,7 @@ function measureSample() {
   );
   return {
     jobs: Object.fromEntries(
-      Object.keys(config.jobs).map((key) => [
+      [...new Set(checkedJobs.map((it) => it.budgetKey))].map((key) => [
         key,
         spread(checkedJobs.filter((it) => it.budgetKey === key).map((it) => it.workSeconds)),
       ]),
@@ -208,7 +211,15 @@ describe("CI duration budgets", () => {
   test("[control:CI-BUDGET-CONFIG] committed budgets.json parses and covers every parallel check.yml job", () => {
     const config = loadRepoBudgets();
     expect(config.runner).toBe("ubuntu-latest");
-    for (const jobKey of ["plan", "static", "build", "unit", "db-test", "db-integrity"]) {
+    for (const jobKey of [
+      "plan",
+      "static",
+      "build",
+      "unit",
+      "db-test",
+      "db-integrity",
+      "deploy-build",
+    ]) {
       expect(config.jobs[jobKey]).toBeGreaterThan(0);
     }
     expect(Object.entries(config.steps).map(([key, { warn }]) => [key, warn])).toEqual([
@@ -551,6 +562,7 @@ describe("CI duration budgets", () => {
   test("[control:NOISE-LIMIT] the recorded samples give each work limit and each hard step limit, and no wall limit is lower than a job that each run does in full", () => {
     const sample = measureSample();
     const config = loadRepoBudgets();
+    const { estimates } = estimatedJobs.parse(readJson("tooling/ci/budgets.json"));
     expect(readJson("tooling/ci/budgets.json")).toMatchObject({ sample });
     const limits = (measured: Readonly<Record<string, { readonly max: number }>>, floor = 0) =>
       Object.fromEntries(
@@ -562,7 +574,11 @@ describe("CI duration budgets", () => {
     const inEachRun = ["static", "build"].map(
       (key) => config.jobs[key] ?? Number.POSITIVE_INFINITY,
     );
-    expect(limits(sample.jobs)).toEqual({ ...config.jobs });
+    expect(Object.keys(estimates)).toEqual(["deploy-build"]);
+    const estimated = Object.entries(estimates).map(([key, { seconds }]) => [key, 2 * seconds]);
+    expect({ ...limits(sample.jobs), ...Object.fromEntries(estimated) }).toEqual({
+      ...config.jobs,
+    });
     const fromStepSample = limits(sample.steps);
     expect(Object.entries(config.steps).map(([key, { fail }]) => [key, fail])).toEqual(
       Object.entries(config.steps).map(([key, { warn }]) => [

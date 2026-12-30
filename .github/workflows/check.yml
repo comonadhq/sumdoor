@@ -35,6 +35,8 @@ jobs:
       db_shard_count: ${{ steps.select.outputs.db_shard_count }}
       unit_shards: ${{ steps.select.outputs.unit_shards }}
       db_shards: ${{ steps.select.outputs.db_shards }}
+      run_deploy_build: ${{ steps.select.outputs.run_deploy_build }}
+      deploy_builds: ${{ steps.select.outputs.deploy_builds }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -284,10 +286,28 @@ jobs:
         if: ${{ !cancelled() }}
         run: bun tooling/pg-tap.ts
 
+  deploy-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    needs: [plan]
+    if: ${{ !cancelled() && needs.plan.outputs.run_deploy_build == 'true' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - uses: ./.github/actions/setup
+      - name: trigger bundle
+        if: ${{ !cancelled() && contains(fromJson(needs.plan.outputs.deploy_builds), 'trigger') }}
+        run: bun tooling/ci/deploy-build.ts trigger
+      - name: api image
+        if: ${{ !cancelled() && contains(fromJson(needs.plan.outputs.deploy_builds), 'api') }}
+        run: bun tooling/ci/deploy-build.ts api
+
   budget-check:
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    needs: [plan, static, build, unit, db-test, db-integrity]
+    needs: [plan, static, build, unit, db-test, db-integrity, deploy-build]
     if: ${{ !failure() && !cancelled() }}
     permissions:
       contents: read
@@ -317,7 +337,7 @@ jobs:
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    needs: [plan, static, build, unit, db-test, db-integrity, budget-check]
+    needs: [plan, static, build, unit, db-test, db-integrity, deploy-build, budget-check]
     if: ${{ always() && !cancelled() }}
     steps:
       - name: verify required jobs
@@ -328,6 +348,7 @@ jobs:
           RUN_UNIT: ${{ needs.plan.outputs.run_unit }}
           RUN_DB: ${{ needs.plan.outputs.run_db }}
           RUN_DB_INTEGRITY: ${{ needs.plan.outputs.run_db_integrity }}
+          RUN_DEPLOY_BUILD: ${{ needs.plan.outputs.run_deploy_build }}
         run: |
           set -euo pipefail
           if [ "$EVENT_NAME" != "pull_request" ] && [ "$PLAN_MODE" != "full" ]; then
@@ -362,6 +383,12 @@ jobs:
           check_job unit "${RUN_UNIT:-true}" || failed=1
           check_job db-test "${RUN_DB:-true}" || failed=1
           check_job db-integrity "${RUN_DB_INTEGRITY:-true}" || failed=1
+          deploy_build=$(jq -r '."deploy-build".result // "missing"' <<<"$NEEDS_JSON")
+          if [ "$RUN_DEPLOY_BUILD" = "false" ] && [ "$deploy_build" = "skipped" ]; then
+            echo "deploy-build skipped: no deploy input changed."
+          else
+            check_job deploy-build true || failed=1
+          fi
           if [ "$failed" -eq 0 ]; then
             check_job budget-check true || failed=1
           fi
@@ -396,7 +423,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     needs: [check]
-    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    if: ${{ !failure() && !cancelled() && needs.check.result == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
