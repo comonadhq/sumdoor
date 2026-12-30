@@ -69,6 +69,11 @@
       "modelRefs": ["TypeOK", "Isolation", "Remaining", "OneEvent"]
     },
     {
+      "path": "docs/product/pending/alex-b20-s5-obligation-projection.md",
+      "obligation": "B20-IDENTITY",
+      "modelRefs": ["TypeOK", "Isolation", "OneDebit", "Remaining", "OneEvent"]
+    },
+    {
       "path": "formal/b20-s5-obligation-projection/Obligations.cfg",
       "obligation": "B20-IDENTITY",
       "modelRefs": ["TypeOK", "Isolation", "OneDebit", "Remaining", "OneEvent"]
