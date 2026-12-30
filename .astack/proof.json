@@ -370,7 +370,9 @@
         "modelAction": "Render"
       }
     ],
-    "omitted": ["Browser tests check the chart, disclosure, focus and URL."]
+    "omitted": [
+      "Browser tests check the chart, disclosure, focus, URL and Home layout at both widths."
+    ]
   },
   "model": {
     "module": "formal/b23-s3-accounts-home-net-worth/Display.tla",
@@ -397,6 +399,6 @@
   },
   "limits": [
     "The model takes one authorised report and two dates. It assumes the report signs and calendar are correct.",
-    "Browser tests check two Spaces, the actual controls, the rendered names and withheld Account details."
+    "Browser tests check two Spaces, the controls, gap dates and withheld Account details. Component tests check the change colour and dates in the User locale."
   ]
 }

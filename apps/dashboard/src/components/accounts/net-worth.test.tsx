@@ -125,6 +125,7 @@ function pageOf(
   read: NetWorthRead,
   places?: readonly AccountPlaceFiller[],
   searchParams = "",
+  locale = PROFILE.locale,
 ): string {
   const queryClient = new QueryClient();
   const trpcClient = createTRPCClient<AppRouter>({ links: [] });
@@ -133,7 +134,7 @@ function pageOf(
   queryClient.setQueryData(trpc.wallets.list.queryKey(), { state: "empty" });
   queryClient.setQueryData(trpc.accounts.kinds.queryKey(), { state: "ready", data: [] });
   queryClient.setQueryData(trpc.reports.netWorth.queryKey(NET_WORTH_INPUT), read);
-  queryClient.setQueryData(trpc.profile.get.queryKey(), PROFILE);
+  queryClient.setQueryData(trpc.profile.get.queryKey(), { ...PROFILE, locale });
   queryClient.setQueryData(trpc.profile.options.queryKey(), OPTIONS);
   return htmlOf(
     <QueryClientProvider client={queryClient}>
@@ -387,6 +388,31 @@ test("[control:S3-SERIES] both surfaces keep a dated 0 and a gap separate from t
     expect(html).toContain("£825.50");
   }
   expect(widget(partialRead)).toContain('href="/accounts"');
+});
+
+test("Account sparkline dates follow the User locale and masking removes the trend", () => {
+  const last = history.series?.at(-1);
+  if (last?.state !== "ready") throw new Error("missing close");
+  const accounts = [
+    {
+      accountId: ACCOUNT.id,
+      name: ACCOUNT.name,
+      wrapperCode: null,
+      group: "cash",
+      source: "derived" as const,
+      amountMinor: last.netWorthMinor,
+    },
+  ];
+  const data = { ...history, series: [{ ...last, accounts }] };
+  const read = { ...partialRead, data };
+  const shown = pageOf([ACCOUNT], read, ACCOUNT_PLACES, "", "en-US");
+  const link = shown.match(/<a [^>]*data-slot="account-sparkline"[^>]*>/)?.[0];
+  expect(link?.match(/aria-label="([^"]+)"/)?.[1]).toBe(
+    "Everyday in GBP from Oct 28, 2026 to Oct 31, 2026",
+  );
+  const masked = pageOf([ACCOUNT], read, ACCOUNT_PLACES, "?mask=true", "en-US");
+  expect(masked).toContain("Hidden amount");
+  expect(masked).not.toMatch(/account-sparkline|Everyday in GBP|£|825\.50|825\.00|12\.50/);
 });
 
 test("[control:S3-ACCESS] the confirmed Wrapper groups keep locked, notice, instant and unknown balances separate", () => {

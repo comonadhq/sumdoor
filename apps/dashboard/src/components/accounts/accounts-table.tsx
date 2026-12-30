@@ -182,8 +182,12 @@ export function AccountsTable({
     ];
   }, [format, kinds, onOpenAccount, places, t, trailingDigits]);
 
+  const history = useMemo(
+    () => (format.mask || !report ? undefined : { data: report, locale: format.locale }),
+    [format.mask, format.locale, report],
+  );
   return (
-    <AccountHistory value={format.mask ? undefined : report}>
+    <AccountHistory value={history}>
       <DataTable
         tableId={ACCOUNTS_TABLE_ID}
         ariaLabel={t("ledger.accounts.tableAria")}

@@ -8,18 +8,20 @@ import { createContext, useContext } from "react";
 
 import { ACCOUNT_SHEET, NET_WORTH_PARAMS } from "../../lib/search-params/accounts";
 import type { Account, NetWorth } from "./door-types";
+import { calendarDate } from "./history-start";
 import { NetWorthPlot } from "./net-worth-plot";
 import { datedSeries, hatchedShare } from "./net-worth-series";
 
-export const AccountHistory = createContext<NetWorth | undefined>(undefined);
+type History = { readonly data: NetWorth; readonly locale: string };
+export const AccountHistory = createContext<History | undefined>(undefined);
 
 export function AccountSparkline({ account }: { account: Account }) {
-  const data = useContext(AccountHistory);
-  if (!data || !account.enabled) return null;
-  return <Trend account={account} data={data} />;
+  const history = useContext(AccountHistory);
+  if (!history || !account.enabled) return null;
+  return <Trend account={account} {...history} />;
 }
 
-function Trend({ account, data }: { account: Account; data: NetWorth }) {
+function Trend({ account, data, locale }: History & { account: Account }) {
   const t = useTranslations();
   const [range] = useQueryState("range", NET_WORTH_PARAMS.range);
   const points = datedSeries(data, account.id);
@@ -33,8 +35,8 @@ function Trend({ account, data }: { account: Account; data: NetWorth }) {
       aria-label={t("reports.netWorth.spark", {
         name: account.name,
         currency: data.total.currency,
-        from: data.from,
-        asOf: data.asOf,
+        from: calendarDate(data.from, locale),
+        asOf: calendarDate(data.asOf, locale),
       })}
     >
       <NetWorthPlot
