@@ -1,5 +1,7 @@
 import { afterAll, expect, test } from "bun:test";
 
+import { undoSource } from "@sumdoor/db/queries/activity-undo";
+import { mergeState } from "@sumdoor/db/queries/duplicates";
 import { listSplitsByTransaction } from "@sumdoor/db/queries/splits";
 import { getTransactionById } from "@sumdoor/db/queries/transactions";
 import { transferPairs } from "@sumdoor/db/queries/transfers";
@@ -17,6 +19,7 @@ import { orderedIds } from "@sumdoor/ledger/candidates";
 import { eq, sql } from "drizzle-orm";
 
 import { openDatabase, userPrincipal } from "../../../__tests__/harness";
+import { refusalOfThrown } from "../../../api/errors";
 import { rlsContextStatement } from "../../../api/roles";
 import { emit } from "../../emission";
 import { createCategory, deleteCategory } from "../../enrichment/categories";
@@ -647,6 +650,46 @@ test("a Merchant assignment carries its unlocked display name and Undo restores 
     expect(await read()).toMatchObject(expected);
     await undo(confirmed.id);
     expect(await read()).toMatchObject({ merchantId: null, displayName: "Old name" });
+  });
+});
+
+test("Undo refuses a deleted Category from the original Transaction without changing the merge", async () => {
+  await stores.withCommittedSpace("EUR", "EUR", async (space) => {
+    const { spaceId } = space;
+    const { canonicalId, loserId, preview, merge, undo, calls, hooks } = await fixture(space);
+    const created = await owner(space, (write) =>
+      createCategory(write, spaceId, { name: "Original purchase" }),
+    );
+    if (!created.ok) throw new Error("Missing Category");
+    const categoryId = created.category.id;
+    await db.update(tx).set({ categoryId }).where(eq(tx.id, canonicalId));
+    await db
+      .update(tx)
+      .set({ lockedFields: ["category_id"] })
+      .where(eq(tx.id, loserId));
+    const seen = await preview();
+    if (!seen.ok) throw new Error("Missing preview");
+    const confirmed = await merge(seen.result.effect);
+    expect(confirmed.result.survivingFields.categoryId).toBeNull();
+    expect(await owner(space, (write) => deleteCategory(write, spaceId, categoryId))).toMatchObject(
+      {
+        ok: true,
+      },
+    );
+    const read = () => mergeState(db, spaceId, [canonicalId, loserId]);
+    const before = await read();
+    const result = await undo(confirmed.id).catch((error: unknown) =>
+      refusalOfThrown(error, {
+        requestId: hooks.requestId,
+        path: "activities.undo",
+        type: "mutation",
+        principalKind: "user",
+      }),
+    );
+    expect(result).toMatchObject({ status: 409, body: { code: "CONFLICT", reason: "undo_stale" } });
+    expect(await read()).toEqual(before);
+    expect(await undoSource(db, spaceId, confirmed.id)).toMatchObject({ receipt: null });
+    expect(calls).toEqual(["ledger.snapshot_balances"]);
   });
 });
 

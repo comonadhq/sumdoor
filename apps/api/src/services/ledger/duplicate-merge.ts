@@ -30,6 +30,7 @@ import { mergeConflicts, mergeFields, type MergeRow, planMerge } from "@sumdoor/
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 
+import { databaseRefusalOf } from "../../api/sqlstate";
 import { categoriesByIds } from "../enrichment/read-contracts";
 import { CREATION_DIGEST, creationDigest } from "../notifications/events";
 import { UNDO_STALE } from "./accounts";
@@ -466,13 +467,33 @@ async function prepareUnmerge(db: Db, spaceId: string, { payload, undo }: Change
   const splits = new Map(pair.state.splits.map((row) => [row.id, row]));
   if (before.splits.some((row) => splits.get(row.id)?.categoryId !== row.categoryId))
     return UNDO_STALE;
+  const categoryIds = new Set(
+    [...before.rows, ...before.splits].flatMap((row) => row.categoryId ?? []),
+  );
+  const categories = await categoriesByIds(db, spaceId, [...categoryIds]);
+  if (categories.length !== categoryIds.size) return UNDO_STALE;
   return { ok: true, prepared: { ...pair, before, splits } } as const;
 }
 
 type Prepared = Extract<Awaited<ReturnType<typeof checkMergeUndo>>, { ok: true }>["prepared"];
 export const unmerge = withRefundRefusal(restorePair, UNDO_STALE);
 
-async function restorePair(
+async function restorePair(...args: Parameters<typeof restoreMergeState>) {
+  try {
+    return await restoreMergeState(...args);
+  } catch (error) {
+    const refusal = databaseRefusalOf(error);
+    if (
+      refusal?.sqlstate === "23503" &&
+      (refusal.constraint === "transactions_category_id_fkey" ||
+        refusal.constraint === "transaction_splits_category_id_fkey")
+    )
+      return UNDO_STALE;
+    throw error;
+  }
+}
+
+async function restoreMergeState(
   db: Db,
   spaceId: string,
   { payload: { canonicalId, loserId, candidateId } }: Change,
