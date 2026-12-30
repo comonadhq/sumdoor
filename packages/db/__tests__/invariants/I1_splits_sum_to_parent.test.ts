@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
-import { sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 
 import { createAccount } from "../../src/queries/accounts";
 import type { Db } from "../../src/queries/db";
@@ -140,6 +140,77 @@ describe("I1_splits_sum_to_parent", () => {
         where attrelid = 'public.transaction_splits'::regclass and attnum > 0
           and not attisdropped and attname ~ '(transaction|transfer)'`);
       expect(rows.map((row) => row.name)).toEqual(["transaction_id"]);
+    });
+  });
+
+  test("[control:B21-I1] supersession and splits_stale cannot waive the exact sum", async () => {
+    await asOwner(async (tx, spaceId, transactionId) => {
+      const source = and(eq(transactions.spaceId, spaceId), eq(transactions.id, transactionId));
+      const [pending] = await tx
+        .update(transactions)
+        .set({
+          status: "pending",
+          manual: false,
+          bookedDate: null,
+          authorizedDate: "2026-04-10",
+        })
+        .where(source)
+        .returning();
+      if (!pending) throw new Error("Missing pending row");
+      const parts = await replaceTransactionSplits(tx, spaceId, transactionId, [
+        { amountMinor: -6000 },
+        { amountMinor: -4000 },
+      ]);
+      const [posted] = await tx
+        .insert(transactions)
+        .values({
+          spaceId,
+          accountId: pending.accountId,
+          bookedDate: "2026-04-12",
+          amountMinor: -12500,
+          currency: "GBP",
+          status: "posted",
+          splitsStale: true,
+        })
+        .returning();
+      if (!posted) throw new Error("Missing posted row");
+      await tx.update(transactions).set({ supersededById: posted.id }).where(source);
+      await tx.execute(checkAtCommit);
+      await tx.execute(deferToCommit);
+      await expect(
+        tx.transaction(async (write) => {
+          await write
+            .update(transactionSplits)
+            .set({ transactionId: posted.id })
+            .where(
+              and(
+                eq(transactionSplits.spaceId, spaceId),
+                eq(transactionSplits.transactionId, transactionId),
+              ),
+            );
+          await write.execute(checkAtCommit);
+        }),
+      ).rejects.toMatchObject({ cause: { code: "23514" } });
+      await tx.execute(checkAtCommit);
+      expect(await getTransactionById(tx, spaceId, transactionId)).toBeNull();
+      expect(await listSplitsByTransaction(tx, spaceId, transactionId)).toEqual([]);
+      if (!parts) throw new Error("Missing original Splits");
+      const stored = await tx
+        .select()
+        .from(transactionSplits)
+        .where(
+          and(
+            eq(transactionSplits.spaceId, spaceId),
+            eq(transactionSplits.transactionId, transactionId),
+          ),
+        )
+        .orderBy(transactionSplits.id);
+      expect(stored).toEqual([...parts.splits].sort((a, b) => a.id.localeCompare(b.id)));
+      expect(await getTransactionById(tx, spaceId, posted.id)).toMatchObject({
+        amountMinor: -12500,
+        splitsStale: true,
+        splits: [],
+      });
     });
   });
 });

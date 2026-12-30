@@ -149,6 +149,26 @@ function similarity(a: string, b: string): number {
   return shared / (left.size + right.size - shared);
 }
 
+export function pendingTie(pending: DuplicateRow, posted: DuplicateRow) {
+  const [aId, bId] = orderedIds(pending.id, posted.id);
+  const descriptorSimilarity = similarity(
+    stripPrefixes(pending.description),
+    stripPrefixes(posted.description),
+  );
+  return {
+    aId,
+    bId,
+    tier: 3,
+    score: descriptorSimilarity,
+    evidence: {
+      reason: "tie",
+      sameAmount: pending.amountMinor === posted.amountMinor,
+      daysApart: dayGap(pending, posted),
+      descriptorSimilarity,
+    },
+  } as const;
+}
+
 function isCardPresentPurchase(pending: DuplicateRow, posted: DuplicateRow) {
   const method = pending.method ?? posted.method;
   const channel = pending.paymentChannel ?? posted.paymentChannel;
@@ -183,10 +203,9 @@ function pendingLink(
     const id = stableId(pending);
     if (!id) return refuse("missing_reference");
     if (id !== predecessor) return refuse("conflicting_reference");
-    return { kind: "carry", ...link, tier: 2, evidence: "pending_provider_id" };
   }
-
   if (Math.sign(before) !== Math.sign(after)) return refuse("opposite_sign");
+  if (predecessor) return { kind: "carry", ...link, tier: 2, evidence: "pending_provider_id" };
   const daysApart = dayGap(pending, posted);
   if (!Number.isFinite(daysApart)) return refuse("invalid_date");
   if (daysApart > rules.windowDays) return refuse("outside_window");
@@ -303,7 +322,17 @@ type PendingMatch =
       readonly amountChanged: boolean;
     });
 
-function compareRank(a: PendingMatch, b: PendingMatch) {
+type SignRefusal = {
+  readonly kind: "refusal";
+  readonly tier: 2;
+  readonly reason: "opposite_sign";
+  readonly pendingId: string;
+  readonly postedId: string;
+};
+
+type Ranked = PendingMatch | SignRefusal;
+
+function compareRank(a: Ranked, b: Ranked) {
   if (a.tier !== "2b") return b.tier === "2b" ? -1 : a.tier - b.tier;
   if (b.tier !== "2b") return 1;
   return (
@@ -319,12 +348,18 @@ function byId(a: DuplicateRow, b: DuplicateRow) {
 
 /** Assign a set of pending and posted rows with unique IDs. Only links with unchanged amounts
  * and no competing match of the same rank can carry edits without review. */
-export function assignPendingLinks(rows: readonly DuplicateRow[], rules: DuplicateRules) {
+export function assignPendingLinks(
+  rows: readonly DuplicateRow[],
+  rules: DuplicateRules,
+  dismissed?: ReadonlySet<string>,
+) {
   const pending = rows.filter((row) => row.status === "pending").sort(byId);
-  const posted = rows.filter((row) => row.status === "posted").sort(byId);
-  const matches: PendingMatch[] = [];
+  const claimed = new Set(rows.flatMap((row) => row.supersededById ?? []));
+  const posted = rows.filter((row) => row.status === "posted" && !claimed.has(row.id)).sort(byId);
+  const matches: Ranked[] = [];
   for (const a of pending) {
     for (const b of posted) {
+      if (dismissed?.has(pairKey(a.id, b.id))) continue;
       const result = scoreDuplicateCandidate(a, b, rules);
       if (result.kind === "identity")
         matches.push({
@@ -334,17 +369,30 @@ export function assignPendingLinks(rows: readonly DuplicateRow[], rules: Duplica
           amountChanged: a.amountMinor !== b.amountMinor,
         });
       if (result.kind === "carry") matches.push(result);
+      if (
+        result.kind === "refusal" &&
+        result.reason === "opposite_sign" &&
+        b.pendingProviderId?.trim()
+      )
+        matches.push({
+          kind: "refusal",
+          tier: 2,
+          reason: result.reason,
+          pendingId: a.id,
+          postedId: b.id,
+        });
     }
   }
   matches.sort(compareRank);
   const links: PendingMatch[] = [];
-  const review: (PendingMatch & { readonly reason: "amount_changed" | "tie" })[] = [];
+  const review: (SignRefusal | (PendingMatch & { readonly reason: "amount_changed" | "tie" }))[] =
+    [];
   const reserved = new Set<string>();
   let index = 0;
   while (index < matches.length) {
     const best = matches[index];
     if (!best) break;
-    const group: PendingMatch[] = [];
+    const group: Ranked[] = [];
     const seen = new Set<string>();
     const tied = new Set<string>();
     while (index < matches.length) {
@@ -361,7 +409,8 @@ export function assignPendingLinks(rows: readonly DuplicateRow[], rules: Duplica
     for (const match of group) {
       reserved.add(match.pendingId);
       reserved.add(match.postedId);
-      if (tied.has(match.pendingId) || tied.has(match.postedId))
+      if (match.kind === "refusal") review.push(match);
+      else if (tied.has(match.pendingId) || tied.has(match.postedId))
         review.push({ ...match, reason: "tie" });
       else if (match.amountChanged) review.push({ ...match, reason: "amount_changed" });
       else links.push(match);

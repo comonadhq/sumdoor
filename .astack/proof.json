@@ -1,97 +1,196 @@
 {
   "version": 1,
-  "change": "B23/S1 Daily changes explain the change in net worth",
-  "base": "0927939db2f6f713086d0168191aa1e4503cc2dd",
+  "change": "B21/S7 Pending edits reach the posted row without breaking Splits",
+  "base": "221f45f60ee21bc46d28a48a5154653cd0e72024",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "S1-RANGE",
-      "modelRefs": ["TypeOK", "SignedChange", "RangeAdditive", "ExplicitGap", "MissingRateBlocks"]
+      "obligation": "B21-SUM",
+      "modelRefs": ["Isolation", "Selection", "ExactSum", "Locks", "Once", "Delivery", "Completion"]
+    },
+    {
+      "path": "apps/api/src/__snapshots__/openapi.json",
+      "obligation": "B21-SELECT",
+      "modelRefs": ["Selection"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/__tests__/pending-carry.test.ts",
+      "obligation": "B21-ACCESS",
+      "modelRefs": ["Isolation", "Selection", "ExactSum", "Locks", "Once", "Delivery", "Completion"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/duplicate-merge.ts",
+      "obligation": "B21-KEEP",
+      "modelRefs": ["Locks", "Once", "ExactSum", "Selection"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/duplicates.ts",
+      "obligation": "B21-SELECT",
+      "modelRefs": ["Selection", "Once"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/pending.ts",
+      "obligation": "B21-SUM",
+      "modelRefs": ["Isolation", "Selection", "ExactSum", "Locks", "Once", "Delivery", "Completion"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/review.ts",
+      "obligation": "B21-SELECT",
+      "modelRefs": ["Selection", "Isolation"]
+    },
+    {
+      "path": "apps/dashboard/e2e/fixtures/pending-review.sql",
+      "obligation": "B21-SELECT",
+      "modelRefs": ["Selection"]
+    },
+    {
+      "path": "apps/dashboard/e2e/review.spec.ts",
+      "obligation": "B21-SELECT",
+      "modelRefs": ["Selection"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--state-review-tie__dark__1440.png",
+      "obligation": "B21-SELECT",
+      "modelRefs": ["Selection"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--state-review-tie__dark__390.png",
+      "obligation": "B21-SELECT",
+      "modelRefs": ["Selection"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--state-review-tie__light__1440.png",
+      "obligation": "B21-SELECT",
+      "modelRefs": ["Selection"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--state-review-tie__light__390.png",
+      "obligation": "B21-SELECT",
+      "modelRefs": ["Selection"]
+    },
+    {
+      "path": "apps/dashboard/src/components/transactions/review-queue.tsx",
+      "obligation": "B21-SELECT",
+      "modelRefs": ["Selection"]
+    },
+    {
+      "path": "apps/dashboard/src/components/transactions/transactions-table.test.tsx",
+      "obligation": "B21-SELECT",
+      "modelRefs": ["Selection"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "S1-CHANGE",
-      "modelRefs": ["TypeOK", "SignedChange", "RangeAdditive", "ExplicitGap", "MissingRateBlocks"]
+      "obligation": "B21-SUM",
+      "modelRefs": ["Isolation", "Selection", "ExactSum", "Locks", "Once", "Delivery", "Completion"]
     },
     {
-      "path": "docs/product/blocks/B23.md",
-      "obligation": "S1-CHANGE",
-      "modelRefs": ["TypeOK", "SignedChange", "RangeAdditive", "ExplicitGap", "MissingRateBlocks"]
+      "path": "docs/adr/0014-transaction-identity-relink-dedup-pending-merge.md",
+      "obligation": "B21-SUM",
+      "modelRefs": ["Isolation", "Selection", "ExactSum", "Locks", "Once", "Delivery", "Completion"]
     },
     {
-      "path": "docs/product/pending/alex-b23-s1-net-worth-decomposition.md",
-      "obligation": "S1-CHANGE",
-      "modelRefs": ["TypeOK", "SignedChange", "RangeAdditive", "ExplicitGap", "MissingRateBlocks"]
+      "path": "docs/product/blocks/B21.md",
+      "obligation": "B21-SUM",
+      "modelRefs": ["Isolation", "Selection", "ExactSum", "Locks", "Once", "Delivery", "Completion"]
     },
     {
-      "path": "formal/b23-s1-net-worth-decomposition/NetWorth.cfg",
-      "obligation": "S1-RANGE",
-      "modelRefs": ["TypeOK", "SignedChange", "RangeAdditive", "ExplicitGap", "MissingRateBlocks"]
+      "path": "docs/product/domain/events.md",
+      "obligation": "B21-DELIVER",
+      "modelRefs": ["Delivery", "Once"]
     },
     {
-      "path": "formal/b23-s1-net-worth-decomposition/NetWorth.tla",
-      "obligation": "S1-RANGE",
-      "modelRefs": ["TypeOK", "SignedChange", "RangeAdditive", "ExplicitGap", "MissingRateBlocks"]
+      "path": "docs/product/pending/alex-b21-s7-pending-carry.md",
+      "obligation": "B21-SUM",
+      "modelRefs": ["Isolation", "Selection", "ExactSum", "Locks", "Once", "Delivery", "Completion"]
     },
     {
-      "path": "formal/b23-s1-net-worth-decomposition/contract.md",
-      "obligation": "S1-CHANGE",
-      "modelRefs": ["TypeOK", "SignedChange", "RangeAdditive", "ExplicitGap", "MissingRateBlocks"]
+      "path": "formal/b21-s7-pending-carry/PendingCarry.cfg",
+      "obligation": "B21-SUM",
+      "modelRefs": ["Isolation", "Selection", "ExactSum", "Locks", "Once", "Delivery", "Completion"]
     },
     {
-      "path": "formal/b23-s1-net-worth-decomposition/spec-drift.json",
-      "obligation": "S1-COVERAGE",
-      "modelRefs": ["TypeOK", "SignedChange", "RangeAdditive", "ExplicitGap", "MissingRateBlocks"]
+      "path": "formal/b21-s7-pending-carry/PendingCarry.tla",
+      "obligation": "B21-SUM",
+      "modelRefs": ["Isolation", "Selection", "ExactSum", "Locks", "Once", "Delivery", "Completion"]
     },
     {
-      "path": "packages/ledger/package.json",
-      "obligation": "S1-CHANGE",
-      "modelRefs": ["TypeOK", "SignedChange", "RangeAdditive", "ExplicitGap", "MissingRateBlocks"]
+      "path": "formal/b21-s7-pending-carry/contract.md",
+      "obligation": "B21-SUM",
+      "modelRefs": ["Isolation", "Selection", "ExactSum", "Locks", "Once", "Delivery", "Completion"]
     },
     {
-      "path": "packages/ledger/src/net-worth-fixtures.ts",
-      "obligation": "S1-CHANGE",
-      "modelRefs": ["TypeOK", "SignedChange", "RangeAdditive", "ExplicitGap", "MissingRateBlocks"]
+      "path": "formal/b21-s7-pending-carry/spec-drift.json",
+      "obligation": "B21-SUM",
+      "modelRefs": ["Isolation", "Selection", "ExactSum", "Locks", "Once", "Delivery", "Completion"]
     },
     {
-      "path": "packages/ledger/src/net-worth.test.ts",
-      "obligation": "S1-RANGE",
-      "modelRefs": ["TypeOK", "SignedChange", "RangeAdditive", "ExplicitGap", "MissingRateBlocks"]
+      "path": "packages/db/__tests__/invariants/I1_splits_sum_to_parent.test.ts",
+      "obligation": "B21-SUM",
+      "modelRefs": ["Isolation", "Selection", "ExactSum", "Locks", "Once", "Delivery", "Completion"]
     },
     {
-      "path": "packages/ledger/src/net-worth.ts",
-      "obligation": "S1-COVERAGE",
-      "modelRefs": ["TypeOK", "SignedChange", "RangeAdditive", "ExplicitGap", "MissingRateBlocks"]
+      "path": "packages/db/__tests__/invariants/I5_locked_fields_survive.test.ts",
+      "obligation": "B21-KEEP",
+      "modelRefs": ["Locks", "Once", "ExactSum"]
+    },
+    {
+      "path": "packages/i18n/messages/en-GB/ledger.json",
+      "obligation": "B21-SELECT",
+      "modelRefs": ["Selection"]
+    },
+    {
+      "path": "packages/matching/src/dedup.test.ts",
+      "obligation": "B21-SELECT",
+      "modelRefs": ["Selection", "Once"]
+    },
+    {
+      "path": "packages/matching/src/dedup.ts",
+      "obligation": "B21-SELECT",
+      "modelRefs": ["Selection", "Once"]
+    },
+    {
+      "path": "packages/matching/src/index.ts",
+      "obligation": "B21-SELECT",
+      "modelRefs": ["Selection", "Once"]
+    },
+    {
+      "path": "packages/matching/src/merge.ts",
+      "obligation": "B21-KEEP",
+      "modelRefs": ["Locks", "Once", "ExactSum"]
     }
   ],
   "domain": {
     "context": "Ledger — accounts, transactions, transfers, FX",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "packages/ledger/src/net-worth.ts",
-      "symbol": "decomposeNetWorth"
+      "path": "apps/api/src/services/ledger/pending.ts",
+      "symbol": "applyPending"
     },
-    "terms": ["Account", "Daily balance", "Valuation", "Net worth", "Minor units"],
+    "terms": ["Transaction", "Split", "Account", "Space", "Attachment", "FX snapshot"],
     "invariants": [
       {
-        "name": "TypeOK",
-        "modelRef": "TypeOK"
+        "name": "Isolation",
+        "modelRef": "Isolation"
       },
       {
-        "name": "SignedChange",
-        "modelRef": "SignedChange"
+        "name": "Selection",
+        "modelRef": "Selection"
       },
       {
-        "name": "RangeAdditive",
-        "modelRef": "RangeAdditive"
+        "name": "ExactSum",
+        "modelRef": "ExactSum"
       },
       {
-        "name": "ExplicitGap",
-        "modelRef": "ExplicitGap"
+        "name": "Locks",
+        "modelRef": "Locks"
       },
       {
-        "name": "MissingRateBlocks",
-        "modelRef": "MissingRateBlocks"
+        "name": "Once",
+        "modelRef": "Once"
+      },
+      {
+        "name": "Delivery",
+        "modelRef": "Delivery"
       }
     ],
     "adrs": [
@@ -101,8 +200,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b23-s1-net-worth-decomposition/spec-drift.json",
-      "criteria": ["S1-CHANGE", "S1-RANGE", "S1-COVERAGE"]
+      "matrix": "formal/b21-s7-pending-carry/spec-drift.json",
+      "criteria": ["B21-SELECT", "B21-SUM", "B21-KEEP", "B21-ACCESS", "B21-DELIVER"]
     }
   },
   "category": {
@@ -111,130 +210,175 @@
     },
     "objects": [
       {
-        "name": "NetWorthRange",
+        "name": "ProviderRows",
         "link": {
-          "path": "packages/ledger/src/net-worth.ts",
-          "symbol": "NetWorthRange"
+          "path": "packages/matching/src/dedup.ts",
+          "symbol": "assignPendingLinks"
         }
       },
       {
-        "name": "NetWorthChange",
+        "name": "PendingAssignments",
         "link": {
-          "path": "packages/ledger/src/net-worth.ts",
-          "symbol": "NetWorthChange"
+          "path": "packages/matching/src/dedup.ts",
+          "symbol": "assignPendingLinks"
         }
       }
     ],
     "arrows": [
       {
-        "name": "decomposeNetWorth",
+        "name": "assignPendingLinks",
+        "from": "ProviderRows",
+        "to": "PendingAssignments",
         "link": {
-          "path": "packages/ledger/src/net-worth.ts",
-          "symbol": "decomposeNetWorth"
+          "path": "packages/matching/src/dedup.ts",
+          "symbol": "assignPendingLinks"
         },
-        "effects": [],
-        "from": "NetWorthRange",
-        "to": "NetWorthChange"
+        "effects": []
       }
     ],
     "composites": [],
-    "equality": "On comparable dates, addition of the four signed components joins adjacent ranges in one Base currency. A covered empty interval contributes zero. A fixed input gives identical JSON, including any gap.",
+    "equality": "For a fixed set of dismissed pairs, permutations of the same Provider rows give the same ordered links and reasons for review.",
     "laws": [
       {
         "law": "id-left",
-        "status": "witnessed",
-        "witness": "control:S1-RANGES"
+        "status": "not_applicable",
+        "reason": "This projection defines no custom composition, functor or monad."
       },
       {
         "law": "id-right",
-        "status": "witnessed",
-        "witness": "control:S1-RANGES"
+        "status": "not_applicable",
+        "reason": "This projection defines no custom composition, functor or monad."
       },
       {
         "law": "assoc",
-        "status": "witnessed",
-        "witness": "control:S1-RANGES"
+        "status": "not_applicable",
+        "reason": "This projection defines no custom composition, functor or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "The calculation adds integer amounts. It defines no custom functor or monad."
+        "reason": "This projection defines no custom composition, functor or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "The calculation adds integer amounts. It defines no custom functor or monad."
+        "reason": "This projection defines no custom composition, functor or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "The calculation adds integer amounts. It defines no custom functor or monad."
+        "reason": "This projection defines no custom composition, functor or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "The calculation adds integer amounts. It defines no custom functor or monad."
+        "reason": "This projection defines no custom composition, functor or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "The calculation adds integer amounts. It defines no custom functor or monad."
+        "reason": "This projection defines no custom composition, functor or monad."
       }
     ],
-    "typedWitness": "packages/ledger/src/net-worth.test.ts"
+    "typedWitness": "packages/matching/src/dedup.test.ts"
   },
   "abstraction": {
-    "hides": "Ledger signs each rolled balance, then takes differences between rounded positions in a fixed order.",
+    "hides": "Ledger locks the Account and Transactions before it moves edits, links and refusal keys.",
     "callersKnow": [
-      "Supply posted flows and one Daily balance per Account and date. Resolve rates into the same Base currency for all dates.",
-      "Use calendar dates and one exponent per currency code. Supply an explicit amount only for an adjustment.",
-      "A gap has a reason and no amount. The snapshot job owns all writes."
+      "Supply the Space, Account, Provider and notice source.",
+      "A missing rate leaves the link open for retry.",
+      "A refused pair leaves its links intact. Independent pairs can still move."
     ],
-    "deletionTest": "Rounding individual changes can lose a minor unit and break the identity across adjacent ranges.",
+    "deletionTest": "Moving incompatible Splits to the posted row would break the exact sum at commit.",
     "alternatives": [
       {
-        "name": "Subtract only the two totals",
-        "rejectedBecause": "That hides gaps inside the period and cannot separate a price change from a change of rate."
+        "name": "Compare fingerprints",
+        "rejectedBecause": "A tip or a processor prefix changes the fingerprint."
+      },
+      {
+        "name": "Change the Split amounts",
+        "rejectedBecause": "Only the owner can choose a new allocation."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "packages/ledger/src/net-worth.ts",
-          "symbol": "decomposeNetWorth"
+          "path": "apps/api/src/services/ledger/pending.ts",
+          "symbol": "candidateIds"
         },
-        "modelAction": "Observe"
+        "modelAction": "Arrive"
+      },
+      {
+        "concrete": {
+          "path": "packages/matching/src/dedup.ts",
+          "symbol": "assignPendingLinks"
+        },
+        "modelAction": "Carry"
+      },
+      {
+        "concrete": {
+          "path": "packages/matching/src/merge.ts",
+          "symbol": "planSupersession"
+        },
+        "modelAction": "Carry"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/ledger/pending.ts",
+          "symbol": "linkRows"
+        },
+        "modelAction": "Carry"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/ledger/pending.ts",
+          "symbol": "modifyAmount"
+        },
+        "modelAction": "Modify"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/ledger/pending.ts",
+          "symbol": "applyPending"
+        },
+        "modelAction": "Deliver"
       }
     ],
     "omitted": [
-      "The tests check dates, adjustment sources, currency codes and exponents before valuation. They cover decimal rates, safe integer bounds, both roll directions and replay."
+      "Database tests check role changes and exact minor units.",
+      "Service tests exercise dependent credits, fee classification, the Inbox consumer and the balance task.",
+      "The model represents one tied pair. Door tests check the candidate IDs, grouping by posted Transaction and bulk decisions."
     ]
   },
   "model": {
-    "module": "formal/b23-s1-net-worth-decomposition/NetWorth.tla",
-    "config": "formal/b23-s1-net-worth-decomposition/NetWorth.cfg",
+    "module": "formal/b21-s7-pending-carry/PendingCarry.tla",
+    "config": "formal/b21-s7-pending-carry/PendingCarry.cfg",
     "dependencies": [],
     "bounds": [
-      "One Account, two signs, three opening balances and two days of changes. Five moves per day and four paths of rates in half units.",
-      "One of ten gaps or complete evidence. Invalid dates and currencies can block the opening. The model checks a missing rate at each date."
+      "One Account, two arrival orders and two access levels.",
+      "Five refusal cases each include an independent pair with a known rate.",
+      "Eight cases cover a reference, equal amounts, two tips, a prior claim, a dismissal, the same ID and an authorised date.",
+      "Three ties cover equal amounts, a tip and a later change to the posted amount. A dismissed pair leaves the independent pair free to move.",
+      "Two attempts and two deliveries with optional locks, Splits, rates and live notices."
     ],
-    "fairness": [],
-    "invariants": ["TypeOK", "SignedChange", "RangeAdditive", "ExplicitGap", "MissingRateBlocks"],
-    "properties": []
+    "fairness": ["Weak fairness of Next completes both attempts and both deliveries."],
+    "invariants": ["Isolation", "Selection", "ExactSum", "Locks", "Once", "Delivery"],
+    "properties": ["Completion"]
   },
   "negative": {
-    "file": "formal/b23-s1-net-worth-decomposition/NetWorth.tla",
-    "action": "Observe",
-    "original": "p.fx + step.fx",
-    "replacement": "p.fx - step.fx",
-    "defect": "Subtracting the FX change reverses the effect of repricing the opening balance.",
+    "file": "formal/b21-s7-pending-carry/PendingCarry.tla",
+    "action": "Carry",
+    "original": "IF parts /\\ ~changed THEN \"posted\"",
+    "replacement": "IF parts THEN \"posted\"",
+    "defect": "A changed amount takes the original Splits to a parent with a different amount.",
     "expect": {
       "kind": "invariant",
-      "name": "SignedChange"
+      "name": "ExactSum"
     }
   },
   "limits": [
-    "The model checks finite arithmetic and the first gap. It takes the evidence and rates as inputs.",
-    "The model covers one Account. The Ledger tests combine multiple Accounts and exercise actual B08 rolls."
+    "The model abstracts descriptor scores and date windows into match outcomes. Tests check the exact thresholds.",
+    "The model treats a committed move as one step. Database tests check concurrent retries and deferred constraints.",
+    "T40 owns durable holds for Provider changes."
   ]
 }
