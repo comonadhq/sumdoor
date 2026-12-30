@@ -13,7 +13,7 @@ import {
   paymentDates,
   paymentStatus,
 } from "@sumdoor/recurring";
-import { and, eq, gte, inArray, isNotNull, isNull, lt, ne, or, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, lt, ne, or, sql } from "drizzle-orm";
 
 import type { DomainEvent } from "../emission";
 import { canonicalRecurringMembers, type postedPayment } from "../ledger/read-contracts";
@@ -283,10 +283,7 @@ export async function settleSeries(
         .orderBy(bills.expectedDate);
       const [firstOpen] = dates;
       if (firstOpen) {
-        const stored = await write
-          .select({ date: bills.expectedDate })
-          .from(bills)
-          .where(and(identity, gte(bills.expectedDate, firstOpen.date)));
+        const stored = await write.select({ date: bills.expectedDate }).from(bills).where(identity);
         matches.unshift(
           ...matchOpenPayments(
             previous,

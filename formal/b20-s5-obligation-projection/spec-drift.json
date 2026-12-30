@@ -144,7 +144,8 @@
         "B20-LINKED-MUTED",
         "B20-SCHEDULE-LINK",
         "B20-SCHEDULE-LINK-MANUAL",
-        "B20-LIVE-RULE"
+        "B20-LIVE-RULE",
+        "B20-CLOSED-FIRST"
       ]
     },
     {

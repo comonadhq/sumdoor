@@ -3521,3 +3521,76 @@ test.each(["suggest", "auto", "off", "reconciliation"] as const)(
       ).toMatchObject([septemberDebt]);
     }),
 );
+
+const decemberRent = { asOf: "2026-11-16", from: "2026-12-01", to: "2026-12-31" };
+const throughSeptember = [...rentHistory, rentDates.posted];
+
+async function rentBalance(
+  db: Db,
+  rent: Awaited<ReturnType<typeof unpaidRent>>,
+  date: string,
+  balanceMinor: number,
+) {
+  await db.insert(accountBalancesDaily).values({
+    spaceId: rent.series.spaceId,
+    accountId: rent.series.primaryAccountId,
+    date,
+    balanceMinor,
+    currency: "EUR",
+    source: "derived",
+  });
+}
+
+async function storeRent(
+  db: Db,
+  rent: Awaited<ReturnType<typeof unpaidRent>>,
+  expectedDate: string,
+  status: "expected" | "overdue" | "skipped" | "paid",
+  overrideAmountMinor: number | null = null,
+) {
+  const id = uuid();
+  await db.insert(billOccurrences).values({
+    id,
+    spaceId: rent.series.spaceId,
+    seriesId: rent.series.id,
+    source: "series",
+    expectedDate,
+    status,
+    currency: "EUR",
+    expectedMinor: 50_000,
+    overrideAmountMinor,
+  });
+  return id;
+}
+
+for (const mode of ["suggest", "auto", "off"] as const) {
+  test.each(["skipped", "paid"] as const)(
+    `[control:B20-CLOSED-FIRST] a %s October 8 bill protects overdue October 10 rent under ${mode}`,
+    (status) =>
+      withProjection(async (db, spaceId) => {
+        const rent = await unpaidRent(db, spaceId, mode, throughSeptember, "2026-09-11");
+        const { transactionId: november } = await rent.post("Rent", "2026-11-10", -50_000);
+        await detectSeries(db, spaceId, decemberRent.asOf, { transactionId: november });
+        await storeRent(db, rent, "2026-10-08", status);
+        await rentBalance(db, rent, decemberRent.asOf, 80_000);
+        const before = await rent.stored();
+        expect(before).toMatchObject([
+          { expectedDate: "2026-10-08", status },
+          { expectedDate: octoberPayment, status: "overdue", transactionId: null },
+          { expectedDate: "2026-11-10", transactionId: november },
+        ]);
+        const shortfall = {
+          overdue: [{ dueDate: octoberPayment, status: "overdue", transactionId: null }],
+          committed: [{ currency: "EUR", amountMinor: 100_000 }],
+          rows: [{ dueDate: "2026-12-10", projectedBalanceMinor: -20_000, mayNotBeCovered: true }],
+        };
+        expect(await recurringProjection(db, spaceId, decemberRent)).toMatchObject(shortfall);
+        const { transactionId } = await rent.post("Rent", "2026-10-08", -50_000);
+        const events = await detectSeries(db, spaceId, decemberRent.asOf, { transactionId });
+        expect(events.filter((event) => event.event === "bill.paid")).toEqual([]);
+        expect(await rent.stored()).toEqual(before);
+        if (mode === "off")
+          expect(await recurringProjection(db, spaceId, decemberRent)).toMatchObject(shortfall);
+      }),
+  );
+}
