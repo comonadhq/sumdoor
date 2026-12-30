@@ -1,15 +1,17 @@
-import { type AccountToRoll, flowsFactor, type RolledDay } from "./balances";
+import { type AccountToRoll, flowsFactor, type RolledDay as BalanceDay } from "./balances";
 import { calendarDay } from "./candidates";
 import { type DatedRate, type MoneyCurrency, nextDay } from "./fx";
 import { convert } from "./money";
 import { assertSafeInteger, bigintToSafeNumber as safe } from "./money/errors";
 
-type DailyBalance =
-  | (RolledDay & { readonly adjustmentMinor?: number })
-  | (Omit<RolledDay, "source"> & {
-      readonly source: "adjustment";
-      readonly adjustmentMinor: number;
-    });
+type RolledDay = {
+  readonly source: Exclude<BalanceDay["source"], "valuation">;
+  readonly adjustmentMinor?: never;
+};
+
+type ValuationDay = { readonly source: "valuation"; readonly adjustmentMinor?: never };
+type AdjustmentDay = { readonly source: "adjustment"; readonly adjustmentMinor: number };
+type DailyBalance = Omit<BalanceDay, "source"> & (RolledDay | ValuationDay | AdjustmentDay);
 
 export type NetWorthDay = DailyBalance & {
   readonly rate?: (DatedRate & { readonly baseCurrency: string }) | null;
@@ -136,6 +138,13 @@ export function decomposeNetWorth({ from, asOf, base, accounts }: NetWorthRange)
       const value = (amount: bigint) =>
         sign * BigInt(convert(safe(amount), rate, currency.exponent, base.exponent));
       const balance = BigInt(assertSafeInteger(day.balanceMinor, "balanceMinor"));
+      if (day.source !== "adjustment" && day.adjustmentMinor !== undefined) {
+        return { state: "not_available", reason: "unexplained" };
+      }
+      const adjustment =
+        day.source === "adjustment"
+          ? BigInt(assertSafeInteger(day.adjustmentMinor, "adjustmentMinor"))
+          : 0n;
       const worth = value(balance);
       if (previous === undefined) {
         opening += worth;
@@ -143,9 +152,7 @@ export function decomposeNetWorth({ from, asOf, base, accounts }: NetWorthRange)
         const afterFlow = previous.balance + sign * (posted.get(date) ?? 0n);
         const afterMarket =
           afterFlow + BigInt(assertSafeInteger(day.marketMinor ?? 0, "marketMinor"));
-        const expected =
-          afterMarket + BigInt(assertSafeInteger(day.adjustmentMinor ?? 0, "adjustmentMinor"));
-        if (day.source !== "valuation" && balance !== expected) {
+        if (day.source !== "valuation" && balance !== afterMarket + adjustment) {
           return { state: "not_available", reason: "unexplained" };
         }
         const repriced = value(previous.balance);

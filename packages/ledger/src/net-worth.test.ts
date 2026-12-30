@@ -132,6 +132,43 @@ const emptyAccount: NetWorthAccount = {
   days: PRICED_ACCOUNT.days.map(({ date }) => ({ date, source: "derived", balanceMinor: 0 })),
 };
 
+function changeOnSecondDay(day: NetWorthDay) {
+  return decomposeNetWorth({
+    ...PRICED_HISTORY,
+    asOf: second.date,
+    accounts: [
+      { ...emptyAccount, days: [{ date: first.date, source: "derived", balanceMinor: 0 }, day] },
+    ],
+  });
+}
+
+test.each(["provider", "derived", "reverse_derived"] as const)(
+  "a stray adjustment cannot explain a %s balance",
+  (source) => {
+    const day = { date: second.date, source, balanceMinor: 500 };
+    Reflect.set(day, "adjustmentMinor", 500);
+    expect(changeOnSecondDay(day)).toEqual({ state: "not_available", reason: "unexplained" });
+  },
+);
+
+test("a Valuation cannot also supply an explicit adjustment", () => {
+  const day = { date: second.date, source: "valuation", balanceMinor: 500 } as const;
+  Reflect.set(day, "adjustmentMinor", 999);
+  expect(changeOnSecondDay(day)).toEqual({ state: "not_available", reason: "unexplained" });
+});
+
+test("even a flat balance needs an explicit adjustment amount", () => {
+  const day = {
+    date: second.date,
+    source: "adjustment",
+    balanceMinor: 0,
+    adjustmentMinor: 0,
+  } as const;
+  expect(changeOnSecondDay(day)).toMatchObject({ state: "ready", adjustmentsMinor: 0 });
+  Reflect.deleteProperty(day, "adjustmentMinor");
+  expect(() => changeOnSecondDay(day)).toThrow("adjustmentMinor must be a safe integer");
+});
+
 test("[control:S1-ZERO] a true 0 remains a figure and a day before history has no figure", () => {
   expect(decomposeNetWorth({ ...PRICED_HISTORY, accounts: [emptyAccount] })).toEqual({
     state: "ready",
@@ -282,7 +319,11 @@ test("[control:S1-SAFE] exact sums can cancel, but no unsafe total or component 
   const offset = {
     ...emptyAccount,
     flows: [{ date: second.date, amountMinor: max }],
-    days: emptyAccount.days.map((day) => ({ ...day, source: "valuation" as const })),
+    days: emptyAccount.days.map(({ date, balanceMinor }) => ({
+      date,
+      balanceMinor,
+      source: "valuation" as const,
+    })),
   };
   expect(() => report(offset, offset)).toThrow(MoneyError);
   expect(() => report({ ...asset, flows: [{ date: second.date, amountMinor: 0.5 }] })).toThrow(
