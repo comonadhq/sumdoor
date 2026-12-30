@@ -311,11 +311,16 @@ export async function recurringProjection(
       s.direction === "outflow" &&
       ((s.targetAccountId && targets.has(s.targetAccountId)) || open(s).length > 0),
   );
-  const members = await canonicalRecurringMembers(
-    db,
-    spaceId,
-    matching.flatMap((s) => s.memberTransactionIds),
-  );
+  const memberIds = [...new Set(matching.flatMap((s) => s.memberTransactionIds))];
+  const members = await canonicalRecurringMembers(db, spaceId, memberIds);
+  const canonicalIds = [...new Set(Array.from(members.values(), (member) => member.id))];
+  const links = canonicalIds.length
+    ? await db
+        .select({ transactionId: bills.transactionId })
+        .from(bills)
+        .where(and(eq(bills.spaceId, spaceId), inArray(bills.transactionId, canonicalIds)))
+    : [];
+  const alreadyLinked = new Set(links.map((row) => row.transactionId));
   const memberPayments = matching.map((s) => ({
     seriesId: s.id,
     targetAccountId: s.targetAccountId,
@@ -325,6 +330,7 @@ export async function recurringProjection(
     payments: s.memberTransactionIds.flatMap((id) => {
       const member = members.get(id);
       return member &&
+        !alreadyLinked.has(member.id) &&
         member.effectiveDate <= asOf &&
         member.amountMinor !== null &&
         member.amountMinor < 0n

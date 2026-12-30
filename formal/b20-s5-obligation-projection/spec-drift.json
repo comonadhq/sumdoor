@@ -87,6 +87,10 @@
         "B20-MEMBER-SERIES",
         "B20-REMINDER-LOAN",
         "B20-REMINDER-RENT",
+        "B20-LINKED-INVOICE",
+        "B20-LINKED-TARGET",
+        "B20-LINKED-MANUAL",
+        "B20-LINKED-MUTED",
         "B20-SCHEDULE-LINK",
         "B20-SCHEDULE-LINK-MANUAL",
         "B20-LIVE-RULE"
@@ -96,6 +100,7 @@
       "criterion": "B20-SPACE",
       "controls": [
         "B20-RANGE",
+        "B20-LINKED-SPACE",
         "B20-DATES",
         "B20-PERIODS",
         "B20-GAP-PROGRESS",

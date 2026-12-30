@@ -677,6 +677,7 @@
     "Tests check the exact date window, Account changes, price variation and the effect of posted income on the next bill.",
     "Tests check the dates of surviving Transactions after import restore and status changes when no Bill occurrence records the due date.",
     "Tests cover missed cycles, early and late payments across months, and progress through each cadence up to the last valid date.",
-    "Tests check that history leaves stored bills unchanged. The projection matches by series or by target and cadence. It keeps the edited amount, a skip and an existing payment link."
+    "Tests check that history leaves stored bills unchanged. The projection matches by series or by target and cadence. It keeps the edited amount, a skip and an existing payment link.",
+    "The model follows one obligation. Database tests check that a link outside the date range or on a muted series keeps the same Transaction from paying a second bill in that Space."
   ]
 }
