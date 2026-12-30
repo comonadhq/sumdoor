@@ -112,7 +112,7 @@
     ],
     "controls": {
       "matrix": "formal/b25-s1-dcr-hardening/spec-drift.json",
-      "criteria": ["DCR-INPUT", "DCR-RATE", "DCR-URI", "DCR-AGE"]
+      "criteria": ["DCR-INPUT", "DCR-RATE", "DCR-URI", "DCR-AGE", "DCR-REVOKE"]
     }
   },
   "category": {
@@ -265,7 +265,7 @@
       }
     ],
     "omitted": [
-      "The API tests check each concrete URI, error body, wait time and token-only revocation."
+      "The API tests check each concrete URI, error body, wait time, cache eviction and revocation event."
     ]
   },
   "model": {
@@ -275,7 +275,7 @@
     "bounds": [
       "Two IPs, up to eleven calls each per minute and a reset.",
       "One static or dynamic registration, three metadata classes and three callback classes.",
-      "Three ages, one code, one exchange, one rotation and revocation with a client ID."
+      "Three ages, one code, one exchange, one rotation and revocation with a matching, foreign or absent client ID."
     ],
     "fairness": [],
     "invariants": ["TypeOK", "Rate", "Atomic", "BoundRedirect", "Lifetime"],

@@ -300,7 +300,7 @@ async function registration(callback = CALLBACK) {
         grant_type: "refresh_token",
         refresh_token,
       }),
-    revoke: (token: string) => post("/oauth/revoke", { client_id, token }),
+    revoke: (token: string, id = client_id) => post("/oauth/revoke", { client_id: id, token }),
     revokeByToken: (token: string) => post("/oauth/revoke", { token }),
   };
 }
@@ -448,15 +448,35 @@ describe("DCR registration lifetime", () => {
     },
   );
 
-  test("an expired client ID cannot act but the token holder can revoke [control:DCR-revoke]", async () => {
+  test.each(["access_token", "refresh_token"] as const)(
+    "an expired client can revoke its own %s only [control:DCR-revoke]",
+    async (kind) => {
+      const client = await registration();
+      const foreign = await registration();
+      client.setTime(EXPIRES_AT - 1);
+      const code = await codeFrom(await client.consent());
+      const tokens = await tokensFrom(await client.exchange(code));
+      client.setTime(EXPIRES_AT + 1000);
+      const mismatch = await client.revoke(tokens[kind], foreign.clientId);
+      expect(mismatch.status).toBe(200);
+      expect(await mismatch.text()).toBe("");
+      expect(await grantState(client.clientId)).toMatchObject({ tokens: 1, active: 1 });
+      expect(await client.accessStatus(tokens.access_token)).toEqual({ profile: 200, mcp: 200 });
+
+      const revoked = await client.revoke(tokens[kind]);
+      expect(revoked.status).toBe(200);
+      expect(await revoked.text()).toBe("");
+      expect(await client.accessStatus(tokens.access_token)).toEqual({ profile: 401, mcp: 401 });
+      expect(await grantState(client.clientId)).toMatchObject({ tokens: 1, active: 0 });
+    },
+  );
+
+  test("the token holder can revoke without a client ID after expiry [control:DCR-holder]", async () => {
     const client = await registration();
     client.setTime(EXPIRES_AT - 1);
     const code = await codeFrom(await client.consent());
     const { refresh_token: refresh } = await tokensFrom(await client.exchange(code));
     client.setTime(EXPIRES_AT + 1);
-    const refused = await client.revoke(refresh);
-    expect(refused.status).toBe(200);
-    expect(await refused.text()).toBe("");
     expect(await grantState(client.clientId)).toMatchObject({ tokens: 1, active: 1 });
     expect((await client.revokeByToken(refresh)).status).toBe(200);
     expect(await grantState(client.clientId)).toMatchObject({ tokens: 1, active: 0 });

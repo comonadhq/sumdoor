@@ -1023,15 +1023,11 @@ export async function revokeOAuthToken(
   evict: EvictCredential,
   params: Readonly<Record<string, string | undefined>>,
   requestId: string,
-  nowMs: number,
 ): Promise<void> {
   const { token, client_id: clientId } = params;
   if (!token) return;
   const hash = sha256(token);
-  const ofClient =
-    clientId !== undefined && clientId !== ""
-      ? sql`and t.client_id = ${clientId} and ${activeRegistration(nowMs)}`
-      : sql``;
+  const ofClient = clientId ? sql`and t.client_id = ${clientId}` : sql``;
   const revoked = await asService(database, "read write", async (service) => {
     const [scopeRow] = await service.execute(sql`select client_id, user_id, space_id
       from private.oauth_tokens

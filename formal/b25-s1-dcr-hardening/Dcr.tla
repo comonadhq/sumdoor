@@ -1,12 +1,12 @@
 ---- MODULE Dcr ----
 EXTENDS Naturals
 
-VARIABLES counts, ip, admitted, kind, metadata, stage, age, redirect, grant, tokens, sameUri, lastUse
+VARIABLES counts, ip, admitted, kind, metadata, revoker, stage, age, redirect, grant, tokens, sameUri, lastUse
 
 IPs == {1, 2}
 Empty == [i \in IPs |-> 0]
 window == <<counts, ip, admitted>>
-client == <<kind, metadata>>
+client == <<kind, metadata, revoker>>
 evidence == <<grant, tokens, sameUri, lastUse>>
 vars == <<window, client, stage, age, redirect, evidence>>
 Active == kind = "static" \/ age < 1
@@ -14,7 +14,7 @@ Matches == redirect \in {"exact", "port"}
 
 Init ==
   /\ counts = Empty /\ ip = 0 /\ admitted = FALSE
-  /\ kind \in {"dcr", "static"} /\ metadata = "none"
+  /\ kind \in {"dcr", "static"} /\ metadata = "none" /\ revoker = "none"
   /\ stage = IF kind = "static" THEN "registered" ELSE "calls"
   /\ age = 0 /\ redirect = "none"
   /\ grant = FALSE /\ tokens = 0 /\ sameUri = FALSE /\ lastUse = 0
@@ -35,7 +35,7 @@ Register ==
   /\ stage = "calls" /\ ip # 0
   /\ metadata' \in {"public", "malformed", "mixed"}
   /\ stage' = IF admitted /\ metadata' = "public" THEN "registered" ELSE "refused"
-  /\ UNCHANGED <<window, kind, age, redirect, evidence>>
+  /\ UNCHANGED <<window, kind, revoker, age, redirect, evidence>>
 
 Tick ==
   /\ stage \in {"registered", "preview", "code", "token", "rotated"}
@@ -74,9 +74,9 @@ Refresh ==
 
 Revoke ==
   /\ stage \in {"token", "rotated"}
-  /\ stage' = IF Active THEN "revoked" ELSE "refused"
-  /\ lastUse' = IF stage' = "revoked" THEN age ELSE lastUse
-  /\ UNCHANGED <<client, window, age, redirect, grant, tokens, sameUri>>
+  /\ revoker' \in {"matching", "foreign", "holder"}
+  /\ stage' = IF revoker' = "foreign" THEN "refused" ELSE "revoked"
+  /\ UNCHANGED <<kind, metadata, window, age, redirect, evidence>>
 
 Next == Call \/ Reset \/ Register \/ Tick \/ Preview \/ Consent \/ Exchange \/ Refresh \/ Revoke
         \/ (stage \in {"refused", "revoked"} /\ UNCHANGED vars)
@@ -85,6 +85,7 @@ Spec == Init /\ [][Next]_vars
 TypeOK == /\ counts \in [IPs -> 0..11] /\ ip \in 0..2 /\ admitted \in BOOLEAN
           /\ stage \in {"calls","registered","preview","code","token","rotated","refused","revoked"}
           /\ kind \in {"dcr","static"} /\ metadata \in {"none","public","malformed","mixed"}
+          /\ revoker \in {"none","matching","foreign","holder"}
           /\ redirect \in {"none","exact","port","other"}
           /\ grant \in BOOLEAN /\ sameUri \in BOOLEAN /\ tokens \in 0..2 /\ age \in 0..2 /\ lastUse \in 0..age
 Rate == IF ip = 0 THEN counts = Empty /\ ~admitted ELSE admitted = (counts[ip] <= 10)
@@ -92,5 +93,6 @@ Atomic == (kind = "dcr" /\ (stage \notin {"calls", "refused"} \/ grant))
           => (admitted /\ metadata = "public")
 BoundRedirect == /\ (stage = "preview" \/ grant) => Matches
                  /\ (tokens > 0 => grant /\ sameUri)
-Lifetime == kind = "static" \/ lastUse = 0
+Lifetime == /\ kind = "static" \/ lastUse = 0
+            /\ (stage = "revoked") = (revoker \in {"matching", "holder"})
 ====

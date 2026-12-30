@@ -1700,8 +1700,8 @@ ADR 0026 remains Proposed. Its planned procedure is a checked candidate rather t
 
 > **Note 2026-12-30, B25/S1, registration age (#744)**
 > `Call` and `Reset` represent `dcrRateLimit`. `Register` represents the single insert in `registerDcrClient`.
-> `Preview`, `Consent`, `Exchange`, `Refresh` and `Revoke` check the age of the registration with `activeRegistration`.
-> The API tests also cover revocation by token alone. See `formal/b25-s1-dcr-hardening/contract.md` for the bounds.
+> `Preview`, `Consent`, `Exchange` and `Refresh` check the registration age with `activeRegistration`.
+> `Revoke` requires a supplied client ID to match at any age. See `formal/b25-s1-dcr-hardening/contract.md` for the bounds.
 
 #### Verification
 
