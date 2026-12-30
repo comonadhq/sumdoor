@@ -1028,6 +1028,63 @@ for (const { dates, due, lastActive, after } of [
   });
 }
 
+for (const { cadence, dates, due, lastActive, ended, missedBy } of [
+  {
+    cadence: "quarterly",
+    dates: ["2025-05-31", "2025-08-31", "2025-11-30"],
+    due: "2026-02-28",
+    lastActive: "2026-04-15",
+    ended: "2026-04-16",
+    missedBy: 47,
+  },
+  {
+    cadence: "quarterly",
+    dates: ["2023-05-31", "2023-08-31", "2023-11-30"],
+    due: "2024-02-29",
+    lastActive: "2024-04-15",
+    ended: "2024-04-16",
+    missedBy: 47,
+  },
+  {
+    cadence: "annual",
+    dates: ["2024-02-29", "2025-02-28", "2026-02-28"],
+    due: "2027-02-28",
+    lastActive: "2027-08-30",
+    ended: "2027-08-31",
+    missedBy: 184,
+  },
+  {
+    cadence: "annual",
+    dates: ["2024-02-28", "2025-02-28", "2026-02-28"],
+    due: "2027-02-28",
+    lastActive: "2027-08-29",
+    ended: "2027-08-30",
+    missedBy: 183,
+  },
+  {
+    cadence: "monthly",
+    dates: ["2025-11-30", "2025-12-31", "2026-01-31"],
+    due: "2026-02-28",
+    lastActive: "2026-03-14",
+    ended: "2026-03-15",
+    missedBy: 15,
+  },
+]) {
+  test(`[control:I8-DEADLINE] the ${cadence} series due on ${due} ends on ${ended}`, () => {
+    const history = dated(...dates);
+    const [series] = detect({ history, asOf: ended });
+    expect(series?.events.at(-1)).toEqual({
+      kind: "tombstoned",
+      at: ended,
+      payload: { expectedDate: due, missedBy },
+    });
+    expect(series?.status).toBe("tombstoned");
+    expect(detect({ history, asOf: lastActive })).toMatchObject([
+      { cadence, nextExpected: due, status: "mature" },
+    ]);
+  });
+}
+
 for (const { dates, next } of [
   {
     dates: ["2025-10-31", "2025-11-30", "2025-12-31", "2026-01-31", "2026-02-28"],

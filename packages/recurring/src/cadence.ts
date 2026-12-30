@@ -283,11 +283,10 @@ function forecast(cadence: GapCadence, last: CalendarSlot): Schedule | undefined
       const step = stepMonths[cadence];
       const offset = nextMonth(last, step);
       const due = anniversary(last, offset, last.anchor);
-      const start = monthStart(last, offset);
       const period =
         cadence === "monthly"
-          ? monthStart(last, offset + 1) - start
-          : anniversary(last, offset + step, due - start + 1) - due;
+          ? monthStart(last, offset + 1) - monthStart(last, offset)
+          : anniversary(last, offset + step, last.anchor) - due;
       return scheduled(due, period, dayWindows[cadence]);
     }
     case "irregular": {
