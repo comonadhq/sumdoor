@@ -149,7 +149,7 @@ test.describe("CSV import", { tag: "@lane:b" }, () => {
       await account(page, "Travel account", /\(EUR\)$/);
       await button(page, "Preview transactions").click();
       await expect(previewTable(page)).toContainText("Workshop refund");
-      const id = batchId(page);
+      const id = await batchId(page);
       sql(`with source as (
         insert into public.accounts (space_id,name,kind,classification,currency,manual,history_complete_from)
         select space_id,'Everyday account','checking','asset','EUR',true,'2026-10-01'
@@ -238,7 +238,7 @@ test.describe("CSV import", { tag: "@lane:b" }, () => {
       await account(page, "Travel log", /\(EUR\)$/);
       await button(page, "Preview transactions").click();
       await expect(previewTable(page)).toBeVisible();
-      const id = batchId(page);
+      const id = await batchId(page);
       await button(page, "Start again").click();
       const preview = page.getByRole("link", { name: "Continue preview" });
       await expect(preview).toHaveAttribute("href", "/import?step=preview&batch=" + id);
@@ -369,7 +369,7 @@ test.describe("CSV import", { tag: "@lane:b" }, () => {
       ).toContainText("Not available");
       await expect(page.getByText("Unrecognised amount")).toBeVisible();
       await expect(page.getByText("0 possible duplicates")).toBeVisible();
-      const id = batchId(page);
+      const id = await batchId(page);
       expect(transactions(id)).toBe("0");
       await screen(page, "--state-preview");
       await page.goto("/import?batch=" + id);
@@ -513,7 +513,7 @@ test.describe("CSV import", { tag: "@lane:b" }, () => {
       await select(page, "How are payments shown?", "Payments are positive");
       await button(page, "Show preview").click();
       await expect(previewTable(page)).toContainText("Studio materials");
-      const id = batchId(page);
+      const id = await batchId(page);
       await confirm(page);
       await expect(returnLink(page)).toHaveCount(0);
       expect(

@@ -1,209 +1,352 @@
 {
   "version": 1,
-  "change": "B25/S8 ChatGPT lists only the tools the User approved",
-  "base": "863694cd55dafab8a17be8df0c2c3d5c100bfdfb",
+  "change": "B21/S6 Bulk review acts only on the selected pairs",
+  "base": "8c0956350463ce5e6c303b482501230e438f26b8",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "S8-SCOPE",
+      "obligation": "B21-LOCK",
       "modelRefs": [
-        "TypeOK",
-        "ExactCallback",
-        "ConsentBound",
-        "Negotiated",
-        "Visible",
-        "ReturnPath"
+        "Isolation",
+        "BoundPreview",
+        "Untouched",
+        "Atomic",
+        "Once",
+        "CompleteEmpty",
+        "Completion"
       ]
     },
     {
-      "path": "apps/dashboard/e2e/onboarding.spec.ts",
-      "obligation": "S8-UI",
-      "modelRefs": ["ConsentBound", "ReturnPath"]
+      "path": "apps/api/src/__snapshots__/openapi.json",
+      "obligation": "B21-BIND",
+      "modelRefs": ["Isolation", "BoundPreview", "Once"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/onboarding--state-ai_client__dark__1440.png",
-      "obligation": "S8-UI",
-      "modelRefs": ["ConsentBound", "ReturnPath"]
+      "path": "apps/api/src/__tests__/review-doors.test.ts",
+      "obligation": "B21-AUDIT",
+      "modelRefs": ["Isolation", "BoundPreview", "Untouched", "Atomic", "Once"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/onboarding--state-ai_client__dark__390.png",
-      "obligation": "S8-UI",
-      "modelRefs": ["ConsentBound", "ReturnPath"]
+      "path": "apps/api/src/mcp/tools.snapshot.json",
+      "obligation": "B21-BIND",
+      "modelRefs": ["Isolation", "BoundPreview", "Once"]
     },
     {
-      "path": "apps/dashboard/e2e/screens/onboarding--state-ai_client__light__1440.png",
-      "obligation": "S8-UI",
-      "modelRefs": ["ConsentBound", "ReturnPath"]
+      "path": "apps/api/src/services/ledger/duplicate-merge.ts",
+      "obligation": "B21-LOCK",
+      "modelRefs": [
+        "Isolation",
+        "BoundPreview",
+        "Untouched",
+        "Atomic",
+        "Once",
+        "CompleteEmpty",
+        "Completion"
+      ]
     },
     {
-      "path": "apps/dashboard/e2e/screens/onboarding--state-ai_client__light__390.png",
-      "obligation": "S8-UI",
-      "modelRefs": ["ConsentBound", "ReturnPath"]
+      "path": "apps/api/src/services/ledger/duplicates.ts",
+      "obligation": "B21-LOCK",
+      "modelRefs": [
+        "Isolation",
+        "BoundPreview",
+        "Untouched",
+        "Atomic",
+        "Once",
+        "CompleteEmpty",
+        "Completion"
+      ]
     },
     {
-      "path": "apps/dashboard/src/components/get-started/optional-step.test.tsx",
-      "obligation": "S8-UI",
-      "modelRefs": ["ConsentBound", "ReturnPath"]
+      "path": "apps/api/src/services/ledger/review.ts",
+      "obligation": "B21-LOCK",
+      "modelRefs": [
+        "Isolation",
+        "BoundPreview",
+        "Untouched",
+        "Atomic",
+        "Once",
+        "CompleteEmpty",
+        "Completion"
+      ]
     },
     {
-      "path": "apps/dashboard/src/components/get-started/optional-step.tsx",
-      "obligation": "S8-UI",
-      "modelRefs": ["ConsentBound", "ReturnPath"]
+      "path": "apps/api/src/trpc/routers/duplicates.ts",
+      "obligation": "B21-BIND",
+      "modelRefs": ["Isolation", "BoundPreview", "Once"]
     },
     {
-      "path": "apps/dashboard/src/components/get-started/render.tsx",
-      "obligation": "S8-UI",
-      "modelRefs": ["ConsentBound", "ReturnPath"]
+      "path": "apps/dashboard/e2e/fixtures/duplicate-review.sql",
+      "obligation": "B21-DISPLAY",
+      "modelRefs": ["Untouched", "BoundPreview", "CompleteEmpty"]
     },
     {
-      "path": "apps/dashboard/src/components/onboarding/registry.ts",
-      "obligation": "S8-UI",
-      "modelRefs": ["ConsentBound", "ReturnPath"]
+      "path": "apps/dashboard/e2e/fixtures/statement.ts",
+      "obligation": "B21-DISPLAY",
+      "modelRefs": ["Untouched", "BoundPreview", "CompleteEmpty"]
+    },
+    {
+      "path": "apps/dashboard/e2e/import.spec.ts",
+      "obligation": "B21-DISPLAY",
+      "modelRefs": ["Untouched", "BoundPreview", "CompleteEmpty"]
+    },
+    {
+      "path": "apps/dashboard/e2e/review.spec.ts",
+      "obligation": "B21-DISPLAY",
+      "modelRefs": ["Untouched", "BoundPreview", "CompleteEmpty"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--state-review-confirmation__dark__1440.png",
+      "obligation": "B21-BIND",
+      "modelRefs": ["BoundPreview", "Untouched", "Once"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--state-review-confirmation__dark__390.png",
+      "obligation": "B21-BIND",
+      "modelRefs": ["BoundPreview", "Untouched", "Once"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--state-review-confirmation__light__1440.png",
+      "obligation": "B21-BIND",
+      "modelRefs": ["BoundPreview", "Untouched", "Once"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--state-review-confirmation__light__390.png",
+      "obligation": "B21-BIND",
+      "modelRefs": ["BoundPreview", "Untouched", "Once"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--state-review-empty__dark__1440.png",
+      "obligation": "B21-DISPLAY",
+      "modelRefs": ["CompleteEmpty"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--state-review-empty__dark__390.png",
+      "obligation": "B21-DISPLAY",
+      "modelRefs": ["CompleteEmpty"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--state-review-empty__light__1440.png",
+      "obligation": "B21-DISPLAY",
+      "modelRefs": ["CompleteEmpty"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--state-review-empty__light__390.png",
+      "obligation": "B21-DISPLAY",
+      "modelRefs": ["CompleteEmpty"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--state-review-selected__dark__1440.png",
+      "obligation": "B21-DISPLAY",
+      "modelRefs": ["Untouched", "BoundPreview", "CompleteEmpty"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--state-review-selected__dark__390.png",
+      "obligation": "B21-DISPLAY",
+      "modelRefs": ["Untouched", "BoundPreview", "CompleteEmpty"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--state-review-selected__light__1440.png",
+      "obligation": "B21-DISPLAY",
+      "modelRefs": ["Untouched", "BoundPreview", "CompleteEmpty"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--state-review-selected__light__390.png",
+      "obligation": "B21-DISPLAY",
+      "modelRefs": ["Untouched", "BoundPreview", "CompleteEmpty"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--state-review__dark__1440.png",
+      "obligation": "B21-DISPLAY",
+      "modelRefs": ["Untouched", "BoundPreview", "CompleteEmpty"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--state-review__dark__390.png",
+      "obligation": "B21-DISPLAY",
+      "modelRefs": ["Untouched", "BoundPreview", "CompleteEmpty"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--state-review__light__1440.png",
+      "obligation": "B21-DISPLAY",
+      "modelRefs": ["Untouched", "BoundPreview", "CompleteEmpty"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--state-review__light__390.png",
+      "obligation": "B21-DISPLAY",
+      "modelRefs": ["Untouched", "BoundPreview", "CompleteEmpty"]
+    },
+    {
+      "path": "apps/dashboard/src/components/transactions/bulk-bar.tsx",
+      "obligation": "B21-DISPLAY",
+      "modelRefs": ["Untouched", "BoundPreview", "CompleteEmpty"]
+    },
+    {
+      "path": "apps/dashboard/src/components/transactions/merge-preview.tsx",
+      "obligation": "B21-BIND",
+      "modelRefs": ["BoundPreview", "Untouched", "Once"]
+    },
+    {
+      "path": "apps/dashboard/src/components/transactions/review-challenge.ts",
+      "obligation": "B21-BIND",
+      "modelRefs": ["BoundPreview", "Untouched", "Once"]
+    },
+    {
+      "path": "apps/dashboard/src/components/transactions/review-queue.tsx",
+      "obligation": "B21-DISPLAY",
+      "modelRefs": ["Untouched", "BoundPreview", "CompleteEmpty"]
+    },
+    {
+      "path": "apps/dashboard/src/components/transactions/transactions-table.test.tsx",
+      "obligation": "B21-DISPLAY",
+      "modelRefs": ["Untouched", "BoundPreview", "CompleteEmpty"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "S8-SCOPE",
+      "obligation": "B21-LOCK",
       "modelRefs": [
-        "TypeOK",
-        "ExactCallback",
-        "ConsentBound",
-        "Negotiated",
-        "Visible",
-        "ReturnPath"
+        "Isolation",
+        "BoundPreview",
+        "Untouched",
+        "Atomic",
+        "Once",
+        "CompleteEmpty",
+        "Completion"
       ]
     },
     {
-      "path": "docs/adr/0011-mcp-sdk-v2-in-hono-descriptors-oauth-contract-test.md",
-      "obligation": "S8-SCOPE",
+      "path": "docs/adr/0014-transaction-identity-relink-dedup-pending-merge.md",
+      "obligation": "B21-LOCK",
       "modelRefs": [
-        "TypeOK",
-        "ExactCallback",
-        "ConsentBound",
-        "Negotiated",
-        "Visible",
-        "ReturnPath"
+        "Isolation",
+        "BoundPreview",
+        "Untouched",
+        "Atomic",
+        "Once",
+        "CompleteEmpty",
+        "Completion"
       ]
     },
     {
-      "path": "docs/product/blocks/B25.md",
-      "obligation": "S8-SCOPE",
+      "path": "docs/product/blocks/B21.md",
+      "obligation": "B21-LOCK",
       "modelRefs": [
-        "TypeOK",
-        "ExactCallback",
-        "ConsentBound",
-        "Negotiated",
-        "Visible",
-        "ReturnPath"
+        "Isolation",
+        "BoundPreview",
+        "Untouched",
+        "Atomic",
+        "Once",
+        "CompleteEmpty",
+        "Completion"
       ]
     },
     {
-      "path": "docs/product/pending/alex-b25-s8-chatgpt-handshake.md",
-      "obligation": "S8-SCOPE",
+      "path": "docs/product/pending/alex-b21-s6-bulk-review.md",
+      "obligation": "B21-LOCK",
       "modelRefs": [
-        "TypeOK",
-        "ExactCallback",
-        "ConsentBound",
-        "Negotiated",
-        "Visible",
-        "ReturnPath"
+        "Isolation",
+        "BoundPreview",
+        "Untouched",
+        "Atomic",
+        "Once",
+        "CompleteEmpty",
+        "Completion"
       ]
     },
     {
-      "path": "formal/b25-s8-chatgpt-handshake/Handshake.cfg",
-      "obligation": "S8-SCOPE",
+      "path": "formal/b21-s6-bulk-review/BulkReview.cfg",
+      "obligation": "B21-LOCK",
       "modelRefs": [
-        "TypeOK",
-        "ExactCallback",
-        "ConsentBound",
-        "Negotiated",
-        "Visible",
-        "ReturnPath"
+        "Isolation",
+        "BoundPreview",
+        "Untouched",
+        "Atomic",
+        "Once",
+        "CompleteEmpty",
+        "Completion"
       ]
     },
     {
-      "path": "formal/b25-s8-chatgpt-handshake/Handshake.tla",
-      "obligation": "S8-SCOPE",
+      "path": "formal/b21-s6-bulk-review/BulkReview.tla",
+      "obligation": "B21-LOCK",
       "modelRefs": [
-        "TypeOK",
-        "ExactCallback",
-        "ConsentBound",
-        "Negotiated",
-        "Visible",
-        "ReturnPath"
+        "Isolation",
+        "BoundPreview",
+        "Untouched",
+        "Atomic",
+        "Once",
+        "CompleteEmpty",
+        "Completion"
       ]
     },
     {
-      "path": "formal/b25-s8-chatgpt-handshake/contract.md",
-      "obligation": "S8-SCOPE",
+      "path": "formal/b21-s6-bulk-review/contract.md",
+      "obligation": "B21-LOCK",
       "modelRefs": [
-        "TypeOK",
-        "ExactCallback",
-        "ConsentBound",
-        "Negotiated",
-        "Visible",
-        "ReturnPath"
+        "Isolation",
+        "BoundPreview",
+        "Untouched",
+        "Atomic",
+        "Once",
+        "CompleteEmpty",
+        "Completion"
       ]
     },
     {
-      "path": "formal/b25-s8-chatgpt-handshake/spec-drift.json",
-      "obligation": "S8-SCOPE",
+      "path": "formal/b21-s6-bulk-review/spec-drift.json",
+      "obligation": "B21-LOCK",
       "modelRefs": [
-        "TypeOK",
-        "ExactCallback",
-        "ConsentBound",
-        "Negotiated",
-        "Visible",
-        "ReturnPath"
+        "Isolation",
+        "BoundPreview",
+        "Untouched",
+        "Atomic",
+        "Once",
+        "CompleteEmpty",
+        "Completion"
       ]
     },
     {
-      "path": "packages/i18n/messages/en-GB/onboarding.json",
-      "obligation": "S8-UI",
-      "modelRefs": ["ConsentBound", "ReturnPath"]
+      "path": "packages/cli/src/door-usage.ts",
+      "obligation": "B21-BIND",
+      "modelRefs": ["Isolation", "BoundPreview", "Once"]
     },
     {
-      "path": "packages/mcp/conformance.test.ts",
-      "obligation": "S8-WIRE",
-      "modelRefs": ["Negotiated", "Visible"]
-    },
-    {
-      "path": "tooling/contract/mcp-handshake.test.ts",
-      "obligation": "S8-AUTH",
-      "modelRefs": ["ExactCallback", "ConsentBound", "Negotiated", "Visible"]
+      "path": "packages/i18n/messages/en-GB/ledger.json",
+      "obligation": "B21-DISPLAY",
+      "modelRefs": ["Untouched", "BoundPreview", "CompleteEmpty"]
     }
   ],
   "domain": {
-    "context": "Agentic surface",
+    "context": "Ledger — accounts, transactions, transfers, FX",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "tooling/contract/mcp-handshake.test.ts",
-      "symbol": "runOAuthDcrPkceHandshake"
+      "path": "apps/api/src/services/ledger/duplicate-merge.ts",
+      "symbol": "mergeSelection"
     },
-    "terms": ["User", "AI client", "OAuth token", "Scope", "Door", "MCP tool"],
+    "terms": ["Duplicate candidate", "Transaction", "Space", "Activity"],
     "invariants": [
       {
-        "name": "TypeOK",
-        "modelRef": "TypeOK"
+        "name": "Isolation",
+        "modelRef": "Isolation"
       },
       {
-        "name": "ExactCallback",
-        "modelRef": "ExactCallback"
+        "name": "BoundPreview",
+        "modelRef": "BoundPreview"
       },
       {
-        "name": "ConsentBound",
-        "modelRef": "ConsentBound"
+        "name": "Untouched",
+        "modelRef": "Untouched"
       },
       {
-        "name": "Negotiated",
-        "modelRef": "Negotiated"
+        "name": "Atomic",
+        "modelRef": "Atomic"
       },
       {
-        "name": "Visible",
-        "modelRef": "Visible"
+        "name": "Once",
+        "modelRef": "Once"
       },
       {
-        "name": "ReturnPath",
-        "modelRef": "ReturnPath"
+        "name": "CompleteEmpty",
+        "modelRef": "CompleteEmpty"
       }
     ],
     "adrs": [
@@ -213,8 +356,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b25-s8-chatgpt-handshake/spec-drift.json",
-      "criteria": ["S8-AUTH", "S8-SCOPE", "S8-WIRE", "S8-UI"]
+      "matrix": "formal/b21-s6-bulk-review/spec-drift.json",
+      "criteria": ["B21-LOCK", "B21-BIND", "B21-AUDIT", "B21-DISPLAY"]
     }
   },
   "category": {
@@ -223,178 +366,171 @@
     },
     "objects": [
       {
-        "name": "RegisteredAndRequestedUris",
+        "name": "OpenCards",
         "link": {
-          "path": "apps/api/src/services/access/oauth.ts",
-          "symbol": "matchesRegisteredRedirect"
+          "path": "apps/api/src/services/ledger/review.ts",
+          "symbol": "reviewSummary"
         }
       },
       {
-        "name": "RedirectMatches",
+        "name": "ReviewCounts",
         "link": {
-          "path": "apps/api/src/services/access/oauth.ts",
-          "symbol": "matchesRegisteredRedirect"
+          "path": "apps/api/src/services/ledger/review.ts",
+          "symbol": "reviewSummary"
         }
       }
     ],
     "arrows": [
       {
-        "name": "matchesRegisteredRedirect",
+        "name": "reviewSummary",
+        "from": "OpenCards",
+        "to": "ReviewCounts",
         "link": {
-          "path": "apps/api/src/services/access/oauth.ts",
-          "symbol": "matchesRegisteredRedirect"
+          "path": "apps/api/src/services/ledger/review.ts",
+          "symbol": "reviewSummary"
         },
-        "effects": [],
-        "from": "RegisteredAndRequestedUris",
-        "to": "RedirectMatches"
+        "effects": []
       }
     ],
     "composites": [],
-    "equality": "A fixed list of registered URIs and the same requested URI give the same decision. ChatGPT requires an exact match.",
+    "equality": "Equal sets of open cards yield identical counts and the same earliest time in every order.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "The callback comparison defines no custom composition, functor or monad."
+        "reason": "This projection defines no custom composition, functor or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "The callback comparison defines no custom composition, functor or monad."
+        "reason": "This projection defines no custom composition, functor or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "The callback comparison defines no custom composition, functor or monad."
+        "reason": "This projection defines no custom composition, functor or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "The callback comparison defines no custom composition, functor or monad."
+        "reason": "This projection defines no custom composition, functor or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "The callback comparison defines no custom composition, functor or monad."
+        "reason": "This projection defines no custom composition, functor or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "The callback comparison defines no custom composition, functor or monad."
+        "reason": "This projection defines no custom composition, functor or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "The callback comparison defines no custom composition, functor or monad."
+        "reason": "This projection defines no custom composition, functor or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "The callback comparison defines no custom composition, functor or monad."
+        "reason": "This projection defines no custom composition, functor or monad."
       }
     ],
-    "typedWitness": "apps/api/src/__tests__/oauth-allowlist.test.ts"
+    "typedWitness": "apps/api/src/services/ledger/__tests__/review-summary.test.ts"
   },
   "abstraction": {
-    "hides": "The contract runs discovery, consent and token exchange before it checks the tool list against the Door registry.",
+    "hides": "The Ledger locks the combined row set in ID order and validates each pair before applying a decision.",
     "callersKnow": [
-      "The profile supplies the callback, origin, requested Scope string and the grant.",
-      "The client uses the revision from the server response."
+      "Each selected pair needs the version from the queue.",
+      "A Confirm token binds the principal, input and every merge effect.",
+      "Each decision returns an audit ID. Undo takes one merge ID."
     ],
-    "deletionTest": "Without the common contract each connector would repeat discovery and could mistake the requested Scopes for the grant.",
+    "deletionTest": "Independent requests could commit the first pair before they detect a stale second pair.",
     "alternatives": [
       {
-        "name": "Check one known tool",
-        "rejectedBecause": "A list with extra tools would pass even if the User refused a write."
+        "name": "Submit each pair separately",
+        "rejectedBecause": "One refusal would leave previous decisions in place."
+      },
+      {
+        "name": "Confirm the count",
+        "rejectedBecause": "Another selection can have the same size."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "apps/api/src/services/access/oauth.ts",
-          "symbol": "registerDcrClient"
+          "path": "apps/api/src/services/ledger/duplicate-merge.ts",
+          "symbol": "lockSelection"
         },
-        "modelAction": "Register"
+        "modelAction": "Preview"
       },
       {
         "concrete": {
-          "path": "apps/api/src/services/access/oauth.ts",
-          "symbol": "matchesRegisteredRedirect"
+          "path": "apps/api/src/services/ledger/duplicate-merge.ts",
+          "symbol": "mergeSelection"
         },
-        "modelAction": "Consent"
+        "modelAction": "Confirm"
       },
       {
         "concrete": {
-          "path": "apps/api/src/services/access/oauth.ts",
-          "symbol": "decideAuthorization"
+          "path": "apps/api/src/services/ledger/duplicate-merge.ts",
+          "symbol": "dismissSelection"
         },
-        "modelAction": "Consent"
+        "modelAction": "Dismiss"
       },
       {
         "concrete": {
-          "path": "apps/api/src/services/access/oauth.ts",
-          "symbol": "exchangeAuthorizationCode"
+          "path": "apps/api/src/services/ledger/duplicate-merge.ts",
+          "symbol": "unmerge"
         },
-        "modelAction": "Exchange"
+        "modelAction": "Undo"
       },
       {
         "concrete": {
-          "path": "tooling/contract/mcp-handshake.test.ts",
-          "symbol": "initializeAndList"
+          "path": "apps/api/src/services/ledger/review.ts",
+          "symbol": "findReview"
         },
-        "modelAction": "Negotiate"
+        "modelAction": "Read"
       },
       {
         "concrete": {
-          "path": "tooling/contract/mcp-handshake.test.ts",
-          "symbol": "expectedTools"
+          "path": "apps/api/src/services/ledger/review.ts",
+          "symbol": "reviewSummary"
         },
-        "modelAction": "ListTools"
-      },
-      {
-        "concrete": {
-          "path": "apps/dashboard/src/components/get-started/optional-step.tsx",
-          "symbol": "OptionalStep"
-        },
-        "modelAction": "Refocus"
+        "modelAction": "Read"
       }
     ],
     "omitted": [
-      "The local tests check HTTP headers, Scope encoding, PKCE S256, the callback parameters and the page after focus."
+      "Tests exercise the database locks and compare all four Doors.",
+      "The browser tests cover focus, keyboard actions and the displayed conflicts."
     ]
   },
   "model": {
-    "module": "formal/b25-s8-chatgpt-handshake/Handshake.tla",
-    "config": "formal/b25-s8-chatgpt-handshake/Handshake.cfg",
+    "module": "formal/b21-s6-bulk-review/BulkReview.tla",
+    "config": "formal/b21-s6-bulk-review/BulkReview.cfg",
     "dependencies": [],
     "bounds": [
-      "Two registered callback choices and a third path, approval or refusal, and both PKCE outcomes.",
-      "All nonempty subsets of three Scopes, four tools and two protocol revisions."
+      "Two selected pairs, one optional third pair and two access levels.",
+      "Seven selection conditions, six replay conditions, two inverse conditions and three read states.",
+      "Two requests and two attempts to undo the first merge."
     ],
-    "fairness": [],
-    "invariants": [
-      "TypeOK",
-      "ExactCallback",
-      "ConsentBound",
-      "Negotiated",
-      "Visible",
-      "ReturnPath"
-    ],
-    "properties": []
+    "fairness": ["Weak fairness of Next requires the read after the final attempt."],
+    "invariants": ["Isolation", "BoundPreview", "Untouched", "Atomic", "Once", "CompleteEmpty"],
+    "properties": ["Completion"]
   },
   "negative": {
-    "file": "formal/b25-s8-chatgpt-handshake/Handshake.tla",
-    "action": "ListTools",
-    "original": "Scope(t) \\in token",
-    "replacement": "Scope(t) \\in Requested",
-    "defect": "Listing requested Scopes exposes tools outside the grant.",
+    "file": "formal/b21-s6-bulk-review/BulkReview.tla",
+    "action": "Confirm",
+    "original": "IF token /\\ fresh /\\ openSet",
+    "replacement": "IF token /\\ openSet",
+    "defect": "A changed effect can use the original Confirm token.",
     "expect": {
       "kind": "invariant",
-      "name": "Visible"
+      "name": "BoundPreview"
     }
   },
   "limits": [
-    "Discovery succeeds in the model. HTTP tests check metadata and the two callback formats.",
-    "The model covers one fresh client. Browser tests use local consent and intercept ChatGPT navigation. Hosted revisions remain unverified."
+    "The model represents validity and freshness with finite alternatives. Door tests change Transaction versions, evidence, choices, Splits and principals.",
+    "The model treats the locked write as one step. A database test races requests in opposite orders."
   ]
 }

@@ -689,17 +689,24 @@ export const DOOR_USAGE: ReadonlyMap<string, DoorUsage> = new Map([
     "duplicates.merge",
     {
       description: "Preview and confirm a merge",
-      flags: flagsOf({
-        candidateId: textFlag("Duplicate candidate id"),
-        choice: textFlag("Preferred Transaction id"),
-      }),
+      flags: [
+        text("candidateId", "candidate-id", "Duplicate candidate id"),
+        text("choice", "choice", "Preferred Transaction id"),
+        importJson(
+          "selection",
+          "JSON array of candidateId, version and choice from duplicates find",
+        ),
+      ],
     },
   ],
   [
     "duplicates.dismiss",
     {
       description: "Remember that two Transactions differ",
-      flags: flagsOf({ candidateId: textFlag("Duplicate candidate id") }),
+      flags: [
+        text("candidateId", "candidate-id", "Duplicate candidate id"),
+        importJson("selection", "JSON array of candidateId and version from duplicates find"),
+      ],
     },
   ],
   ["imports.list", { description: "List Import batches", flags: [] }],
