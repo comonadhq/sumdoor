@@ -1,5 +1,9 @@
 name: Sumdoor change proof
 description: Check the current Sumdoor proof contract on every candidate.
+inputs:
+  base:
+    description: Commit that the candidate is measured against. The base in the proof record must be an ancestor of it.
+    required: true
 runs:
   using: composite
   steps:
@@ -15,12 +19,14 @@ runs:
         set -eo pipefail
         proof_bin=$(mktemp -d "$RUNNER_TEMP/sumdoor-proof.XXXXXXXX")
         curl --fail --silent --show-error --location \
-          https://raw.githubusercontent.com/vahaah/astack/0c930d74772578d7a449a35186f3309f7911a8a8/dist/cli/astack.js \
+          https://raw.githubusercontent.com/vahaah/astack/6c0136e8c90594227259319f9b2ba7d015f0a3b7/dist/cli/astack.js \
           --output "$proof_bin/astack"
-        echo "2db25f35022f8504fd23d4c491c86c61fdcd2135671c0d1e129c2837b34d79b4  $proof_bin/astack" | sha256sum --check --strict
+        echo "9fe51c0a86dbded656056c7df2cd463d8e698ab8d76df3669bcd3106e6575516  $proof_bin/astack" | sha256sum --check --strict
         chmod 700 "$proof_bin/astack"
         echo "$proof_bin" >> "$GITHUB_PATH"
     - name: change-proof
       if: ${{ !cancelled() }}
       shell: bash
-      run: astack check proof
+      env:
+        BASE: ${{ inputs.base }}
+      run: astack check proof --base "$BASE"

@@ -27,6 +27,16 @@ The stack binds 54822, which lies in the ephemeral range of Linux, 32768 to 6099
 `Reserve` represents the step. `Connect` represents an outgoing connection, and `Start` represents `supabase start`.
 `StackPortsFree` allows a refused start only for a second stack. `SecondStackRefused` allows no start beside one. `KeptReservations` holds the earlier list.
 
+## Proof base
+
+Source: run 52091204664 on `d929921be`. Its record named the base `df6aa3952`, and `3ac866076` had merged before the push. The proof took its diff from the record and stopped on `design-system-tables-bulk__dark__1440.png`, a file of the other PR.
+
+- [criterion:NOISE-BASE] `tooling/proof-scope.ts` prints the commit of the event base. The `change-proof` action passes it to the proof action, which requires it and calls the proof command with `--base`. The scope rows then cover the paths of the candidate and not the paths that `main` changed after the record. A changed path with no scope row still fails, and so does a record whose base is not an ancestor of the event base.
+
+The earlier CLI, `0c930d747`, took `--base` only when it equalled the base in the record, so a new base alone could not repair the run. The pin moves to `6c0136e8c`, the first commit where `--base` gives the base of the diff.
+`Prove` represents the scope check. `Since` gives the paths after the event base or after the base in the record.
+`MainMoveIgnored` allows a failure only for a path with no scope row. `ScopeHoleFails` allows no pass beside one.
+
 ## Limits
 
 `setup-supabase` replays the migrations and the seed. A migration that becomes slow now gives a warning and no failure.

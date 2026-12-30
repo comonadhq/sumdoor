@@ -6,7 +6,7 @@ Source: DZ-95, ADR 0027, `REVIEW.md` §0 and §6, and `.github/workflows/check.y
 [criterion:R-scope] A PR needs change proof when it changes a gate file, the proof record or a formal model. No other change needs it. A gate file is any file under `tooling/`, `.github/` or `.astack/`, any `package.json`, `turbo.json`, `biome.json`, `.oxlintrc.json` or `tsconfig*.json`, the root `bunfig.toml` or `lefthook.yml`, and any file under `packages/tsconfig/`.
 [criterion:R-cover] `PROOF_PATHS` covers each script file that a CI step names by path. It covers each script file that a gate script of the root or the `tooling/` `package.json` names by path. It also covers each module that such a file imports by a relative path.
 
-[criterion:R-base] A pull_request run measures the test merge commit against its first parent. A push run measures `HEAD` against the commit before the push. Any other run fails.
+[criterion:R-base] A pull_request run measures the test merge commit against its first parent. A push run measures `HEAD` against the commit before the push. Any other run fails. The proof takes its diff from the same base (`formal/s0-ci-noise/contract.md`).
 [criterion:R-step] The step passes and prints the reason when no changed path needs proof. It names the paths and runs the proof when one does. It fails when `HEAD` of a pull_request run is not a merge.
 [criterion:R-log] DZ-95 follows DZ-94, with the decider `owner`.
 

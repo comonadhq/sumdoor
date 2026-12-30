@@ -5,7 +5,8 @@
   ],
   "tests": [
     "tooling/ci/check-budgets.test.ts",
-    "tooling/ci/stack-ports.test.ts"
+    "tooling/ci/stack-ports.test.ts",
+    "tooling/proof-scope.test.ts"
   ],
   "links": [
     {
@@ -41,6 +42,15 @@
         "NOISE-PORT-REFUSED",
         "NOISE-PORT-KEEP"
       ]
+    },
+    {
+      "criterion": "NOISE-BASE",
+      "controls": [
+        "NOISE-BASE",
+        "NOISE-BASE-PUSH",
+        "P-base",
+        "P-step"
+      ]
     }
   ],
   "exemptions": [
@@ -53,6 +63,16 @@
       "control": "CI-BUDGET-WORKFLOW",
       "kind": "shared",
       "reason": "formal/ci-budgets links this control to the budget-check job."
+    },
+    {
+      "control": "P-scope",
+      "kind": "shared",
+      "reason": "formal/review-loop links this control to the proof paths."
+    },
+    {
+      "control": "P-cover",
+      "kind": "shared",
+      "reason": "formal/review-loop links this control to the proof paths."
     }
   ]
 }

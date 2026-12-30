@@ -74,6 +74,8 @@
       "control": "W-boundary",
       "kind": "shared",
       "reason": "The wave-window proof in formal/wave-windows links this control. This change does not touch the stub lead-time rule."
-    }
+    },
+    { "control": "NOISE-BASE", "kind": "shared", "reason": "formal/s0-ci-noise links this control." },
+    { "control": "NOISE-BASE-PUSH", "kind": "shared", "reason": "formal/s0-ci-noise links this control." }
   ]
 }

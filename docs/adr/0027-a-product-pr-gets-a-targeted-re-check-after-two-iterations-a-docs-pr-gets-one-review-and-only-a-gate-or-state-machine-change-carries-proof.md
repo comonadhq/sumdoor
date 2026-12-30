@@ -66,6 +66,9 @@ The `change-proof` step of `check.yml` stays one named step, and it calls `.gith
 - When a changed path matches `PROOF_PATHS`, the step prints the paths and runs the unchanged proof action of `.astack/actions/proof/`. `PROOF_PATHS` holds the gate files above and `formal/**`. The proof record is under `.astack/`.
 - Otherwise the step prints the reason and passes. It never passes after a skip for a path in that list.
 
+> **Note 2026-12-30, S0, CI noise:** the proof action is no longer unchanged. The step gives it the base above, and the proof takes its diff from that base. Before, the proof used the base in the record, so a path that another PR merged first could fail a push run.
+> Source: `formal/s0-ci-noise/contract.md` and `tooling/proof-scope.test.ts`.
+
 A state machine has no path that CI can see. So review asks a product PR that changes one for a proof record, and the changed record makes the step run the proof. The `P-cover` control reads the script files that a CI step names by path. It also reads the script files that a gate script of the root or the `tooling/` `package.json` names by path. It fails when one of these files, or a module that it imports by a relative path, is outside `PROOF_PATHS`.
 
 The review settings do not change (DZ-96). The `change-proof` gate of `.claude/pr-review-hardening.profile.md` stays on every path, because the agent tooling writer refuses a `when_changed` value on that gate (ADR 0025 D1). So a Session that hardens a PR outside `PROOF_PATHS` records the result of the CI `change-proof` step as its proof result.

@@ -4,6 +4,11 @@
   "base": "13bdbe5f54144e332ae528ccf349336055b09354",
   "scope": [
     {
+      "path": ".astack/actions/proof/action.yml",
+      "obligation": "NOISE-BASE",
+      "modelRefs": ["MainMoveIgnored", "ScopeHoleFails", "Prove"]
+    },
+    {
       "path": ".astack/proof.json",
       "obligation": "NOISE-WORK",
       "modelRefs": [
@@ -12,8 +17,15 @@
         "SlowSetupWarns",
         "KeptReservations",
         "StackPortsFree",
-        "SecondStackRefused"
+        "SecondStackRefused",
+        "MainMoveIgnored",
+        "ScopeHoleFails"
       ]
+    },
+    {
+      "path": ".github/actions/change-proof/action.yml",
+      "obligation": "NOISE-BASE",
+      "modelRefs": ["MainMoveIgnored", "ScopeHoleFails", "Prove"]
     },
     {
       "path": ".github/actions/setup-supabase/action.yml",
@@ -29,8 +41,15 @@
         "SlowSetupWarns",
         "KeptReservations",
         "StackPortsFree",
-        "SecondStackRefused"
+        "SecondStackRefused",
+        "MainMoveIgnored",
+        "ScopeHoleFails"
       ]
+    },
+    {
+      "path": "docs/adr/0027-*.md",
+      "obligation": "NOISE-BASE",
+      "modelRefs": ["MainMoveIgnored", "ScopeHoleFails", "Prove"]
     },
     {
       "path": "docs/product/decision-log.md",
@@ -43,6 +62,16 @@
       "modelRefs": ["SetupNeverFails", "SlowWorkFails", "SlowSetupWarns", "Judge"]
     },
     {
+      "path": "formal/ci-pin/contract.md",
+      "obligation": "NOISE-BASE",
+      "modelRefs": ["MainMoveIgnored", "ScopeHoleFails", "Prove"]
+    },
+    {
+      "path": "formal/review-loop/*",
+      "obligation": "NOISE-BASE",
+      "modelRefs": ["MainMoveIgnored", "ScopeHoleFails", "Prove"]
+    },
+    {
       "path": "formal/s0-ci-noise/*",
       "obligation": "NOISE-WORK",
       "modelRefs": [
@@ -51,7 +80,9 @@
         "SlowSetupWarns",
         "KeptReservations",
         "StackPortsFree",
-        "SecondStackRefused"
+        "SecondStackRefused",
+        "MainMoveIgnored",
+        "ScopeHoleFails"
       ]
     },
     {
@@ -88,6 +119,16 @@
       "path": "tooling/ci/stack-ports.ts",
       "obligation": "NOISE-PORT",
       "modelRefs": ["KeptReservations", "StackPortsFree", "SecondStackRefused", "Reserve", "Start"]
+    },
+    {
+      "path": "tooling/proof-scope.test.ts",
+      "obligation": "NOISE-BASE",
+      "modelRefs": ["MainMoveIgnored", "ScopeHoleFails", "Prove"]
+    },
+    {
+      "path": "tooling/proof-scope.ts",
+      "obligation": "NOISE-BASE",
+      "modelRefs": ["MainMoveIgnored", "ScopeHoleFails", "Prove"]
     },
     {
       "path": "tooling/supabase-config.test.ts",
@@ -131,6 +172,14 @@
       {
         "name": "SecondStackRefused",
         "modelRef": "SecondStackRefused"
+      },
+      {
+        "name": "MainMoveIgnored",
+        "modelRef": "MainMoveIgnored"
+      },
+      {
+        "name": "ScopeHoleFails",
+        "modelRef": "ScopeHoleFails"
       }
     ],
     "adrs": [
@@ -141,7 +190,14 @@
     ],
     "controls": {
       "matrix": "formal/s0-ci-noise/spec-drift.json",
-      "criteria": ["NOISE-WORK", "NOISE-SETUP", "NOISE-LIMIT", "NOISE-REPLAY", "NOISE-PORT"]
+      "criteria": [
+        "NOISE-WORK",
+        "NOISE-SETUP",
+        "NOISE-LIMIT",
+        "NOISE-REPLAY",
+        "NOISE-PORT",
+        "NOISE-BASE"
+      ]
     }
   },
   "category": {
@@ -227,7 +283,8 @@
     "callersKnow": [
       "A budget limits work. Slow setup gives a warning.",
       "An unknown step, and a job with no recorded step, count as work.",
-      "The kernel gives no outgoing connection a port of the local stack. A second stack on such a port still stops the start."
+      "The kernel gives no outgoing connection a port of the local stack. A second stack on such a port still stops the start.",
+      "The proof reads its diff from the base of the event. The base in the record must be an ancestor of it."
     ],
     "deletionTest": "Without the split, a slow checkout fails a run whose tests are fast.",
     "alternatives": [
@@ -246,6 +303,10 @@
       {
         "name": "Move the stack below the ephemeral range",
         "rejectedBecause": "Over 20 files name the port."
+      },
+      {
+        "name": "Rewrite the base in the record after each merge",
+        "rejectedBecause": "Each merge to main makes every open record stale again."
       }
     ],
     "relation": [
@@ -269,12 +330,20 @@
           "symbol": "verifyStackPorts"
         },
         "modelAction": "Reserve"
+      },
+      {
+        "concrete": {
+          "path": "tooling/proof-scope.ts",
+          "symbol": "baseRef"
+        },
+        "modelAction": "Prove"
       }
     ],
     "omitted": [
       "The model gives setup and work small integers. Tests use the recorded durations.",
       "The step limits do not change, so the model leaves them out.",
-      "The model has one stack port, one port that was reserved before and one free port."
+      "The model has one stack port, one port that was reserved before and one free port.",
+      "The model takes the paths that main changed and a path outside the scope rows as two Booleans."
     ]
   },
   "model": {
@@ -283,7 +352,8 @@
     "dependencies": [],
     "bounds": [
       "Setup takes 0 to 3 units. Known and unknown work take 0 to 2 units each.",
-      "One outgoing connection and at most one second stack."
+      "One outgoing connection and at most one second stack.",
+      "One record, one move of main and one path outside the scope rows."
     ],
     "fairness": [],
     "invariants": [
@@ -293,7 +363,9 @@
       "SlowSetupWarns",
       "KeptReservations",
       "StackPortsFree",
-      "SecondStackRefused"
+      "SecondStackRefused",
+      "MainMoveIgnored",
+      "ScopeHoleFails"
     ],
     "properties": []
   },
