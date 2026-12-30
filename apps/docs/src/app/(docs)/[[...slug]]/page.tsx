@@ -17,7 +17,11 @@ export default async function Page({ params }: { readonly params: Promise<DocsPa
   const Mdx = page.data.body;
 
   return (
-    <DocsPage toc={page.data.toc} full={page.data.full}>
+    <DocsPage
+      tableOfContent={{ container: { role: "navigation", "aria-labelledby": "toc-title" } }}
+      toc={page.data.toc}
+      full={page.data.full}
+    >
       <DocsTitle>{page.data.title}</DocsTitle>
       <DocsDescription>{page.data.description}</DocsDescription>
       <DocsBody>

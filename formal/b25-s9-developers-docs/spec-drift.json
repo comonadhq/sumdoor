@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "specs": ["formal/b25-s9-developers-docs/contract.md"],
+  "tests": [
+    "apps/docs/src/lib/inventory.test.ts",
+    "apps/docs/src/lib/examples.test.ts",
+    "apps/docs/src/tool-list.test.tsx",
+    "apps/docs/e2e/reference.spec.ts",
+    "tooling/ci/deploy-filters.test.ts"
+  ],
+  "links": [
+    { "criterion": "S9-PAIRS", "controls": ["S9-PUBLIC", "S9-REJECT"] },
+    { "criterion": "S9-ACCESS", "controls": ["S9-PRIVATE", "S9-PUBLIC"] },
+    { "criterion": "S9-REFERENCE", "controls": ["S9-PAGE", "S9-EXAMPLES"] },
+    { "criterion": "S9-PRESENTATION", "controls": ["S9-CONTRAST", "S9-THEME"] },
+    { "criterion": "S9-MESSAGES", "controls": ["S9-COPY", "S9-COUNT", "S9-LITERALS", "S9-PAGE"] },
+    { "criterion": "S9-INPUTS", "controls": ["S9-CACHE", "S9-DEPLOY", "CI-DEPLOY-GRAPH"] }
+  ],
+  "exemptions": [
+    {
+      "control": "CI-DEPLOY-WAIT",
+      "kind": "shared",
+      "reason": "The deployment proof in formal/ci-deploy covers the order of jobs."
+    },
+    {
+      "control": "CI-DEPLOY-DOCKER",
+      "kind": "shared",
+      "reason": "The deployment proof in formal/ci-deploy covers the API image."
+    },
+    {
+      "control": "T31-TRIGGER-INPUTS",
+      "kind": "shared",
+      "reason": "The clock proof in formal/t31-today-clock covers the Trigger bundle."
+    }
+  ]
+}

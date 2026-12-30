@@ -14,3 +14,14 @@
     font-family: var(--font-geist-mono), ui-monospace, monospace;
   }
 }
+
+#nd-page :where(:not(pre) > code, a),
+.tool-list {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+#nd-page pre code {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

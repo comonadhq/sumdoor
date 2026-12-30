@@ -1,7 +1,7 @@
 {
   "version": 1,
   "change": "B21/S7 Pending edits reach the posted row without breaking Splits",
-  "base": "219b7a15fc4cd73cc904ae84d3fef2900bafeac9",
+  "base": "d69d43fe71887af15df200d3475f22774c30f817",
   "scope": [
     {
       "path": ".astack/proof.json",

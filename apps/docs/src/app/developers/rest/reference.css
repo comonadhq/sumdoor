@@ -1,0 +1,49 @@
+.rest-reference .scalar-api-reference {
+  --scalar-color-2: color-mix(in srgb, var(--scalar-color-1) 77%, var(--scalar-background-1));
+  --scalar-color-3: var(--scalar-color-2);
+  --scalar-font: var(--font-geist-sans);
+  --scalar-font-code: var(--font-geist-mono);
+}
+
+.rest-reference .sidebar-search-placeholder,
+.rest-reference .hljs-number,
+.rest-reference .hljs-literal,
+.rest-reference .hljs-symbol {
+  color: var(--scalar-color-2);
+}
+
+.rest-reference .endpoint-label :is(.endpoint-label-name, .endpoint-label-path) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 640px) {
+  .rest-reference .reference-endpoint .section-accordion-header {
+    flex-wrap: wrap;
+  }
+
+  .rest-reference .reference-endpoint .section-accordion-button-content {
+    flex-basis: 100%;
+  }
+}
+
+.rest-reference .endpoint-anchor {
+  padding-inline-end: 1.75rem;
+}
+
+.rest-reference .parameter-item-description-summary {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.rest-reference .tab-list {
+  flex-wrap: wrap;
+}
+
+.rest-reference .scalar-code-block-pre,
+.rest-reference .scalar-code-block-pre :is(code, .line) {
+  width: 100%;
+  max-width: 100%;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

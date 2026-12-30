@@ -1,19 +1,24 @@
 ---
 title: Doors and API reference
-description: One capability definition served across Dashboard tRPC, REST /v1, MCP and CLI.
+description: A Door connects one capability to dashboard tRPC, REST, MCP and the CLI.
 ---
 
-Every Sumdoor capability is declared once with its input schema, output schema, required Scope and surface metadata.
+Use the [developer reference](/developers) to look up a Door by tool name, Scope or REST path.
+Each public Door shares one input schema, output contract and required Scope across the four interfaces.
 
 ## OpenAPI specification
 
-The live OpenAPI 3.1 document is served by the API at `/openapi.json`.
+[Explore REST in Scalar](/developers#rest-reference) or download the live [OpenAPI document](https://api.sumdoor.com/openapi.json).
+Each operation lists its Scope under `x-sumdoor-scope`.
 
 ## Model Context Protocol
 
-Connect MCP clients to `https://api.sumdoor.com/mcp`. Discovery metadata is exposed at `/.well-known/oauth-protected-resource` and `/.well-known/oauth-authorization-server`.
+Connect to `https://api.sumdoor.com/mcp`. Follow the [authentication guide](/developers#authentication),
+then compare your client's `tools/list` with the [MCP tool inventory](/developers#mcp-tools).
 
 ## Command-line interface
+
+Sign in through your browser and read your profile.
 
 ```bash
 sumdoor auth login

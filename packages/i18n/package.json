@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./cldr": "./src/cldr.ts",
+    "./docs": "./src/docs.ts",
     "./locales": "./src/locales.ts",
     "./manifest-schema": "./src/manifest-schema.ts",
     "./namespaces": "./src/namespaces.ts",
