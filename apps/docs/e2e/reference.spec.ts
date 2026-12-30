@@ -139,20 +139,24 @@ for (const width of [1440, 390]) {
       );
       await capture("developers");
       await page.locator('#nd-page a[href="#mcp-tools"]').first().click();
-      const search = page.getByRole("searchbox");
+      const search = page.getByRole("searchbox", { name: "Search by name, Scope or REST path" });
+      const status = page.locator(".tool-list").getByRole("status");
       await expect(search).toBeInViewport();
       await search.fill("reports.read");
       await expect(rows).toHaveCount(tools.filter((tool) => tool.scope === "reports.read").length);
       await search.fill("sankey");
       await expect(rows).toHaveCount(1);
       await expect(rows).toHaveId("reports_sankey");
+      await expect(status).toHaveText(`Showing 1 tool out of ${tools.length}`);
       await search.blur();
       await capture("developers--state-tools");
       await search.fill("/v1/duplicates/merge");
       await expect(rows).toHaveId("duplicates_merge");
       await search.fill("developer.apiKeys.create");
       await expect(rows).toHaveCount(0);
+      await expect(status).toHaveText(`Showing 0 tools out of ${tools.length}`);
       await search.clear();
+      await expect(status).toHaveText(`Showing ${tools.length} tools out of ${tools.length}`);
       await page.goto(origin + "/developers#reports_sankey");
       await expect(page.locator("#reports_sankey")).toBeInViewport();
       await expect(page.locator("#reports_sankey a").last()).toHaveAttribute(

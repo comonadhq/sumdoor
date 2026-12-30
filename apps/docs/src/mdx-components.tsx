@@ -1,3 +1,4 @@
+import { translateDocs as t } from "@sumdoor/i18n/docs";
 import defaultMdxComponents from "fumadocs-ui/mdx";
 import type { MDXComponents } from "mdx/types";
 import Link from "next/link";
@@ -12,14 +13,14 @@ function RestReference() {
     <>
       <p>
         <Link href="/developers/rest" prefetch={false}>
-          Full-screen Scalar
+          {t("docs.rest.fullScreen")}
         </Link>{" "}
-        · <a href={`${origin}/openapi.json`}>Live OpenAPI JSON</a>
+        · <a href={`${origin}/openapi.json`}>{t("docs.rest.liveSpec")}</a>
       </p>
       <iframe
         className="w-full rounded-md border border-fd-border"
         height="540"
-        title="Sumdoor REST reference"
+        title={t("docs.rest.frameTitle")}
         src="/developers/rest"
       />
     </>
@@ -30,9 +31,8 @@ function ToolInventory() {
   return (
     <>
       <p>
-        The public inventory includes {inventory.filter((tool) => !tool.binary).length} standard
-        Doors and the document download. REST streams the file. MCP returns a short-lived signed
-        URL.
+        {t("docs.tools.inventory", { count: inventory.filter((tool) => !tool.binary).length })}{" "}
+        {t("docs.tools.restDownload")} {t("docs.tools.mcpDownload")}
       </p>
       <ToolList tools={inventory} />
     </>

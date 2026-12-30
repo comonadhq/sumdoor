@@ -1,4 +1,5 @@
 "use client";
+import { translateDocs as t } from "@sumdoor/i18n/docs";
 import { Input } from "@ui-sdk/react/input";
 import Link from "next/link";
 import { useState } from "react";
@@ -16,7 +17,7 @@ export function ToolList({ tools }: { readonly tools: typeof inventory }) {
   return (
     <div className="not-prose tool-list min-h-[75svh]">
       <label htmlFor="tool-search" className="font-medium">
-        Search by name, Scope or REST path
+        {t("docs.tools.search")}
       </label>
       <Input
         type="search"
@@ -26,7 +27,7 @@ export function ToolList({ tools }: { readonly tools: typeof inventory }) {
         className="mt-2 h-9 w-full min-w-0 rounded-md border border-fd-muted-foreground bg-transparent px-3 py-1 text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fd-foreground md:text-sm"
       />
       <p role="status" className="my-3 text-sm text-fd-muted-foreground">
-        {matches.length} of {tools.length} tools
+        {t("docs.tools.count", { count: matches.length, total: tools.length })}
       </p>
       <ul>
         {matches.map((tool) => (
@@ -53,8 +54,11 @@ export function ToolList({ tools }: { readonly tools: typeof inventory }) {
               {tool.rest}
             </Link>
             <p className="mt-2 text-sm text-fd-muted-foreground">
-              Read-only {tool.readOnly ? "yes" : "no"} · Confirmation {tool.confirm ? "yes" : "no"}{" "}
-              · Destructive {tool.destructive ? "yes" : "no"}
+              {t("docs.tools.flags", {
+                readOnly: String(tool.readOnly),
+                confirm: String(tool.confirm),
+                destructive: String(tool.destructive),
+              })}
             </p>
           </li>
         ))}
