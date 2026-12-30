@@ -17,13 +17,18 @@
         "I8-EVIDENCE",
         "I8-REPLAY",
         "I8-TARGET",
-        "I8-SELF"
+        "I8-SELF",
+        "I8-REQUIRED",
+        "I8-TRIM"
       ]
     },
     {
       "criterion": "I8-IDENTITY",
       "controls": [
         "I8-GROUP",
+        "I8-NAME",
+        "I8-DESTINATION",
+        "I8-TRIM-TARGET",
         "I8-TARGET",
         "I8-AMOUNT",
         "I8-SPLIT",

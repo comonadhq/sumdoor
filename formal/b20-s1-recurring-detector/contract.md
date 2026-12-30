@@ -1,7 +1,7 @@
 # Recurring payments from history
 
-- [criterion:I8-INPUT] Use the Effective date through the supplied date. Count each posted canonical Transaction ID once in its Space. Skip synthetic and hidden rows. Count only the debit of a Transfer between distinct Accounts.
-- [criterion:I8-IDENTITY] Keep currency, direction and Merchant, name key or target Account separate. A change of payer keeps the target. Compare the nearest last amount in minor units. Keep a move of 25%. Split a larger move before counting gaps.
+- [criterion:I8-INPUT] Use the Effective date through the supplied date. Trim IDs and require a Transaction ID, a Space ID and an Account ID. Count each posted canonical Transaction ID once in its Space. Skip synthetic and hidden rows. Count only the debit of a Transfer between distinct Accounts with a non-blank target ID.
+- [criterion:I8-IDENTITY] Keep currency, direction and Merchant, name key or target Account separate. If the Merchant ID is blank, use the normalised name key. A change of payer keeps the target. Compare the nearest last amount in minor units. Keep a move of 25%. Split a larger move before you count gaps.
 - [criterion:I8-TIME] Use a strict majority of gaps. Two payments suffice for an early series or a mature annual series. Other series mature at three. Only a delay beyond 1.5 periods ends an active series.
 
   For semi-monthly payments, require three or more payments and two distinct days of the month. Clamp each day to the end of a short month and allow a shift of one day either way. More than half of all gaps must fit that pair and span 11 to 17 days. At least one matching gap must differ from 14 days.

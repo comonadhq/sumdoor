@@ -141,6 +141,44 @@ test.each([
   },
 );
 
+test.each(["id", "spaceId", "accountId"])("[control:I8-REQUIRED] ignore a blank %s", (field) => {
+  const invalid = weekly.map((row) => ({ ...row, [field]: "   " }));
+  expect(detect({ asOf, history: [payment("valid", "2026-04-09"), ...invalid] })).toEqual([]);
+});
+
+test("[control:I8-NAME] a blank Merchant ID leaves the normalised name available", () => {
+  const history = weekly.map((row) => ({ ...row, merchantId: "   ", nameKey: "  MÉRCHANT   1 " }));
+  expect(detect({ asOf, history })).toMatchObject([
+    { identity: { kind: "name", nameKey: "merchant 1" }, memberIds: ["a", "b", "c"] },
+  ]);
+});
+
+test("[control:I8-DESTINATION] a blank target cannot identify a Transfer", () => {
+  const history = monthly.map((row) => debit(row, "   "));
+  expect(detect({ asOf, history })).toEqual([]);
+});
+
+test("[control:I8-TRIM] trim IDs before grouping, replay and the Space detection check", () => {
+  const history = weekly.map((row) => ({
+    ...row,
+    id: ` ${row.id} `,
+    spaceId: " s1 ",
+    accountId: " a1 ",
+    merchantId: " m1 ",
+  }));
+  const result = detect({ asOf, history: weekly });
+  expect(detect({ asOf, history })).toEqual(result);
+  expect(detect({ asOf, history: [...weekly, ...history] })).toEqual(result);
+  expect(detect({ asOf, history, detection: new Map([["s1", "off"]]) })).toEqual([]);
+});
+
+test("[control:I8-TRIM-TARGET] a padded target ID identifies the same Account", () => {
+  const history = monthly.map((row) => debit(row, row.id === "b" ? "loan" : " loan "));
+  expect(detect({ asOf, history })).toMatchObject([
+    { identity: { kind: "target", targetAccountId: "loan" }, memberIds: ["a", "b", "c"] },
+  ]);
+});
+
 test.each([125n, 75n])("[control:I8-AMOUNT] a move to %s stays within 25 percent", (amount) => {
   const history = [payment("a", "2026-04-01"), payment("b", "2026-04-08", -amount)];
   expect(detect({ asOf, history })).toMatchObject([{ memberIds: ["a", "b"] }]);

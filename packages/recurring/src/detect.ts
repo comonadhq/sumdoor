@@ -16,17 +16,19 @@ interface Evidence {
   identity: Identity;
 }
 
-function subject(row: HistoryRow): Identity | undefined {
+function subject(row: HistoryRow, accountId: string): Identity | undefined {
   switch (row.leg) {
     case "credit":
       return;
-    case "debit":
-      if (row.targetAccountId.trim() === row.accountId.trim()) return;
-      if (row.targetAccountId && row.amountMinor !== null && row.amountMinor < 0n)
-        return { kind: "target", targetAccountId: row.targetAccountId };
-      return;
+    case "debit": {
+      const targetAccountId = row.targetAccountId.trim();
+      if (!targetAccountId || targetAccountId === accountId) return;
+      if (row.amountMinor === null || row.amountMinor >= 0n) return;
+      return { kind: "target", targetAccountId };
+    }
     case "unpaired": {
-      if (row.merchantId) return { kind: "merchant", merchantId: row.merchantId };
+      const merchantId = row.merchantId?.trim();
+      if (merchantId) return { kind: "merchant", merchantId };
       const nameKey = matchingKey(row.nameKey ?? "");
       return nameKey ? { kind: "name", nameKey } : undefined;
     }
@@ -48,8 +50,12 @@ function compare(a: string, b: string) {
 function evidence({ history, detection }: DetectionInput, cutoff: number): Evidence[] {
   const rows: Evidence[] = [];
   for (const row of history) {
+    const id = row.id.trim();
+    const spaceId = row.spaceId.trim();
+    const accountId = row.accountId.trim();
+    if (!id || !spaceId || !accountId) continue;
     if (
-      detection?.get(row.spaceId) === "off" ||
+      detection?.get(spaceId) === "off" ||
       row.status !== "posted" ||
       row.held ||
       row.synthetic ||
@@ -64,15 +70,15 @@ function evidence({ history, detection }: DetectionInput, cutoff: number): Evide
     if (!date) continue;
     const day = calendarDay(date);
     if (!(day <= cutoff)) continue;
-    const identity = subject(row);
+    const identity = subject(row, accountId);
     if (!identity) continue;
     rows.push({
-      id: row.id,
+      id,
       date,
       day,
-      accountId: row.accountId,
+      accountId,
       amount: magnitude(row.amountMinor),
-      spaceId: row.spaceId,
+      spaceId,
       currency: row.currency,
       direction: row.amountMinor < 0n ? "outflow" : "inflow",
       identity,
