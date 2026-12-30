@@ -91,7 +91,11 @@
         "B20-CARD-GAP",
         "B20-PAYDAY",
         "B20-RESTORED-SHORTFALL",
-        "B20-STORED-PROJECTION"
+        "B20-STORED-PROJECTION",
+        "B20-SHIFTED-FEED",
+        "B20-SHIFTED-TARGET",
+        "B20-SHIFTED-FEED-DB",
+        "B20-SHIFTED-TARGET-DB"
       ]
     },
     {

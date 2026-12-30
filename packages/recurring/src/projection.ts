@@ -165,6 +165,27 @@ function targetKey(targetAccountId: string, cadence: Cadence, currency: string) 
   return JSON.stringify([targetAccountId, cadence, currency]);
 }
 
+function nearestSlot(
+  dates: ReadonlySet<string>,
+  schedule: Pick<ScheduleRow, "dueDate" | "cadence">,
+  dayWindow: number,
+) {
+  if (dates.has(schedule.dueDate)) return schedule.dueDate;
+  const day = calendarDay(schedule.dueDate);
+  let nearest = schedule.dueDate;
+  let distance = Infinity;
+  for (const date of dates) {
+    const candidate = calendarDay(date);
+    if (!isSlotOccupied([candidate], day, schedule.cadence, dayWindow)) continue;
+    const gap = Math.abs(day - candidate);
+    if (gap < distance || (gap === distance && date < nearest)) {
+      nearest = date;
+      distance = gap;
+    }
+  }
+  return nearest;
+}
+
 const blank = {
   occurrenceId: null,
   seriesId: null,
@@ -179,7 +200,24 @@ function orderedBills(input: ProjectionInput) {
   const bills = new Map<string, Bill>();
   const byId = new Map(input.series.filter((s) => s.spaceId === spaceId).map((s) => [s.id, s]));
   const byTarget = new Map<string, CalendarSeries | null>();
-  const stored = occurrencesBySeries(input.occurrences.filter((row) => row.spaceId === spaceId));
+  const slots = new Map<string, Set<string>>();
+  function addSlot(target: string, cadence: Cadence, currency: string, date: string) {
+    const id = targetKey(target, cadence, currency);
+    const dates = slots.get(id);
+    if (dates) dates.add(date);
+    else slots.set(id, new Set([date]));
+  }
+  const occurrences = input.occurrences.filter((row) => row.spaceId === spaceId);
+  const stored = occurrencesBySeries(occurrences);
+  if (input.schedules?.length) {
+    for (const row of occurrences) {
+      const direct = row.seriesId ? byId.get(row.seriesId) : undefined;
+      const target = row.targetAccountId ?? direct?.targetAccountId;
+      const cadence = row.cadence ?? direct?.cadence;
+      if (target && cadence && row.currency)
+        addSlot(target, cadence, row.currency, row.expectedDate);
+    }
+  }
   for (const series of [...byId.values()].sort((a, b) => a.id.localeCompare(b.id))) {
     const {
       id,
@@ -231,20 +269,26 @@ function orderedBills(input: ProjectionInput) {
         dueDate,
       };
       const idKey = key(bill);
-      if (!bills.has(idKey)) bills.set(idKey, bill);
+      if (bills.has(idKey)) continue;
+      bills.set(idKey, bill);
+      if (targetAccountId && input.schedules?.length)
+        addSlot(targetAccountId, cadence, currency, dueDate);
     }
   }
   const candidates = new Map<string, Bill>();
   for (const { spaceId: owner, ...schedule } of input.schedules ?? []) {
     if (owner !== spaceId || schedule.dueDate > to) continue;
-    const id = key({ ...schedule, seriesId: null });
+    const target = targetKey(schedule.targetAccountId, schedule.cadence, schedule.currency);
+    const series = byTarget.get(target);
+    const dates = slots.get(target);
+    const dueDate = dates ? nearestSlot(dates, schedule, series?.dayWindow ?? 0) : schedule.dueDate;
+    if (dueDate > to) continue;
+    const id = key({ ...schedule, dueDate, seriesId: null });
     const previous = bills.get(id);
-    const series = byTarget.get(
-      targetKey(schedule.targetAccountId, schedule.cadence, schedule.currency),
-    );
     const bill: Bill = {
       ...blank,
       ...schedule,
+      dueDate,
       ...(series && {
         seriesId: series.id,
         payingAccountId: series.primaryAccountId,
@@ -260,8 +304,8 @@ function orderedBills(input: ProjectionInput) {
     bills.set(id, selected);
     candidates.set(id, selected);
   }
-  for (const row of input.occurrences) {
-    if (row.spaceId !== spaceId || row.expectedDate > to) continue;
+  for (const row of occurrences) {
+    if (row.expectedDate > to) continue;
     const direct = row.seriesId ? byId.get(row.seriesId) : undefined;
     const identity = {
       occurrenceId: row.id,
@@ -301,9 +345,7 @@ function orderedBills(input: ProjectionInput) {
     if (reopen) candidates.delete(id);
     else candidates.set(id, bill);
   }
-  const linked = new Set(
-    input.occurrences.filter((row) => row.spaceId === spaceId).map((row) => row.transactionId),
-  );
+  const linked = new Set(occurrences.map((row) => row.transactionId));
   const bySeries = occurrencesBySeries([...candidates.values()]);
   for (const { seriesId, dayWindow, tolerancePct, payments } of input.memberPayments ?? []) {
     const series = byId.get(seriesId);

@@ -1224,3 +1224,70 @@ test.each([
     ]);
   },
 );
+
+test.each(["loan_payment", "card_due"] as const)(
+  "[control:B20-SHIFTED-FEED] a shifted %s uses the series date before and after payment",
+  (source) => {
+    const dueDate = "2026-10-12";
+    const feed = { ...septemberSchedule, source, dueDate: "2026-10-10" };
+    const read = {
+      ...october,
+      asOf: "2026-10-05",
+      series: [{ ...nextPayment, nextExpected: dueDate, day: 12 }],
+      schedules: [feed],
+    };
+    expect(projectBills(read)).toMatchObject({
+      rows: [{ dueDate, projectedBalanceMinor: 30_000n, mayNotBeCovered: false }],
+      committed: [{ currency: "EUR", amountMinor: 50_000n }],
+    });
+    const paid = {
+      ...septemberBill,
+      expectedDate: dueDate,
+      transactionId: "oct",
+      paymentDate: dueDate,
+      status: "paid" as const,
+    };
+    expect(
+      projectBills({
+        ...read,
+        asOf: "2026-10-15",
+        series: [nextPayment],
+        occurrences: [{ ...paid, targetAccountId: null, cadence: null }],
+      }),
+    ).toMatchObject({
+      rows: [{ dueDate, status: "paid", cashMinor: null, mayNotBeCovered: false }],
+      overdue: [],
+      committed: [],
+    });
+  },
+);
+
+test.each(["loan_payment", "card_due"] as const)(
+  "[control:B20-SHIFTED-TARGET] a stored %s skip wins without a series and beyond the requested end",
+  (source) => {
+    const stored = {
+      ...septemberBill,
+      source,
+      seriesId: null,
+      expectedDate: "2026-10-12",
+      status: "skipped" as const,
+    };
+    const feed = { ...septemberSchedule, source, dueDate: "2026-10-10" };
+    const read = { ...october, series: [], occurrences: [stored], schedules: [feed] };
+    expect(projectBills(read)).toMatchObject({
+      rows: [{ dueDate: stored.expectedDate, status: "skipped", mayNotBeCovered: false }],
+      committed: [],
+    });
+    expect(projectBills({ ...read, to: feed.dueDate }).rows).toEqual([]);
+    for (const other of [
+      { currency: "USD" },
+      { targetAccountId: "second" },
+      { cadence: "annual" as const },
+      { spaceId: "other" },
+    ]) {
+      expect(projectBills({ ...read, occurrences: [{ ...stored, ...other }] }).committed).toEqual([
+        { currency: "EUR", amountMinor: 50_000n },
+      ]);
+    }
+  },
+);

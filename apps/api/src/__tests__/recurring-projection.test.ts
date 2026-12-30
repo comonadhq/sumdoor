@@ -3925,3 +3925,93 @@ test.each(["skipped", "expected"] as const)(
       expect(await recurringProjection(db, spaceId, { ...september, asOf })).toEqual(current);
     }),
 );
+
+test("[control:B20-SHIFTED-FEED-DB] the loan schedule follows a shifted October payment", () =>
+  withProjection(async (db, spaceId) => {
+    const { schedule, pay } = await loan(db, spaceId);
+    for (const date of monthlyHistory) await pay(date);
+    await detectSeries(db, spaceId, rentDates.reminder);
+    const september = await pay("2026-09-12");
+    await detectSeries(db, spaceId, "2026-09-12", { transactionId: september });
+    const dueDate = "2026-10-12";
+    expect(
+      await db
+        .update(recurringSeries)
+        .set({ importance: "essential" })
+        .where(eq(recurringSeries.spaceId, spaceId))
+        .returning(),
+    ).toMatchObject([{ dayRule: { day: 12 }, nextExpected: dueDate }]);
+    const read = async (asOf: string, balanceMinor: number) => {
+      await db.insert(accountBalancesDaily).values({
+        spaceId,
+        accountId: schedule.payingAccountId,
+        date: asOf,
+        balanceMinor,
+        currency: "EUR",
+        source: "derived",
+      });
+      return recurringProjection(db, spaceId, { from: range.from, to: "2026-10-31", asOf }, [
+        { ...schedule, dueDate: octoberPayment },
+      ]);
+    };
+    expect(await read("2026-10-05", 80_000)).toMatchObject({
+      rows: [{ dueDate, projectedBalanceMinor: 30_000, mayNotBeCovered: false }],
+      overdue: [],
+      committed: committedPayment,
+    });
+    const transactionId = await pay(dueDate);
+    await detectSeries(db, spaceId, dueDate, { transactionId });
+    expect(await read("2026-10-15", 40_000)).toMatchObject({
+      rows: [
+        {
+          dueDate,
+          transactionId,
+          status: "paid",
+          projectedBalanceMinor: 40_000,
+          mayNotBeCovered: false,
+        },
+      ],
+      overdue: [],
+      committed: [],
+    });
+  }));
+
+test("[control:B20-SHIFTED-TARGET-DB] a loan skip without a series replaces a nearby schedule", () =>
+  withProjection(async (db, spaceId) => {
+    const { schedule } = await loan(db, spaceId);
+    const { targetAccountId, payingAccountId, currency, source, cadence } = schedule;
+    await db.insert(billOccurrences).values({
+      spaceId,
+      targetAccountId,
+      currency,
+      source,
+      cadence,
+      expectedDate: "2026-10-12",
+      expectedMinor: 50_000,
+      status: "skipped",
+    });
+    const asOf = "2026-10-05";
+    await db.insert(accountBalancesDaily).values({
+      spaceId,
+      accountId: payingAccountId,
+      date: asOf,
+      balanceMinor: 40_000,
+      currency,
+      source: "derived",
+    });
+    const read = (to: string) =>
+      recurringProjection(db, spaceId, { from: range.from, to, asOf }, [
+        { ...schedule, dueDate: octoberPayment },
+      ]);
+    expect(await read("2026-10-31")).toMatchObject({
+      rows: [{ dueDate: "2026-10-12", status: "skipped", mayNotBeCovered: false }],
+      overdue: [],
+      committed: [],
+    });
+    expect(await read(octoberPayment)).toMatchObject({
+      rows: [],
+      overdue: [],
+      committed: [],
+      coverage: { state: "empty" },
+    });
+  }));
