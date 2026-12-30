@@ -32,6 +32,8 @@ import {
   type JobChildWaiter,
 } from "../services/jobs/context";
 import { createJobDispatcher, withAfterCommitWindow } from "../services/jobs/dispatch";
+import { CREATED } from "../services/ledger/import-contract";
+import { importPath, removeImports } from "../services/ledger/import-storage";
 import { recurringHistory } from "../services/ledger/read-contracts";
 import { send } from "../services/notifications/send";
 import { detectSeries } from "../services/recurring/detection";
@@ -43,6 +45,7 @@ import {
 } from "../services/recurring/read-contracts";
 import { reminderDate, reminderEvents } from "../services/recurring/reminders";
 import type { Transaction } from "../trpc/context";
+import { dataOf, openFourDoors } from "./four-doors";
 import {
   loginAs,
   mintUser,
@@ -162,6 +165,170 @@ test("[control:B20-MODE] suggestions stay silent, auto admits maturity and off p
         ?.settings,
     ).toEqual({ recurring: { detection: "off", keep: true }, unrelated: 42 });
   }));
+
+test.each(["undo", "exclude", "confirmed"] as const)(
+  "[control:B20-EVIDENCE] automatic reminders follow canonical CSV payments after %s",
+  async (scenario) => {
+    const database = openDatabase();
+    const doors = await openFourDoors(database);
+    const person = await doors.mintPerson("evidence", { homeCountry: "DE", baseCurrency: "EUR" });
+    const { spaceId, jwt: bearer } = person;
+    const job = reminderJob();
+    const paths: string[] = [];
+    try {
+      const db = store.db;
+      const accountId = uuid();
+      await db.insert(accounts).values({
+        id: accountId,
+        spaceId,
+        name: "Rent",
+        kind: "checking",
+        classification: "asset",
+        currency: "EUR",
+      });
+      await setRecurringDetection(db, spaceId, "auto");
+      const file = Buffer.from(
+        [
+          "Day,Memo,Amount,Unit",
+          "2026-07-28,Rent,-500,EUR",
+          "2026-08-28,Rent,-500,EUR",
+          "2026-09-28,Rent,-500,EUR",
+        ].join("\n"),
+      ).toString("base64");
+      const [batch] = CREATED.parse(
+        dataOf(
+          await doors.call("trpc", {
+            bearer,
+            procedure: "imports.create",
+            input: {
+              file,
+              mapping: { date: "Day", description: "Memo", amount: "Amount", currency: "Unit" },
+              signage: "outflow_negative",
+              targets: [{ accountId, currency: "EUR" }],
+            },
+          }),
+        ),
+      ).batches;
+      if (!batch) throw new Error("Missing Import batch");
+      paths.push(importPath(spaceId, batch.id));
+      await withPinnedDay(asOf, async () => {
+        expect(
+          dataOf(
+            await doors.call("trpc", {
+              bearer,
+              procedure: "imports.confirm",
+              input: { id: batch.id },
+            }),
+          ),
+        ).toEqual({ id: batch.id });
+      });
+      const read = async () => {
+        const [series] = await db
+          .select()
+          .from(recurringSeries)
+          .where(eq(recurringSeries.spaceId, spaceId));
+        if (!series) throw new Error("Missing Recurring series");
+        return series;
+      };
+      const initial = await read();
+      expect(initial).toMatchObject({
+        status: "mature",
+        userConfirmed: false,
+        nextExpected: "2026-10-28",
+      });
+      expect(initial.memberTransactionIds).toHaveLength(3);
+      await db
+        .update(recurringSeries)
+        .set({ importance: "essential", userConfirmed: scenario === "confirmed" })
+        .where(eq(recurringSeries.id, initial.id));
+      const run = async () => {
+        await job.run(spaceId, "2026-10-25T12:00Z");
+        const bills = await db
+          .select()
+          .from(billOccurrences)
+          .where(eq(billOccurrences.spaceId, spaceId));
+        const notices = await db
+          .select()
+          .from(activities)
+          .where(and(eq(activities.spaceId, spaceId), eq(activities.type, "bill_due")));
+        const emails = (await emailGroup(database, spaceId)).filter(
+          (row) => row.type === "bill_due",
+        );
+        return {
+          bills: bills.length,
+          notices: notices.length,
+          emails: emails.length,
+          essential: await outstandingEssential(db, spaceId, initial.id, "2026-10-28"),
+        };
+      };
+      const silent = { bills: 0, notices: 0, emails: 0, essential: false };
+      const due = { bills: 1, notices: 1, emails: 1, essential: true };
+      if (scenario === "exclude") {
+        const [id] = initial.memberTransactionIds;
+        if (!id) throw new Error("Missing payment");
+        dataOf(
+          await doors.confirmed("trpc", {
+            bearer,
+            procedure: "transactions.exclude",
+            input: { ids: [id], excluded: true },
+          }),
+        );
+        expect((await read()).memberTransactionIds).toHaveLength(2);
+        expect(await run()).toEqual(silent);
+        return;
+      }
+      dataOf(
+        await doors.confirmed("trpc", {
+          bearer,
+          procedure: "imports.undo",
+          input: { id: batch.id },
+        }),
+      );
+      expect((await read()).memberTransactionIds).toEqual([]);
+      if (scenario === "undo") {
+        expect(await run()).toEqual(silent);
+        const [undo] = await db
+          .select()
+          .from(activities)
+          .where(and(eq(activities.spaceId, spaceId), eq(activities.type, "import_undone")));
+        if (!undo) throw new Error("Missing Import Undo");
+        dataOf(
+          await doors.confirmed("trpc", {
+            bearer,
+            procedure: "activities.undo",
+            input: { id: undo.id },
+          }),
+        );
+        expect((await read()).memberTransactionIds).toEqual(initial.memberTransactionIds);
+      }
+      expect(await run()).toEqual(due);
+      const email = (await emailGroup(database, spaceId)).find((row) => row.type === "bill_due");
+      if (!email) throw new Error("Missing bill reminder");
+      await db
+        .update(deliveries)
+        .set({ scheduledFor: sql`now()` })
+        .where(eq(deliveries.id, email.id));
+      const clock = spyOn(Date, "now").mockReturnValue(Date.parse("2026-10-25T12:00Z"));
+      const network = spyOn(globalThis, "fetch").mockResolvedValue(Response.json({ id: "accept" }));
+      try {
+        await withPinnedDay(asOf, () =>
+          send(email.id, (run) => asService(database, "read write", run), emailConfig),
+        );
+        expect(network).toHaveBeenCalledTimes(1);
+        expect(String(network.mock.calls[0]?.[1]?.body)).toContain("A BILL IS DUE SOON");
+      } finally {
+        network.mockRestore();
+        clock.mockRestore();
+      }
+    } finally {
+      await removeImports(paths);
+      await job.close();
+      await person.user.drop();
+      await doors.close();
+      await database.$client.end();
+    }
+  },
+);
 
 test("[control:B20-OFF] detection off keeps confirmed and scheduled payments without admitting suggestions", () =>
   store.withRolledBackTransaction(async (db) => {

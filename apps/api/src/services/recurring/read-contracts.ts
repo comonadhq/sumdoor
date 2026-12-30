@@ -67,7 +67,15 @@ export function eligibleSeries(db: Db, spaceId: string, mode: DetectionMode) {
   return and(
     eq(series.spaceId, spaceId),
     inArray(series.status, ["early_detection", "mature"]),
-    or(eq(series.userConfirmed, true), mode === "auto" ? eq(series.status, "mature") : undefined),
+    or(
+      eq(series.userConfirmed, true),
+      mode === "auto"
+        ? and(
+            eq(series.status, "mature"),
+            sql`coalesce(array_length(${series.memberTransactionIds}, 1), 0) >= 3`,
+          )
+        : undefined,
+    ),
     notExists(
       db
         .select({ id: recurringRejections.id })
