@@ -1,285 +1,206 @@
 {
   "version": 1,
-  "change": "B23/S2 The report shows dated balances and coverage by Wrapper",
-  "base": "1c5bc0f3b3096cc60c1f4f006ced7946435ce23c",
+  "change": "B21/S8 A pending reset and later changes preserve canonical identity",
+  "base": "6bbd6e94daecf566b00aa1a19a1a0e659b5494b6",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "S2-FIGURES",
+      "obligation": "B21-PATH",
       "modelRefs": [
-        "TypeOK",
-        "NoInventedBalance",
-        "CompleteComparison",
-        "GroupTotals",
-        "PreviousBase",
-        "ScopeBound"
+        "Window",
+        "Isolation",
+        "Canonical",
+        "LocksAndSum",
+        "Once",
+        "OwnerOnly",
+        "Completion"
       ]
     },
     {
-      "path": "apps/api/src/__snapshots__/openapi.json",
-      "obligation": "S2-DOORS",
-      "modelRefs": ["TypeOK", "ScopeBound", "NoInventedBalance"]
-    },
-    {
-      "path": "apps/api/src/__tests__/net-worth-door.test.ts",
-      "obligation": "S2-ACCESS",
+      "path": "apps/api/src/services/ledger/__tests__/canonical-replay.test.ts",
+      "obligation": "B21-PATH",
       "modelRefs": [
-        "TypeOK",
-        "NoInventedBalance",
-        "CompleteComparison",
-        "GroupTotals",
-        "PreviousBase",
-        "ScopeBound"
+        "Window",
+        "Isolation",
+        "Canonical",
+        "LocksAndSum",
+        "Once",
+        "OwnerOnly",
+        "Completion"
       ]
     },
     {
-      "path": "apps/api/src/mcp/tools.snapshot.json",
-      "obligation": "S2-DOORS",
-      "modelRefs": ["TypeOK", "ScopeBound", "NoInventedBalance"]
+      "path": "apps/api/src/services/ledger/__tests__/pending-carry.test.ts",
+      "obligation": "B21-WINDOW",
+      "modelRefs": ["Window", "Once"]
     },
     {
-      "path": "apps/api/src/services/fx/read-contracts.ts",
-      "obligation": "S2-CURRENCY",
-      "modelRefs": ["PreviousBase", "NoInventedBalance"]
+      "path": "apps/api/src/services/ledger/duplicates.ts",
+      "obligation": "B21-FLAG-WRITE",
+      "modelRefs": ["OwnerOnly"]
     },
     {
-      "path": "apps/api/src/services/insights/__tests__/net-worth.test.ts",
-      "obligation": "S2-FIGURES",
-      "modelRefs": [
-        "TypeOK",
-        "NoInventedBalance",
-        "CompleteComparison",
-        "GroupTotals",
-        "PreviousBase",
-        "ScopeBound"
-      ]
+      "path": "apps/api/src/services/ledger/pending.ts",
+      "obligation": "B21-MONEY",
+      "modelRefs": ["Window", "Isolation", "Canonical", "LocksAndSum", "Once", "Completion"]
     },
     {
-      "path": "apps/api/src/services/insights/net-worth.ts",
-      "obligation": "S2-FIGURES",
-      "modelRefs": [
-        "TypeOK",
-        "NoInventedBalance",
-        "CompleteComparison",
-        "GroupTotals",
-        "PreviousBase",
-        "ScopeBound"
-      ]
+      "path": "apps/api/src/services/ledger/transfers.ts",
+      "obligation": "B21-MONEY",
+      "modelRefs": ["Window", "Isolation", "LocksAndSum", "Once"]
     },
     {
-      "path": "apps/api/src/services/ledger/read-contracts.ts",
-      "obligation": "S2-GAPS",
-      "modelRefs": ["NoInventedBalance", "CompleteComparison"]
-    },
-    {
-      "path": "apps/api/src/services/platform/read-contracts.ts",
-      "obligation": "S2-FIGURES",
-      "modelRefs": ["GroupTotals"]
-    },
-    {
-      "path": "apps/api/src/trpc/routers/reports.ts",
-      "obligation": "S2-DOORS",
-      "modelRefs": [
-        "TypeOK",
-        "NoInventedBalance",
-        "CompleteComparison",
-        "GroupTotals",
-        "PreviousBase",
-        "ScopeBound"
-      ]
+      "path": "apps/api/src/services/ledger/upsert.ts",
+      "obligation": "B21-PATH",
+      "modelRefs": ["Isolation", "Canonical", "Completion"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "S2-FIGURES",
+      "obligation": "B21-PATH",
       "modelRefs": [
-        "TypeOK",
-        "NoInventedBalance",
-        "CompleteComparison",
-        "GroupTotals",
-        "PreviousBase",
-        "ScopeBound"
+        "Window",
+        "Isolation",
+        "Canonical",
+        "LocksAndSum",
+        "Once",
+        "OwnerOnly",
+        "Completion"
       ]
     },
     {
-      "path": "docs/adr/0012-multi-market-base-currency-effective-date-seeds.md",
-      "obligation": "S2-CURRENCY",
-      "modelRefs": ["GroupTotals", "PreviousBase"]
-    },
-    {
-      "path": "docs/product/blocks/B23.md",
-      "obligation": "S2-FIGURES",
+      "path": "docs/adr/0014-transaction-identity-relink-dedup-pending-merge.md",
+      "obligation": "B21-PATH",
       "modelRefs": [
-        "TypeOK",
-        "NoInventedBalance",
-        "CompleteComparison",
-        "GroupTotals",
-        "PreviousBase",
-        "ScopeBound"
+        "Window",
+        "Isolation",
+        "Canonical",
+        "LocksAndSum",
+        "Once",
+        "OwnerOnly",
+        "Completion"
       ]
     },
     {
-      "path": "docs/product/pending/alex-b23-s2-net-worth-history.md",
-      "obligation": "S2-FIGURES",
+      "path": "docs/product/blocks/B21.md",
+      "obligation": "B21-PATH",
       "modelRefs": [
-        "TypeOK",
-        "NoInventedBalance",
-        "CompleteComparison",
-        "GroupTotals",
-        "PreviousBase",
-        "ScopeBound"
+        "Window",
+        "Isolation",
+        "Canonical",
+        "LocksAndSum",
+        "Once",
+        "OwnerOnly",
+        "Completion"
       ]
     },
     {
-      "path": "formal/b23-s2-net-worth-history/History.cfg",
-      "obligation": "S2-FIGURES",
+      "path": "docs/product/pending/alex-b21-s8-canonical-replay.md",
+      "obligation": "B21-PATH",
       "modelRefs": [
-        "TypeOK",
-        "NoInventedBalance",
-        "CompleteComparison",
-        "GroupTotals",
-        "PreviousBase",
-        "ScopeBound"
+        "Window",
+        "Isolation",
+        "Canonical",
+        "LocksAndSum",
+        "Once",
+        "OwnerOnly",
+        "Completion"
       ]
     },
     {
-      "path": "formal/b23-s2-net-worth-history/History.tla",
-      "obligation": "S2-FIGURES",
+      "path": "formal/b21-s8-canonical-replay/CanonicalReplay.cfg",
+      "obligation": "B21-PATH",
       "modelRefs": [
-        "TypeOK",
-        "NoInventedBalance",
-        "CompleteComparison",
-        "GroupTotals",
-        "PreviousBase",
-        "ScopeBound"
+        "Window",
+        "Isolation",
+        "Canonical",
+        "LocksAndSum",
+        "Once",
+        "OwnerOnly",
+        "Completion"
       ]
     },
     {
-      "path": "formal/b23-s2-net-worth-history/contract.md",
-      "obligation": "S2-FIGURES",
+      "path": "formal/b21-s8-canonical-replay/CanonicalReplay.tla",
+      "obligation": "B21-PATH",
       "modelRefs": [
-        "TypeOK",
-        "NoInventedBalance",
-        "CompleteComparison",
-        "GroupTotals",
-        "PreviousBase",
-        "ScopeBound"
+        "Window",
+        "Isolation",
+        "Canonical",
+        "LocksAndSum",
+        "Once",
+        "OwnerOnly",
+        "Completion"
       ]
     },
     {
-      "path": "formal/b23-s2-net-worth-history/spec-drift.json",
-      "obligation": "S2-GAPS",
+      "path": "formal/b21-s8-canonical-replay/contract.md",
+      "obligation": "B21-PATH",
       "modelRefs": [
-        "TypeOK",
-        "NoInventedBalance",
-        "CompleteComparison",
-        "GroupTotals",
-        "PreviousBase",
-        "ScopeBound"
+        "Window",
+        "Isolation",
+        "Canonical",
+        "LocksAndSum",
+        "Once",
+        "OwnerOnly",
+        "Completion"
       ]
     },
     {
-      "path": "packages/cli/src/door-usage.ts",
-      "obligation": "S2-DOORS",
-      "modelRefs": ["TypeOK", "ScopeBound", "NoInventedBalance"]
+      "path": "formal/b21-s8-canonical-replay/spec-drift.json",
+      "obligation": "B21-PATH",
+      "modelRefs": [
+        "Window",
+        "Isolation",
+        "Canonical",
+        "LocksAndSum",
+        "Once",
+        "OwnerOnly",
+        "Completion"
+      ]
     },
     {
-      "path": "packages/db/src/queries/accounts.test.ts",
-      "obligation": "S2-FIGURES",
-      "modelRefs": ["GroupTotals", "ScopeBound"]
+      "path": "packages/db/__tests__/invariants/I4_provider_identity.test.ts",
+      "obligation": "B21-PATH",
+      "modelRefs": ["Window", "Isolation", "Canonical", "Once"]
     },
     {
       "path": "packages/db/src/queries/accounts.ts",
-      "obligation": "S2-FIGURES",
-      "modelRefs": ["GroupTotals", "ScopeBound"]
-    },
-    {
-      "path": "packages/db/src/queries/balances.ts",
-      "obligation": "S2-GAPS",
-      "modelRefs": ["NoInventedBalance", "CompleteComparison"]
-    },
-    {
-      "path": "packages/db/src/queries/fx_rates.ts",
-      "obligation": "S2-CURRENCY",
-      "modelRefs": ["PreviousBase", "NoInventedBalance"]
-    },
-    {
-      "path": "packages/db/src/schema/accounts.ts",
-      "obligation": "S2-FIGURES",
-      "modelRefs": ["GroupTotals", "ScopeBound"]
-    },
-    {
-      "path": "packages/supabase/src/types/db.generated.ts",
-      "obligation": "S2-FIGURES",
-      "modelRefs": ["GroupTotals", "ScopeBound"]
-    },
-    {
-      "path": "packages/supabase/supabase/migrations/20261230073000_accounts_wrapper.sql",
-      "obligation": "S2-FIGURES",
-      "modelRefs": ["GroupTotals", "ScopeBound"]
-    },
-    {
-      "path": "packages/supabase/supabase/migrations/20261230073100_net_worth_wrapper_key.sql",
-      "obligation": "S2-FIGURES",
-      "modelRefs": ["GroupTotals", "ScopeBound"]
-    },
-    {
-      "path": "packages/supabase/supabase/schemas/17_accounts_wrapper.sql",
-      "obligation": "S2-FIGURES",
-      "modelRefs": ["GroupTotals", "ScopeBound"]
-    },
-    {
-      "path": "packages/supabase/supabase/schemas/62_net_worth_wrapper_key.sql",
-      "obligation": "S2-FIGURES",
-      "modelRefs": ["GroupTotals", "ScopeBound"]
-    },
-    {
-      "path": "packages/supabase/supabase/tests/accounts.test.sql",
-      "obligation": "S2-FIGURES",
-      "modelRefs": ["GroupTotals", "ScopeBound"]
-    },
-    {
-      "path": "packages/supabase/supabase/tests/accounts_wrapper.test.sql",
-      "obligation": "S2-FIGURES",
-      "modelRefs": ["GroupTotals", "ScopeBound"]
-    },
-    {
-      "path": "tooling/boundaries.test.ts",
-      "obligation": "S2-ACCESS",
-      "modelRefs": ["ScopeBound"]
+      "obligation": "B21-PATH",
+      "modelRefs": ["Isolation", "Canonical", "Completion"]
     }
   ],
   "domain": {
-    "context": "Insights and reports",
+    "context": "Ledger — accounts, transactions, transfers, FX",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "apps/api/src/services/insights/net-worth.ts",
-      "symbol": "netWorthOf"
+      "path": "apps/api/src/services/ledger/pending.ts",
+      "symbol": "applyPending"
     },
-    "terms": ["Account", "Wrapper", "Daily balance", "Base currency", "Net worth", "Scope"],
+    "terms": ["Transaction", "Account", "Space", "Split", "Provider", "Duplicate candidate"],
     "invariants": [
       {
-        "name": "TypeOK",
-        "modelRef": "TypeOK"
+        "name": "Window",
+        "modelRef": "Window"
       },
       {
-        "name": "NoInventedBalance",
-        "modelRef": "NoInventedBalance"
+        "name": "Isolation",
+        "modelRef": "Isolation"
       },
       {
-        "name": "CompleteComparison",
-        "modelRef": "CompleteComparison"
+        "name": "Canonical",
+        "modelRef": "Canonical"
       },
       {
-        "name": "GroupTotals",
-        "modelRef": "GroupTotals"
+        "name": "LocksAndSum",
+        "modelRef": "LocksAndSum"
       },
       {
-        "name": "PreviousBase",
-        "modelRef": "PreviousBase"
+        "name": "Once",
+        "modelRef": "Once"
       },
       {
-        "name": "ScopeBound",
-        "modelRef": "ScopeBound"
+        "name": "OwnerOnly",
+        "modelRef": "OwnerOnly"
       }
     ],
     "adrs": [
@@ -289,8 +210,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b23-s2-net-worth-history/spec-drift.json",
-      "criteria": ["S2-FIGURES", "S2-GAPS", "S2-CURRENCY", "S2-DOORS", "S2-ACCESS"]
+      "matrix": "formal/b21-s8-canonical-replay/spec-drift.json",
+      "criteria": ["B21-WINDOW", "B21-PATH", "B21-MONEY", "B21-FLAG-WRITE"]
     }
   },
   "category": {
@@ -299,136 +220,173 @@
     },
     "objects": [
       {
-        "name": "Axis",
+        "name": "MergeDecision",
         "link": {
-          "path": "apps/api/src/services/insights/net-worth.ts",
-          "symbol": "Axis"
+          "path": "apps/api/src/services/ledger/duplicates.ts",
+          "symbol": "eligibleForSaltEdgeDuplicate"
         }
       },
       {
-        "name": "NetWorthRead",
+        "name": "Eligibility",
         "link": {
-          "path": "apps/api/src/services/insights/net-worth.ts",
-          "symbol": "NetWorthRead"
+          "path": "apps/api/src/services/ledger/duplicates.ts",
+          "symbol": "eligibleForSaltEdgeDuplicate"
         }
       }
     ],
     "arrows": [
       {
-        "name": "netWorthOf",
+        "name": "eligibleForSaltEdgeDuplicate",
+        "from": "MergeDecision",
+        "to": "Eligibility",
         "link": {
-          "path": "apps/api/src/services/insights/net-worth.ts",
-          "symbol": "netWorthOf"
+          "path": "apps/api/src/services/ledger/duplicates.ts",
+          "symbol": "eligibleForSaltEdgeDuplicate"
         },
-        "from": "Axis",
-        "to": "NetWorthRead",
         "effects": []
       }
     ],
     "composites": [],
-    "equality": "For fixed Account facts, currency and access rights, equal dates and evidence yield identical amounts, groups and coverage.",
+    "equality": "The same decision and ordered pair always give the same eligibility result.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "One projection defines no custom composition, functor or monad."
+        "reason": "This projection defines no custom composition, functor or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "One projection defines no custom composition, functor or monad."
+        "reason": "This projection defines no custom composition, functor or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "One projection defines no custom composition, functor or monad."
+        "reason": "This projection defines no custom composition, functor or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "One projection defines no custom composition, functor or monad."
+        "reason": "This projection defines no custom composition, functor or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "One projection defines no custom composition, functor or monad."
+        "reason": "This projection defines no custom composition, functor or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "One projection defines no custom composition, functor or monad."
+        "reason": "This projection defines no custom composition, functor or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "One projection defines no custom composition, functor or monad."
+        "reason": "This projection defines no custom composition, functor or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "One projection defines no custom composition, functor or monad."
+        "reason": "This projection defines no custom composition, functor or monad."
       }
     ],
-    "typedWitness": "apps/api/src/services/insights/__tests__/net-worth.test.ts"
+    "typedWitness": "apps/api/src/services/ledger/__tests__/canonical-replay.test.ts"
   },
   "abstraction": {
-    "hides": "Insights values each Account at the dated rate and explains only comparable balances.",
+    "hides": "The Account lock protects replay. A walk checks both links against the locked rows before a write.",
     "callersKnow": [
-      "Supply one Space, one Base currency and the enabled Account history for the requested dates.",
-      "Omit Account details unless the caller holds accounts.read. Keep absent balances distinct from a known 0."
+      "Supply the Space, Account and Provider.",
+      "A reset takes the local IDs in the current set and a calendar date.",
+      "A change uses a stable Provider ID. A missing ID cannot create a Transaction."
     ],
-    "deletionTest": "Using the current balance for an absent day would turn missing history into a false comparison.",
+    "deletionTest": "A lookup of visible Transactions alone loses changes addressed to a merge loser.",
     "alternatives": [
       {
-        "name": "Price balances from saved Transaction amounts",
-        "rejectedBecause": "A locked amount can still refer to the previous Base currency."
+        "name": "Use temporary pending IDs",
+        "rejectedBecause": "A new Salt Edge fetch can change them."
+      },
+      {
+        "name": "Delete missing rows",
+        "rejectedBecause": "A late payment would lose the edits and links."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "apps/api/src/services/insights/net-worth.ts",
-          "symbol": "netWorthOf"
+          "path": "apps/api/src/services/ledger/pending.ts",
+          "symbol": "resetPending"
         },
-        "modelAction": "Observe"
+        "modelAction": "Reset"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/ledger/upsert.ts",
+          "symbol": "providerChainIds"
+        },
+        "modelAction": "Follow"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/ledger/upsert.ts",
+          "symbol": "canonicalRow"
+        },
+        "modelAction": "Reject"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/ledger/pending.ts",
+          "symbol": "applyChange"
+        },
+        "modelAction": "Apply"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/ledger/pending.ts",
+          "symbol": "applyPending"
+        },
+        "modelAction": "Apply"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/ledger/duplicates.ts",
+          "symbol": "eligibleForSaltEdgeDuplicate"
+        },
+        "modelAction": "CheckFlag"
       }
     ],
     "omitted": [
-      "Tests check database grants, date selection, the four Doors and the change across days."
+      "Tests cover held Transfer legs and fees, locked kinds and synthetic mirrors during removal.",
+      "The tests cover role grants, refund classification, FX values and concurrent row locks.",
+      "The flag model assumes distinct posted rows in the recorded merge direction."
     ]
   },
   "model": {
-    "module": "formal/b23-s2-net-worth-history/History.tla",
-    "config": "formal/b23-s2-net-worth-history/History.cfg",
+    "module": "formal/b21-s8-canonical-replay/CanonicalReplay.tla",
+    "config": "formal/b21-s8-canonical-replay/CanonicalReplay.cfg",
     "dependencies": [],
     "bounds": [
-      "An asset with three balances and a debt with one balance. Each has five possible evidence states.",
-      "Two Wrapper choices, two visibility choices and three switch states."
+      "The reset checks days 1, 2, 7, 8 and 9 with and without an edit.",
+      "Seven paths cover three starting rows, a cycle, a foreign target, a crossed Account and an unstable ID. Each path takes five attempts.",
+      "The flag check covers eight decisions and sixteen ordered Provider pairs."
     ],
-    "fairness": [],
-    "invariants": [
-      "TypeOK",
-      "NoInventedBalance",
-      "CompleteComparison",
-      "GroupTotals",
-      "PreviousBase",
-      "ScopeBound"
-    ],
-    "properties": []
+    "fairness": ["Weak fairness of Next completes each finite case."],
+    "invariants": ["Window", "Isolation", "Canonical", "LocksAndSum", "Once", "OwnerOnly"],
+    "properties": ["Completion"]
   },
   "negative": {
-    "file": "formal/b23-s2-net-worth-history/History.tla",
-    "action": "Observe",
-    "original": "ids |-> IF disclose THEN Covered ELSE {}",
-    "replacement": "ids |-> Covered",
-    "defect": "The report leaks Account ids to a caller without accounts.read.",
+    "file": "formal/b21-s8-canonical-replay/CanonicalReplay.tla",
+    "action": "Reset",
+    "original": "day' > 7",
+    "replacement": "day' >= 7",
+    "defect": "A missing pending Transaction expires one day early.",
     "expect": {
       "kind": "invariant",
-      "name": "ScopeBound"
+      "name": "Window"
     }
   },
   "limits": [
-    "The model checks one date and one Space. It assumes valid references and uses two integer rates.",
-    "The tests check SQL isolation, decimal FX, clamping, daily flows and truncation on the MCP Door."
+    "The model checks at most three rows per path. The recursive query has no fixed depth.",
+    "The model abstracts a modification to an amount change. Tests check the exact minor units and the dependent credits.",
+    "B16 and B17 own live Provider calls in W5."
   ]
 }

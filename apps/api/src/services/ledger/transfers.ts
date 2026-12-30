@@ -1,5 +1,6 @@
 import { getAccountById } from "@sumdoor/db/queries/accounts";
 import type { Db } from "@sumdoor/db/queries/db";
+import { linkedTransfers } from "@sumdoor/db/queries/duplicates";
 import type { DomainEvent } from "@sumdoor/db/queries/events";
 import { insertTransactions } from "@sumdoor/db/queries/transactions";
 import {
@@ -235,13 +236,12 @@ export async function setTransferFees(db: Db, spaceId: string, id: string, feeTx
     },
     pair.id,
   );
-  const values = await spread(
-    datedPairs(db, base),
-    rows,
-    pair.outflowTxnId,
-    pair.inflowTxnId,
-    feeTxnIds,
-  );
+  await writeFees(db, pair, rows, feeTxnIds, datedPairs(db, base));
+}
+
+async function writeFees(db: Db, pair: Pair, rows: Legs, feeTxnIds: string[], rate: RateReader) {
+  const { spaceId, id } = pair;
+  const values = await spread(rate, rows, pair.outflowTxnId, pair.inflowTxnId, feeTxnIds);
   if (
     pair.feeTxnIds.join() !== feeTxnIds.join() ||
     values.fxSpreadMinor !== pair.fxSpreadMinor ||
@@ -286,14 +286,20 @@ function canWriteKind(row: Pick<Leg, "lockedFields" | "kind">, kind: TransferKin
 async function writeLeg(
   db: Db,
   row: Leg,
-  kind: TransferKind | "standard",
-  transferId: string | null,
-  remove = false,
+  change: { kind: TransferKind; transferId: string } | "unlink" | "replay",
 ) {
-  if (!canWriteKind(row, kind)) throw new TransferRefusal("Locked Transaction kind", "CONFLICT");
+  const kind = typeof change === "string" ? "standard" : change.kind;
+  const transferId = typeof change === "string" ? null : change.transferId;
+  const keepKind = change === "replay" && row.lockedFields.includes("kind");
+  if (!keepKind && !canWriteKind(row, kind))
+    throw new TransferRefusal("Locked Transaction kind", "CONFLICT");
   await db
     .update(t)
-    .set({ transferId, kind, ...(remove ? { removedAt: sql`now()` } : {}) })
+    .set({
+      transferId,
+      ...(keepKind ? {} : { kind }),
+      ...(row.synthetic && transferId === null ? { removedAt: sql`now()` } : {}),
+    })
     .where(legWhere(row.spaceId, row.id));
 }
 
@@ -349,7 +355,7 @@ async function storePair(db: Db, spaceId: string, rows: Legs, locked: RefundLock
     })
     .returning();
   if (!pair) throw new Error("Transfer insert failed");
-  for (const leg of [out, incoming]) await writeLeg(db, leg, kind, pair.id);
+  for (const leg of [out, incoming]) await writeLeg(db, leg, { kind, transferId: pair.id });
   await classifyTransactions(db, spaceId, [out.id, incoming.id], { locked });
   if (incoming.kind === "refund") await resnapshotTransactions(db, spaceId, [incoming.id]);
   await db
@@ -552,7 +558,7 @@ export async function moveCanonical(
       .set({ outflowTxnId, inflowTxnId, feeTxnIds, fxRateDate: out.effectiveDate, ...values })
       .where(pairWhere(spaceId, pair.id));
     if (prior.transferId) {
-      await writeLeg(db, next, pair.kind, pair.id);
+      await writeLeg(db, next, { kind: pair.kind, transferId: pair.id });
       if (next.kind === "refund") await resnapshotTransactions(db, spaceId, [next.id]);
     }
   }
@@ -886,13 +892,40 @@ async function remember(db: Db, spaceId: string, aId: string, bId: string, reaso
   return row.id;
 }
 
+export async function detachRemovedTransactions(
+  db: Db,
+  spaceId: string,
+  removed: ReadonlySet<string>,
+  locked: RefundLocks,
+) {
+  const affected = await linkedTransfers(db, spaceId, [...removed], true);
+  if (!affected.length) return [];
+  const ids = affected.flatMap(pairIds);
+  const linked = await transferRows(db, spaceId, inArray(t.id, ids));
+  requireLocked(locked, linked);
+  const rows = byId(linked.map((row) => ({ ...row, held: false })));
+  for (const id of ids) requireLeg(rows, id);
+  const rate = datedPairs(db, await holdBaseCurrency(db, spaceId));
+  const events: DomainEvent[] = [];
+  for (const pair of affected) {
+    if (removed.has(pair.outflowTxnId) || removed.has(pair.inflowTxnId)) {
+      events.push(await detachPair(db, pair, rows, locked, { kind: "replay" }));
+    } else {
+      const fees = pair.feeTxnIds.filter((id) => !removed.has(id));
+      await writeFees(db, pair, rows, fees, rate);
+    }
+  }
+  return events;
+}
+
+type UserDetachment =
+  { kind: "unlink"; hooks: WriteHooks } | { kind: "reject"; hooks: WriteHooks; reason?: string };
+
 async function detach(
   db: Db,
   spaceId: string,
   id: string,
-  hooks: WriteHooks,
-  reject: boolean,
-  reason?: string,
+  action: UserDetachment,
   scope?: RefundLocks,
 ): Promise<DomainEvent> {
   await holdBaseCurrency(db, spaceId);
@@ -902,21 +935,33 @@ async function detach(
     locked,
   } = await lockedPairs(db, spaceId, [id], [], scope);
   if (!pair) throw new TransferRefusal("Transfer unavailable");
+  return detachPair(db, pair, rows, locked, action);
+}
+
+async function detachPair(
+  db: Db,
+  pair: Pair,
+  rows: Legs,
+  locked: RefundLocks,
+  action: UserDetachment | { kind: "replay" },
+): Promise<DomainEvent> {
+  const { spaceId, id } = pair;
   const { outflowTxnId: outflowId, inflowTxnId: inflowId, kind, status, score, feeTxnIds } = pair;
   const [aId, bId] = orderedIds(outflowId, inflowId);
   const evidence = evidenceSchema.parse(pair.evidence);
   let mirrorId = null;
   for (const legId of [aId, bId]) {
     const leg = requireLeg(rows, legId);
-    await writeLeg(db, leg, "standard", null, leg.synthetic);
+    await writeLeg(db, leg, action.kind === "replay" ? "replay" : "unlink");
     if (leg.synthetic) mirrorId = leg.id;
   }
   await db.delete(p).where(pairWhere(spaceId, id));
   await classifyTransactions(db, spaceId, [aId, bId], { locked });
-  const refusalId = reject ? await remember(db, spaceId, aId, bId, reason) : null;
-  if (mirrorId) await triggerSnapshot(db, spaceId, hooks);
+  const refusalId =
+    action.kind === "reject" ? await remember(db, spaceId, aId, bId, action.reason) : null;
+  if (mirrorId && action.kind !== "replay") await triggerSnapshot(db, spaceId, action.hooks);
   return {
-    event: reject ? "transfer.rejected" : "transfer.unlinked",
+    event: action.kind === "reject" ? "transfer.rejected" : "transfer.unlinked",
     keyParts: [aId, bId],
     payload: { transferId: id, aId, bId, kind, score, evidence },
     undo: {
@@ -935,7 +980,7 @@ async function detach(
 }
 
 export function unlink(db: Db, spaceId: string, id: string, hooks: WriteHooks) {
-  return detach(db, spaceId, id, hooks, false);
+  return detach(db, spaceId, id, { kind: "unlink", hooks });
 }
 
 export async function reject(
@@ -945,7 +990,8 @@ export async function reject(
   hooks: WriteHooks,
   reason?: string,
 ): Promise<DomainEvent> {
-  if ("transferId" in input) return detach(db, spaceId, input.transferId, hooks, true, reason);
+  if ("transferId" in input)
+    return detach(db, spaceId, input.transferId, { kind: "reject", hooks, reason });
   const { suggestionId } = input;
   const open = and(
     eq(suggestions.spaceId, spaceId),
@@ -1067,7 +1113,7 @@ async function applyTransferUndo(
   { base, locked }: { base: Base; locked: RefundLocks },
 ) {
   if (undo.op === "unlink") {
-    const event = await detach(db, spaceId, undo.transferId, hooks, false, undefined, locked);
+    const event = await detach(db, spaceId, undo.transferId, { kind: "unlink", hooks }, locked);
     return { ok: true, events: [{ ...event, undo: null }] } as const;
   }
   if (undo.refusalId)
