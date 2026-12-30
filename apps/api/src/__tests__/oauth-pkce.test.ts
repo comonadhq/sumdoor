@@ -358,6 +358,7 @@ describe("OAuth authorize and PKCE token exchange", () => {
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
         client_name: "PKCE Preset Client",
+        token_endpoint_auth_method: "none",
         redirect_uris: [REDIRECT_URI],
       }),
     });

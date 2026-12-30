@@ -42,6 +42,7 @@ const ACCESS_TOKEN_TTL_SECONDS = 2 * 60 * 60;
 const CODE_TTL_MINUTES = 5;
 const REFRESH_TOKEN_TTL_DAYS = 30;
 const MAX_REDIRECT_URIS = 10;
+const DCR_CLIENT_LIFETIME_MS = 90 * 24 * 60 * 60 * 1000;
 
 const CLIENT_PREFIX = "sumdoor_client_";
 const CODE_PREFIX = "sumdoor_code_";
@@ -52,10 +53,10 @@ const CONNECTOR_ORIGINS = ["https://claude.ai", "https://chatgpt.com"] as const;
 const PRODUCTION_DASHBOARD_ORIGIN = "https://app.sumdoor.com";
 const LOCAL_DASHBOARD_ORIGINS = ["http://localhost:3501", "https://app.sumdoor.localhost"] as const;
 
-const CLAUDE_CALLBACK_PATH = "/api/mcp/auth_callback";
-const CHATGPT_PLATFORM_PATH = "/connector_platform_oauth_redirect";
-const CHATGPT_OAUTH_PATH = /^\/connector\/oauth\/[A-Za-z0-9._~/-]+$/;
-const LOOPBACK_CALLBACK_PATH = "/callback";
+const CLAUDE_CALLBACK = "https://claude.ai/api/mcp/auth_callback";
+const CHATGPT_PLATFORM_CALLBACK = "https://chatgpt.com/connector_platform_oauth_redirect";
+const CHATGPT_OAUTH_PREFIX = "https://chatgpt.com/connector/oauth/";
+const LOOPBACK_CALLBACK = /^http:\/\/127\.0\.0\.1:([1-9]\d{0,4})\/callback$/;
 
 const CLIENT_ROW = z.object({
   client_id: z.string(),
@@ -75,6 +76,7 @@ const CODE_ROW = z.object({
   resource: z.string().nullable(),
   used_at: z.unknown().nullable(),
   expired: z.boolean(),
+  registration_active: z.boolean(),
 });
 
 const REFRESH_ROW = z.object({
@@ -86,6 +88,7 @@ const REFRESH_ROW = z.object({
   resource: z.string().nullable(),
   revoked_at: z.unknown().nullable(),
   refresh_expired: z.boolean(),
+  registration_active: z.boolean(),
 });
 
 export const REVOKED_GRANT_ROW = z.object({
@@ -105,12 +108,26 @@ const GRANT_SCOPE_ROW = z.object({
 const ONBOARDED_ROW = z.object({ onboarded: z.boolean() });
 
 const DCR_INPUT = z.object({
-  client_name: z.unknown().optional(),
-  redirect_uris: z.unknown().optional(),
-  token_endpoint_auth_method: z.unknown().optional(),
-  grant_types: z.unknown().optional(),
-  response_types: z.unknown().optional(),
-  scope: z.unknown().optional(),
+  client_name: z
+    .string()
+    .trim()
+    .min(1)
+    .max(120)
+    .regex(/^[^\p{Cc}\p{Cs}]+$/u),
+  redirect_uris: z
+    .array(z.string())
+    .min(1)
+    .max(MAX_REDIRECT_URIS)
+    .refine((uris) => uris.every(isAllowedRedirectUri)),
+  token_endpoint_auth_method: z.literal("none"),
+  grant_types: z
+    .array(z.enum(["authorization_code", "refresh_token"]))
+    .refine(
+      (grants) => grants.includes("authorization_code") && new Set(grants).size === grants.length,
+    )
+    .optional(),
+  response_types: z.tuple([z.literal("code")]).optional(),
+  scope: z.string().optional(),
 });
 
 export type OAuthProtocolError =
@@ -212,56 +229,30 @@ function mintToken(prefix: string, byteLength = 32): string {
   return `${prefix}${randomBytes(byteLength).toString("base64url")}`;
 }
 
-function isLoopbackCallbackUrl(url: URL): boolean {
-  if (url.protocol !== "http:") return false;
-  if (url.hostname !== "127.0.0.1") return false;
-  if (url.pathname !== LOOPBACK_CALLBACK_PATH) return false;
-  if (url.port === "") return false;
-  const port = Number(url.port);
-  return Number.isInteger(port) && port >= 1 && port <= 65_535;
+function isLoopbackCallback(uri: string): boolean {
+  const port = LOOPBACK_CALLBACK.exec(uri)?.[1];
+  return port !== undefined && Number(port) <= 65_535;
 }
 
 export function isAllowedRedirectUri(uri: string): boolean {
-  if (
-    uri !== uri.trim() ||
-    /[\r\n\t]/.test(uri) ||
-    uri.includes("?") ||
-    uri.includes("#") ||
-    uri.includes("..") ||
-    uri.includes("\\") ||
-    /%2e/i.test(uri)
-  ) {
-    return false;
-  }
-  const url = URL.parse(uri);
-  if (url === null) return false;
-  if (url.search !== "" || url.hash !== "" || url.username !== "" || url.password !== "") {
-    return false;
-  }
-  if (isLoopbackCallbackUrl(url)) return true;
-  if (url.protocol !== "https:" || url.port !== "") return false;
-  if (url.hostname === "claude.ai" && url.pathname === CLAUDE_CALLBACK_PATH) return true;
-  if (url.hostname === "chatgpt.com") {
-    if (url.pathname === CHATGPT_PLATFORM_PATH) return true;
-    if (CHATGPT_OAUTH_PATH.test(url.pathname) && !url.pathname.includes("//")) {
-      return true;
-    }
-  }
-  return false;
+  if (uri === CLAUDE_CALLBACK || uri === CHATGPT_PLATFORM_CALLBACK) return true;
+  if (!uri.startsWith(CHATGPT_OAUTH_PREFIX)) return isLoopbackCallback(uri);
+  const path = uri.slice(CHATGPT_OAUTH_PREFIX.length);
+  return (
+    /^[A-Za-z0-9._~/-]+$/.test(path) &&
+    !path.includes("..") &&
+    !path.startsWith("/") &&
+    !path.includes("//") &&
+    !path.split("/").includes(".")
+  );
 }
 
 export function matchesRegisteredRedirect(
   registeredUris: readonly string[],
   requestedUri: string,
 ): boolean {
-  if (!isAllowedRedirectUri(requestedUri)) return false;
-  if (registeredUris.includes(requestedUri)) return true;
-  const requestedUrl = URL.parse(requestedUri);
-  if (requestedUrl === null || !isLoopbackCallbackUrl(requestedUrl)) return false;
-  return registeredUris.some((registered) => {
-    const parsed = URL.parse(registered);
-    return parsed !== null && isLoopbackCallbackUrl(parsed);
-  });
+  if (isLoopbackCallback(requestedUri)) return registeredUris.some(isLoopbackCallback);
+  return isAllowedRedirectUri(requestedUri) && registeredUris.includes(requestedUri);
 }
 
 function originOf(value: string): string | null {
@@ -346,128 +337,67 @@ function parseOptionalResource(
   return { ok: true, resource: value };
 }
 
-function stringListOf(value: unknown): string[] | null {
-  if (!Array.isArray(value)) return null;
-  const items: string[] = [];
-  for (const item of value) {
-    if (typeof item !== "string") return null;
-    items.push(item);
+function registrationError(issue: z.core.$ZodIssue | undefined): OAuthFailure {
+  const field = issue?.path[0];
+  if (field === "redirect_uris") {
+    return {
+      ok: false,
+      error: "invalid_redirect_uri",
+      description:
+        issue?.code === "custom"
+          ? "redirect_uri is not on the allowlist"
+          : "redirect_uris must be a non-empty list of allowlisted URIs",
+    };
   }
-  return items;
+  const descriptions: Record<string, string> = {
+    client_name:
+      issue?.code === "too_big"
+        ? "client_name exceeds 120 characters"
+        : "client_name must be a non-empty string",
+    token_endpoint_auth_method:
+      "only public clients (token_endpoint_auth_method=none) are supported",
+    grant_types: "grant_types must be authorization_code and optionally refresh_token",
+    response_types: "response_types must be ['code']",
+    scope: "scope must be a space-separated string",
+  };
+  return {
+    ok: false,
+    error: "invalid_client_metadata",
+    description:
+      (typeof field === "string" ? descriptions[field] : undefined) ??
+      "registration payload must be a JSON object",
+  };
 }
 
-export async function registerDcrClient(database: Database, rawBody: unknown): Promise<DcrResult> {
+function activeRegistration(nowMs: number): SQL {
+  const cutoff = new Date(nowMs - DCR_CLIENT_LIFETIME_MS).toISOString();
+  return sql`(c.registration_kind <> 'dcr' or c.created_at > ${cutoff}::timestamptz)`;
+}
+
+export async function registerDcrClient(
+  database: Database,
+  rawBody: unknown,
+  nowMs: number,
+): Promise<DcrResult> {
   const parsed = DCR_INPUT.safeParse(rawBody);
-  if (!parsed.success) {
+  if (!parsed.success) return registrationError(parsed.error.issues[0]);
+  const { client_name: clientName, redirect_uris, scope } = parsed.data;
+  const uniqueRedirects = [...new Set(redirect_uris)];
+  const scopes = parseGrantableScopeString(scope ?? "read");
+  if (scopes === null) {
     return {
       ok: false,
       error: "invalid_client_metadata",
-      description: "registration payload must be a JSON object",
+      description: "one or more requested scopes cannot be granted",
     };
-  }
-  const input = parsed.data;
-  if (typeof input.client_name !== "string" || input.client_name.trim() === "") {
-    return {
-      ok: false,
-      error: "invalid_client_metadata",
-      description: "client_name must be a non-empty string",
-    };
-  }
-  const clientName = input.client_name.trim();
-  if (clientName.length > 120) {
-    return {
-      ok: false,
-      error: "invalid_client_metadata",
-      description: "client_name exceeds 120 characters",
-    };
-  }
-
-  const redirectUris = stringListOf(input.redirect_uris);
-  if (
-    redirectUris === null ||
-    redirectUris.length === 0 ||
-    redirectUris.length > MAX_REDIRECT_URIS
-  ) {
-    return {
-      ok: false,
-      error: "invalid_redirect_uri",
-      description: "redirect_uris must be a non-empty list of allowlisted URIs",
-    };
-  }
-  const uniqueRedirects = [...new Set(redirectUris)];
-  if (!uniqueRedirects.every(isAllowedRedirectUri)) {
-    return {
-      ok: false,
-      error: "invalid_redirect_uri",
-      description: "redirect_uri is not on the allowlist",
-    };
-  }
-
-  if (
-    input.token_endpoint_auth_method !== undefined &&
-    input.token_endpoint_auth_method !== "none"
-  ) {
-    return {
-      ok: false,
-      error: "invalid_client_metadata",
-      description: "only public clients (token_endpoint_auth_method=none) are supported",
-    };
-  }
-
-  if (input.grant_types !== undefined) {
-    const grants = stringListOf(input.grant_types);
-    const validGrants = new Set(["authorization_code", "refresh_token"]);
-    if (
-      grants === null ||
-      grants.length === 0 ||
-      !grants.includes("authorization_code") ||
-      !grants.every((grant) => validGrants.has(grant))
-    ) {
-      return {
-        ok: false,
-        error: "invalid_client_metadata",
-        description: "grant_types must be authorization_code and optionally refresh_token",
-      };
-    }
-  }
-
-  if (input.response_types !== undefined) {
-    const responses = stringListOf(input.response_types);
-    if (responses === null || responses.length !== 1 || responses[0] !== "code") {
-      return {
-        ok: false,
-        error: "invalid_client_metadata",
-        description: "response_types must be ['code']",
-      };
-    }
-  }
-
-  let scopes: readonly (Scope | ScopeAlias)[] = ["read"];
-  if (input.scope !== undefined) {
-    if (typeof input.scope !== "string") {
-      return {
-        ok: false,
-        error: "invalid_client_metadata",
-        description: "scope must be a space-separated string",
-      };
-    }
-    const parsedScopes = parseGrantableScopeString(input.scope);
-    if (parsedScopes === null) {
-      return {
-        ok: false,
-        error: "invalid_client_metadata",
-        description: "one or more requested scopes cannot be granted",
-      };
-    }
-    scopes = parsedScopes;
   }
 
   const clientId = mintToken(CLIENT_PREFIX, 16);
   const scopeList = [...scopes];
   await asService(database, "read write", (service) =>
     service.execute(sql`insert into private.oauth_clients
-      (client_id, client_secret_hash, name, redirect_uris, scopes, registration_kind)
-      values (${clientId}, null, ${clientName}, ${textArray(uniqueRedirects)}, ${textArray(scopeList)}, 'dcr')`),
+      (client_id, client_secret_hash, name, redirect_uris, scopes, registration_kind, created_at)
+      values (${clientId}, null, ${clientName}, ${textArray(uniqueRedirects)}, ${textArray(scopeList)}, 'dcr', ${new Date(nowMs).toISOString()}::timestamptz)`),
   );
 
   return {
@@ -499,6 +429,7 @@ async function validateAuthorizationInput(
   database: Database,
   query: AuthorizationQuery,
   requireResponseType: boolean,
+  nowMs: number,
 ): Promise<AuthorizationPreviewResult> {
   if (requireResponseType && query.response_type !== "code") {
     return {
@@ -542,7 +473,7 @@ async function validateAuthorizationInput(
 
   const [row] = await asService(database, "read only", (service) =>
     service.execute(sql`select client_id, name, redirect_uris, scopes
-      from private.oauth_clients where client_id = ${query.client_id}`),
+      from private.oauth_clients c where client_id = ${query.client_id} and ${activeRegistration(nowMs)}`),
   );
   if (row === undefined) {
     return { ok: false, error: "invalid_request", description: "unknown client_id" };
@@ -595,8 +526,9 @@ async function validateAuthorizationInput(
 export function readAuthorizationRequest(
   database: Database,
   query: AuthorizationQuery,
+  nowMs: number,
 ): Promise<AuthorizationPreviewResult> {
-  return validateAuthorizationInput(database, query, true);
+  return validateAuthorizationInput(database, query, true, nowMs);
 }
 
 const DECISION_BODY = z.object({
@@ -670,7 +602,8 @@ export async function decideAuthorization(
   principal: UserPrincipal,
   issuer: string,
   rawBody: unknown,
-  requestId = "unknown",
+  requestId: string,
+  nowMs: number,
 ): Promise<AuthorizationDecisionResult> {
   const parsed = DECISION_BODY.safeParse(rawBody);
   if (!parsed.success) {
@@ -681,17 +614,18 @@ export async function decideAuthorization(
     };
   }
   const input = parsed.data;
-  const validated = await validateAuthorizationInput(database, input, false);
+  const validated = await validateAuthorizationInput(database, input, false, nowMs);
   if (!validated.ok) return validated;
   const { preview } = validated;
   const normalizedIssuer = issuer.replace(/\/+$/, "");
 
+  function redirectUrl(result: { code: string } | { error: "access_denied" }): string {
+    const params = new URLSearchParams({ ...result, state: preview.state, iss: normalizedIssuer });
+    return `${preview.client.redirectUri}?${params}`;
+  }
+
   if (input.decision === "deny") {
-    const redirect = new URL(preview.client.redirectUri);
-    redirect.searchParams.set("error", "access_denied");
-    redirect.searchParams.set("state", preview.state);
-    redirect.searchParams.set("iss", normalizedIssuer);
-    return { ok: true, redirectUrl: redirect.toString() };
+    return { ok: true, redirectUrl: redirectUrl({ error: "access_denied" }) };
   }
 
   const grantedRaw = input.granted_scopes ?? [...preview.requestedScopes];
@@ -764,11 +698,7 @@ export async function decideAuthorization(
     captureUnhandledException(error, { requestId: safeRequestId, sqlstate });
   }
 
-  const redirect = new URL(preview.client.redirectUri);
-  redirect.searchParams.set("code", code);
-  redirect.searchParams.set("state", preview.state);
-  redirect.searchParams.set("iss", normalizedIssuer);
-  return { ok: true, redirectUrl: redirect.toString() };
+  return { ok: true, redirectUrl: redirectUrl({ code }) };
 }
 
 export async function lockClientGrant(
@@ -859,6 +789,7 @@ export async function exchangeAuthorizationCode(
   evict: EvictCredential,
   params: Readonly<Record<string, string | undefined>>,
   requestId: string,
+  nowMs: number,
 ): Promise<TokenExchangeResult> {
   const { code, redirect_uri: redirectUri, client_id: clientId, code_verifier: verifier } = params;
   if (!code || !redirectUri || !clientId || !verifier) {
@@ -884,11 +815,12 @@ export async function exchangeAuthorizationCode(
       await lockClientGrant(service, grant.client_id, grant.user_id, grant.space_id);
 
       const [row] =
-        await service.execute(sql`select code_hash, client_id, user_id, space_id, scopes,
-        code_challenge, redirect_uri, resource, used_at, (expires_at <= now()) as expired
-      from private.oauth_codes
+        await service.execute(sql`select code_hash, client_id, user_id, space_id, g.scopes,
+        code_challenge, redirect_uri, resource, used_at, (expires_at <= now()) as expired,
+        ${activeRegistration(nowMs)} as registration_active
+      from private.oauth_codes g join private.oauth_clients c using (client_id)
       where code_hash = ${codeHash}
-      for update`);
+      for update of g`);
       if (row === undefined) {
         return { ok: false, revokedHashes: NO_REVOKED };
       }
@@ -899,6 +831,7 @@ export async function exchangeAuthorizationCode(
       }
       if (
         found.expired ||
+        !found.registration_active ||
         found.client_id !== clientId ||
         found.redirect_uri !== redirectUri ||
         !verifyPkceS256(verifier, found.code_challenge)
@@ -961,6 +894,7 @@ export async function exchangeRefreshToken(
   evict: EvictCredential,
   params: Readonly<Record<string, string | undefined>>,
   requestId: string,
+  nowMs: number,
 ): Promise<TokenExchangeResult> {
   const { refresh_token: refreshToken, client_id: clientId, scope: requestedScopeRaw } = params;
   if (!refreshToken || !clientId) {
@@ -998,11 +932,12 @@ export async function exchangeRefreshToken(
       await lockClientGrant(service, grant.client_id, grant.user_id, grant.space_id);
 
       const [row] =
-        await service.execute(sql`select token_hash, client_id, user_id, space_id, scopes,
-          resource, revoked_at, (refresh_expires_at <= now()) as refresh_expired
-        from private.oauth_tokens
+        await service.execute(sql`select token_hash, client_id, user_id, space_id, g.scopes,
+          resource, revoked_at, (refresh_expires_at <= now()) as refresh_expired,
+          ${activeRegistration(nowMs)} as registration_active
+        from private.oauth_tokens g join private.oauth_clients c using (client_id)
         where refresh_token_hash = ${refreshHash}
-        for update`);
+        for update of g`);
       if (row === undefined) {
         return { ok: false, error: "invalid_grant", revokedHashes: NO_REVOKED };
       }
@@ -1019,7 +954,7 @@ export async function exchangeRefreshToken(
           revokedHashes: [found.token_hash, ...revoked.revokedHashes],
         };
       }
-      if (found.refresh_expired) {
+      if (found.refresh_expired || !found.registration_active) {
         return { ok: false, error: "invalid_grant", revokedHashes: NO_REVOKED };
       }
       if (requestedScopes !== null && !isSubsetOfGranted(requestedScopes, found.scopes)) {
@@ -1092,8 +1027,7 @@ export async function revokeOAuthToken(
   const { token, client_id: clientId } = params;
   if (!token) return;
   const hash = sha256(token);
-  const ofClient =
-    clientId !== undefined && clientId !== "" ? sql`and t.client_id = ${clientId}` : sql``;
+  const ofClient = clientId ? sql`and t.client_id = ${clientId}` : sql``;
   const revoked = await asService(database, "read write", async (service) => {
     const [scopeRow] = await service.execute(sql`select client_id, user_id, space_id
       from private.oauth_tokens
