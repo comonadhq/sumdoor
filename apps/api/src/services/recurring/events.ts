@@ -2,7 +2,11 @@ import { rekeyMerchant } from "@sumdoor/db/queries/recurring";
 import { LANE_A_ACTIVITY_TYPES } from "@sumdoor/db/vocabularies";
 import { z } from "zod";
 
-import { registerActivityConsumer, registerActivityEvents } from "../notifications/events";
+import {
+  postedSource,
+  registerActivityConsumer,
+  registerActivityEvents,
+} from "../notifications/events";
 import { recheckInvoiceLinks, syncInvoice } from "./invoices";
 import { recheckHistory } from "./series";
 import { seriesUndo } from "./undo";
@@ -143,3 +147,10 @@ for (const schema of change.options) {
     },
   });
 }
+
+registerActivityConsumer({
+  event: "transaction.posted",
+  id: "recurring.detect",
+  kind: "task",
+  payload: postedSource,
+});

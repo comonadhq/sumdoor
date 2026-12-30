@@ -615,3 +615,22 @@ export async function emit(
 
   return results;
 }
+
+export function postedSource({ envelope: { spaceId }, event: { payload } }: ConsumerInput) {
+  const { transactionId, importBatchId, syncRunId, postedIds } = payload;
+  if (
+    [transactionId, importBatchId, syncRunId].filter((id) => id !== undefined).length > 1 ||
+    payload.to !== undefined
+  )
+    throw new Error("Ambiguous posted Transaction source");
+  if (importBatchId !== undefined)
+    return { spaceId, importBatchId: z.string().parse(importBatchId) };
+  if (syncRunId !== undefined) return { spaceId, syncRunId: z.string().parse(syncRunId) };
+  return {
+    spaceId,
+    transactionId:
+      transactionId === undefined
+        ? z.tuple([z.string()]).parse(postedIds)[0]
+        : z.string().parse(transactionId),
+  };
+}

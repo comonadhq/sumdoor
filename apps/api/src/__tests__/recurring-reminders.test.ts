@@ -11,11 +11,14 @@ import {
 import { openOwnerTestDb } from "@sumdoor/db/test/owner";
 import { and, eq } from "drizzle-orm";
 
+import { asService } from "../api/roles";
 import { recurringDetection } from "../services/access/read-contracts";
 import { setRecurringDetection } from "../services/access/write-contracts";
+import { createJobDispatcher, withAfterCommitWindow } from "../services/jobs/dispatch";
 import { detectSeries } from "../services/recurring/detection";
 import { currentOccurrence } from "../services/recurring/read-contracts";
 import { reminderEvents } from "../services/recurring/reminders";
+import { mintUser, openDatabase, spaceIdOf, withPinnedDay } from "./harness";
 
 const store = await openOwnerTestDb();
 afterAll(() => store.close());
@@ -115,7 +118,7 @@ test("[control:B20-MODE] suggestions stay silent, auto admits maturity and off p
     ).toEqual({ recurring: { detection: "off", keep: true }, unrelated: 42 });
   }));
 
-test("[control:B20-LIFECYCLE] history records each transition once without replaying old notices", () =>
+test("[control:B20-HISTORY-EVENTS] history records each transition once without replaying old notices", () =>
   store.withRolledBackTransaction(async (db) => {
     const { ids } = await history(db, spaceId);
     const last = ids.at(-1);
@@ -137,3 +140,42 @@ test("[control:B20-LIFECYCLE] history records each transition once without repla
     ]);
     expect((await detectSeries(db, spaceId, asOf)).filter(forSeries)).toEqual([]);
   }));
+
+test("[control:B20-FALLBACK] rollback drops detection and a committed source runs inline before reminders", async () => {
+  const database = openDatabase();
+  const person = await mintUser(`recurring-${uuid()}@sumdoor.localhost`);
+  try {
+    const spaceId = await spaceIdOf(database, person.id);
+    const dispatcher = createJobDispatcher({ database, env: { NODE_ENV: "test" } });
+    const { ids } = await asService(database, "read write", async (db) => {
+      await setRecurringDetection(db, spaceId, "auto");
+      return history(db, spaceId);
+    });
+    const transactionId = ids.at(-1);
+    const read = () =>
+      asService(database, "read only", (db) =>
+        db.select().from(recurringSeries).where(eq(recurringSeries.spaceId, spaceId)),
+      );
+    const trigger = (rollback: boolean) =>
+      withAfterCommitWindow(async (after) => {
+        dispatcher.triggerAfterCommit(after, "recurring.detect", { spaceId, transactionId });
+        expect(await read()).toEqual([]);
+        if (rollback) throw new Error("rollback");
+      });
+    await withPinnedDay(asOf, async () => {
+      await expect(trigger(true)).rejects.toThrow("rollback");
+      expect(await trigger(false)).toMatchObject([{ mode: "inline", taskId: "recurring.detect" }]);
+      expect(await read()).toMatchObject([{ status: "mature", nextExpected: "2026-10-28" }]);
+      await dispatcher.dispatchNow("recurring.remind_space", { spaceId });
+      await dispatcher.dispatchNow("recurring.remind_space", { spaceId });
+      expect(
+        await asService(database, "read only", (db) =>
+          db.select().from(billOccurrences).where(eq(billOccurrences.spaceId, spaceId)),
+        ),
+      ).toMatchObject([{ source: "series", expectedDate: "2026-10-28" }]);
+    });
+  } finally {
+    await person.drop();
+    await database.$client.end();
+  }
+});

@@ -131,3 +131,15 @@ export async function currentOccurrence(db: Db, spaceId: string, occurrenceId: s
   const [bill] = await expectedBills(db, spaceId, { occurrenceId });
   return bill ?? null;
 }
+
+export async function reminderSpaces(db: Db, after?: string) {
+  const rows = await db.execute(sql`
+    select space_id from (
+      select space_id from public.recurring_series
+      union select space_id from public.bill_occurrences where status='expected'
+    ) as candidates
+    ${after ? sql`where space_id > ${after}` : sql``}
+    order by space_id limit 500
+  `);
+  return rows.map((row) => z.guid().parse(row.space_id));
+}

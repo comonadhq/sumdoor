@@ -169,11 +169,11 @@ describe("[control:B12-S2-RUN-DATA] a failed run gives Trigger no SQL and no val
         payload: ({ envelope }) => ({ spaceId: envelope.spaceId, date: "2026-10-31" }),
       });
       const inline = registerActivityConsumer({
-        event: "transaction.posted",
-        id: "recurring.detect",
+        event: "profile.home_country_changed",
+        id: "inline.failure",
         kind: "inline",
         run: async () => {
-          calls.push("recurring.detect");
+          calls.push("inline.failure");
           throw Object.assign(new Error(privateText), { name: "PostgresError", code: "22003" });
         },
       });
@@ -211,6 +211,7 @@ describe("[control:B12-S2-RUN-DATA] a failed run gives Trigger no SQL and no val
         );
         expect(calls).toEqual([
           "ledger.snapshot_balances",
+          "inline.failure",
           "ledger.enrich",
           "ledger.detect_transfers",
           "ledger.detect_duplicates",
@@ -218,6 +219,7 @@ describe("[control:B12-S2-RUN-DATA] a failed run gives Trigger no SQL and no val
         ]);
         const failures = [
           { event: "profile.home_country_changed", consumerId: "ledger.snapshot_balances" },
+          { event: "profile.home_country_changed", consumerId: "inline.failure" },
           { event: "transaction.posted", consumerId: "recurring.detect" },
         ].map(({ event, consumerId }) => ({
           event,

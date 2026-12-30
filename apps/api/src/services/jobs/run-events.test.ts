@@ -264,6 +264,7 @@ describe("a job commits audit Activities with its changes and writes notices aft
         "ledger.enrich": { ...ambientTask, id: "ledger.enrich" },
         "ledger.detect_transfers": { ...ambientTask, id: "ledger.detect_transfers" },
         "ledger.detect_duplicates": { ...ambientTask, id: "ledger.detect_duplicates" },
+        "recurring.detect": { ...ambientTask, id: "recurring.detect" },
         "inbox.match": { ...ambientTask, id: "inbox.match" },
         "analytics.rollup": { ...ambientTask, id: "analytics.rollup" },
       },
@@ -300,6 +301,12 @@ describe("a job commits audit Activities with its changes and writes notices aft
             calls.push("duplicates");
           },
         },
+        "recurring.detect": {
+          transactionMode: "ambient",
+          run: async () => {
+            calls.push("recurring");
+          },
+        },
         "inbox.match": {
           transactionMode: "ambient",
           run: async () => {
@@ -334,7 +341,15 @@ describe("a job commits audit Activities with its changes and writes notices aft
     expect(calls).toEqual(["enrich", "detect"]);
     expect((await attempt()).deduplicated).toBe(false);
     expect((await attempt()).deduplicated).toBe(true);
-    expect(calls).toEqual(["enrich", "detect", "detect", "duplicates", "match", "rollup"]);
+    expect(calls).toEqual([
+      "enrich",
+      "detect",
+      "detect",
+      "duplicates",
+      "recurring",
+      "match",
+      "rollup",
+    ]);
     expect(await rowsOf("CHF")).toEqual(rows);
   });
 
@@ -351,6 +366,7 @@ describe("a job commits audit Activities with its changes and writes notices aft
           "ledger.enrich": { ...ambientTask, id: "ledger.enrich" },
           "ledger.detect_transfers": { ...ambientTask, id: "ledger.detect_transfers" },
           "ledger.detect_duplicates": { ...ambientTask, id: "ledger.detect_duplicates" },
+          "recurring.detect": { ...ambientTask, id: "recurring.detect" },
           "inbox.match": { ...ambientTask, id: "inbox.match" },
           "analytics.rollup": { ...ambientTask, id: "analytics.rollup" },
         },
@@ -381,6 +397,12 @@ describe("a job commits audit Activities with its changes and writes notices aft
               calls.push("duplicates:" + PAYLOAD.parse(payload).spaceId);
             },
           },
+          "recurring.detect": {
+            transactionMode: "ambient",
+            run: async (payload) => {
+              calls.push("recurring:" + PAYLOAD.parse(payload).spaceId);
+            },
+          },
           "inbox.match": {
             transactionMode: "ambient",
             run: async (payload) => {
@@ -407,11 +429,13 @@ describe("a job commits audit Activities with its changes and writes notices aft
         spaceId,
         "detect:" + spaceId,
         "duplicates:" + spaceId,
+        "recurring:" + spaceId,
         "match:" + spaceId,
         "rollup:" + spaceId,
         secondSpace,
         "detect:" + secondSpace,
         "duplicates:" + secondSpace,
+        "recurring:" + secondSpace,
         "match:" + secondSpace,
         "rollup:" + secondSpace,
       ]);
