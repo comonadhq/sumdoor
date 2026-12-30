@@ -32,7 +32,7 @@ import {
   type JobChildWaiter,
 } from "../services/jobs/context";
 import { createJobDispatcher, withAfterCommitWindow } from "../services/jobs/dispatch";
-import { CREATED } from "../services/ledger/import-contract";
+import { CREATED, IMPORT_UNDONE } from "../services/ledger/import-contract";
 import { importPath, removeImports } from "../services/ledger/import-storage";
 import { recurringHistory } from "../services/ledger/read-contracts";
 import { send } from "../services/notifications/send";
@@ -277,13 +277,33 @@ test.each(["undo", "exclude", "confirmed"] as const)(
         expect(await run()).toEqual(silent);
         return;
       }
-      dataOf(
+      const undoResult = dataOf(
         await doors.confirmed("trpc", {
           bearer,
           procedure: "imports.undo",
           input: { id: batch.id },
         }),
       );
+      if (scenario === "confirmed") {
+        const { softDeletedIds, keptForReview } = IMPORT_UNDONE.parse(undoResult);
+        expect(softDeletedIds).toEqual([]);
+        expect(keptForReview).toHaveLength(initial.memberTransactionIds.length);
+        for (const id of initial.memberTransactionIds) {
+          expect(keptForReview).toContainEqual({
+            id,
+            reason: "locked_fields",
+            protectedBy: "recurring_membership",
+          });
+        }
+        expect((await read()).memberTransactionIds).toEqual(initial.memberTransactionIds);
+        dataOf(
+          await doors.confirmed("trpc", {
+            bearer,
+            procedure: "transactions.exclude",
+            input: { ids: initial.memberTransactionIds, excluded: true },
+          }),
+        );
+      }
       expect((await read()).memberTransactionIds).toEqual([]);
       if (scenario === "undo") {
         expect(await run()).toEqual(silent);
