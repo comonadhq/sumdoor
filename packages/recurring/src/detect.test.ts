@@ -853,3 +853,72 @@ test("[control:I8-WRAP] December and January form a monthly plan across the year
   expect(series?.nextExpected).toBe("2026-12-01");
   expect(series?.events.map((event) => event.kind)).toEqual(["matured"]);
 });
+
+const estimatedTax = { months: ["01", "04", "06", "09"] } satisfies HistoryRow["cadenceHint"];
+
+for (const { name, history, due, shift, lastOnTime, firstMiss, window } of [
+  {
+    name: "Self Assessment",
+    history: scheduled({ months: ["01", "07"] }, "2025-01-31", "2025-07-31"),
+    due: "2026-01-31",
+    shift: "2026-02-01",
+    lastOnTime: "2026-02-14",
+    firstMiss: "2026-02-15",
+    window: 14,
+  },
+  {
+    name: "IMU",
+    history: scheduled({ months: ["06", "12"] }, "2025-06-16", "2025-12-16"),
+    due: "2026-06-16",
+    shift: "2026-06-17",
+    lastOnTime: "2026-06-30",
+    firstMiss: "2026-07-01",
+    window: 14,
+  },
+  {
+    name: "Estimated Tax",
+    history: scheduled(estimatedTax, "2025-04-15", "2025-06-15", "2025-09-15"),
+    due: "2026-01-15",
+    shift: "2026-01-16",
+    lastOnTime: "2026-01-29",
+    firstMiss: "2026-01-30",
+    window: 14,
+  },
+  {
+    name: "Estimated Tax in June",
+    history: scheduled(estimatedTax, "2025-01-15", "2025-04-15"),
+    due: "2025-06-15",
+    shift: "2025-06-16",
+    lastOnTime: "2025-06-22",
+    firstMiss: "2025-06-23",
+    window: 7,
+  },
+]) {
+  test(`[control:I8-GRACE] ${name} allows a shifted payment and records a miss after ${window} days`, () => {
+    const onTime = detect({ asOf: lastOnTime, history })[0];
+    expect([onTime?.cadence, onTime?.nextExpected, onTime?.matchRule.dayWindow]).toEqual([
+      "irregular",
+      due,
+      window,
+    ]);
+    expect(onTime?.events.some((event) => event.kind === "missed")).toBe(false);
+    const late = detect({ asOf: firstMiss, history })[0];
+    expect(late?.events.at(-1)).toEqual({
+      kind: "missed",
+      at: firstMiss,
+      payload: { expectedDate: due, missedBy: window + 1 },
+    });
+    const shifted = { ...payment("late", shift), cadenceHint: history[0]?.cadenceHint };
+    const [paid] = detect({ asOf: shift, history: [...history, shifted] });
+    expect(paid?.events.map((event) => event.kind)).toEqual(["matured"]);
+  });
+}
+
+test("[control:I8-UNSCHEDULED] an irregular payment needs a plan for a payment window", () => {
+  const dates = ["2026-04-01", "2026-04-20"];
+  const asOf = "2026-04-20";
+  const [unknown] = detect({ asOf, history: dated(...dates) });
+  expect(unknown).toMatchObject({ nextExpected: null, matchRule: { dayWindow: 0 } });
+  const [planned] = detect({ asOf, history: scheduled(tenMonths, ...dates) });
+  expect(planned?.matchRule.dayWindow).toBe(4);
+});

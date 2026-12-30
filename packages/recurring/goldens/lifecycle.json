@@ -769,5 +769,105 @@
         ]
       }
     ]
+  },
+  {
+    "id": "L19",
+    "asOf": "2026-02-01",
+    "streams": [
+      {
+        "id": "p1",
+        "subject": "m1",
+        "amountMinor": "-100",
+        "dates": ["2025-01-31", "2025-07-31"],
+        "changePayer": false,
+        "cadenceHint": {
+          "months": ["01", "07"]
+        }
+      }
+    ],
+    "hints": [],
+    "expected": [
+      {
+        "subject": "m1",
+        "cadence": "irregular",
+        "status": "early_detection",
+        "count": 2,
+        "payer": "a1",
+        "corroborated": false,
+        "nextExpected": "2026-01-31",
+        "expectedTolerancePct": 2,
+        "events": []
+      }
+    ]
+  },
+  {
+    "id": "L20",
+    "asOf": "2026-07-01",
+    "streams": [
+      {
+        "id": "p1",
+        "subject": "m1",
+        "amountMinor": "-100",
+        "dates": ["2025-06-16", "2025-12-16"],
+        "changePayer": false,
+        "cadenceHint": {
+          "months": ["06", "12"]
+        }
+      }
+    ],
+    "hints": [],
+    "expected": [
+      {
+        "subject": "m1",
+        "cadence": "irregular",
+        "status": "early_detection",
+        "count": 2,
+        "payer": "a1",
+        "corroborated": false,
+        "nextExpected": "2026-06-16",
+        "expectedTolerancePct": 2,
+        "events": [
+          {
+            "kind": "missed",
+            "at": "2026-07-01"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "L21",
+    "asOf": "2026-01-16",
+    "streams": [
+      {
+        "id": "p1",
+        "subject": "m1",
+        "amountMinor": "-100",
+        "dates": ["2025-04-15", "2025-06-15", "2025-09-15"],
+        "changePayer": false,
+        "cadenceHint": {
+          "months": ["01", "04", "06", "09"]
+        }
+      }
+    ],
+    "hints": [],
+    "expected": [
+      {
+        "subject": "m1",
+        "cadence": "irregular",
+        "status": "mature",
+        "count": 3,
+        "payer": "a1",
+        "corroborated": false,
+        "nextExpected": "2026-01-15",
+        "expectedTolerancePct": 2,
+        "events": [
+          {
+            "kind": "matured",
+            "at": "2025-09-15"
+          }
+        ]
+      }
+    ]
   }
 ]

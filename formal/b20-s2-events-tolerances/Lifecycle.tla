@@ -12,8 +12,9 @@ Seed == IF pattern = "fixed" THEN 2 ELSE 40
 InRange == pattern = "agnostic" \/ Delta * 100 <= 100 * 25
 Returns == paid /\ InRange
 NextPayer == IF changePayer THEN "b" ELSE "a"
-Window == 4
 Period == 30
+Grace(days) == IF days <= 45 THEN 4 ELSE IF days <= 120 THEN 7 ELSE 14
+Window == Grace(Period)
 PriceAlert == pattern # "agnostic" /\ (Delta = 25 \/ Delta > tolerance)
 Emit(guard, kind) == IF guard THEN <<kind>> ELSE <<>>
 Learned ==
@@ -87,6 +88,8 @@ Variation == tolerance = (IF ~Admitted THEN Seed ELSE
                            [] OTHER -> 2)
 Calendar == /\ (stage # "start" => due = Expected)
             /\ Offset(3) = 3 /\ Offset(12) = 12
+            /\ Grace(45) = 4 /\ Grace(46) = 7
+            /\ Grace(120) = 7 /\ Grace(121) = 14
 Transitions == stage = "advanced" \/ Final =>
   /\ events = (IF Admitted THEN TimeEvents \o ChangeEvents ELSE TimeEvents)
   /\ status = (IF muted THEN "muted" ELSE IF Admitted THEN "mature"

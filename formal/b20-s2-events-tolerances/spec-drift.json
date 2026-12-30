@@ -45,6 +45,8 @@
     {
       "criterion": "I8-SCHEDULE",
       "controls": [
+        "I8-GRACE",
+        "I8-UNSCHEDULED",
         "I8-STEPS",
         "I8-WRAP",
         "I8-SLOTS",
@@ -77,6 +79,7 @@
         "I8-UTILITY",
         "I8-DATES",
         "I8-MONTHS",
+        "I8-GRACE",
         "I8-ONCE",
         "I8-LATE",
         "I8-STATUS",

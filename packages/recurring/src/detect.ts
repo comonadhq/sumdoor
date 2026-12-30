@@ -2,9 +2,8 @@ import { calendarDay } from "@sumdoor/ledger/candidates";
 import { matchingKey } from "@sumdoor/merchants";
 
 import { amountMargin, membershipTolerancePct, tolerancePct } from "./amounts";
-import { dateAt, dayWindows, forecast, inferCadence } from "./cadence";
+import { dateAt, forecast, inferCadence } from "./cadence";
 import type {
-  Cadence,
   DetectionInput,
   HistoryRow,
   Identity,
@@ -168,7 +167,7 @@ function clusterAmounts(rows: Evidence[]) {
   return clusters;
 }
 
-function matchRule({ last, members }: Cluster, cadence: Cadence): MatchRule {
+function matchRule({ last, members }: Cluster, dayWindow: number): MatchRule {
   const amount = last.amountAgnostic
     ? members.reduce((peak, row) => (row.amount > peak ? row.amount : peak), last.amount)
     : last.amount;
@@ -176,7 +175,7 @@ function matchRule({ last, members }: Cluster, cadence: Cadence): MatchRule {
   const limits = {
     amountMinMinor: last.amountAgnostic ? 0n : amount - margin,
     amountMaxMinor: amount + margin,
-    dayWindow: dayWindows[cadence],
+    dayWindow,
     accountId: last.accountId,
   };
   const identity = last.identity;
@@ -222,7 +221,8 @@ function changes(
   }
 }
 
-function lifecycle(members: readonly Evidence[], cutoff: number, muted: boolean) {
+function lifecycle(cluster: Cluster, cutoff: number, muted: boolean) {
+  const { members } = cluster;
   const { gaps, cadences } = inferCadence(members);
   const events: SeriesEvent[] = [];
   let total = 0n;
@@ -230,6 +230,7 @@ function lifecycle(members: readonly Evidence[], cutoff: number, muted: boolean)
   let expectedTolerancePct = 0;
   let status: SeriesStatus = "early_detection";
   let nextExpected: string | null = null;
+  let dayWindow = 0;
 
   for (const [i, row] of members.entries()) {
     const previous = members[i - 1];
@@ -251,10 +252,11 @@ function lifecycle(members: readonly Evidence[], cutoff: number, muted: boolean)
 
     const schedule = forecast(cadence, row, previous);
     nextExpected = schedule ? dateAt(row, schedule.due) : null;
+    dayWindow = schedule?.dayWindow ?? 0;
     if (!schedule || !nextExpected || muted) continue;
     const next = members[i + 1];
     const through = next?.day ?? cutoff;
-    const missed = schedule.due + dayWindows[cadence] + 1;
+    const missed = schedule.due + dayWindow + 1;
     if (through < missed) continue;
     events.push({
       kind: "missed",
@@ -280,6 +282,7 @@ function lifecycle(members: readonly Evidence[], cutoff: number, muted: boolean)
   return {
     gaps,
     cadence: cadences.at(-1) ?? "irregular",
+    matchRule: matchRule(cluster, dayWindow),
     events,
     status,
     nextExpected,
@@ -296,7 +299,7 @@ export function detect(input: DetectionInput): Series[] {
     const key = JSON.stringify([groupKey(first), first.id]);
     const decision = input.decisions?.get(key);
     if (decision === "dismissed") continue;
-    const timeline = lifecycle(members, cutoff, decision === "muted");
+    const timeline = lifecycle(cluster, cutoff, decision === "muted");
     const { identity, spaceId, currency, direction } = first;
     const corroborated =
       identity.kind === "target" &&
@@ -317,7 +320,6 @@ export function detect(input: DetectionInput): Series[] {
       membershipTolerancePct,
       expectedMinor: last.amount,
       amountAgnostic: last.amountAgnostic,
-      matchRule: matchRule(cluster, timeline.cadence),
       lastSeen: last.date,
       memberIds: members.map((row) => row.id),
       ...timeline,

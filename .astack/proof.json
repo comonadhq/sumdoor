@@ -294,7 +294,7 @@
     "dependencies": [],
     "bounds": [
       "Two monthly payments of 100, one possible payment at nine prices, two payers and a repeat of the third ID.",
-      "Three price patterns, two choices for mute and two calendars with a 30-day period. The calendar also checks steps of three and twelve months."
+      "Three price patterns, two choices for mute and two calendars with a 30-day period. The calendar also checks steps of three and twelve months and grace windows at 45, 46, 120 and 121 days."
     ],
     "fairness": [],
     "invariants": ["TypeOK", "Membership", "Variation", "Calendar", "Transitions", "Once"],

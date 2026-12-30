@@ -69,17 +69,28 @@ function inFortnightWindow(gap: number) {
   return Math.abs(gap - 14) <= dayWindows.biweekly;
 }
 
-export const dayWindows = {
+const dayWindows = {
   weekly: 2,
   biweekly: 3,
   semi_monthly: 3,
   monthly: 4,
   quarterly: 7,
   annual: 14,
-  irregular: 0,
-} satisfies Record<Cadence, number>;
+} satisfies Record<Exclude<Cadence, "irregular">, number>;
 
 const stepMonths = { monthly: 1, quarterly: 3, annual: 12 };
+
+function shortestStep(hint: NonNullable<Observation["cadenceHint"]>) {
+  if ("every" in hint) return 1;
+  let shortest = 12;
+  for (const [i, month] of hint.months.entries()) {
+    const previous = hint.months.at(i - 1);
+    if (!previous) continue;
+    const gap = Number(month) - Number(previous);
+    shortest = Math.min(shortest, gap > 0 ? gap : gap + 12);
+  }
+  return shortest;
+}
 
 function bin(previous: Observation, gap: number, established: Cadence): Cadence {
   if (Math.abs(gap - 7) <= dayWindows.weekly) return "weekly";
@@ -91,11 +102,8 @@ function bin(previous: Observation, gap: number, established: Cadence): Cadence 
   if (matches("annual")) return "annual";
   const quarterly = matches("quarterly");
   const hint = previous.cadenceHint;
-  if (
-    hint &&
-    ("every" in hint ||
-      hint.months.some((month, i) => Number(month) === (Number(hint.months.at(i - 1)) % 12) + 1))
-  ) {
+  const shortest = hint && shortestStep(hint);
+  if (shortest === stepMonths.monthly) {
     if (
       established === "quarterly" &&
       matches("quarterly", nextMonth(previous, stepMonths.quarterly))
@@ -103,7 +111,7 @@ function bin(previous: Observation, gap: number, established: Cadence): Cadence 
       return "quarterly";
     if ((!quarterly || established === "monthly") && matches("monthly", nextMonth(previous)))
       return "monthly";
-  }
+  } else if (shortest && shortest < stepMonths.quarterly) return "irregular";
   return quarterly ? "quarterly" : "irregular";
 }
 
@@ -168,35 +176,44 @@ function withinMonths(last: Observation, slot: number, step?: number) {
   return slot + Math.ceil(delay / step) * step;
 }
 
+function scheduled(due: number, period: number, dayWindow: number) {
+  return { due, dayWindow, end: due + Math.floor(period / 2) + 1 };
+}
+
+function intervalWindow(days: number) {
+  if (days <= 45) return dayWindows.monthly;
+  if (days <= 120) return dayWindows.quarterly;
+  return dayWindows.annual;
+}
+
 export function forecast(cadence: Cadence, last: Observation, prior: Observation) {
-  let period: number;
   switch (cadence) {
     case "weekly":
     case "biweekly": {
-      period = cadence === "weekly" ? 7 : 14;
+      const period = cadence === "weekly" ? 7 : 14;
       const due = withinMonths(last, last.day + period, period);
-      return { due, end: due + Math.floor(period / 2) + 1 };
+      return scheduled(due, period, dayWindows[cadence]);
     }
     case "semi_monthly": {
-      period = (anniversary(last, 1) - last.day) / 2;
+      const period = (anniversary(last, 1) - last.day) / 2;
       const slot = anniversary(prior, 1);
       const next = inFortnightWindow(slot - last.day) ? slot : last.day + Math.round(period);
       const due = withinMonths(last, next);
-      return { due, end: last.day + Math.floor((3 * period) / 2) + 1 + (due - next) };
+      const end = last.day + Math.floor((3 * period) / 2) + 1 + (due - next);
+      return { due, dayWindow: dayWindows[cadence], end };
     }
     case "monthly":
     case "quarterly":
     case "annual": {
       const step = stepMonths[cadence];
       const due = anniversary(last, nextMonth(last, step));
-      period = anniversary(last, step) - last.day;
-      return { due, end: due + Math.floor(period / 2) + 1 };
+      return scheduled(due, anniversary(last, step) - last.day, dayWindows[cadence]);
     }
     case "irregular": {
       if (!last.cadenceHint) return;
       const due = anniversary(last, nextMonth(last));
-      period = due - last.day;
-      return { due, end: due + Math.floor(period / 2) + 1 };
+      const period = due - last.day;
+      return scheduled(due, period, intervalWindow(period));
     }
     default: {
       const unhandled: never = cadence;
