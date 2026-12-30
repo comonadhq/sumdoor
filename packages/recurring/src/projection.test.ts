@@ -1347,13 +1347,10 @@ test("[control:B20-DRIFT-GAP] a missing week between stored dates stays payable"
     dayWindow: 2,
     nextExpected: "2026-09-28",
   };
-  expect(seriesSchedule(series, ["2026-09-21", "2026-09-07"], "2026-10-03")).toEqual([
-    "2026-09-07",
-    "2026-09-14",
-    "2026-09-21",
-    "2026-09-28",
-    "2026-10-05",
-  ]);
+  const stored = ["2026-09-21", "2026-09-07"];
+  const expected = ["2026-09-07", "2026-09-14", "2026-09-21", "2026-09-28", "2026-10-05"];
+  expect(seriesSchedule(series, stored, "2026-10-03")).toEqual(expected);
+  expect(seriesSchedule({ ...series, nextExpected: null }, stored, "2026-10-03")).toEqual(expected);
 });
 
 test.each([
@@ -1493,6 +1490,20 @@ test.each([
     const series = { ...monthly(), cadence, nextExpected, day, dayWindow };
     expect(stepSeriesDate(series, nextExpected, [skip])).toBe(due);
     expect(seriesSchedule(series, [skip], due)).toEqual([skip, due]);
+  },
+);
+
+test.each([
+  ["biweekly", "2026-10-01", 1, 3, ["2026-10-01", "2026-10-20"], "2026-10-29"],
+  ["biweekly", "2026-10-01", 1, 3, ["2026-10-01", "2026-10-10"], "2026-10-29"],
+  ["biweekly", "2026-10-01", 1, 3, ["2026-10-20"], "2026-10-29"],
+  ["quarterly", "2026-09-28", 28, 7, ["2026-09-28", "2027-01-02"], "2027-03-28"],
+  ["annual", "2026-09-28", 28, 14, ["2026-09-28", "2027-10-02"], "2028-09-28"],
+] as const)(
+  "[control:B20-LATER-SKIP] the %s cycle from %s keeps its third date (case %#)",
+  (cadence, nextExpected, day, dayWindow, skips, due) => {
+    const series = { ...monthly(), cadence, nextExpected, day, dayWindow };
+    expect(seriesSchedule(series, skips, due)).toEqual([nextExpected, skips[1] ?? skips[0], due]);
   },
 );
 

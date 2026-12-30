@@ -69,31 +69,30 @@ export function seriesSchedule(
   through: string,
 ) {
   const schedule = new Set(storedDates);
-  const occupiedDays = [...schedule].map(calendarDay);
+  const storedDays = [...schedule].map(calendarDay);
   const { nextExpected, cadence, dayWindow } = series;
   const last = nextExpected && nextExpected > through ? nextExpected : through;
   const day = calendarDay(last);
   const end = dateAt({ date: last, day, cadenceHint: null }, day + dayWindow);
-  if (
-    nextExpected &&
-    !isSlotOccupied(occupiedDays, calendarDay(nextExpected), cadence, dayWindow)
-  ) {
-    schedule.add(nextExpected);
-    occupiedDays.push(calendarDay(nextExpected));
-  }
-  const anchors = [...schedule].sort();
-  for (const [index, anchor] of anchors.entries()) {
-    const next = anchors[index + 1];
-    const start =
-      nextExpected &&
-      isSlotOccupied([calendarDay(anchor)], calendarDay(nextExpected), cadence, dayWindow)
-        ? nextExpected
-        : anchor;
-    let date = stepSeriesDate(series, start, storedDates);
-    while (date && date <= end && (!next || date < next)) {
-      if (!isSlotOccupied(occupiedDays, calendarDay(date), cadence, dayWindow)) schedule.add(date);
-      date = stepSeriesDate(series, date, storedDates);
+  const preAnchors = [...schedule].filter((date) => !nextExpected || date < nextExpected).sort();
+  const occupiedBeforeNext = nextExpected ? [...storedDays, calendarDay(nextExpected)] : storedDays;
+  for (const [index, anchor] of preAnchors.entries()) {
+    const next = preAnchors[index + 1] ?? nextExpected;
+    for (
+      let date = nextDueDate(series, anchor);
+      date && (!next || date < next) && date <= end;
+      date = nextDueDate(series, date)
+    ) {
+      if (!isSlotOccupied(occupiedBeforeNext, calendarDay(date), cadence, dayWindow))
+        schedule.add(date);
     }
+  }
+  for (
+    let date = nextExpected;
+    date && date <= end;
+    date = stepSeriesDate(series, date, storedDates)
+  ) {
+    if (!isSlotOccupied(storedDays, calendarDay(date), cadence, dayWindow)) schedule.add(date);
   }
   return [...schedule].sort();
 }
