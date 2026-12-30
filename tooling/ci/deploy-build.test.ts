@@ -581,6 +581,54 @@ describe("[control:DEPLOY-BUILD-CHECK] the deploy-build job of check.yml", () =>
     });
   });
 
+  const job = "  deploy-build:\n    runs-on: ubuntu-latest\n";
+  const checkout = "          filter: blob:none\n      - uses: ./.github/actions/setup\n";
+  const trigger = "        run: bun tooling/ci/deploy-build.ts trigger\n";
+  const setupOnly = "deploy-build job must have only its setup, its two builds and no other key";
+
+  test.each([
+    [
+      "a job that continues on an expression",
+      job,
+      `${job}    continue-on-error: \${{ true }}\n`,
+      ["job deploy-build must not set continue-on-error", setupOnly],
+    ],
+    ["another key of the job", job, `${job}    env:\n      DATABASE_URL: other\n`, [setupOnly]],
+    [
+      "another ref",
+      `${checkout}      - name: trigger bundle\n`,
+      `          ref: main\n${checkout}      - name: trigger bundle\n`,
+      [setupOnly],
+    ],
+    [
+      "no setup",
+      "      - uses: ./.github/actions/setup\n      - name: trigger bundle\n",
+      "      - name: trigger bundle\n",
+      [setupOnly],
+    ],
+    [
+      "another step",
+      "      - name: trigger bundle\n",
+      "      - run: git checkout main\n      - name: trigger bundle\n",
+      [setupOnly],
+    ],
+    [
+      "another shell",
+      trigger,
+      `${trigger}        shell: bash -c "{0} || true"\n`,
+      ["deploy-build job must run the trigger build when the plan selects it"],
+    ],
+    [
+      "a secret",
+      trigger,
+      `${trigger}        env:\n          DATABASE_URL: \${{ secrets.DATABASE_URL }}\n`,
+      ["deploy-build job must run the trigger build when the plan selects it"],
+    ],
+  ])("refuses %s in deploy-build", (_, from, to, violations) => {
+    expect(yaml.split(from)).toHaveLength(2);
+    expect(verifyCheckWorkflow(yaml.replace(from, () => to))).toEqual({ ok: false, violations });
+  });
+
   const steps = z.looseObject({
     jobs: z.looseObject({
       check: z.looseObject({ steps: z.array(z.looseObject({ run: z.string().optional() })) }),

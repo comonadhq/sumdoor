@@ -38,9 +38,7 @@ function hasContentsWrite(node: Record<string, unknown>): boolean {
 }
 
 function hasContinueOnError(node: Record<string, unknown>): boolean {
-  if (node["continue-on-error"] === true) return true;
-  const steps = Array.isArray(node.steps) ? node.steps.filter(isRecord) : [];
-  return steps.some((step) => step["continue-on-error"] === true);
+  return [node, ...stepsOf(node)].some((part) => (part["continue-on-error"] ?? false) !== false);
 }
 
 export function verifyCheckWorkflow(yamlText: WorkflowYaml): CheckWorkflowVerdict {
@@ -205,9 +203,21 @@ export function verifyCheckWorkflow(yamlText: WorkflowYaml): CheckWorkflowVerdic
   for (const build of DEPLOY_BUILDS) {
     const selected = `\${{ !cancelled() && contains(fromJson(needs.plan.outputs.deploy_builds), '${build}') }}`;
     const step = deploySteps.find((candidate) => candidate.if === selected);
-    if (step?.run !== `bun tooling/ci/deploy-build.ts ${build}`) {
+    const run = `bun tooling/ci/deploy-build.ts ${build}`;
+    if (!Bun.deepEquals(step, { name: step?.name, if: selected, run })) {
       violations.push(`deploy-build job must run the ${build} build when the plan selects it`);
     }
+  }
+  const [checkout, setup, ...builds] = deploySteps;
+  const [sharedCheckout] = stepsOf(isRecord(jobs.unit) ? jobs.unit : undefined);
+  const known = new Set(["runs-on", "timeout-minutes", "needs", "if", "steps"]);
+  if (
+    Object.keys(deployJob).some((key) => !known.has(key)) ||
+    !Bun.deepEquals(checkout, sharedCheckout) ||
+    !Bun.deepEquals(setup, { uses: "./.github/actions/setup" }) ||
+    builds.length !== DEPLOY_BUILDS.length
+  ) {
+    violations.push("deploy-build job must have only its setup, its two builds and no other key");
   }
   const planOutputs =
     isRecord(jobs.plan) && isRecord(jobs.plan.outputs) ? jobs.plan.outputs : undefined;
