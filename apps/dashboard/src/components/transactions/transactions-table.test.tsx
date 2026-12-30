@@ -56,6 +56,7 @@ import type {
 } from "./door-types";
 import { MergePreview, type useMerge } from "./merge-preview";
 import { TRANSACTION_PLACES, type TransactionPlace, type TransactionPlaceRow } from "./registry";
+import * as challenge from "./review-challenge";
 import { ReviewQueue } from "./review-queue";
 import { SplitAmount, SplitEditor, updateSplitLine } from "./split-editor";
 import { TransactionFiles } from "./transaction-files";
@@ -1504,6 +1505,90 @@ test.each(["Clear", "checkbox"])(
   },
 );
 
+const reviewBar = '[data-slot="review-bulk-bar"]';
+
+async function failBulkMerge(dialog: ReturnType<typeof actionDialog>) {
+  const { queryClient, api, render, doc, click, checkAlert } = dialog;
+  const alertCount = () => doc.querySelectorAll('[role="alert"]').length;
+  queryClient.setQueryData(api.duplicates.find.queryKey({ offset: 0 }), reviewQueue([duplicate]));
+  await render(<ReviewQueue />);
+  expect(alertCount()).toBe(0);
+  await click("checkbox");
+  expect(alertCount()).toBe(0);
+  const preview = spyOn(challenge, "reviewChallenge").mockResolvedValue(null);
+  try {
+    await click(enGB.ledger.review.merge, reviewBar);
+    expect(preview).toHaveBeenCalledTimes(1);
+    expect(alertCount()).toBe(1);
+    checkAlert(enGB.ledger.review.actionFailed);
+  } finally {
+    preview.mockRestore();
+  }
+  return alertCount;
+}
+
+test.each(["Clear", "checkbox"])("a failed bulk merge clears its alert on %s", async (control) => {
+  const dialog = actionDialog();
+  try {
+    const alertCount = await failBulkMerge(dialog);
+    await dialog.click(control);
+    expect(dialog.doc.querySelector(reviewBar)).toBeNull();
+    expect(alertCount()).toBe(0);
+  } finally {
+    await dialog.close();
+  }
+});
+
+test("a failed bulk merge clears its alert when Dismiss starts and succeeds", async () => {
+  const dialog = actionDialog();
+  try {
+    const alertCount = await failBulkMerge(dialog);
+    const response = Promise.withResolvers<unknown>();
+    dialog.mutation.mockImplementationOnce(() => response.promise);
+    await dialog.click(enGB.ledger.review.dismiss, reviewBar);
+    const pending = alertCount();
+    response.resolve({
+      decisions: [
+        {
+          candidateId: duplicate.id,
+          aId: duplicate.a.id,
+          bId: duplicate.b.id,
+          activityId: "10000000-0000-4000-8000-000000000007",
+        },
+      ],
+    });
+    await dialog.tick();
+    expect(dialog.doc.querySelector(reviewBar)).toBeNull();
+    expect({ pending, succeeded: alertCount() }).toEqual({ pending: 0, succeeded: 0 });
+  } finally {
+    await dialog.close();
+  }
+});
+
+test("a failed bulk merge leaves only the new alert if Dismiss fails after reselection", async () => {
+  const dialog = actionDialog();
+  try {
+    const alertCount = await failBulkMerge(dialog);
+    await dialog.click("Clear");
+    const cleared = alertCount();
+    await dialog.click("checkbox");
+    const reselected = alertCount();
+    dialog.mutation.mockRejectedValueOnce(new Error("offline"));
+    await dialog.click(enGB.ledger.review.dismiss, reviewBar);
+    dialog.checkAlert(enGB.ledger.review.actionFailed);
+    const failed = alertCount();
+    await dialog.click("Clear");
+    expect({ cleared, reselected, failed, final: alertCount() }).toEqual({
+      cleared: 0,
+      reselected: 0,
+      failed: 1,
+      final: 0,
+    });
+  } finally {
+    await dialog.close();
+  }
+});
+
 test("partial review never reports an empty queue or a last check", async () => {
   const { queryClient, api, render, doc, close } = actionDialog();
   try {
@@ -1557,6 +1642,7 @@ function mergePreview(plan: Pick<MergePlan, "survivingFields" | "conflicts" | "l
       action={{
         busy: false,
         failed: false,
+        clearError: mock(),
         lastMerge: null,
         remaining: 0,
         finalFocus: () => null,

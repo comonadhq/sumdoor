@@ -125,11 +125,14 @@ export function useMerge(onSelectionMerged: () => void) {
     show(null);
     fail(true);
   }
+  function clearError() {
+    fail(false);
+  }
   function previewSelection(selection: Selected[], bulk = true) {
     const [first] = selection;
     if (busy || !first) return;
     trigger.current = document.activeElement;
-    fail(false);
+    clearError();
     start(async () => {
       const response = await reviewChallenge(
         bulk
@@ -164,7 +167,7 @@ export function useMerge(onSelectionMerged: () => void) {
   function previewUndo(id: string) {
     if (busy) return;
     trigger.current = document.activeElement;
-    fail(false);
+    clearError();
     start(async () => {
       const response = await reviewChallenge({ kind: "undo", id }).catch(() => null);
       if (!response) refuse();
@@ -203,6 +206,7 @@ export function useMerge(onSelectionMerged: () => void) {
     confirmation,
     busy,
     failed,
+    clearError,
     lastMerge: history.at(-1) ?? null,
     remaining: history.length,
     preview: (pair: Pair, choice: string) => previewSelection([{ pair, choice }], false),

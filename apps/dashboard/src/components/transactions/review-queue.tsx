@@ -404,13 +404,16 @@ export function ReviewQueue() {
   function clearDismissError() {
     if (dismiss.isError) dismiss.reset();
   }
-  const selection = usePairSelection(answer.data?.items ?? [], clearDismissError);
+  const action = useMerge(finishSelection);
+  const selection = usePairSelection(answer.data?.items ?? [], () => {
+    clearDismissError();
+    action.clearError();
+  });
   const heading = useRef<HTMLHeadingElement>(null);
   function finishSelection() {
     selection.clear();
     requestAnimationFrame(() => heading.current?.focus());
   }
-  const action = useMerge(finishSelection);
   const { index, list, select } = useCardKeys(answer.data?.items ?? [], action);
   const reads = [answer, ...queries];
   if (reads.some((q) => q.isError))
@@ -542,7 +545,8 @@ export function ReviewQueue() {
           clearDismissError();
           action.previewSelection(selection.selection);
         }}
-        onDismiss={() =>
+        onDismiss={() => {
+          action.clearError();
           dismiss.mutate(
             {
               selection: selection.selection.map(({ pair }) => ({
@@ -551,8 +555,8 @@ export function ReviewQueue() {
               })),
             },
             { onSuccess: finishSelection },
-          )
-        }
+          );
+        }}
       />
       <MergePreview action={action} format={format} timeZone={timeZone} />
     </section>
