@@ -3,11 +3,15 @@ import { billOccurrences as bills, recurringSeries } from "@sumdoor/db/schema";
 import { minorUnitsFromDriver } from "@sumdoor/db/types";
 import { matchingKey } from "@sumdoor/merchants";
 import { type HistoryRow, nextDueDate, paymentDates, paymentStatus } from "@sumdoor/recurring";
-import { and, eq, inArray, isNull, or } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, ne, or } from "drizzle-orm";
 import { z } from "zod";
 
 import type { DomainEvent } from "../emission";
-import { postedPayment, type RecurringMember } from "../ledger/read-contracts";
+import {
+  canonicalRecurringMembers,
+  postedPayment,
+  type RecurringMember,
+} from "../ledger/read-contracts";
 import { calendarSeries } from "./read-contracts";
 import { withRecurringWrite } from "./write";
 
@@ -89,6 +93,23 @@ function followsDirection(
   return direction === "inflow" ? amount > 0n : amount < 0n;
 }
 
+function paymentIdentity({
+  id,
+  targetAccountId,
+  cadence,
+}: Pick<typeof recurringSeries.$inferSelect, "id" | "targetAccountId" | "cadence">) {
+  return or(
+    eq(bills.seriesId, id),
+    targetAccountId
+      ? and(
+          inArray(bills.source, ["loan_payment", "card_due"]),
+          eq(bills.targetAccountId, targetAccountId),
+          eq(bills.cadence, cadence),
+        )
+      : undefined,
+  );
+}
+
 export async function settleSeries(
   db: Db,
   previous: ReturnType<typeof calendarSeries>,
@@ -140,12 +161,7 @@ export async function settleSeries(
             eq(bills.expectedDate, dueDate),
             inArray(bills.status, ["expected", "overdue", "missed"]),
             isNull(bills.transactionId),
-            or(
-              eq(bills.seriesId, id),
-              targetAccountId
-                ? and(eq(bills.targetAccountId, targetAccountId), eq(bills.cadence, cadence))
-                : undefined,
-            ),
+            paymentIdentity(previous),
           ),
         )
         .for("update");
@@ -244,26 +260,52 @@ export async function reconcileSeriesPayments(
     lastSeen: string | null;
   }[],
   canonical: ReadonlyMap<string, RecurringMember>,
+  affected: string[] | undefined,
 ) {
   const bySeries = new Map(changes.map((change) => [change.previous.id, change]));
   const rows = await db
     .select()
     .from(bills)
-    .where(and(eq(bills.spaceId, spaceId), inArray(bills.seriesId, [...bySeries.keys()])))
-    .orderBy(bills.seriesId, bills.expectedDate)
+    .where(
+      and(
+        eq(bills.spaceId, spaceId),
+        ne(bills.source, "invoice"),
+        or(
+          affected ? inArray(bills.transactionId, affected) : isNotNull(bills.transactionId),
+          ...changes.map(({ previous }) => paymentIdentity(previous)),
+        ),
+      ),
+    )
+    .orderBy(bills.expectedDate, bills.id)
     .for("update");
+  const otherLinks = await canonicalRecurringMembers(
+    db,
+    spaceId,
+    rows.flatMap(({ transactionId }) =>
+      transactionId && !canonical.has(transactionId) ? [transactionId] : [],
+    ),
+  );
   const outstanding = new Map<string, Bill[]>();
   const reopened = new Map<string, string>();
   const linked = new Set<string>();
   for (const bill of rows) {
-    if (!bill.seriesId) continue;
-    const change = bySeries.get(bill.seriesId);
-    if (!change) continue;
+    const change = bill.seriesId
+      ? bySeries.get(bill.seriesId)
+      : changes.find(
+          ({ previous }) =>
+            bill.targetAccountId &&
+            previous.targetAccountId === bill.targetAccountId &&
+            previous.cadence === bill.cadence &&
+            (!bill.transactionId || previous.memberTransactionIds.includes(bill.transactionId)),
+        );
+    const seriesId = change?.previous.id;
     let candidate = bill;
     if (bill.transactionId) {
-      const current = canonical.get(bill.transactionId);
+      const current = canonical.get(bill.transactionId) ?? otherLinks.get(bill.transactionId);
       const transactionId =
-        current && change.memberTransactionIds.includes(current.id) ? current.id : null;
+        current && (!change || change.memberTransactionIds.includes(current.id))
+          ? current.id
+          : null;
       if (transactionId) linked.add(transactionId);
       if (transactionId === bill.transactionId) continue;
       const status = transactionId
@@ -281,15 +323,16 @@ export async function reconcileSeriesPayments(
             eq(bills.transactionId, bill.transactionId),
           ),
         );
-      if (transactionId) continue;
-      if (change.lastSeen && bill.expectedDate > change.lastSeen && !reopened.has(bill.seriesId))
-        reopened.set(bill.seriesId, bill.expectedDate);
+      if (transactionId || !seriesId) continue;
+      if (change?.lastSeen && bill.expectedDate > change.lastSeen && !reopened.has(seriesId))
+        reopened.set(seriesId, bill.expectedDate);
       candidate = { ...bill, transactionId, status };
     } else if (bill.status !== "expected" && bill.status !== "overdue" && bill.status !== "missed")
       continue;
-    const open = outstanding.get(bill.seriesId) ?? [];
+    if (!seriesId) continue;
+    const open = outstanding.get(seriesId) ?? [];
     open.push(candidate);
-    outstanding.set(bill.seriesId, open);
+    outstanding.set(seriesId, open);
   }
   for (const { previous, memberTransactionIds } of changes) {
     const open = outstanding.get(previous.id);

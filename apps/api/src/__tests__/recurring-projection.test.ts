@@ -17,10 +17,11 @@ import {
 } from "@sumdoor/db/schema";
 import { eq } from "drizzle-orm";
 
-import { asService, rlsContextStatement } from "../api/roles";
+import { asService, rlsContextStatement, serviceContextStatement } from "../api/roles";
 import { setRecurringDetection } from "../services/access/write-contracts";
-import { dispatchConsumers } from "../services/emission";
+import { dispatchConsumers, type DomainEvent } from "../services/emission";
 import { createJobDispatcher } from "../services/jobs/dispatch";
+import { defaultActivityRegistry } from "../services/notifications/registry";
 import { detectSeries } from "../services/recurring/detection";
 import { backfillInvoices } from "../services/recurring/invoices";
 import { recurringProjection } from "../services/recurring/read-contracts";
@@ -298,7 +299,7 @@ test.each([
   },
 );
 
-async function withProjection(run: (db: Db, spaceId: string) => Promise<void>) {
+async function withProjection(run: (db: Db, spaceId: string, userId: string) => Promise<void>) {
   const database = openDatabase();
   const owner = await mintUser("projection-" + uuid() + "@sumdoor.localhost");
   try {
@@ -306,7 +307,7 @@ async function withProjection(run: (db: Db, spaceId: string) => Promise<void>) {
     await asService(database, "read write", async (db) => {
       await db.update(spaces).set({ baseCurrency: "EUR" }).where(eq(spaces.id, spaceId));
       await setRecurringDetection(db, spaceId, "auto");
-      await run(db, spaceId);
+      await run(db, spaceId, owner.id);
     });
   } finally {
     await owner.drop();
@@ -969,4 +970,175 @@ test("[control:B20-PAYDAY] off advances confirmed income once and exposes the re
     expect(
       await db.select().from(billOccurrences).where(eq(billOccurrences.spaceId, spaceId)),
     ).toEqual([]);
+  }));
+
+async function deliverHistory(
+  db: Db,
+  spaceId: string,
+  event: string,
+  payload: DomainEvent["payload"],
+) {
+  const handler = defaultActivityRegistry
+    .consumersFor(event)
+    .find((c) => c.id === "recurring.storage");
+  if (handler?.kind !== "inline") throw new Error("Missing Recurring consumer");
+  await handler.run(
+    {
+      envelope: { spaceId, actorKind: "system", door: null, correlationId: uuid() },
+      event: { event, keyParts: [uuid()], payload },
+      idempotencyKey: uuid(),
+    },
+    {
+      transact: (work) => work(db),
+      log: { info() {}, error() {} },
+      triggerChildrenAndWait: async () => {
+        throw new Error("Unexpected task");
+      },
+    },
+  );
+}
+
+async function unlinkPayment(db: Db, spaceId: string, userId: string, transactionId: string) {
+  await db.execute(rlsContextStatement(userPrincipal(userId, spaceId)));
+  const [pair] = await db
+    .delete(transfers)
+    .where(eq(transfers.outflowTxnId, transactionId))
+    .returning();
+  await db.execute(serviceContextStatement(null));
+  if (!pair) throw new Error("Missing transfer");
+  await db
+    .update(transactions)
+    .set({ transferId: null, kind: "standard" })
+    .where(eq(transactions.transferId, pair.id));
+}
+
+test.each(["exclude", "delete", "undo", "merge", "supersede"] as const)(
+  "[control:B20-SCHEDULE-LINK] a scheduled payment with no series ID follows %s",
+  (operation) =>
+    withProjection(async (db, spaceId, userId) => {
+      const { pay, schedule } = await loan(db, spaceId);
+      const { targetAccountId, payingAccountId: accountId, cadence } = schedule;
+      const dueDate = "2026-10-10";
+      const asOf = operation === "exclude" ? dueDate : "2026-10-11";
+      for (const date of ["2026-07-10", "2026-08-10", "2026-09-10"]) await pay(date);
+      await detectSeries(db, spaceId, "2026-09-11");
+      const id = uuid();
+      await db.insert(billOccurrences).values({
+        spaceId,
+        id,
+        source: operation === "supersede" ? "card_due" : "loan_payment",
+        targetAccountId,
+        cadence,
+        expectedDate: dueDate,
+        expectedMinor: 50_000,
+        currency: "EUR",
+      });
+      await db.insert(accountBalancesDaily).values({
+        spaceId,
+        accountId,
+        date: asOf,
+        balanceMinor: 40_000,
+        currency: "EUR",
+        source: "derived",
+      });
+      const transactionId = await pay(dueDate);
+      const events = await detectSeries(db, spaceId, asOf, { transactionId });
+      expect(events.filter((e) => e.event === "bill.paid")).toMatchObject([
+        { payload: { occurrenceId: id, transactionId } },
+      ]);
+      const bills = () =>
+        db.select().from(billOccurrences).where(eq(billOccurrences.spaceId, spaceId));
+      expect(await bills()).toMatchObject([{ id, seriesId: null, status: "paid", transactionId }]);
+      await unlinkPayment(db, spaceId, userId, transactionId);
+      const moved = operation === "merge" || operation === "supersede";
+      const survivor = moved ? await pay(dueDate) : null;
+      const importBatchId = uuid();
+      await withPinnedDay(asOf, async () => {
+        if (survivor) {
+          await db
+            .update(transactions)
+            .set(operation === "merge" ? { mergedIntoId: survivor } : { supersededById: survivor })
+            .where(eq(transactions.id, transactionId));
+          await deliverHistory(
+            db,
+            spaceId,
+            operation === "merge" ? "duplicate.merged" : "transaction.canonical_moved",
+            { loserId: transactionId, canonicalId: survivor },
+          );
+        } else {
+          await db
+            .update(transactions)
+            .set(operation === "exclude" ? { status: "excluded" } : { removedAt: asOf })
+            .where(eq(transactions.id, transactionId));
+          if (operation === "undo")
+            await deliverHistory(db, spaceId, "import.undone", {
+              importBatchId,
+              softDeletedIds: [transactionId],
+            });
+          else
+            await deliverHistory(db, spaceId, "transaction.updated", {
+              transactionId,
+              diff: [{ field: operation === "exclude" ? "status" : "removed_at" }],
+            });
+        }
+      });
+      const read = () =>
+        recurringProjection(db, spaceId, { asOf, from: dueDate, to: asOf }, [
+          { ...schedule, dueDate },
+        ]);
+      const status = moved ? "paid" : asOf === dueDate ? "expected" : "overdue";
+      expect((await read()).rows).toMatchObject([
+        {
+          occurrenceId: id,
+          status,
+          transactionId: survivor,
+          cashMinor: moved ? null : -50_000,
+          projectedBalanceMinor: moved ? 40_000 : -10_000,
+          mayNotBeCovered: !moved,
+        },
+      ]);
+      expect(await bills()).toMatchObject([
+        { id, seriesId: null, status, transactionId: survivor },
+      ]);
+      if (operation !== "undo") return;
+      await db
+        .update(transactions)
+        .set({ removedAt: null })
+        .where(eq(transactions.id, transactionId));
+      await deliverHistory(db, spaceId, "import.restored", {
+        importBatchId,
+        restoredIds: [transactionId],
+      });
+      expect((await read()).rows).toMatchObject([
+        { occurrenceId: id, status: "paid", transactionId, cashMinor: null },
+      ]);
+    }),
+);
+
+test("[control:B20-SCHEDULE-LINK-MANUAL] a payment outside series evidence reopens independently", () =>
+  withProjection(async (db, spaceId) => {
+    const post = await checking(db, spaceId);
+    const { transactionId } = await post("One bill", "2026-10-10", -500);
+    await db.insert(billOccurrences).values({
+      spaceId,
+      source: "manual",
+      transactionId,
+      status: "paid",
+      expectedDate: "2026-10-10",
+      expectedMinor: 500,
+      currency: "EUR",
+    });
+    await db
+      .update(transactions)
+      .set({ status: "excluded" })
+      .where(eq(transactions.id, transactionId));
+    await withPinnedDay("2026-10-11", () =>
+      deliverHistory(db, spaceId, "transaction.updated", {
+        transactionId,
+        diff: [{ field: "status" }],
+      }),
+    );
+    expect(
+      await db.select().from(billOccurrences).where(eq(billOccurrences.spaceId, spaceId)),
+    ).toMatchObject([{ status: "overdue", transactionId: null }]);
   }));
