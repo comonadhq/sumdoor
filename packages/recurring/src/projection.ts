@@ -333,9 +333,8 @@ function totals(values: Map<string, bigint>) {
     .map(([currency, amountMinor]) => ({ currency, amountMinor }));
 }
 
-function movement(bill: Bill, asOf: string) {
+function movement(bill: Bill) {
   const { direction, amountMinor } = bill;
-  if (!isOpen(bill) || (direction === "inflow" && bill.dueDate < asOf)) return null;
   if (amountMinor === null) return null;
   return direction === "outflow" ? -amountMinor : amountMinor;
 }
@@ -359,22 +358,25 @@ export function projectBills(input: ProjectionInput) {
     const { payingAccountId, currency, amountMinor, dueDate, direction, importance } = bill;
     const status =
       bill.status === "expected" && dueDate < asOf ? ("overdue" as const) : bill.status;
-    const cashMinor = movement(bill, asOf);
+    const outstanding = isOpen(bill) && (direction === "outflow" || dueDate >= asOf);
+    const cashMinor = outstanding ? movement(bill) : null;
     const committedMinor =
       cashMinor !== null && direction === "outflow" && importance !== "transfer"
         ? amountMinor
         : null;
     const account = payingAccountId ? accounts.get(payingAccountId) : undefined;
     const sameCurrency = account && account.currency === currency;
-    if (
-      dueDate >= from ||
-      (direction === "outflow" && dueDate < asOf && (status === "overdue" || status === "missed"))
-    ) {
+    if (outstanding) {
       if (amountMinor === null || currency === null) reasons.add("unknown_amount");
       if (currency && input.missingRates?.has(currency)) reasons.add("missing_rate");
       if (cashMinor !== null && !account) reasons.add(payingAccountId ? "no_balance" : "no_payer");
       if (account && !sameCurrency) reasons.add("currency_mismatch");
       if (account?.cashCoverage && account.balanceMinor === null) reasons.add("no_balance");
+    }
+    if (
+      dueDate >= from ||
+      (direction === "outflow" && dueDate < asOf && (status === "overdue" || status === "missed"))
+    ) {
       if (currency && committedMinor !== null)
         committed.set(currency, (committed.get(currency) ?? 0n) + committedMinor);
       if (currency && cashMinor !== null && direction === "inflow" && importance !== "transfer")

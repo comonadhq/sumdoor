@@ -930,3 +930,102 @@ test.each([
     ]);
   },
 );
+
+const intervening: Occurrence = {
+  ...septemberBill,
+  source: "invoice",
+  seriesId: null,
+  inboxItemId: "invoice",
+  targetAccountId: null,
+  cadence: null,
+  expectedDate: "2026-09-15",
+  expectedMinor: 40_000n,
+};
+const unknownInvoice = { ...intervening, expectedMinor: null, currency: null };
+const octoberFromSeptember = { ...october, asOf: "2026-09-01", schedules: [] };
+
+test.each([
+  { reason: "unknown_amount", invoice: unknownInvoice },
+  { reason: "no_payer", invoice: intervening },
+  { reason: "no_balance", invoice: { ...intervening, paymentAccountId: "other" } },
+])("[control:B20-INTERVENING] October retains the September gap $reason", ({ reason, invoice }) => {
+  const input = {
+    ...octoberFromSeptember,
+    occurrences: [invoice],
+    accounts: [...october.accounts, { ...payer, accountId: "other", balanceMinor: null }],
+  };
+  const month = projectBills(input);
+  const full = projectBills({ ...input, from: input.asOf });
+  expect(month.coverage).toEqual({ state: "partial", reasons: [reason] });
+  expect(month.coverage).toEqual(full.coverage);
+  expect(month.rows).toEqual(full.rows.slice(1));
+  expect(month.rows).toMatchObject([
+    { dueDate: "2026-10-10", projectedBalanceMinor: 30_000n, mayNotBeCovered: false },
+  ]);
+  expect(month.overdue).toEqual([]);
+  expect(month.committed).toEqual([{ currency: "EUR", amountMinor: 50_000n }]);
+});
+
+test.each([
+  { status: "skipped", invoice: unknownInvoice, balance: 30_000n },
+  {
+    status: "paid",
+    invoice: { ...intervening, transactionId: "paid", paymentDate: "2026-09-01" },
+    balance: 30_000n,
+  },
+  { status: "expected", invoice: intervening, balance: -10_000n },
+] as const)(
+  "[control:B20-INTERVENING-CASH] September $status affects only cash still due",
+  ({ status, invoice, balance }) => {
+    const result = projectBills({
+      ...octoberFromSeptember,
+      occurrences: [{ ...invoice, status, paymentAccountId: payer.accountId }],
+    });
+    expect(result.coverage).toEqual({ state: "ready", reasons: [] });
+    expect(result.rows).toMatchObject([
+      { dueDate: "2026-10-10", projectedBalanceMinor: balance, mayNotBeCovered: balance < 0n },
+    ]);
+    expect(result.committed).toEqual([{ currency: "EUR", amountMinor: 50_000n }]);
+    expect(result.overdue).toEqual([]);
+  },
+);
+
+test.each([
+  { accountId: "payer", cashCoverage: true, balance: 70_000n, reasons: [] },
+  { accountId: "other", cashCoverage: true, balance: 30_000n, reasons: ["no_balance"] },
+  { accountId: "other", cashCoverage: false, balance: 30_000n, reasons: [] },
+])(
+  "[control:B20-INTERVENING-INCOME] September income on $accountId with cash coverage $cashCoverage",
+  ({ accountId, cashCoverage, balance, reasons }) => {
+    const income: CalendarSeries = {
+      ...nextPayment,
+      id: "salary",
+      targetAccountId: null,
+      primaryAccountId: accountId,
+      cadence: "annual",
+      nextExpected: "2026-09-15",
+      day: 15,
+      expectedMinor: 40_000n,
+      direction: "inflow",
+      importance: "income",
+    };
+    const input = {
+      ...octoberFromSeptember,
+      accounts: [
+        ...october.accounts,
+        { ...payer, accountId: "other", cashCoverage, balanceMinor: null },
+      ],
+      series: [...october.series, income],
+    };
+    const month = projectBills(input);
+    const full = projectBills({ ...input, from: input.asOf });
+    expect(month.coverage).toEqual({
+      state: reasons.length ? "partial" : "ready",
+      reasons: [...reasons],
+    });
+    expect(month.coverage).toEqual(full.coverage);
+    expect(month.rows).toEqual(full.rows.slice(1));
+    expect(month.rows).toMatchObject([{ projectedBalanceMinor: balance }]);
+    expect(month.income).toEqual([]);
+  },
+);

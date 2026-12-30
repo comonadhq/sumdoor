@@ -2588,3 +2588,57 @@ test.each([
       }),
     ),
 );
+
+test("[control:B20-INTERVENING-DB] an unknown September invoice makes October coverage partial", () =>
+  withProjection(async (db, spaceId, userId) => {
+    const asOf = "2026-09-01";
+    const post = await checking(db, spaceId);
+    const { accountId } = await post("Opening", asOf, 80_000);
+    await db.insert(accountBalancesDaily).values({
+      spaceId,
+      accountId,
+      date: asOf,
+      balanceMinor: 80_000,
+      currency: "EUR",
+      source: "derived",
+    });
+    const inboxItemId = uuid();
+    const dueDate = "2026-09-15";
+    await db.insert(inboxItems).values({
+      id: inboxItemId,
+      spaceId,
+      source: "upload",
+      type: "invoice",
+      status: "pending",
+      dueDate,
+      filePaths: [spaceId + "/inbox/" + inboxItemId],
+    });
+    await db
+      .insert(billOccurrences)
+      .values({ spaceId, source: "invoice", inboxItemId, expectedDate: dueDate });
+    await db.execute(rlsContextStatement(userPrincipal(userId, spaceId)));
+    const result = await recurringProjection(
+      db,
+      spaceId,
+      { asOf, from: "2026-10-01", to: "2026-10-31" },
+      [
+        {
+          spaceId,
+          source: "loan_payment",
+          targetAccountId: uuid(),
+          payingAccountId: accountId,
+          cadence: "monthly",
+          dueDate: "2026-10-10",
+          currency: "EUR",
+          amountMinor: 50_000n,
+          importance: "essential",
+        },
+      ],
+    );
+    expect(result.rows).toMatchObject([
+      { dueDate: "2026-10-10", projectedBalanceMinor: 30_000, mayNotBeCovered: false },
+    ]);
+    expect(result.overdue).toEqual([]);
+    expect(result.committed).toEqual(committedPayment);
+    expect(result.coverage).toEqual({ state: "partial", reasons: ["unknown_amount"] });
+  }));

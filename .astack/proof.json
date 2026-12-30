@@ -696,6 +696,7 @@
     "The model follows one obligation. Database tests cover links outside the date range and links on muted series. Each Transaction can pay only one bill in a Space.",
     "Database tests cover concurrent invoices, live detection, restored payments and merges. A confirmed invoice can reopen a bill that held its payment. A merge preserves the first invoice on the surviving Transaction. Undo restores both links.",
     "Tests match older loan and card bills to a unique series by target Account, cadence and currency. They cover cash shortfalls and Transfers. A schedule can supply a date before the next series payment. Tests check stored decisions and ambiguous matches.",
+    "Tests compare coverage and cash across two display ranges that start from the same balance date.",
     "Tests cover the effective date of each linked payment. They include earlier bills, hidden Transactions, edited amounts and invoices."
   ]
 }
