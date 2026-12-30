@@ -1236,3 +1236,63 @@ test.each([
       ]);
     }),
 );
+
+test.each(["prior switch", "new switch", "price change", "old rule"] as const)(
+  "[control:B20-LIVE-RULE] confirmed payments use the current payer and amount despite %s",
+  (change) =>
+    withProjection(async (db, spaceId) => {
+      const original = await checking(db, spaceId);
+      const other = await checking(db, spaceId);
+      const post = change === "prior switch" ? other : original;
+      const drift = change === "price change" || change === "old rule";
+      const expectedMinor = drift ? 1400 : 1000;
+      await original("Rent", "2026-06-10", -1000);
+      await original("Rent", "2026-07-10", -1000);
+      await detectSeries(db, spaceId, "2026-07-11");
+      const [initial] = await db
+        .select()
+        .from(recurringSeries)
+        .where(eq(recurringSeries.spaceId, spaceId));
+      if (!initial) throw new Error("Missing series");
+      await post("Rent", "2026-08-10", drift ? -1200 : -1000);
+      await post("Rent", "2026-09-10", -expectedMinor);
+      await detectSeries(db, spaceId, "2026-09-11");
+      const [confirmed] = await db
+        .update(recurringSeries)
+        .set({
+          userConfirmed: true,
+          ...(change === "old rule" && { matchRule: initial.matchRule }),
+        })
+        .where(eq(recurringSeries.spaceId, spaceId))
+        .returning();
+      expect(confirmed).toMatchObject({ id: initial.id, expectedMinor, status: "mature" });
+      await setRecurringDetection(db, spaceId, "off");
+      const next = change === "new switch" ? other : post;
+      const due = "2026-10-10";
+      const detect = (transactionId: string) => detectSeries(db, spaceId, due, { transactionId });
+      for (const invalid of [
+        await next("Other", due, -expectedMinor),
+        await next("Rent", due, change === "old rule" ? -1000 : drift ? -1751 : -1251),
+      ])
+        expect(await detect(invalid.transactionId)).toEqual([]);
+      const { transactionId, accountId } = await next("Rent", due, -expectedMinor);
+      expect(await detect(transactionId)).toMatchObject([
+        { event: "bill.paid", payload: { seriesId: initial.id, transactionId } },
+      ]);
+      expect(await detect(transactionId)).toEqual([]);
+      if (change !== "old rule" && change !== "new switch")
+        expect(confirmed?.matchRule).toMatchObject({
+          account_id: accountId,
+          amount_min_minor: drift ? 1050 : 750,
+          amount_max_minor: drift ? 1750 : 1250,
+        });
+      expect(
+        await db.select().from(recurringSeries).where(eq(recurringSeries.spaceId, spaceId)),
+      ).toMatchObject([
+        { id: initial.id, primaryAccountId: accountId, nextExpected: "2026-11-10" },
+      ]);
+      expect(
+        await db.select().from(billOccurrences).where(eq(billOccurrences.spaceId, spaceId)),
+      ).toMatchObject([{ status: "paid", transactionId, expectedDate: due }]);
+    }),
+);

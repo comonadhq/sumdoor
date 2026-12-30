@@ -220,6 +220,7 @@ export async function saveSeries(db: Db, spaceId: string, proposal: Series, hint
               end))`,
         set: {
           ...timeline,
+          matchRule: sql`${series.matchRule} || (excluded.match_rule - 'name_key' - 'target_account_id')`,
           dayRule: sql`(${series.dayRule} - 'cadence_hint' - 'days') || excluded.day_rule`,
           status: sql`case when ${series.status} = 'muted' then 'muted' else excluded.status end`,
         },

@@ -2,9 +2,14 @@ import type { Db } from "@sumdoor/db/queries/db";
 import { billOccurrences as bills, recurringSeries } from "@sumdoor/db/schema";
 import { minorUnitsFromDriver } from "@sumdoor/db/types";
 import { matchingKey } from "@sumdoor/merchants";
-import { type HistoryRow, nextDueDate, paymentDates, paymentStatus } from "@sumdoor/recurring";
-import { and, eq, inArray, isNotNull, isNull, ne, or } from "drizzle-orm";
-import { z } from "zod";
+import {
+  amountMargin,
+  type HistoryRow,
+  nextDueDate,
+  paymentDates,
+  paymentStatus,
+} from "@sumdoor/recurring";
+import { and, eq, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 
 import type { DomainEvent } from "../emission";
 import {
@@ -173,28 +178,18 @@ export async function settleSeries(
   });
 }
 
-const paymentRule = z.object({
-  day_window: z.int().nonnegative(),
-  amount_min_minor: z.int().nonnegative(),
-  amount_max_minor: z.int().nonnegative(),
-});
-
-function matchesConfirmed(
-  series: typeof recurringSeries.$inferSelect,
-  rule: z.output<typeof paymentRule>,
-  row: HistoryRow,
-) {
+function matchesConfirmed(series: ReturnType<typeof calendarSeries>, row: HistoryRow) {
   if (
     row.amountMinor === null ||
     !followsDirection(series.direction, row.amountMinor) ||
     row.currency !== series.currency
   )
     return false;
-  if (series.accountId && row.accountId !== series.accountId) return false;
   const amount = series.direction === "inflow" ? row.amountMinor : -row.amountMinor;
+  const margin = amountMargin(series.expectedMinor, series.membershipTolerancePct);
   if (
     !series.amountAgnostic &&
-    (amount < BigInt(rule.amount_min_minor) || amount > BigInt(rule.amount_max_minor))
+    (amount < series.expectedMinor - margin || amount > series.expectedMinor + margin)
   )
     return false;
   if (series.targetAccountId)
@@ -202,7 +197,7 @@ function matchesConfirmed(
   if (row.leg !== "unpaired") return false;
   return series.merchantId
     ? row.merchantId === series.merchantId
-    : matchingKey(row.nameKey ?? "") === series.nameKey;
+    : !row.merchantId && matchingKey(row.nameKey ?? "") === series.nameKey;
 }
 
 export async function settleConfirmed(
@@ -217,27 +212,30 @@ export async function settleConfirmed(
       for (const id of stored.memberTransactionIds) available.delete(id);
     const events: DomainEvent[] = [];
     for (const stored of confirmed) {
-      const rule = paymentRule.parse(stored.matchRule);
+      const schedule = calendarSeries(stored);
       const candidates = [...available.values()]
-        .filter((row) => matchesConfirmed(stored, rule, row))
+        .filter((row) => matchesConfirmed(schedule, row))
         .map((row) => row.id);
       if (!candidates.length) continue;
-      const schedule = calendarSeries(stored);
       const settled = await settleSeries(
         write,
         schedule,
         candidates,
         available,
-        rule.day_window,
+        schedule.dayWindow,
         "candidate",
       );
       const last = settled.matches.at(-1);
       if (!last) continue;
+      const payer = available.get(last.payment.id);
+      if (!payer) throw new Error("Missing matched payment");
       const ids = settled.matches.map(({ payment }) => payment.id);
       for (const id of ids) available.delete(id);
       await write
         .update(recurringSeries)
         .set({
+          primaryAccountId: payer.accountId,
+          matchRule: sql`jsonb_set(${recurringSeries.matchRule}, '{account_id}', to_jsonb(${payer.accountId}::uuid))`,
           memberTransactionIds: [...stored.memberTransactionIds, ...ids],
           evidenceIds: [...new Set([...stored.evidenceIds, ...ids])],
           lastSeen: last.payment.effectiveDate,
