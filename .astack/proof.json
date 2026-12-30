@@ -70,6 +70,11 @@
       "modelRefs": ["Current", "Isolation"]
     },
     {
+      "path": "apps/api/src/services/ledger/__tests__/pending-carry.test.ts",
+      "obligation": "B20-CURRENT",
+      "modelRefs": ["TypeOK", "Isolation", "Current"]
+    },
+    {
       "path": "apps/api/src/services/ledger/classification.ts",
       "obligation": "B20-FLOW",
       "modelRefs": ["TypeOK", "ConfirmedOnly"]
