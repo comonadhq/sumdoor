@@ -85,7 +85,13 @@ async function markStale(db: Db, input: Input, transactionId: string, result: Re
   if (!update.ok || !update.events.length) throw new Error("Cannot flag a changed Transaction");
   const reason = "splits_stale";
   result.review.push({ transactionId, reason });
-  return update.events;
+  const notice: DomainEvent = {
+    event: "transaction.needs_review",
+    keyParts: [transactionId, reason],
+    payload: { transactionId, reason },
+    noticeSource: input.source,
+  };
+  return [...update.events, notice];
 }
 
 async function modifyAmount(
