@@ -287,7 +287,7 @@ test("[control:B21-REPLAY-RLS] a job cannot cross Spaces and each User sees only
 });
 
 test.each(["excluded", "needs_review", "pending"] as const)(
-  "Salt Edge removal uses only stable IDs for %s Transactions",
+  "[control:B21-STABLE-STATUS] Salt Edge removal uses only stable IDs for %s Transactions",
   async (status) => {
     await stores.withCommittedSpace("EUR", "EUR", async (space) => {
       const id = await insertInBase(db, space, { status, providerTxnId: "target" });
@@ -305,7 +305,7 @@ test.each(["excluded", "needs_review", "pending"] as const)(
   },
 );
 
-test("Salt Edge forwards a modification through a User-excluded predecessor", async () => {
+test("[control:B21-STABLE-LOSER] Salt Edge forwards a modification through a User-excluded predecessor", async () => {
   await stores.withCommittedSpace("EUR", "EUR", async (space) => {
     const survivor = await insertInBase(db, space, { providerTxnId: "new" });
     const old = await insertInBase(db, space, {
@@ -322,7 +322,7 @@ test("Salt Edge forwards a modification through a User-excluded predecessor", as
 });
 
 test.each(["modify", "remove"] as const)(
-  "concurrent confirmation redirects a waiting %s to the survivor",
+  "[control:B21-EXPANDED] concurrent confirmation redirects a waiting %s to the survivor",
   async (kind) => {
     await stores.withCommittedSpace("EUR", "EUR", async (space) => {
       const { spaceId, userId } = space;
@@ -412,7 +412,7 @@ test.each([
   ["blank merge target", {}, { mergedIntoId: " " }],
   ["same Transaction", {}, { id: " first " }],
   ["same Provider ID", {}, { providerTxnId: " p1 " }],
-] as const)("Salt Edge refuses a %s", (_, first, second) => {
+] as const)("[control:B21-FLAG-IDS] Salt Edge refuses a %s", (_, first, second) => {
   const decision = { kind: "confirmed", tier: 3, ownerId: "owner", actorId: "owner" } as const;
   const row = {
     spaceId: "one",

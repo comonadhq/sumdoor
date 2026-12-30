@@ -25,7 +25,7 @@ import { duplicateNotices, duplicateRules } from "./duplicates";
 import { previewSnapshot } from "./fx";
 import { classifyTransactions, derivedFlow, refreshPurchaseCredits } from "./refunds";
 import { balanceSnapshot } from "./snapshot-trigger";
-import { detachRemovedTransactions, isProviderFee } from "./transfers";
+import { isProviderFee, setTransferFees, unlink } from "./transfers";
 import { canonicalRow, providerChainIds } from "./upsert";
 import { withLedgerWrite } from "./write-contracts";
 
@@ -133,6 +133,30 @@ async function currentPendingSet(db: Db, input: Extract<Input, { kind: "reset" }
   return ids;
 }
 
+async function detachRemovedTransactions(
+  db: Db,
+  spaceId: string,
+  pairs: Batch["state"]["pairs"],
+  ids: ReadonlySet<string>,
+) {
+  const events: DomainEvent[] = [];
+  for (const pair of pairs) {
+    if (ids.has(pair.outflowTxnId) || ids.has(pair.inflowTxnId)) {
+      const event = await unlink(db, spaceId, pair.id, {
+        requestId: pair.id,
+        triggerAfterCommit: (task) => {
+          if (task !== "ledger.snapshot_balances") throw new Error("Unexpected Transfer task");
+        },
+      });
+      events.push(event);
+    } else {
+      const fees = pair.feeTxnIds.filter((id) => !ids.has(id));
+      if (fees.length !== pair.feeTxnIds.length) await setTransferFees(db, spaceId, pair.id, fees);
+    }
+  }
+  return events;
+}
+
 async function resetPending(
   db: Db,
   input: Extract<Input, { kind: "reset" }>,
@@ -163,7 +187,7 @@ async function resetPending(
   if (!first) return carried;
   const ids: [string, ...string[]] = [first, ...rest];
   const removed = new Set(ids);
-  const detached = await detachRemovedTransactions(db, spaceId, pairs, batch.locked, removed);
+  const detached = await detachRemovedTransactions(db, spaceId, pairs, removed);
   const update = await updateTransactions(db, spaceId, {
     ids,
     actor: "system",
@@ -226,7 +250,6 @@ async function applyChange(
       db,
       input.spaceId,
       state.pairs,
-      locked,
       new Set([row.id]),
     );
     const update = await updateTransactions(db, input.spaceId, {

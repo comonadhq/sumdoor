@@ -9,6 +9,7 @@ import {
   duplicateCandidates,
   inboxItems,
   matchSuggestions,
+  recurringSeries,
   rejectedTransfers,
   tags,
   transactions as tx,
@@ -197,6 +198,43 @@ async function cafeTie(space: MintedAccount, lockedFields: string[] = [], amount
   const two = await insertInBase(db, space, { ...before, providerTxnId: "second" });
   const to = await insertInBase(db, space, { ...after, amountMinor });
   return { one, two, to };
+}
+
+async function insertSeries(space: MintedAccount) {
+  const lastSeen = "2026-09-26";
+  const expectedMinor = 1000;
+  const payment = await insertInBase(db, space, {
+    bookedDate: lastSeen,
+    amountMinor: -expectedMinor,
+    rawDescription: "CAFE",
+  });
+  const [series] = await db
+    .insert(recurringSeries)
+    .values({
+      spaceId: space.spaceId,
+      nameKey: "cafe",
+      direction: "outflow",
+      amountClusterId: payment,
+      matchRule: {
+        name_key: "cafe",
+        amount_min_minor: expectedMinor,
+        amount_max_minor: expectedMinor,
+        day_window: 4,
+      },
+      evidenceIds: [payment],
+      memberTransactionIds: [payment],
+      primaryAccountId: space.accountId,
+      cadence: "monthly",
+      dayRule: { day: 26 },
+      expectedMinor,
+      currency: space.currency,
+      expectedTolerancePct: 2,
+      lastSeen,
+      status: "early_detection",
+    })
+    .returning({ id: recurringSeries.id });
+  if (!series) throw new Error("Missing Recurring series");
+  return series.id;
 }
 
 async function bakery(space: MintedAccount) {
@@ -518,11 +556,14 @@ test.each(["transfers", "series", "kind"] as const)(
   async (conflict) => {
     await stores.withCommittedSpace("EUR", "EUR", async (space) => {
       const { spaceId } = space;
-      const series = () => (conflict === "series" ? crypto.randomUUID() : null);
-      const pendingId = await insertInBase(db, space, { ...before, recurringSeriesId: series() });
+      const series = () => (conflict === "series" ? insertSeries(space) : null);
+      const pendingId = await insertInBase(db, space, {
+        ...before,
+        recurringSeriesId: await series(),
+      });
       const postedId = await insertInBase(db, space, {
         ...after,
-        recurringSeriesId: series(),
+        recurringSeriesId: await series(),
         lockedFields: conflict === "kind" ? ["kind"] : [],
       });
       if (conflict !== "series") await linkOutflow(space, pendingId);
@@ -907,7 +948,7 @@ test("[control:B21-CARRY-EDITS] I5 a concurrent replay carries User edits, Tags 
       displayName: "Chosen name",
       flowTypeOverride: "essential_regular",
       notes: "Checked",
-      recurringSeriesId: crypto.randomUUID(),
+      recurringSeriesId: await insertSeries(space),
     } as const;
     const lockedFields = ["category_id", "flow_type_override", "merchant_id", "notes"];
     const from = await insertInBase(db, space, { ...before, ...edits, lockedFields });
@@ -1361,7 +1402,7 @@ test("[control:B21-RESET-SPACE] a foreign pending ID cannot make the current set
 });
 
 test.each(["reset", "remove"] as const)(
-  "%s detaches a Transfer leg before hiding it and preserves the other Account",
+  "[control:B21-REMOVE-LEG] %s detaches a Transfer leg before hiding it and preserves the other Account",
   async (kind) => {
     await stores.withCommittedSpace("EUR", "EUR", async (space) => {
       const { spaceId, accountId } = space;
@@ -1422,7 +1463,7 @@ test.each(["reset", "remove"] as const)(
 );
 
 test.each(["reset", "remove"] as const)(
-  "%s detaches a Transfer fee before hiding it and keeps the pair",
+  "[control:B21-REMOVE-FEE] %s detaches a Transfer fee before hiding it and keeps the pair",
   async (kind) => {
     await stores.withCommittedSpace("EUR", "EUR", async (space) => {
       const { spaceId, accountId } = space;
@@ -1465,7 +1506,7 @@ test.each(["reset", "remove"] as const)(
   },
 );
 
-test("day eight links a timely posting before expiring the remaining missing rows", async () => {
+test("[control:B21-LATE-FETCH] day eight links a timely posting before expiring the remaining missing rows", async () => {
   await stores.withCommittedSpace("EUR", "EUR", async (space) => {
     const pending = await insertInBase(db, space, {
       ...before,
@@ -1497,7 +1538,7 @@ test("day eight links a timely posting before expiring the remaining missing row
   });
 });
 
-test("a superseded pending ID cannot belong to the current set", async () => {
+test("[control:B21-VISIBLE-SET] a superseded pending ID cannot belong to the current set", async () => {
   await stores.withCommittedSpace("EUR", "EUR", async (space) => {
     const posted = await insertInBase(db, space, after);
     const hidden = await insertInBase(db, space, { ...before, supersededById: posted });
@@ -1509,7 +1550,7 @@ test("a superseded pending ID cannot belong to the current set", async () => {
 });
 
 test.each(["reset", "remove"] as const)(
-  "an empty Account cannot hide an invalid %s date",
+  "[control:B21-INPUT-DATE] an empty Account cannot hide an invalid %s date",
   async (kind) => {
     await stores.withCommittedSpace("EUR", "EUR", async (space) => {
       const { spaceId, accountId } = space;

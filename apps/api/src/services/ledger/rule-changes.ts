@@ -21,6 +21,7 @@ import { USER_CONFIDENCE } from "@sumdoor/merchants";
 import { z } from "zod";
 
 import { categoriesByIds, merchantDisplayNames } from "../enrichment/read-contracts";
+import { confirmedMemberships } from "../recurring/read-contracts";
 import { UNDO_STALE } from "./accounts";
 import { derivedFlow } from "./classification";
 import { storedSnapshot } from "./fx";
@@ -136,6 +137,7 @@ export async function applyRuleChanges(
   const expectedChanges = new Map(changes.map((change) => [change.id, change]));
   const categoryIds = new Set([
     ...changes.flatMap(({ actions }) => actions.categoryId ?? []),
+    ...rows.flatMap((row) => row.categoryId ?? []),
     ...rows.flatMap((row) => row.splits.flatMap((part) => part.categoryId ?? [])),
   ]);
   const categories = await categoriesByIds(db, spaceId, [...categoryIds]);
@@ -143,21 +145,23 @@ export async function applyRuleChanges(
   const applied: z.output<typeof inverse>[] = [];
   const skipped: RuleSkip[] = [];
   const eligible: RuleChange[] = [];
+  const memberships = await confirmedMemberships(db, spaceId, ids);
   for (const row of rows) {
     const requested = expectedChanges.get(row.id);
     if (!requested) continue;
     const actions = { ...requested.actions };
     if (requested.derived) delete actions.flowType;
-    else if (actions.categoryId && ruleActions) actions.flowType = ruleActions.flowType;
+    else if ((actions.categoryId || actions.merchantId) && ruleActions)
+      actions.flowType = ruleActions.flowType;
     if (!Object.keys(actions).length) continue;
-    const change = ruleChangesFor(row, actions, defaults);
+    const change = ruleChangesFor(row, actions, defaults, memberships.get(row.id));
     if ("reason" in change) {
       skipped.push(change);
       continue;
     }
     eligible.push(change);
   }
-  const inputs = await ruleProjectionInputs(db, spaceId, rows, eligible);
+  const inputs = await ruleProjectionInputs(db, spaceId, rows, eligible, memberships);
   if (versions && inputs.dependencies.length) return stale();
   const projected = await projectRuleChanges(db, spaceId, inputs, eligible, defaults);
   if (versions && !isDeepStrictEqual(projected, changes)) return stale();
@@ -267,7 +271,14 @@ async function refundsMatchUndo(
     ]),
   );
   const defaults = new Map(categories.map((category) => [category.id, category.flowTypeDefault]));
-  const changes = await projectRuleChanges(db, spaceId, { ...credits, versions }, [], defaults);
+  const memberships = await confirmedMemberships(db, spaceId, [...ids]);
+  const changes = await projectRuleChanges(
+    db,
+    spaceId,
+    { ...credits, versions, memberships },
+    [],
+    defaults,
+  );
   const projected = new Map(changes.map((change) => [change.id, change]));
   for (const row of locked) {
     const saved = before.get(row.id);

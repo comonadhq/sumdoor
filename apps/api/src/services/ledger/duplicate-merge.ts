@@ -35,6 +35,7 @@ import { databaseRefusalOf } from "../../api/sqlstate";
 import { categoriesByIds } from "../enrichment/read-contracts";
 import { CREATION_DIGEST, creationDigest } from "../notifications/events";
 import { mergedMerchantWinners } from "../notifications/read-contracts";
+import { confirmedMemberships } from "../recurring/read-contracts";
 import { UNDO_STALE } from "./accounts";
 import { derivedFlow, refundKind } from "./classification";
 import { previewSnapshot } from "./fx";
@@ -252,10 +253,12 @@ async function preview(
     [changes, ...selected].flatMap((row) => row.categoryId ?? []),
   );
   const defaults = new Map(categories.map((row) => [row.id, row.flowTypeDefault]));
+  const memberships = await confirmedMemberships(db, spaceId, [canonicalId, loserId]);
   const classify = (row: Pick<MergeRow, "categoryId" | "amountMinor">) =>
     derivedFlow(
       { ...projected, kind, amountMinor: row.amountMinor },
       defaults.get(row.categoryId ?? "") ?? null,
+      memberships.get(canonicalId) ?? memberships.get(loserId),
     );
   const snapshot =
     kind === "refund" || keep.kind === "refund" || keep.effectiveDate !== effectiveDate

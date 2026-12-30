@@ -303,6 +303,8 @@ export const LANE_A_ACTIVITY_TYPES = [
   "rule_deleted",
   "rule_restored",
   "rollup_rebuilt",
+  "series_detected",
+  "bill_paid",
 ] as const;
 export type LaneAActivityType = (typeof LANE_A_ACTIVITY_TYPES)[number];
 
@@ -331,6 +333,41 @@ export const TRANSFER_SUGGESTION_STATUSES = vocabulary(
   "public.transfer_suggestions.status",
 );
 export type TransferSuggestionStatus = (typeof TRANSFER_SUGGESTION_STATUSES)[number];
+
+export const IMPORTANCES = vocabulary(
+  ["essential", "subscription", "income", "transfer", "other"] as const,
+  "public.recurring_series.importance",
+);
+export type Importance = (typeof IMPORTANCES)[number];
+
+vocabulary(FLOW_TYPES, "public.recurring_series.flow_type_override");
+export const SERIES_DIRECTIONS = vocabulary(
+  ["inflow", "outflow"],
+  "public.recurring_series.direction",
+  "public.recurring_rejections.direction",
+);
+export const SERIES_CADENCES = vocabulary(
+  ["weekly", "biweekly", "semi_monthly", "monthly", "quarterly", "annual", "irregular"],
+  "public.recurring_series.cadence",
+  "public.bill_occurrences.cadence",
+);
+export const SERIES_STATUSES = vocabulary(
+  ["early_detection", "mature", "tombstoned", "muted"],
+  "public.recurring_series.status",
+);
+export const SERIES_SOURCES = vocabulary(["own", "plaid"], "public.recurring_series.source");
+export const SERIES_EVENT_KINDS = vocabulary(
+  ["amount_changed", "account_changed", "missed", "resumed", "matured", "tombstoned"],
+  "public.recurring_events.kind",
+);
+export const BILL_SOURCES = vocabulary(
+  ["series", "invoice", "manual", "card_due", "loan_payment"],
+  "public.bill_occurrences.source",
+);
+export const BILL_STATUSES = vocabulary(
+  ["expected", "overdue", "paid", "paid_different", "late", "missed", "skipped"],
+  "public.bill_occurrences.status",
+);
 
 /* ═══ Lane B — connections & budgets ═════════════════════════════════════════════════════════ */
 

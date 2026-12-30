@@ -12,6 +12,7 @@ import type {
   activities,
   attachments,
   baseCurrencyRuns,
+  billOccurrences,
   categories,
   categoryMappings,
   duplicateCandidates,
@@ -32,6 +33,9 @@ import type {
   platformAuditInPrivate,
   providerCredentialsInPrivate,
   providerWebhooksInPrivate,
+  recurringEvents,
+  recurringRejections,
+  recurringSeries,
   rollupsMonthly,
   spaces,
   taxRules,
@@ -65,6 +69,8 @@ import {
   type AttachmentKind,
   type BASE_CURRENCY_RUN_STATUSES,
   type BaseCurrencyRunStatus,
+  type BILL_SOURCES,
+  type BILL_STATUSES,
   type CATEGORY_COLOURS,
   type CATEGORY_FLOW_TYPE_DEFAULTS,
   type CATEGORY_MAPPING_MATCHES,
@@ -97,6 +103,8 @@ import {
   type IMPORT_PRESET_DATE_FORMATS,
   type IMPORT_PRESET_DECIMAL_SEPARATORS,
   type IMPORT_PRESET_TARGETS,
+  type Importance,
+  IMPORTANCES,
   type ImportBatchSignage,
   type ImportBatchSource,
   type ImportBatchStatus,
@@ -141,6 +149,11 @@ import {
   type PlatformCapability,
   type PROVIDER_WEBHOOK_SENDERS,
   type ProviderWebhookSender,
+  type SERIES_CADENCES,
+  type SERIES_DIRECTIONS,
+  type SERIES_EVENT_KINDS,
+  type SERIES_SOURCES,
+  type SERIES_STATUSES,
   type SPACE_PLANS,
   type SpacePlan,
   type TAX_RULE_KINDS,
@@ -710,6 +723,30 @@ type ActivityTypesByLane = [
  * `vocabulary<const T …>`, a column rendered without its `enum` — fails `Held` on its line.
  */
 type Static = [
+  Held<
+    Equal<typeof IMPORTANCES, readonly ["essential", "subscription", "income", "transfer", "other"]>
+  >,
+  Held<Equal<Importance, (typeof IMPORTANCES)[number]>>,
+  Held<
+    Equal<(typeof billOccurrences.$inferSelect)["cadence"], (typeof SERIES_CADENCES)[number] | null>
+  >,
+  Held<Equal<(typeof billOccurrences.$inferSelect)["source"], (typeof BILL_SOURCES)[number]>>,
+  Held<Equal<(typeof billOccurrences.$inferSelect)["status"], (typeof BILL_STATUSES)[number]>>,
+  Held<Equal<(typeof recurringEvents.$inferSelect)["kind"], (typeof SERIES_EVENT_KINDS)[number]>>,
+  Held<
+    Equal<
+      (typeof recurringRejections.$inferSelect)["direction"],
+      (typeof SERIES_DIRECTIONS)[number]
+    >
+  >,
+  Held<Equal<(typeof recurringSeries.$inferSelect)["cadence"], (typeof SERIES_CADENCES)[number]>>,
+  Held<
+    Equal<(typeof recurringSeries.$inferSelect)["direction"], (typeof SERIES_DIRECTIONS)[number]>
+  >,
+  Held<Equal<(typeof recurringSeries.$inferSelect)["flowTypeOverride"], FlowType | null>>,
+  Held<Equal<(typeof recurringSeries.$inferSelect)["importance"], Importance>>,
+  Held<Equal<(typeof recurringSeries.$inferSelect)["source"], (typeof SERIES_SOURCES)[number]>>,
+  Held<Equal<(typeof recurringSeries.$inferSelect)["status"], (typeof SERIES_STATUSES)[number]>>,
   // each tuple: its literal values, in order, read-only
   Held<
     Equal<typeof SPACE_PLANS, readonly ["beta", "trial", "core", "connected", "comp", "lapsed"]>
@@ -1079,9 +1116,9 @@ type Widened = [Equal<string, Plans>, Equal<readonly string[], typeof SPACE_PLAN
 describe("[control:B07-VOCABULARIES] vocabularies.ts as types", () => {
   test("the compiler holds every tuple, union and derived vocabulary column: one column line per registered column", () => {
     // Both constants are typed by the lists above, so each also fails to compile if a list changes.
-    const held: Static["length"] = 180;
+    const held: Static["length"] = 193;
     const widened: Widened = [false, false];
-    expect([held, widened]).toEqual([180, [false, false]]);
+    expect([held, widened]).toEqual([193, [false, false]]);
     expect([...VOCABULARY_COLUMNS.keys()].sort()).toEqual([
       "private.oauth_clients.registration_kind",
       "private.oauth_codes.code_challenge_method",
@@ -1100,6 +1137,9 @@ describe("[control:B07-VOCABULARIES] vocabularies.ts as types", () => {
       "public.activities.status",
       "public.attachments.kind",
       "public.base_currency_runs.status",
+      "public.bill_occurrences.cadence",
+      "public.bill_occurrences.source",
+      "public.bill_occurrences.status",
       "public.categories.colour",
       "public.categories.flow_type_default",
       "public.category_mappings.match",
@@ -1134,6 +1174,14 @@ describe("[control:B07-VOCABULARIES] vocabularies.ts as types", () => {
       "public.notification_deliveries.reason",
       "public.notification_deliveries.status",
       "public.notification_settings.channel",
+      "public.recurring_events.kind",
+      "public.recurring_rejections.direction",
+      "public.recurring_series.cadence",
+      "public.recurring_series.direction",
+      "public.recurring_series.flow_type_override",
+      "public.recurring_series.importance",
+      "public.recurring_series.source",
+      "public.recurring_series.status",
       "public.rollups_monthly.basis",
       "public.rollups_monthly.flow_type",
       "public.rule_runs.failure_code",
@@ -1218,4 +1266,9 @@ test("Lane A has one audit type for each Rule change", () => {
     "rule_deleted",
     "rule_restored",
   ]);
+});
+
+test("[control:B20-IMPORTANCE] only the canonical tuple supplies the SQL vocabulary", () => {
+  expect(VOCABULARY_COLUMNS.get("public.recurring_series.importance")).toBe(IMPORTANCES);
+  expect(IMPORTANCES).not.toContain("essential_regular");
 });

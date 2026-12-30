@@ -32,7 +32,10 @@
         "B21-TIE-DOORS",
         "B21-TIE-LEG",
         "B21-TIE-LOCK",
-        "B21-TIE-TIP"
+        "B21-TIE-TIP",
+        "B21-LATE-FETCH",
+        "B21-VISIBLE-SET",
+        "B21-INPUT-DATE"
       ]
     },
     {
@@ -45,7 +48,10 @@
         "B21-I4-PATH",
         "B21-I4-REFUSE",
         "B07-S8-I4",
-        "B21-CARRY-SPACE"
+        "B21-CARRY-SPACE",
+        "B21-STABLE-STATUS",
+        "B21-STABLE-LOSER",
+        "B21-EXPANDED"
       ]
     },
     {
@@ -60,14 +66,17 @@
         "B21-RATE",
         "B21-TIP",
         "B21-TRANSFER-AMOUNT",
-        "B21-VALID-FEE"
+        "B21-VALID-FEE",
+        "B21-REMOVE-LEG",
+        "B21-REMOVE-FEE"
       ]
     },
     {
       "criterion": "B21-FLAG-WRITE",
       "controls": [
         "B21-FLAG",
-        "B21-FLAG-PAIR"
+        "B21-FLAG-PAIR",
+        "B21-FLAG-IDS"
       ]
     }
   ],

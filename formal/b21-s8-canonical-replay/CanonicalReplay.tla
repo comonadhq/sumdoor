@@ -33,7 +33,7 @@ finished == CASE example \in paths -> attempt = 5
 Init ==
   /\ \/ /\ example \in paths /\ locked \in BOOLEAN /\ parts \in BOOLEAN
         /\ edited = FALSE /\ present = FALSE /\ decision = "none" /\ sources = <<>>
-     \/ /\ example \in {"late", "missing"} /\ edited \in BOOLEAN /\ present \in BOOLEAN
+     \/ /\ example \in {"late", "delayed", "missing"} /\ edited \in BOOLEAN /\ present \in BOOLEAN
         /\ locked = FALSE /\ parts = FALSE /\ decision = "none" /\ sources = <<>>
      \/ /\ example = "flag" /\ decision \in decisions /\ sources \in providers \X providers
         /\ locked = FALSE /\ parts = FALSE /\ edited = FALSE /\ present = FALSE
@@ -43,10 +43,10 @@ Init ==
   /\ eligible = FALSE /\ checked = FALSE
 
 Reset ==
-  /\ example \in {"late", "missing"} /\ day < 9
+  /\ example \in {"late", "delayed", "missing"} /\ day < 9
   /\ day' = CASE day = 1 -> 2 [] day = 2 -> 7 [] OTHER -> day + 1
-  /\ LET carry == example = "late" /\ day' = 2
-         expire == pending = "held" /\ ~present /\ day' > 7
+  /\ LET carry == (example = "late" /\ day' = 2) \/ (example = "delayed" /\ day' = 8)
+         expire == ~carry /\ pending = "held" /\ ~present /\ day' > 7
      IN /\ pending' = IF carry THEN "linked" ELSE IF expire THEN "excluded" ELSE pending
         /\ editAt' = IF carry /\ edited THEN "posted" ELSE editAt
         /\ recovery' = IF expire /\ edited THEN recovery + 1 ELSE recovery
@@ -87,6 +87,7 @@ Spec == Init /\ [][Next]_vars /\ WF_vars(Next)
 
 Window ==
   /\ (example = "late" /\ day >= 2 => pending = "linked")
+  /\ (example = "delayed" => pending = IF day < 8 THEN "held" ELSE "linked")
   /\ (example = "missing" => pending = IF day <= 7 \/ present THEN "held" ELSE "excluded")
   /\ editAt = IF ~edited THEN "none" ELSE IF pending = "linked" THEN "posted" ELSE "pending"
   /\ recovery = IF edited /\ pending = "excluded" THEN 1 ELSE 0

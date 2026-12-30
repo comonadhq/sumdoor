@@ -1554,6 +1554,7 @@ export type ServiceContext =
   | "Insights"
   | "Ledger"
   | "Notifications & Audit"
+  | "Recurring & Calendar"
   | "Platform";
 
 const SERVICE_DIRECTORY_CONTEXTS: ReadonlyMap<string, ServiceContext> = new Map([
@@ -1566,6 +1567,7 @@ const SERVICE_DIRECTORY_CONTEXTS: ReadonlyMap<string, ServiceContext> = new Map(
   ["ledger", "Ledger"],
   ["notifications", "Notifications & Audit"],
   ["platform", "Platform"],
+  ["recurring", "Recurring & Calendar"],
 ]);
 
 type DatabaseOwner = ServiceContext | "shared";
@@ -1587,6 +1589,10 @@ const TABLE_OWNERS: ReadonlyMap<string, DatabaseOwner> = new Map([
   ["merchantAliases", "Enrichment"],
   ["merchantSubmissions", "Enrichment"],
   ["spaceMerchantOverrides", "Enrichment"],
+  ["billOccurrences", "Recurring & Calendar"],
+  ["recurringSeries", "Recurring & Calendar"],
+  ["recurringEvents", "Recurring & Calendar"],
+  ["recurringRejections", "Recurring & Calendar"],
   ["inboxBlocklist", "Inbox & Documents"],
   ["inboxItems", "Inbox & Documents"],
   ["matchSuggestions", "Inbox & Documents"],
@@ -1632,6 +1638,7 @@ const QUERY_OWNERS: ReadonlyMap<string, DatabaseOwner> = new Map([
   ["queries/accounts", "Ledger"],
   ["queries/attachments", "Ledger"],
   ["queries/inbox", "Inbox & Documents"],
+  ["queries/recurring", "Recurring & Calendar"],
   ["queries/balances", "Ledger"],
   ["queries/base_currency_runs", "Ledger"],
   ["queries/base_currency_snapshots", "Ledger"],
@@ -3628,6 +3635,7 @@ export const refs = [leak, x, y];`,
       expect.arrayContaining([
         "emission.ts -> access/events",
         "emission.ts -> ledger/events",
+        "emission.ts -> recurring/events",
         "emission.ts -> notifications/events",
         "access/profile.ts -> emission",
         "platform/audit.ts -> emission",

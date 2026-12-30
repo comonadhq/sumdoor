@@ -1,11 +1,6 @@
 export { categoryColour } from "./colour";
-export type { FlowType } from "@sumdoor/db/vocabularies";
-export {
-  deriveFlowType,
-  type FlowTypeInput,
-  type Importance,
-  type SeriesSignal,
-} from "./flow-type";
+export type { FlowType, Importance } from "@sumdoor/db/vocabularies";
+export { deriveFlowType, type FlowTypeInput, type SeriesSignal } from "./flow-type";
 export {
   type CadenceHint,
   type HintResult,
