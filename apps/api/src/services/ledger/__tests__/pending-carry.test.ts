@@ -5,19 +5,27 @@ import {
   accounts,
   activities,
   attachments,
+  categories,
+  duplicateCandidates,
   inboxItems,
   matchSuggestions,
+  rejectedTransfers,
+  tags,
   transactions as tx,
   transactionSplits,
+  transactionTags,
+  transfers,
 } from "@sumdoor/db/schema";
-import { and, eq } from "drizzle-orm";
+import { orderedIds } from "@sumdoor/ledger/candidates";
+import { and, eq, isNull } from "drizzle-orm";
 
 import { dispatchConsumers } from "../../emission";
 import { match } from "../../inbox/match";
 import { applyPending } from "../pending";
-import { canonicalMove } from "../transfers";
+import { canonicalMove, linkPair } from "../transfers";
 import { openRecomputeStores } from "./recompute-commits";
 import { insertInBase, type MintedAccount } from "./recompute-fixture";
+import { mintAccount, NO_SNAPSHOT } from "./snapshot-fixture";
 
 const stores = openRecomputeStores(3);
 const db = stores.owner;
@@ -300,5 +308,191 @@ test("[control:B21-INBOX-CARRY] after commit the same original follows the poste
     expect(
       await db.select().from(attachments).where(eq(attachments.spaceId, spaceId)),
     ).toMatchObject([{ ...original, transactionId: to }]);
+  });
+});
+
+test.each([true, false])(
+  "[control:B21-RATE] the four B12 snapshot columns travel together (locked %p)",
+  async (locked) => {
+    await stores.withCommittedSpace("GBP", "EUR", async (space) => {
+      const snapshot = {
+        baseAmountMinor: -801,
+        baseCurrency: "GBP",
+        fxRate: "0.8010000000",
+        fxRateDate: before.authorizedDate,
+      };
+      await insertInBase(db, space, {
+        ...before,
+        ...snapshot,
+        lockedFields: locked ? ["base_amount_minor"] : [],
+      });
+      const id = await insertInBase(db, space, { ...after, ...NO_SNAPSHOT });
+      expect(await link(space)).toMatchObject({ moved: [id], missingRateIds: [] });
+      expect(await getTransactionById(db, space.spaceId, id)).toMatchObject(
+        locked
+          ? snapshot
+          : {
+              baseAmountMinor: -836,
+              baseCurrency: "GBP",
+              fxRate: "0.8357800000",
+              fxRateDate: after.authorizedDate,
+            },
+      );
+    });
+  },
+);
+
+test("[control:B21-ABSENT] I10 a missing rate blocks the move without writing a fallback", async () => {
+  await stores.withCommittedSpace("GBP", "EUR", async (space) => {
+    const from = await insertInBase(db, space, {
+      ...before,
+      ...NO_SNAPSHOT,
+      authorizedDate: "2001-01-02",
+    });
+    const to = await insertInBase(db, space, {
+      ...after,
+      ...NO_SNAPSHOT,
+      authorizedDate: "2001-01-03",
+    });
+    expect(await link(space)).toEqual({ moved: [], missingRateIds: [to], review: [] });
+    expect(await getTransactionById(db, space.spaceId, from)).toMatchObject({
+      notes: before.notes,
+      supersededById: null,
+    });
+    expect(await getTransactionById(db, space.spaceId, to)).toMatchObject({
+      ...NO_SNAPSHOT,
+      notes: null,
+    });
+    expect(await recorded(space.spaceId, "transaction_canonical_moved")).toEqual([]);
+  });
+});
+
+test("[control:B21-CARRY-EDITS] I5 a concurrent replay carries User edits, Tags and dismissal memory once", async () => {
+  await stores.withCommittedSpace("EUR", "EUR", async (space) => {
+    const { spaceId } = space;
+    const [category] = await db
+      .select({ id: categories.id })
+      .from(categories)
+      .where(isNull(categories.spaceId))
+      .limit(1);
+    if (!category) throw new Error("Missing Category");
+    const edits = {
+      categoryId: category.id,
+      merchantId: "b1800000-0000-4000-8000-000000000001",
+      merchantSource: "user",
+      merchantConfidence: 100,
+      displayName: "Chosen name",
+      flowTypeOverride: "essential_regular",
+      notes: "Checked",
+      recurringSeriesId: crypto.randomUUID(),
+    } as const;
+    const lockedFields = ["category_id", "flow_type_override", "merchant_id", "notes"];
+    const from = await insertInBase(db, space, { ...before, ...edits, lockedFields });
+    const to = await insertInBase(db, space, { ...after, notes: "From bank" });
+    const peer = await insertInBase(db, space);
+    const [aId, bId] = orderedIds(from, peer);
+    const [nextA, nextB] = orderedIds(to, peer);
+    const pair = { spaceId, tier: 4, score: 1, evidence: { sameAmount: true } } as const;
+    await db.insert(duplicateCandidates).values([
+      { ...pair, aId, bId, status: "dismissed" },
+      { ...pair, aId: nextA, bId: nextB, status: "open" },
+    ]);
+    const tagId = crypto.randomUUID();
+    await db.insert(tags).values({ spaceId, id: tagId, name: "Travel" });
+    await db
+      .insert(transactionTags)
+      .values([from, to].map((transactionId) => ({ spaceId, tagId, transactionId })));
+    const runs = await Promise.all([link(space), link(space)]);
+    expect(runs.flatMap((run) => run.moved)).toEqual([to]);
+    expect(await getTransactionById(db, spaceId, to)).toMatchObject({
+      ...after,
+      ...edits,
+      lockedFields,
+      tags: [{ id: tagId }],
+    });
+    expect(
+      await db.select().from(transactionTags).where(eq(transactionTags.spaceId, spaceId)),
+    ).toMatchObject([{ transactionId: to, tagId }]);
+    expect(
+      await db
+        .select()
+        .from(duplicateCandidates)
+        .where(
+          and(
+            eq(duplicateCandidates.spaceId, spaceId),
+            eq(duplicateCandidates.aId, nextA),
+            eq(duplicateCandidates.bId, nextB),
+          ),
+        ),
+    ).toMatchObject([{ status: "dismissed" }]);
+    const late = await insertInBase(db, space, { ...before, providerTxnId: "late" });
+    expect((await link(space)).moved).toEqual([]);
+    expect(await getTransactionById(db, spaceId, late)).toMatchObject({ supersededById: null });
+    expect(await recorded(spaceId, "transaction_canonical_moved")).toHaveLength(1);
+  });
+});
+
+test("[control:B21-CARRY-LINKS] a Transfer, rejection and dismissed pair follow the new ID once", async () => {
+  await stores.withCommittedSpace("EUR", "EUR", async (space) => {
+    const { spaceId } = space;
+    const from = await insertInBase(db, space, before);
+    const to = await insertInBase(db, space, after);
+    const other = { ...space, accountId: await mintAccount(db, spaceId, "EUR") };
+    const inflowId = await insertInBase(db, other, { amountMinor: 1000 });
+    await db.transaction((write) => linkPair(write, spaceId, { outflowId: from, inflowId }));
+    const peer = await insertInBase(db, other, { amountMinor: 1000 });
+    const dismissed = await insertInBase(db, space);
+    const pair = (a: string, b: string) => {
+      const [aId, bId] = orderedIds(a, b);
+      return { spaceId, aId, bId };
+    };
+    await db.insert(rejectedTransfers).values(pair(from, peer));
+    await db.insert(duplicateCandidates).values({
+      ...pair(from, dismissed),
+      status: "dismissed",
+      tier: 4,
+      score: 1,
+      evidence: { sameAmount: true },
+    });
+    expect((await link(space)).moved).toEqual([to]);
+    expect((await link(space)).moved).toEqual([]);
+    expect(await db.select().from(transfers).where(eq(transfers.spaceId, spaceId))).toMatchObject([
+      { outflowTxnId: to, inflowTxnId: inflowId, fxRateDate: after.authorizedDate },
+    ]);
+    expect(
+      await db.select().from(rejectedTransfers).where(eq(rejectedTransfers.spaceId, spaceId)),
+    ).toMatchObject([pair(to, peer)]);
+    expect(
+      await db.select().from(duplicateCandidates).where(eq(duplicateCandidates.spaceId, spaceId)),
+    ).toMatchObject([{ ...pair(to, dismissed), status: "dismissed" }]);
+  });
+});
+
+test("[control:B21-COMPATIBLE] a compatible same-ID change refreshes money once and skips unstable pending IDs", async () => {
+  await stores.withCommittedSpace("EUR", "EUR", async (space) => {
+    const { spaceId, accountId } = space;
+    const from = await insertInBase(db, space, before);
+    const to = await insertInBase(db, space, after);
+    const modify = (providerTxnId: string) =>
+      applyPending(stores.jobContext(crypto.randomUUID()), {
+        spaceId,
+        accountId,
+        provider: "saltedge",
+        kind: "modify",
+        providerTxnId,
+        amountMinor: -1111,
+        source: { origin: "live" },
+      });
+    await modify(before.providerTxnId);
+    await modify(after.providerTxnId);
+    await modify(after.providerTxnId);
+    expect(await getTransactionById(db, spaceId, from)).toMatchObject({ amountMinor: -1000 });
+    expect(await getTransactionById(db, spaceId, to)).toMatchObject({
+      amountMinor: -1111,
+      baseAmountMinor: -1111,
+      fxRateDate: after.authorizedDate,
+      splitsStale: false,
+    });
+    expect(await recorded(spaceId, "transaction_updated")).toHaveLength(1);
   });
 });
