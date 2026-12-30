@@ -16,7 +16,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocale, useTranslations } from "next-intl";
 import Link from "next/link";
 import { useQueryStates } from "nuqs";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
 import { useRealtime } from "../../hooks/use-realtime";
 import { NOTIFICATION_PARAMS } from "../../lib/search-params/notifications";
@@ -80,6 +80,81 @@ export function NotificationCenter() {
   );
 }
 
+type Notice = NonNullable<
+  ReturnType<typeof useNotices>["data"]
+>["groups"][number]["notices"][number];
+
+function NoticeRow({
+  notice,
+  compact,
+  date,
+}: {
+  readonly notice: Notice;
+  readonly compact: boolean;
+  readonly date: Intl.DateTimeFormat;
+}) {
+  const t = useTranslations();
+  return (
+    <div className={cn("space-y-1.5 wrap-anywhere", compact ? "py-3" : "py-4")}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <time className="text-xs text-muted-foreground" dateTime={notice.createdAt}>
+          {date.format(new Date(notice.createdAt))}
+        </time>
+        {notice.status === "unread" ? (
+          <StatusChip size="sm" variant="info" word={t("notifications.centre.unread")} />
+        ) : (
+          <StatusChip
+            size="sm"
+            tone="quiet"
+            variant="neutral"
+            word={t("notifications.centre.read")}
+          />
+        )}
+      </div>
+      <p className="font-medium">{t(notice.copyKey)}</p>
+      {!compact && <p className="text-muted-foreground">{t(notice.bodyKey)}</p>}
+      {!compact && notice.detail?.description && <p>{notice.detail.description}</p>}
+      {!compact && notice.detail && (
+        <Button
+          variant="link"
+          size="sm"
+          className="px-0"
+          render={<Link href={notice.detail.href} />}
+        >
+          {t(notice.detail.actionKey)}
+        </Button>
+      )}
+    </div>
+  );
+}
+
+function EmptyNotices({
+  compact,
+  unread,
+}: {
+  readonly compact: boolean;
+  readonly unread: boolean;
+}) {
+  const t = useTranslations();
+
+  if (compact)
+    return <p className="text-sm text-muted-foreground">{t("notifications.centre.empty")}</p>;
+
+  return (
+    <EmptyState
+      variant={unread ? "no_match" : "none_yet"}
+      headingLevel="h2"
+      title={unread ? t("notifications.centre.caughtUp") : t("notifications.centre.empty")}
+      body={unread ? t("notifications.centre.allRead") : t("notifications.centre.emptyBody")}
+      action={
+        <Button variant="outline" render={<Link href={unread ? "/notifications" : "/"} />}>
+          {unread ? t("notifications.centre.viewAll") : t("notifications.centre.home")}
+        </Button>
+      }
+    />
+  );
+}
+
 function NoticeList({
   compact = false,
   view,
@@ -92,6 +167,15 @@ function NoticeList({
   const trpc = useTRPC();
   const client = useQueryClient();
   const profile = useQuery(trpc.profile.get.queryOptions()).data;
+  const date = useMemo(
+    () =>
+      new Intl.DateTimeFormat(profile?.locale ?? locale, {
+        dateStyle: "medium",
+        timeStyle: "short",
+        timeZone: profile?.timezone ?? "UTC",
+      }),
+    [profile?.locale, profile?.timezone, locale],
+  );
   const result = useNotices();
   const mark = useMutation(
     trpc.notifications.markRead.mutationOptions({
@@ -108,29 +192,7 @@ function NoticeList({
     );
   if (result.isPending) return <Skeleton className="h-20 w-full" />;
   const groups = visibleGroups(result.data.groups, view);
-  if (!groups.length) {
-    if (compact)
-      return <p className="text-sm text-muted-foreground">{t("notifications.centre.empty")}</p>;
-    const unread = view === "unread";
-    return (
-      <EmptyState
-        variant={unread ? "no_match" : "none_yet"}
-        headingLevel="h2"
-        title={unread ? t("notifications.centre.caughtUp") : t("notifications.centre.empty")}
-        body={unread ? t("notifications.centre.allRead") : t("notifications.centre.emptyBody")}
-        action={
-          <Button variant="outline" render={<Link href={unread ? "/notifications" : "/"} />}>
-            {unread ? t("notifications.centre.viewAll") : t("notifications.centre.home")}
-          </Button>
-        }
-      />
-    );
-  }
-  const date = new Intl.DateTimeFormat(profile?.locale ?? locale, {
-    dateStyle: "medium",
-    timeStyle: "short",
-    timeZone: profile?.timezone ?? "UTC",
-  });
+  if (!groups.length) return <EmptyNotices compact={compact} unread={view === "unread"} />;
   return (
     <div className="space-y-3 text-sm">
       {mark.isError && (
@@ -150,40 +212,8 @@ function NoticeList({
               compact ? "px-3" : "px-4 md:px-5",
             )}
           >
-            {notices.map((n) => (
-              <div
-                key={n.activityId}
-                className={cn("space-y-1.5 wrap-anywhere", compact ? "py-3" : "py-4")}
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <time className="text-xs text-muted-foreground" dateTime={n.createdAt}>
-                    {date.format(new Date(n.createdAt))}
-                  </time>
-                  {n.status === "unread" ? (
-                    <StatusChip size="sm" variant="info" word={t("notifications.centre.unread")} />
-                  ) : (
-                    <StatusChip
-                      size="sm"
-                      tone="quiet"
-                      variant="neutral"
-                      word={t("notifications.centre.read")}
-                    />
-                  )}
-                </div>
-                <p className="font-medium">{t(n.copyKey)}</p>
-                {!compact && <p className="text-muted-foreground">{t(n.bodyKey)}</p>}
-                {!compact && n.detail?.description && <p>{n.detail.description}</p>}
-                {!compact && n.detail && (
-                  <Button
-                    variant="link"
-                    size="sm"
-                    className="px-0"
-                    render={<Link href={n.detail.href} />}
-                  >
-                    {t(n.detail.actionKey)}
-                  </Button>
-                )}
-              </div>
+            {notices.map((notice) => (
+              <NoticeRow key={notice.activityId} notice={notice} date={date} compact={compact} />
             ))}
             {activityIds.length > 0 && (
               <div className="flex justify-end py-2">

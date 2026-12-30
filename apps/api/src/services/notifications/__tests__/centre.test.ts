@@ -82,6 +82,9 @@ const list = z.object({
 });
 
 test("[control:B16B-SCOPE] a mixed group filters each row before grouping and never reflects the payload", async () => {
+  expect(
+    refusalOf(await call("rest", "settingsUpdate", { preferences: { quiet_hours: false } }, read)),
+  ).toMatchObject({ code: "SCOPE_REQUIRED" });
   const id = await notice(owner, "transaction_needs_review", "Secret Name");
   const profile = await notice(owner, "api_key_created", "Secret Name");
   const single = await notice(owner, "duplicate_found");
@@ -236,11 +239,15 @@ test("[control:B16B-SIBLINGS] concurrent updates preserve siblings and untouched
 test("a reset restores the local digest day and preserves a delivery pause", async () => {
   await admin.execute(sql`update public.users set locale='en-US' where id=${owner.user.id}`);
   const pause = { reason: "bounced", at: "2026-10-31T00:00:00Z" };
+  dataOf(
+    await call("rest", "settingsUpdate", { preferences: { digest: { weekday: 2, hour: 11 } } }),
+  );
   await admin.execute(
     sql`update public.spaces set settings=jsonb_set(settings,'{notifications,email_paused}',${JSON.stringify(pause)}::jsonb) where id=${owner.spaceId}`,
   );
   const preferences = { digest: null, large_spend_threshold: null, quiet_hours: null };
   expect(dataOf(await call("rest", "settingsUpdate", { preferences }))).toEqual({ changed: true });
+  expect(dataOf(await call("rest", "settingsUpdate", { preferences }))).toEqual({ changed: false });
   const current = dataOf(await call("rest", "settingsGet"));
   expect(current).toMatchObject({
     preferences: {

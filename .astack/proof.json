@@ -164,6 +164,16 @@
       "modelRefs": ["RowScope", "AllOrNone", "Once", "Preferences", "PrivateView", "Completion"]
     },
     {
+      "path": "docs/adr/0010-adr-process.md",
+      "obligation": "CENTRE-SCOPE",
+      "modelRefs": ["RowScope", "AllOrNone", "Once", "Preferences", "PrivateView", "Completion"]
+    },
+    {
+      "path": "docs/adr/0019-notifications-are-a-matrix-as-data-over-an-outbox-service-mail-sent-only-by-the-api.md",
+      "obligation": "CENTRE-SCOPE",
+      "modelRefs": ["RowScope", "AllOrNone", "Once", "Preferences", "PrivateView", "Completion"]
+    },
+    {
       "path": "docs/product/blocks/B16b.md",
       "obligation": "CENTRE-SCOPE",
       "modelRefs": ["RowScope", "AllOrNone", "Once", "Preferences", "PrivateView", "Completion"]
@@ -171,6 +181,11 @@
     {
       "path": "docs/product/domain/events.md",
       "obligation": "CENTRE-READ",
+      "modelRefs": ["RowScope", "AllOrNone", "Once", "Preferences", "PrivateView", "Completion"]
+    },
+    {
+      "path": "docs/product/pending/alex-b16b-s3-notification-centre.md",
+      "obligation": "CENTRE-SCOPE",
       "modelRefs": ["RowScope", "AllOrNone", "Once", "Preferences", "PrivateView", "Completion"]
     },
     {
