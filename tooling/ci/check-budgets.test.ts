@@ -19,6 +19,10 @@ import {
 const ROOT = resolve(import.meta.dir, "../..");
 
 const sampledMode = z.enum(["full", "affected"]);
+const sampledWork = z
+  .string()
+  .regex(/^(?:\d+(?: \d+)*)?$/)
+  .transform((cell) => (cell === "" ? [] : cell.split(" ").map(Number)));
 const recordedJob = z.object({
   name: z.string(),
   seconds: z.number(),
@@ -87,17 +91,14 @@ function violationsOf(
   return verdict.kind === "fail" ? verdict.violations : [];
 }
 
-function sampledRuns() {
-  const csv = readFileSync(resolve(ROOT, "tooling/ci/fixtures/green-budget-runs.csv"), "utf8");
+function sampledRuns(csv: string) {
   const [header = "", ...rows] = csv.trimEnd().split("\n");
   const jobKeys = header.split(",").slice(2);
   return rows.map((row) => {
     const [, mode, ...cells] = row.split(",");
+    const works = z.array(sampledWork).length(jobKeys.length).parse(cells);
     const jobs = jobKeys.flatMap((key, column) =>
-      (cells[column] ?? "")
-        .split(" ")
-        .filter((work) => work !== "")
-        .map((work, shard) => job(`${key} (${shard + 1})`, Number(work))),
+      (works[column] ?? []).map((work, shard) => job(`${key} (${shard + 1})`, work)),
     );
     return { mode: sampledMode.parse(mode), jobs };
   });
@@ -116,7 +117,8 @@ function measureSample() {
     ...loadRepoBudgets(),
     effectiveWallSeconds: { full: 0, affectedWithDb: 1, affectedNoDb: 2 },
   };
-  const verdicts = sampledRuns().map((run) => evaluateRunBudgets({ config, ...run }));
+  const csv = readFileSync(resolve(ROOT, "tooling/ci/fixtures/green-budget-runs.csv"), "utf8");
+  const verdicts = sampledRuns(csv).map((run) => evaluateRunBudgets({ config, ...run }));
   const checkedJobs = verdicts.flatMap((verdict) => verdict.checkedJobs);
   return {
     jobs: Object.fromEntries(
@@ -344,6 +346,11 @@ describe("CI duration budgets", () => {
         "job static worked 60.0s, exceeding 50s budget",
       ]);
     }
+    for (const main of ["change-proof", "cache licenses tarball metadata"]) {
+      expect(violationsOf([job("static", 60, { [main]: 2, [`Post ${main}`]: 58 })])).toEqual([
+        "job static worked 60.0s, exceeding 50s budget",
+      ]);
+    }
     expect(violationsOf([job("static", 60)])).toEqual([
       "job static worked 60.0s, exceeding 50s budget",
     ]);
@@ -412,6 +419,21 @@ describe("CI duration budgets", () => {
     expect(withoutDbJobs(15, 80, 51)).toEqual([
       "effective critical-path work time 95.0s exceeded 90s (affected) budget",
     ]);
+  });
+
+  test("a sample row with a cell that is no whole number, or with a wrong number of cells, stops the test", () => {
+    const sampled = (row: string) => () => sampledRuns(`run,mode,plan,unit\n${row}\n`);
+    expect(sampled("1,affected,3,31 40")()).toHaveLength(1);
+    expect(sampled("1,affected,3,")()).toHaveLength(1);
+    for (const row of [
+      "1,full,3,31 4O",
+      "1,full,3,-4",
+      "1,full,3,4.5",
+      "1,full,3",
+      "1,full,3,4,5",
+    ]) {
+      expect(sampled(row)).toThrow();
+    }
   });
 
   test("[control:CI-BUDGET-WORKFLOW] parses GitHub jobs API timestamps and verifies check.yml wires budget-check into check", () => {

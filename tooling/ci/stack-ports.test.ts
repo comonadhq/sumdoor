@@ -51,6 +51,11 @@ describe("the ports of the local stack on a CI runner", () => {
       "config.toml probe.port = 40000 is an ephemeral port that setup-supabase does not reserve",
     ]);
     expect(violations({ configToml: `${configToml}\n[probe]\nport = 3500\n` })).toEqual([]);
+    for (const port of ['"40000"', '"env(PROBE_PORT)"', "40000.5"]) {
+      expect(violations({ configToml: `${configToml}\n[probe]\nport = ${port}\n` })).toEqual([
+        `config.toml probe.port is ${port}, which is not a whole number`,
+      ]);
+    }
     expect(
       violations({
         setupAction: reserving((found) => [

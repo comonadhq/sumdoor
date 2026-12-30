@@ -140,17 +140,16 @@ export function normalizeJobKey(jobName: string): string {
   return jobName.replace(/\s+\(\d+\)$/, "");
 }
 
-function isSetupStep(name: string, jobSteps: ReadonlySet<string>): boolean {
+function isSetupStep(name: string): boolean {
   if (RUNNER_STEPS.has(name)) return true;
-  if (name.startsWith(POST_PREFIX)) return jobSteps.has(name.slice(POST_PREFIX.length));
+  if (name.startsWith(POST_PREFIX)) return isSetupStep(name.slice(POST_PREFIX.length));
   const action = /^Run ([^@\s]+)(?:@\S+)?$/.exec(name)?.[1];
   return action !== undefined && SETUP_ACTIONS.has(action);
 }
 
 export function splitJobTime(job: ObservedJob): JobTime {
-  const jobSteps = new Set(job.steps.map((step) => step.name));
   const setupSeconds = job.steps
-    .filter((step) => isSetupStep(step.name, jobSteps))
+    .filter((step) => isSetupStep(step.name))
     .reduce((total, step) => total + step.durationSeconds, 0);
   return { setupSeconds, workSeconds: Math.max(0, job.durationSeconds - setupSeconds) };
 }

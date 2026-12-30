@@ -85,16 +85,27 @@ export function verifyStackPorts(sources: StackPortSources): StackPortsVerdict {
   const reserved = reservationOf(sources.setupAction);
   if (typeof reserved === "string") return { ok: false, violations: [reserved] };
   const config: unknown = Bun.TOML.parse(sources.configToml);
-  const ports = configPorts(isTable(config) ? config : {}).flatMap(({ path, port }) =>
-    typeof port === "number" && within(EPHEMERAL, port) ? [{ path, port }] : [],
+  const found = configPorts(isTable(config) ? config : {});
+  const ports = found.flatMap(({ path, port }) =>
+    typeof port === "number" && Number.isInteger(port) && within(EPHEMERAL, port)
+      ? [{ path, port }]
+      : [],
   );
-  const violations = ports
-    .filter(({ port }) => !reserved.some((range) => within(range, port)))
-    .map(
-      ({ path, port }) =>
-        `config.toml ${path} = ${port} is an ephemeral port that ${SETUP} does not reserve`,
-    );
-  if (ports.length === 0) violations.push("config.toml has no ephemeral port to reserve");
+  const violations = [
+    ...found
+      .filter(({ port }) => !Number.isInteger(port))
+      .map(
+        ({ path, port }) =>
+          `config.toml ${path} is ${JSON.stringify(port)}, which is not a whole number`,
+      ),
+    ...ports
+      .filter(({ port }) => !reserved.some((range) => within(range, port)))
+      .map(
+        ({ path, port }) =>
+          `config.toml ${path} = ${port} is an ephemeral port that ${SETUP} does not reserve`,
+      ),
+    ...(ports.length === 0 ? ["config.toml has no ephemeral port to reserve"] : []),
+  ];
   return violations.length > 0
     ? { ok: false, violations }
     : { ok: true, ports: ports.map(({ port }) => port).sort((left, right) => left - right) };
