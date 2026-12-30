@@ -110,6 +110,11 @@ function Rows({ data, format }: { readonly data: Preview; readonly format: Money
   );
 }
 
+const batchLink = cn(
+  "underline decoration-1 decoration-input underline-offset-3 hover:decoration-foreground",
+  focusRing,
+);
+
 function Batch({
   data,
   input,
@@ -145,19 +150,10 @@ function Batch({
               invalid: data.invalid_row_count,
             })}
           </p>
-          <Link
-            className={cn(
-              "underline decoration-1 decoration-input underline-offset-3 hover:decoration-foreground",
-              focusRing,
-            )}
-            href={"/transactions?importBatch=" + input.id}
-          >
+          <Link className={batchLink} href={"/transactions?importBatch=" + input.id}>
             {t("imports.preview.transactions")}
           </Link>
-          <Link
-            className={cn("block w-fit underline underline-offset-3", focusRing)}
-            href="/transactions?view=review"
-          >
+          <Link className={cn("block w-fit", batchLink)} href="/transactions?view=review">
             {t("ledger.review.reviewLink")}
           </Link>
         </div>
