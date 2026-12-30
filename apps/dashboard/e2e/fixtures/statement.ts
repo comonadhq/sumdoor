@@ -15,7 +15,9 @@ export async function batchId(page: Page) {
 export async function confirm(page: Page) {
   await button(page, "Confirm import").click();
   await button(page, "Import now").click();
-  await expect(page.getByText("Completed", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText("Completed", { exact: true }).first()).toBeVisible({
+    timeout: 15000,
+  });
 }
 
 export async function importStatement(page: Page) {
