@@ -53,14 +53,15 @@ function monthlySlots(row: Observation) {
   const day = dayOfMonth(row);
   const length = monthStart(row, 1) - (row.day - day + 1);
   const previousLength = day === 1 ? row.day - monthStart(row, -1) : undefined;
-  const slots: number[] = [];
+  const slots = [];
   for (let anchor = 1; anchor <= 31; anchor++) {
+    const scheduledDay = Math.min(anchor, length);
     if (
-      Math.abs(day - Math.min(anchor, length)) <= 1 ||
+      Math.abs(day - scheduledDay) <= 1 ||
       (day === length && anchor === 1) ||
       (previousLength !== undefined && anchor >= previousLength)
     )
-      slots.push(anchor);
+      slots.push({ anchor, exact: day === scheduledDay });
   }
   return slots;
 }
@@ -118,7 +119,9 @@ function calendarSlot(
   return { ...row, anchor: clamped ? prior.anchor : day };
 }
 
-function bin(previous: CalendarSlot, day: number, gap: number, established: Cadence): Cadence {
+type GapCadence = Exclude<Cadence, "semi_monthly">;
+
+function bin(previous: CalendarSlot, day: number, gap: number, established: Cadence): GapCadence {
   if (Math.abs(gap - 7) <= dayWindows.weekly) return "weekly";
   if (inFortnightWindow(gap)) return "biweekly";
   const matches = (cadence: keyof typeof stepMonths, months = stepMonths[cadence]) =>
@@ -151,16 +154,47 @@ function vote(counts: Map<string, number>, key: string) {
   return count;
 }
 
+interface AnchorPair {
+  first: number;
+  second: number;
+  gaps: number;
+  exact: number;
+}
+
+function votePairs(
+  pairs: Map<string, AnchorPair>,
+  best: AnchorPair | undefined,
+  previous: Observation,
+  current: Observation,
+) {
+  const slots = monthlySlots(current);
+  for (const a of monthlySlots(previous)) {
+    for (const b of slots) {
+      if (a.anchor === b.anchor) continue;
+      const first = Math.min(a.anchor, b.anchor);
+      const second = Math.max(a.anchor, b.anchor);
+      const key = `${first},${second}`;
+      const pair = pairs.get(key) ?? { first, second, gaps: 0, exact: 0 };
+      pair.gaps++;
+      pair.exact += Number(a.exact) + Number(b.exact);
+      pairs.set(key, pair);
+      if (!best || pair.gaps > best.gaps || (pair.gaps === best.gaps && pair.exact > best.exact))
+        best = pair;
+    }
+  }
+  return best;
+}
+
 export function inferCadence(members: readonly Observation[]) {
   const gaps: number[] = [];
   const cadences: Cadence[] = ["irregular"];
   const schedules: (Schedule | undefined)[] = [undefined];
   let slot: CalendarSlot | undefined;
-  const histogram = new Map<Cadence, number>();
+  const histogram = new Map<GapCadence, number>();
   const grids = new Map<string, number>();
-  const pairs = new Map<string, number>();
+  const pairs = new Map<string, AnchorPair>();
   let bestGrid = 0;
-  let bestPair = 0;
+  let bestPair: AnchorPair | undefined;
   for (const [i, current] of members.entries()) {
     const previous = members[i - 1];
     if (!previous || !slot) {
@@ -176,37 +210,51 @@ export function inferCadence(members: readonly Observation[]) {
         if (onGrid(previous.day, phase) && onGrid(current.day, phase))
           bestGrid = Math.max(bestGrid, vote(grids, String(phase)));
       }
-      const slots = monthlySlots(current);
-      for (const a of monthlySlots(previous)) {
-        for (const b of slots) {
-          if (a === b) continue;
-          const key = a < b ? `${a},${b}` : `${b},${a}`;
-          bestPair = Math.max(bestPair, vote(pairs, key));
-        }
-      }
+      bestPair = votePairs(pairs, bestPair, previous, current);
     }
-    let cadence: Cadence = "irregular";
+    let cadence: GapCadence = "irregular";
     for (const [name, count] of histogram) {
       if (count * 2 > gaps.length) cadence = name;
     }
-    if (cadence === "biweekly" && i >= 2 && bestPair * 2 > i && bestPair > bestGrid)
-      cadence = "semi_monthly";
-    cadences.push(cadence);
     slot =
       cadence in stepMonths || (cadence === "irregular" && current.cadenceHint)
         ? calendarSlot(current, slot, schedules[i - 1])
         : { ...current, anchor: dayOfMonth(current) };
-    schedules.push(forecast(cadence, slot, previous));
+    if (
+      cadence === "biweekly" &&
+      i >= 2 &&
+      bestPair &&
+      bestPair.gaps * 2 > i &&
+      bestPair.gaps > bestGrid
+    ) {
+      cadences.push("semi_monthly");
+      schedules.push(semiMonthly(slot, bestPair));
+    } else {
+      cadences.push(cadence);
+      schedules.push(forecast(cadence, slot));
+    }
   }
   return { gaps, cadences, schedules };
 }
 
-function withinMonths(last: Observation, slot: number, step?: number) {
+function semiMonthly(last: Observation, { first, second }: AnchorPair): Schedule {
+  const dayWindow = dayWindows.semi_monthly;
+  const through = last.day + dayWindow;
+  const month = through < monthStart(last, 1) ? 0 : 1;
+  const offset = anniversary(last, month, second) > through ? month : month + 1;
+  const anchor = anniversary(last, offset, first) > through ? first : second;
+  const next = anniversary(last, offset, anchor);
+  const due = anniversary(last, nextMonth(last, offset), anchor);
+  const period = (anniversary(last, 1) - last.day) / 2;
+  const end = last.day + Math.floor((3 * period) / 2) + 1 + (due - next);
+  return { due, dayWindow, end };
+}
+
+function withinMonths(last: Observation, slot: number, step: number) {
   if (!last.cadenceHint) return slot;
   const candidate = { date: dateAt(last, slot), day: slot, cadenceHint: last.cadenceHint };
   const offset = nextMonth(candidate, 0);
   if (!offset) return slot;
-  if (!step) return anniversary(candidate, offset);
   const delay = monthStart(candidate, offset) - slot;
   return slot + Math.ceil(delay / step) * step;
 }
@@ -221,21 +269,13 @@ function intervalWindow(days: number) {
   return dayWindows.annual;
 }
 
-function forecast(cadence: Cadence, last: CalendarSlot, prior: Observation): Schedule | undefined {
+function forecast(cadence: GapCadence, last: CalendarSlot): Schedule | undefined {
   switch (cadence) {
     case "weekly":
     case "biweekly": {
       const period = cadence === "weekly" ? 7 : 14;
       const due = withinMonths(last, last.day + period, period);
       return scheduled(due, period, dayWindows[cadence]);
-    }
-    case "semi_monthly": {
-      const period = (anniversary(last, 1) - last.day) / 2;
-      const slot = anniversary(prior, 1);
-      const next = inFortnightWindow(slot - last.day) ? slot : last.day + Math.round(period);
-      const due = withinMonths(last, next);
-      const end = last.day + Math.floor((3 * period) / 2) + 1 + (due - next);
-      return { due, dayWindow: dayWindows[cadence], end };
     }
     case "monthly":
     case "quarterly":

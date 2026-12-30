@@ -276,6 +276,52 @@ for (const dates of [
   });
 }
 
+for (const { dates, next } of [
+  {
+    dates: ["2026-01-15", "2026-01-31", "2026-02-15", "2026-02-28", "2026-03-15"],
+    next: "2026-03-31",
+  },
+  {
+    dates: ["2024-01-15", "2024-01-31", "2024-02-15", "2024-02-29", "2024-03-15"],
+    next: "2024-03-31",
+  },
+  {
+    dates: ["2026-01-15", "2026-01-28", "2026-02-15", "2026-02-28", "2026-03-15"],
+    next: "2026-03-28",
+  },
+  {
+    dates: ["2026-04-15", "2026-04-30", "2026-05-15", "2026-05-30", "2026-06-15"],
+    next: "2026-06-30",
+  },
+  {
+    dates: ["2026-01-15", "2026-01-30", "2026-02-15", "2026-02-28", "2026-03-15"],
+    next: "2026-03-30",
+  },
+]) {
+  test(`[control:I8-SEMIMONTHLY] retain both payment days through ${next}`, () => {
+    const history = dated(...dates);
+    const result = detect({ history, asOf: next });
+    expect(result).toMatchObject([
+      { cadence: "semi_monthly", nextExpected: next, matchRule: { dayWindow: 3 } },
+    ]);
+    expect(detect({ history: [...history].reverse(), asOf: next })).toEqual(result);
+  });
+}
+
+test("[control:I8-SEMIMONTHLY-WINDOW] a payment on 1 April meets the 31 March deadline", () => {
+  const history = dated(
+    "2026-01-15",
+    "2026-01-31",
+    "2026-02-15",
+    "2026-02-28",
+    "2026-03-15",
+    "2026-04-01",
+  );
+  const [series] = detect({ history, asOf: "2026-04-01" });
+  expect(series?.events.map((event) => event.kind)).toEqual(["matured"]);
+  expect(series?.nextExpected).toBe("2026-04-15");
+});
+
 test("[control:I8-YEAR] clamp January to February and accept the leap day next year", () => {
   const history = dated("2025-01-31", "2025-02-28", "2025-03-31");
   expect(detect({ asOf: "2025-03-31", history })).toMatchObject([

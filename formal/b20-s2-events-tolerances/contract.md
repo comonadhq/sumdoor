@@ -10,6 +10,8 @@
 
   Preserve the last observed day when a shorter month ends before it. A day of 28 or 30 stays valid without evidence of a later day. If a payment crosses a month within its window, use the scheduled month for the next forecast.
 
+  For two payments per month, keep both days. If two pairs fit the same number of gaps, prefer the pair with more exact matches. A payment on the last day of a short month matches a later day exactly.
+
   A ten-month year from April skips February and March. After 1 January, expect 1 April. The window ends on 5 April, so a miss starts on 6 April. Without a cadence or a hint, the next date stays unknown.
 - [criterion:I8-EVENTS] Record each change on its Transaction date. A series matures once at three payments or two annual payments. Record one miss after the window and one tombstone after 1.5 periods. Count the extra half period from the due date. Keep a mute. A later payment resumes the series once.
 
