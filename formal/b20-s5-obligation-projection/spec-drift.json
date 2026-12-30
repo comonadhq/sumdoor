@@ -56,7 +56,10 @@
         "B20-SLOTS-EXTRA",
         "B20-FUTURE-DECISION",
         "B20-EXTRA-STORED",
-        "B20-EARLY-STORED"
+        "B20-EARLY-STORED",
+        "B20-MONTH-STEP",
+        "B20-MONTH-STEP-DB",
+        "B20-MONTH-STEP-RESTORE"
       ]
     },
     {

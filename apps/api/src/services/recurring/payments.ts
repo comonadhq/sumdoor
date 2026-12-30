@@ -5,7 +5,6 @@ import { calendarDay } from "@sumdoor/ledger/candidates";
 import { matchingKey } from "@sumdoor/merchants";
 import {
   amountMargin,
-  dueDates,
   type HistoryRow,
   isOpenBill,
   isSlotOccupied,
@@ -15,6 +14,7 @@ import {
   paymentDates,
   paymentStatus,
   seriesSchedule,
+  stepSeriesDate,
 } from "@sumdoor/recurring";
 import { and, eq, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 
@@ -206,12 +206,19 @@ function materializeUnpaid(
 ) {
   const storedDays = storedDates.map(calendarDay);
   const matched = new Set(matches.map(({ dueDate }) => dueDate));
-  return [...dueDates(series, through)].filter(
-    (date) =>
-      date < through &&
+  const unpaid = [];
+  for (
+    let date = series.nextExpected;
+    date && date < through;
+    date = stepSeriesDate(series, date, storedDates)
+  ) {
+    if (
       !matched.has(date) &&
-      !isSlotOccupied(storedDays, calendarDay(date), series.cadence, series.dayWindow),
-  );
+      !isSlotOccupied(storedDays, calendarDay(date), series.cadence, series.dayWindow)
+    )
+      unpaid.push(date);
+  }
+  return unpaid;
 }
 
 export async function settleSeries(

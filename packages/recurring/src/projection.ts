@@ -1,8 +1,14 @@
 import type { SeriesSignal } from "@sumdoor/categories";
 import { calendarDay } from "@sumdoor/ledger/candidates";
 
-import { dueDates } from "./cadence";
-import { isSlotOccupied, matchDates, type Payment, paymentStatus } from "./payments";
+import {
+  isSlotOccupied,
+  matchDates,
+  nearestSlot,
+  type Payment,
+  paymentStatus,
+  stepSeriesDate,
+} from "./payments";
 import type { Cadence, HistoryRow, Series } from "./types";
 
 type Importance = SeriesSignal["importance"];
@@ -165,27 +171,6 @@ function targetKey(targetAccountId: string, cadence: Cadence, currency: string) 
   return JSON.stringify([targetAccountId, cadence, currency]);
 }
 
-function nearestSlot(
-  dates: ReadonlySet<string>,
-  schedule: Pick<ScheduleRow, "dueDate" | "cadence">,
-  dayWindow: number,
-) {
-  if (dates.has(schedule.dueDate)) return schedule.dueDate;
-  const day = calendarDay(schedule.dueDate);
-  let nearest = schedule.dueDate;
-  let distance = Infinity;
-  for (const date of dates) {
-    const candidate = calendarDay(date);
-    if (!isSlotOccupied([candidate], day, schedule.cadence, dayWindow)) continue;
-    const gap = Math.abs(day - candidate);
-    if (gap < distance || (gap === distance && date < nearest)) {
-      nearest = date;
-      distance = gap;
-    }
-  }
-  return nearest;
-}
-
 const blank = {
   occurrenceId: null,
   seriesId: null,
@@ -240,15 +225,11 @@ function orderedBills(input: ProjectionInput) {
     );
     const storedDays = [...storedDates].map(calendarDay);
     const { nextExpected, dayWindow = 0 } = series;
-    const shifted =
-      cadence === "monthly" && nextExpected && !storedDates.has(nextExpected)
-        ? [...storedDates].find(
-            (date) =>
-              date.slice(0, 7) > nextExpected.slice(0, 7) &&
-              isSlotOccupied([calendarDay(date)], calendarDay(nextExpected), cadence, dayWindow),
-          )
-        : undefined;
-    for (const dueDate of dueDates(shifted ? { ...series, nextExpected: shifted } : series, to)) {
+    for (
+      let dueDate = nextExpected;
+      dueDate && dueDate <= to;
+      dueDate = stepSeriesDate(series, dueDate, storedDates)
+    ) {
       if (
         !storedDates.has(dueDate) &&
         isSlotOccupied(storedDays, calendarDay(dueDate), cadence, dayWindow)
@@ -282,7 +263,9 @@ function orderedBills(input: ProjectionInput) {
     const target = targetKey(schedule.targetAccountId, schedule.cadence, schedule.currency);
     const series = byTarget.get(target);
     const dates = slots.get(target);
-    const dueDate = dates ? nearestSlot(dates, schedule, series?.dayWindow ?? 0) : schedule.dueDate;
+    const dueDate = dates
+      ? nearestSlot(dates, schedule.dueDate, schedule.cadence, series?.dayWindow ?? 0)
+      : schedule.dueDate;
     if (dueDate > to) continue;
     const id = key({ ...schedule, dueDate, seriesId: null });
     const previous = bills.get(id);

@@ -25,6 +25,7 @@ export {
   isSlotOccupied,
   seriesSchedule,
   slotMargin,
+  stepSeriesDate,
   matchDates,
   paymentStatus,
   paymentDates,

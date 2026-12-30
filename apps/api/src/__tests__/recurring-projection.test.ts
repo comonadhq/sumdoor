@@ -4259,3 +4259,69 @@ for (const mode of ["suggest", "auto", "off"] as const) {
       }),
   );
 }
+
+async function shiftedOctober(db: Db, spaceId: string, mode: "suggest" | "auto" | "off") {
+  const rent = await unpaidRent(
+    db,
+    spaceId,
+    mode === "off" ? "suggest" : mode,
+    ["2026-05-02", "2026-06-02", "2026-07-02", "2026-08-02"],
+    "2026-08-27",
+  );
+  const id = await storeRent(db, rent, "2026-10-02", "skipped");
+  const paid = await liveRent(db, rent, "2026-08-28");
+  expect(paid).toMatchObject({ dayRule: { day: 28 }, nextExpected: "2026-09-28" });
+  if (mode === "off") await setRecurringDetection(db, spaceId, mode);
+  return { rent, id, transactionId: paid.transactionId };
+}
+
+test.each(["suggest", "auto", "off"] as const)(
+  "[control:B20-MONTH-STEP-DB] the November payment leaves one skipped October bill under %s",
+  (mode) =>
+    withProjection(async (db, spaceId) => {
+      const { rent, id } = await shiftedOctober(db, spaceId, mode);
+      const paid = await liveRent(db, rent, "2026-11-28");
+      expect(paid.paid).toMatchObject([{ payload: { transactionId: paid.transactionId } }]);
+      expect((await rent.stored()).filter((bill) => bill.expectedDate >= range.from)).toMatchObject(
+        [
+          { id, expectedDate: "2026-10-02", status: "skipped" },
+          { expectedDate: "2026-11-28", status: "paid", transactionId: paid.transactionId },
+        ],
+      );
+      expect(
+        await recurringProjection(db, spaceId, { ...afterOctober, asOf: "2026-11-30" }),
+      ).toMatchObject({
+        rows: [{ dueDate: "2026-11-28", status: "paid" }],
+        overdue: [],
+        committed: [],
+      });
+    }),
+);
+
+test("[control:B20-MONTH-STEP-RESTORE] restoring August advances past October's skipped bill", () =>
+  withProjection(async (db, spaceId) => {
+    const { rent, id, transactionId } = await shiftedOctober(db, spaceId, "suggest");
+    await withPinnedDay(september.to, async () => {
+      for (const removedAt of [september.to, null]) {
+        await db.update(transactions).set({ removedAt }).where(eq(transactions.id, transactionId));
+        await deliverHistory(db, spaceId, "transaction.updated", {
+          transactionId,
+          diff: [{ field: "removed_at" }],
+        });
+      }
+    });
+    expect(
+      await db.select().from(recurringSeries).where(eq(recurringSeries.id, rent.series.id)),
+    ).toMatchObject([{ lastSeen: "2026-08-28", nextExpected: "2026-11-28" }]);
+    expect(
+      await recurringProjection(db, spaceId, {
+        from: range.from,
+        to: "2026-10-31",
+        asOf: september.to,
+      }),
+    ).toMatchObject({
+      rows: [{ occurrenceId: id, dueDate: "2026-10-02", status: "skipped" }],
+      overdue: [],
+      committed: [],
+    });
+  }));

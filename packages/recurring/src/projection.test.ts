@@ -16,6 +16,7 @@ import {
   type ScheduleRow,
   seriesSchedule,
   slotMargin,
+  stepSeriesDate,
 } from "./index";
 
 const spaceId = "home";
@@ -1353,3 +1354,32 @@ test("[control:B20-DRIFT-GAP] a missing week between stored dates stays payable"
     "2026-10-05",
   ]);
 });
+
+test.each([
+  [
+    "2026-08-28",
+    28,
+    "2026-10-02",
+    "2026-09-28",
+    "2026-11-28",
+    ["2026-08-28", "2026-10-02", "2026-11-28"],
+  ],
+  ["2026-10-02", 2, "2026-09-28", "2026-10-02", "2026-11-02", ["2026-09-28", "2026-11-02"]],
+] as const)(
+  "[control:B20-MONTH-STEP] the series starting on %s advances past the occupied month",
+  (nextExpected, day, expectedDate, occupied, to, expected) => {
+    const series = { ...monthly(), nextExpected, day, dayWindow: 4 };
+    expect(stepSeriesDate(series, occupied, [expectedDate])).toBe(to);
+    expect(seriesSchedule(series, [expectedDate], to)).toEqual([...expected]);
+    const result = projectBills({
+      ...input,
+      from: "2026-08-01",
+      asOf: "2026-08-01",
+      to,
+      series: [series],
+      schedules: [],
+      occurrences: [{ ...bill, expectedDate, status: "skipped" }],
+    });
+    expect(result.rows.map((row) => row.dueDate)).toEqual([...expected]);
+  },
+);

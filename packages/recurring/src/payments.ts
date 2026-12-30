@@ -29,6 +29,36 @@ export function isSlotOccupied(
   return storedDays.some((day) => Math.abs(day - candidateDay) <= margin);
 }
 
+export function nearestSlot(
+  dates: Iterable<string>,
+  dueDate: string,
+  cadence: Cadence,
+  dayWindow: number,
+) {
+  const day = calendarDay(dueDate);
+  const margin = slotMargin(cadence, dayWindow);
+  let nearest = dueDate;
+  let distance = Infinity;
+  for (const date of dates) {
+    if (date === dueDate) return date;
+    const gap = Math.abs(calendarDay(date) - day);
+    if (gap <= margin && (gap < distance || (gap === distance && date < nearest))) {
+      nearest = date;
+      distance = gap;
+    }
+  }
+  return nearest;
+}
+
+export function stepSeriesDate(
+  series: CalendarSeries,
+  date: string,
+  storedDates: Iterable<string>,
+) {
+  const occupant = nearestSlot(storedDates, date, series.cadence, series.dayWindow ?? 0);
+  return nextDueDate(series, occupant > date ? occupant : date);
+}
+
 export function seriesSchedule(
   series: CalendarSeries & { dayWindow: number },
   storedDates: readonly string[],
@@ -50,10 +80,11 @@ export function seriesSchedule(
   const anchors = [...schedule].sort();
   for (const [index, anchor] of anchors.entries()) {
     const next = anchors[index + 1];
-    let date = nextDueDate(series, anchor);
+    const start = !next && nextExpected && nextExpected > anchor ? nextExpected : anchor;
+    let date = stepSeriesDate(series, start, storedDates);
     while (date && date <= end && (!next || date < next)) {
       if (!isSlotOccupied(occupiedDays, calendarDay(date), cadence, dayWindow)) schedule.add(date);
-      date = nextDueDate(series, date);
+      date = stepSeriesDate(series, date, storedDates);
     }
   }
   return [...schedule].sort();
