@@ -7,8 +7,9 @@ import { sql } from "drizzle-orm";
 import { asService } from "../api/roles";
 import { MAX_LIST_RESPONSE_CHARS } from "../mcp/limits";
 import { NET_WORTH_READ } from "../services/insights/net-worth";
+import { appRouter } from "../trpc/routers/_app";
 import { dataOf, DOORS, type FourDoors, openFourDoors, type Person, refusalOf } from "./four-doors";
-import { openDatabase, SEED_PAT_READ, withPinnedDay } from "./harness";
+import { contextFor, loginAs, openDatabase, SEED_PAT_READ, withPinnedDay } from "./harness";
 
 const PROCEDURE = "reports.netWorth";
 const AXIS = { asOf: SEEDED_TODAY, from: "2025-10-31" };
@@ -310,9 +311,87 @@ describe("reports.netWorth answers one JSON on tRPC, REST, MCP and the CLI", () 
 });
 
 describe("who can read the net worth", () => {
+  test("[control:S2-SCOPES] only accounts.read reveals Account details and a Platform Admin stays in their Space", async () => {
+    await pinned(async () => {
+      const owner = await person("worth-private");
+      const id = crypto.randomUUID();
+      const name = "Private savings";
+      await addAccount(owner, {
+        id,
+        name,
+        currentMinor: 80,
+        historyCompleteFrom: SEEDED_TODAY,
+        wrapperCode: "gb.isa.cash",
+      });
+      await asService(database, "read write", (tx) =>
+        tx.insert(accountBalancesDaily).values({
+          spaceId: owner.spaceId,
+          accountId: id,
+          currency: "GBP",
+          date: SEEDED_TODAY,
+          balanceMinor: 80,
+          source: "derived",
+        }),
+      );
+      const input = { range: "All" } as const;
+      const wide = await onEachDoor(owner.jwt, input);
+      expect(wide).toMatchObject({
+        state: "ready",
+        data: {
+          accounts: [{ name, accountId: id }],
+          series: [{ accounts: [{ name, accountId: id }] }],
+        },
+      });
+      const key = await doors.mintKey(owner, ["reports.read"]);
+      const restricted = await onEachDoor(key, input);
+      expect(restricted).toMatchObject({
+        state: "ready",
+        data: {
+          total: { amountMinor: 80 },
+          groups: [{ group: "cash", netWorthMinor: 80 }],
+          series: [{ netWorthMinor: 80 }],
+        },
+      });
+      for (const text of [name, id, "accountId", '"accounts"'])
+        expect(JSON.stringify(restricted)).not.toContain(text);
+      const other = await person("worth-admin");
+      const admin = openDatabase(loginAs("postgres", "postgres"));
+      try {
+        await admin.execute(
+          sql`insert into private.platform_admin(user_id,capabilities) values (${other.user.id},array['governance'])`,
+        );
+        expect(await onEachDoor(other.jwt, input)).toEqual({ state: "empty" });
+        await addAccount(other, { currentMinor: 3, historyCompleteFrom: SEEDED_TODAY });
+        expect(await onEachDoor(other.jwt, input)).toMatchObject({
+          data: { total: { amountMinor: 3 } },
+        });
+      } finally {
+        await admin.$client.end();
+      }
+      const anonymous = appRouter.createCaller(contextFor(database, null));
+      await expect(anonymous.reports.netWorth(input)).rejects.toMatchObject({
+        code: "UNAUTHORIZED",
+      });
+      expect(await onEachDoor(owner.jwt, input)).toEqual(wide);
+    });
+  });
   test("[control:B08-S4-PERSONAS] the seeded pat-read key reads its owner's Space, another User reads nothing of it, and a key with no reports Scope is refused", async () => {
     await pinned(async () => {
-      const seeded = NET_WORTH_READ.parse(await onEachDoor(SEED_PAT_READ));
+      const call = { bearer: SEED_PAT_READ, procedure: PROCEDURE };
+      const seeded = NET_WORTH_READ.parse(dataOf(await doors.call("rest", call)));
+      for (const door of ["trpc", "cli"] as const) {
+        expect(dataOf(await doors.call(door, call))).toEqual(seeded);
+      }
+      if (seeded.state !== "partial") throw new Error("expected seeded coverage");
+      expect(dataOf(await doors.call("mcp", call))).toMatchObject({
+        state: "partial",
+        reason: seeded.reason,
+        data: {
+          total: seeded.data.total,
+          coverage: seeded.data.coverage,
+          groups: seeded.data.groups,
+        },
+      });
       expect(seeded).toMatchObject({
         state: "partial",
         data: { ...AXIS, total: { currency: "GBP" } },
