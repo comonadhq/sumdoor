@@ -4629,3 +4629,52 @@ for (const mode of ["suggest", "auto", "off"] as const) {
       }),
   );
 }
+
+for (const mode of ["suggest", "auto", "off"] as const) {
+  test.each([
+    {
+      cadence: "quarterly",
+      history: ["2025-09-28", "2025-12-28", "2026-03-28", "2026-06-28"],
+      nextExpected: "2026-09-28",
+      skip: "2026-10-02",
+      due: "2026-12-28",
+    },
+    {
+      cadence: "annual",
+      history: ["2023-09-28", "2024-09-28", "2025-09-28"],
+      nextExpected: "2026-09-28",
+      skip: "2026-10-02",
+      due: "2027-09-28",
+    },
+    {
+      cadence: "biweekly",
+      history: ["2026-08-06", "2026-08-20", "2026-09-03", "2026-09-17"],
+      nextExpected: "2026-10-01",
+      skip: "2026-10-06",
+      due: "2026-10-15",
+    },
+  ])(
+    `[control:B20-SKIP-STEP-DB] the $cadence skip preserves the payment on $due under ${mode}`,
+    ({ cadence, history, nextExpected, skip, due }) =>
+      withProjection(async (db, spaceId) => {
+        const rent = await unpaidRent(db, spaceId, mode, history, "2026-09-25");
+        expect(rent.series).toMatchObject({ cadence, nextExpected });
+        await storeRent(db, rent, skip, "skipped");
+        const before = await recurringProjection(db, spaceId, { from: due, to: due, asOf: skip });
+        const { paid, transactionId } = await liveRent(db, rent, due);
+        expect(before.rows).toMatchObject([{ dueDate: due, status: "expected" }]);
+        expect(paid).toMatchObject([{ payload: { seriesId: rent.series.id, transactionId } }]);
+        expect(await rent.stored()).toMatchObject([
+          { expectedDate: skip, status: "skipped" },
+          { expectedDate: due, status: "paid", transactionId },
+        ]);
+        expect(
+          await recurringProjection(db, spaceId, { from: due, to: due, asOf: due }),
+        ).toMatchObject({
+          rows: [{ dueDate: due, status: "paid", cashMinor: null, transactionId }],
+          overdue: [],
+          committed: [],
+        });
+      }),
+  );
+}

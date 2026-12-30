@@ -55,8 +55,12 @@ export function stepSeriesDate(
   date: string,
   storedDates: Iterable<string>,
 ) {
+  const next = nextDueDate(series, date);
+  if (!next || (series.cadence !== "monthly" && series.cadence !== "irregular")) return next;
   const occupant = nearestSlot(storedDates, date, series.cadence, series.dayWindow ?? 0);
-  return nextDueDate(series, occupant > date ? occupant : date);
+  return occupant > date && next.slice(0, 7) === occupant.slice(0, 7)
+    ? nextDueDate(series, occupant)
+    : next;
 }
 
 export function seriesSchedule(
@@ -82,7 +86,6 @@ export function seriesSchedule(
     const next = anchors[index + 1];
     const start =
       nextExpected &&
-      nextExpected > anchor &&
       isSlotOccupied([calendarDay(anchor)], calendarDay(nextExpected), cadence, dayWindow)
         ? nextExpected
         : anchor;

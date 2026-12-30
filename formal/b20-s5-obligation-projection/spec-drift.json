@@ -59,7 +59,9 @@
         "B20-EARLY-STORED",
         "B20-MONTH-STEP",
         "B20-MONTH-STEP-DB",
-        "B20-MONTH-STEP-RESTORE"
+        "B20-MONTH-STEP-RESTORE",
+        "B20-SKIP-STEP",
+        "B20-SKIP-STEP-DB"
       ]
     },
     {

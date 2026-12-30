@@ -1480,3 +1480,17 @@ test.each([
     expect(seriesSchedule(series, [skip, future], due)).toEqual([skip, due, future]);
   },
 );
+
+test.each([
+  ["quarterly", "2026-09-28", 28, 7, "2026-10-02", "2026-12-28"],
+  ["annual", "2026-09-28", 28, 14, "2026-10-02", "2027-09-28"],
+  ["biweekly", "2026-10-01", 1, 3, "2026-10-06", "2026-10-15"],
+  ["weekly", "2026-09-30", 30, 2, "2026-10-02", "2026-10-07"],
+] as const)(
+  "[control:B20-SKIP-STEP] a shifted skip keeps the next %s payment on its original date",
+  (cadence, nextExpected, day, dayWindow, skip, due) => {
+    const series = { ...monthly(), cadence, nextExpected, day, dayWindow };
+    expect(stepSeriesDate(series, nextExpected, [skip])).toBe(due);
+    expect(seriesSchedule(series, [skip], due)).toEqual([skip, due]);
+  },
+);
