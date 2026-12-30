@@ -1,0 +1,13 @@
+{
+ "version":1,
+ "specs":["formal/b21-s7-pending-carry/contract.md"],
+ "tests":["packages/matching/src/dedup.test.ts","apps/api/src/services/ledger/__tests__/pending-carry.test.ts","packages/db/__tests__/invariants/I1_splits_sum_to_parent.test.ts","packages/db/__tests__/invariants/I5_locked_fields_survive.test.ts"],
+ "links":[
+ {"criterion":"B21-SELECT","controls":["B21-PENDING","B21-ASSIGN","B21-IDENTITY","P8-DEDUP","P8-DUPLICATES","B21-CONTROLS","B21-PREFIX","B21-RESERVED","B21-ARRIVAL","B21-TIE","B21-TIP"]},
+ {"criterion":"B21-SUM","controls":["B07-S8-I1","B21-TIP","B21-DZ91","B21-I1","B21-I5","B21-COMPATIBLE"]},
+ {"criterion":"B21-KEEP","controls":["B07-S8-I5","B21-CARRY-EDITS","B21-CARRY-LINKS","B21-RATE","B21-ABSENT","B21-I5"]},
+ {"criterion":"B21-ACCESS","controls":["B21-CARRY-SPACE"]},
+ {"criterion":"B21-DELIVER","controls":["B21-SOURCE-CARRY","B21-INBOX-CARRY"]}
+ ],
+ "exemptions":[]
+}

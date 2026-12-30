@@ -6,7 +6,7 @@
 - **Implements:** D7 (the programme kit), D14 (full kit incl. ADRs + `docs:check`), D55 (PR conventions), D65 (everything logged, any agent can resume), D72 (records describe Sumdoor only)
 - **Amended:** 2026-10-08 by DZ-72 — §D8 citation forms and the Context table cite only Sumdoor's own material and external specifications; §D2 and §D6 add the `Amended:` header line for an owner decision that rewrites an unbuilt record in place
 - **Builds on:** none — establishes the process every ADR from 0001 follows from its first version
-- **Landed:** in part · B03 — §D7's gate as `docs:check` legs in `tooling/docs-check.test.ts` (B03/S1). `adr index` examines the index against the files, both Status copies, the *Lands* column and the *Reserved numbers* sentence (§D1, §D7). `adr headers` examines §D2's fields and order, §D5's `Landed:` forms and §D6's `Amended:` line. `adr citations` examines §D8's `ADR NNNN Dn`, `§Dn` and `D<n>` forms. `adr landed` examines §D5's rule that a Proposed record whose *Lands* block merged a session has a `Landed:` clause for it, and that a `none yet` clause names a session. `forbidden-words` examines §D7's alias rule. B25/S8 (#751) applies §D4. `formal/b25-s8-chatgpt-handshake/Handshake.tla` and `formal/b25-s8-chatgpt-handshake/Handshake.cfg` model the callback, consent, tool list and return to onboarding. `formal/b25-s8-chatgpt-handshake/spec-drift.json` links the tests to `formal/b25-s8-chatgpt-handshake/contract.md`. The negative control lists tools for an unapproved Scope. B21/S6 (#731) applies §D4 to bulk review. `formal/b21-s6-bulk-review/BulkReview.tla` and `formal/b21-s6-bulk-review/BulkReview.cfg` cover the selection, confirmation, retry and Undo. `formal/b21-s6-bulk-review/spec-drift.json` links each criterion to its tests.
+- **Landed:** in part · B03 — §D7's gate as `docs:check` legs in `tooling/docs-check.test.ts` (B03/S1). `adr index` examines the index against the files, both Status copies, the *Lands* column and the *Reserved numbers* sentence (§D1, §D7). `adr headers` examines §D2's fields and order, §D5's `Landed:` forms and §D6's `Amended:` line. `adr citations` examines §D8's `ADR NNNN Dn`, `§Dn` and `D<n>` forms. `adr landed` examines §D5's rule that a Proposed record whose *Lands* block merged a session has a `Landed:` clause for it, and that a `none yet` clause names a session. `forbidden-words` examines §D7's alias rule. B25/S8 (#751) applies §D4. `formal/b25-s8-chatgpt-handshake/Handshake.tla` and `formal/b25-s8-chatgpt-handshake/Handshake.cfg` model the callback, consent, tool list and return to onboarding. `formal/b25-s8-chatgpt-handshake/spec-drift.json` links the tests to `formal/b25-s8-chatgpt-handshake/contract.md`. The negative control lists tools for an unapproved Scope. B21/S6 (#731) applies §D4 to bulk review. `formal/b21-s6-bulk-review/BulkReview.tla` and `formal/b21-s6-bulk-review/BulkReview.cfg` cover the selection, confirmation, retry and Undo. `formal/b21-s6-bulk-review/spec-drift.json` links each criterion to its tests. B21/S7 (#732) applies §D4 to pending edits. `formal/b21-s7-pending-carry/PendingCarry.tla` and `formal/b21-s7-pending-carry/PendingCarry.cfg` cover I1 and I5. `formal/b21-s7-pending-carry/spec-drift.json` links the tests to the contract.
 - **Context:** — (programme-wide)
 
 ## Context
@@ -1056,6 +1056,11 @@ They use structural equality and introduce no custom composition, functor, or mo
 > The typed witness in `packages/recurring/src/detect.test.ts` checks the order and the dates on replay.
 > The function defines no custom composition, functor or monad.
 
+> **B21/S7 Pending links (#732)**
+> In `packages/matching/src/dedup.ts`, `assignPendingLinks` maps Provider rows to links and cases for review.
+> The typed witness in `packages/matching/src/dedup.test.ts` compares both orders and checks a prior claim.
+> The function defines no custom composition, functor or monad.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
@@ -1780,6 +1785,11 @@ ADR 0026 remains Proposed. Its planned procedure is a checked candidate rather t
 > `Receive` covers `clusterAmounts`, `changes`, `tolerancePct` and the repeated ID check in `evidence`.
 > See `formal/b20-s2-events-tolerances/contract.md` for the bounds.
 
+> **B21/S7 Pending edits (#732)**
+> `Arrive` represents the rows available to `candidateIds`. `Carry` covers `assignPendingLinks`, `planSupersession` and `linkRows`.
+> `Modify` represents `modifyAmount`. `Deliver` covers the effects of `applyPending` after commit.
+> See `formal/b21-s7-pending-carry/contract.md` for the bounds.
+
 #### Verification
 
 Run the three adoption controls through the tooling test script.
@@ -1860,6 +1870,9 @@ Let dispatch ignore disabled tools. This must violate `Guarded`. Restore the gua
 
 For B20/S2 (#757), let `Schedule` ignore the two months without payments. This must violate `Calendar`.
 Restore the month check. Compare the two positive runs.
+
+For B21/S7 (#732), let `Carry` move Splits to a parent with a different amount. This must violate `ExactSum`.
+Restore the amount check. Compare both positive runs.
 
 ### D5 — Landed ledgers
 
