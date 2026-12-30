@@ -124,6 +124,7 @@ jobs:
               - 'packages/tsconfig/**'
               - 'package.json'
               - 'bun.lock'
+              - 'bunfig.toml'
               - 'turbo.json'
               - '.github/workflows/production.yml'
             api:
@@ -152,8 +153,10 @@ jobs:
               - 'packages/supabase/tsconfig.json'
               - 'packages/tsconfig/**'
               - 'tooling/stubs/sharp/**'
+              - '.dockerignore'
               - 'package.json'
               - 'bun.lock'
+              - 'bunfig.toml'
               - 'turbo.json'
               - '.github/workflows/production.yml'
             dashboard:
