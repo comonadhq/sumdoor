@@ -160,7 +160,13 @@ export async function claimImportUndo(db: Db, spaceId: string, id: string, undon
   return claimed !== undefined;
 }
 
-export async function markImportRows(db: Db, spaceId: string, batchId: string, undoneAt: string) {
+export async function markImportRows(
+  db: Db,
+  spaceId: string,
+  batchId: string,
+  undoneAt: string,
+  members: readonly string[] = [],
+) {
   const batch = sql`t.space_id = ${spaceId} and t.import_batch_id = ${batchId}`;
   const live = sql`${batch} and t.removed_at is null`;
   // ADR 0014 D6. Read links in a fresh snapshot after waiting for edits and foreign key checks.
@@ -182,6 +188,10 @@ export async function markImportRows(db: Db, spaceId: string, batchId: string, u
         when t.merged_into_id is not null then 'merged_into_id'
         when exists (select from public.transactions m where m.space_id = t.space_id
           and (m.merged_into_id = t.id or m.superseded_by_id = t.id)) then 'canonical'
+        when t.superseded_by_id is not null then 'superseded_by_id'
+        when t.reconciled_at is not null then 'reconciled_at'
+        when t.recurring_series_id is not null then 'recurring_series_id'
+        when t.id = any(${sql.param(members)}::uuid[]) then 'recurring_membership'
       end as reason
       from public.transactions t where ${live}
     ), marked as (
@@ -231,6 +241,8 @@ export async function restoreImportRows(
         eq(transactions.spaceId, spaceId),
         eq(transactions.importBatchId, batchId),
         eq(transactions.removedAt, undoneAt),
+        isNull(transactions.mergedIntoId),
+        isNull(transactions.supersededById),
         sql`${transactions.id} in (select value::uuid from jsonb_array_elements_text(${JSON.stringify(transactionIds)}::jsonb))`,
       ),
     )

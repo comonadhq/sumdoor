@@ -1,12 +1,11 @@
 import { createAttachment, deleteAttachment } from "@sumdoor/db/queries/attachments";
 import type { Db } from "@sumdoor/db/queries/db";
 import { attachments, transactions } from "@sumdoor/db/schema";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 
-import { serviceContextStatement } from "../../api/roles";
-import { spaceOwnerId } from "../access/read-contracts";
 import { inboxAttachmentSource } from "../inbox/read-contracts";
+import { withLedgerWrite } from "./ledger-write";
 import type { WriteHooks } from "./snapshot-trigger";
 import { createTransaction, getTransaction, TRANSACTIONS_CREATE } from "./transactions";
 
@@ -72,20 +71,7 @@ export async function createTransactionFromInbox(
   return { ok: true as const, result, events: [...created.events, ...link.events] };
 }
 
-export async function withLedgerWrite<T>(db: Db, spaceId: string, work: (write: Db) => Promise<T>) {
-  const [role] = await db.execute(sql`select current_user as role`);
-  if (role?.role === "sumdoor_service" || role?.role === "sumdoor_jobs") return work(db);
-  if (role?.role !== "authenticated" || !(await spaceOwnerId(db, spaceId)))
-    throw new Error("Space unavailable");
-  try {
-    return await db.transaction(async (write) => {
-      await write.execute(serviceContextStatement(null));
-      return work(write);
-    });
-  } finally {
-    await db.execute(sql`set local role authenticated`);
-  }
-}
+export { withLedgerWrite };
 
 export async function moveLedgerAttachments(
   db: Db,

@@ -42,6 +42,14 @@ export function reviewImportRows(rows: readonly unknown[]) {
   for (const row of rows) {
     const { id, reason } = REVIEWED_ROW.parse(row);
     if (reason === null) softDeletedIds.push(id);
+    else if (reason === "superseded_by_id")
+      keptForReview.push({ id, reason: "merged_into_id", protectedBy: reason });
+    else if (
+      reason === "recurring_series_id" ||
+      reason === "recurring_membership" ||
+      reason === "reconciled_at"
+    )
+      keptForReview.push({ id, reason: "locked_fields", protectedBy: reason });
     else keptForReview.push({ id, reason });
   }
   return { softDeletedIds, keptForReview };

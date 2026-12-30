@@ -909,3 +909,42 @@ test.each(["linked", "unlinked"])(
     });
   },
 );
+
+test("I5 [control:S10-UNMERGE] restore a competing suggestion only after its refusal returns to the loser", async () => {
+  await stores.withCommittedSpace("EUR", "EUR", async (space) => {
+    const { spaceId } = space;
+    const { canonicalId, loserId, preview, merge, undo } = await fixture(space);
+    const counter = await insertInBase(
+      db,
+      { ...space, accountId: await mintAccount(db, spaceId, "EUR") },
+      { amountMinor: 1000 },
+    );
+    const [aId, bId] = orderedIds(counter, canonicalId);
+    const [a, b] = orderedIds(counter, loserId);
+    const [suggestion] = await db
+      .insert(transferSuggestions)
+      .values({
+        spaceId,
+        aId,
+        bId,
+        status: "open",
+        kind: "transfer",
+        score: "0.8000",
+        evidence: {},
+      })
+      .returning();
+    if (!suggestion) throw new Error("Missing suggestion");
+    await db.insert(rejectedTransfers).values({ spaceId, aId: a, bId: b });
+    const read = () =>
+      db.select().from(transferSuggestions).where(eq(transferSuggestions.id, suggestion.id));
+    const seen = await preview();
+    if (!seen.ok) throw new Error("Missing preview");
+    const confirmed = await merge(seen.result.effect);
+    expect(await read()).toMatchObject([{ status: "rejected", aId, bId }]);
+    expect((await undo(confirmed.id)).result.type).toBe("duplicate_merged");
+    expect(await read()).toMatchObject([{ status: "open", aId, bId }]);
+    expect(
+      await db.select().from(rejectedTransfers).where(eq(rejectedTransfers.spaceId, spaceId)),
+    ).toMatchObject([{ aId: a, bId: b }]);
+  });
+});
