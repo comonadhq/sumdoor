@@ -43,6 +43,7 @@ import {
   currentOccurrence,
   expectedBills,
   outstandingEssential,
+  recurringProjection,
 } from "../services/recurring/read-contracts";
 import { reminderDate, reminderEvents } from "../services/recurring/reminders";
 import type { Transaction } from "../trpc/context";
@@ -732,6 +733,25 @@ test.each(["live", "import"] as const)(
           memberTransactionIds: debits,
         },
       ]);
+      const projected = (asOf: string) =>
+        asService(database, "read only", (db) =>
+          recurringProjection(db, spaceId, { asOf, from: "2026-04-01", to: "2026-04-30" }, [
+            {
+              spaceId,
+              targetAccountId: loan,
+              payingAccountId: payer,
+              cadence: "monthly",
+              dueDate: "2026-04-10",
+              source: "loan_payment",
+              importance: "essential",
+              currency: "EUR",
+              amountMinor: 500n,
+            },
+          ]),
+        );
+      expect((await projected("2026-03-11")).rows).toMatchObject([
+        { targetAccountId: loan, payingAccountId: payer, cashMinor: -500 },
+      ]);
       if (batch) return;
       const fourth = await asService(database, "read write", (db) => pair(db, 4));
       const changes = ["series.amount_changed", "series.account_changed"];
@@ -748,6 +768,13 @@ test.each(["live", "import"] as const)(
             .where(and(eq(activities.spaceId, spaceId), eq(activities.type, "bill_paid"))),
         ),
       ).toMatchObject([{ payload: { transactionId: debit } }]);
+      expect((await projected("2026-04-11")).rows).toMatchObject([
+        { targetAccountId: loan, payingAccountId: second, transactionId: debit, cashMinor: null },
+      ]);
+      await asService(database, "read write", (db) => setRecurringDetection(db, spaceId, "off"));
+      expect((await projected("2026-04-11")).rows).toMatchObject([
+        { source: "loan_payment", seriesId: null, transactionId: debit, cashMinor: null },
+      ]);
       expect(await read()).toMatchObject([
         {
           targetAccountId: loan,

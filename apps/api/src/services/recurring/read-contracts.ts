@@ -243,7 +243,7 @@ export async function recurringProjection(
         .where(eligibleSeries(db, spaceId, mode))
     : [];
   const active = eligible.map(calendarSeries);
-  const ids = new Set(active.map((s) => s.id));
+  const seriesIds = active.map((s) => s.id);
   const earliest = [
     from,
     asOf,
@@ -259,19 +259,27 @@ export async function recurringProjection(
             eq(bills.spaceId, spaceId),
             lte(bills.expectedDate, to),
             or(
+              isNull(bills.seriesId),
+              inArray(bills.seriesId, seriesIds),
+              inArray(
+                bills.targetAccountId,
+                [...active, ...schedules].flatMap((s) =>
+                  s.targetAccountId ? [s.targetAccountId] : [],
+                ),
+              ),
+            ),
+            or(
               sql`${bills.expectedDate} >= ${earliest}`,
               inArray(bills.status, ["expected", "overdue", "missed"]),
             ),
           ),
         )
     : [];
-  const occurrences = stored
-    .filter((b) => !b.seriesId || ids.has(b.seriesId))
-    .map((b) => ({
-      ...b,
-      expectedMinor: b.expectedMinor === null ? null : BigInt(b.expectedMinor),
-      overrideAmountMinor: b.overrideAmountMinor === null ? null : BigInt(b.overrideAmountMinor),
-    }));
+  const occurrences = stored.map((b) => ({
+    ...b,
+    expectedMinor: b.expectedMinor === null ? null : BigInt(b.expectedMinor),
+    overrideAmountMinor: b.overrideAmountMinor === null ? null : BigInt(b.overrideAmountMinor),
+  }));
   const payers = new Set([
     ...active.map((s) => s.primaryAccountId),
     ...schedules.map((s) => s.payingAccountId),

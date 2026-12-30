@@ -1,282 +1,127 @@
 {
   "version": 1,
-  "change": "B20/S4 Only eligible bills produce a reminder three days before the due date",
-  "base": "f214a0dcb860c1cc7d09d92b4b67b1dbd5d662b4",
+  "change": "B20/S5 The projection counts each monthly obligation once",
+  "base": "1a0f0669a40becdbf4550715cd5b24bd840c593a",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "B20-CURRENT",
-      "modelRefs": ["TypeOK", "Isolation", "Admission", "Timing", "Quiet", "Current", "OneEmail"]
+      "obligation": "B20-IDENTITY",
+      "modelRefs": ["TypeOK", "Isolation", "OneDebit", "Remaining", "OneEvent"]
     },
     {
-      "path": "apps/api/package.json",
-      "obligation": "B20-ORDER",
-      "modelRefs": ["TypeOK", "Isolation", "Timing"]
+      "path": "apps/api/src/__tests__/recurring-projection.test.ts",
+      "obligation": "B20-SPACE",
+      "modelRefs": ["TypeOK", "Isolation", "OneDebit", "Remaining", "OneEvent"]
     },
     {
       "path": "apps/api/src/__tests__/recurring-reminders.test.ts",
-      "obligation": "B20-CURRENT",
-      "modelRefs": ["TypeOK", "Isolation", "Admission", "Timing", "Quiet", "Current", "OneEmail"]
-    },
-    {
-      "path": "apps/api/src/__tests__/recurring-storage.test.ts",
-      "obligation": "B20-ADMISSION",
-      "modelRefs": ["Isolation", "Admission", "Timing"]
-    },
-    {
-      "path": "apps/api/src/services/access/read-contracts.ts",
-      "obligation": "B20-ISOLATION",
-      "modelRefs": ["Isolation", "Admission", "Current"]
-    },
-    {
-      "path": "apps/api/src/services/access/write-contracts.ts",
-      "obligation": "B20-ISOLATION",
-      "modelRefs": ["Isolation", "Admission", "Current"]
-    },
-    {
-      "path": "apps/api/src/services/insights/__tests__/rollup.test.ts",
-      "obligation": "B20-ORDER",
-      "modelRefs": ["TypeOK", "Isolation", "Timing"]
-    },
-    {
-      "path": "apps/api/src/services/jobs/inline-bodies.ts",
-      "obligation": "B20-ORDER",
-      "modelRefs": ["TypeOK", "Isolation", "Timing"]
-    },
-    {
-      "path": "apps/api/src/services/jobs/run-events.test.ts",
-      "obligation": "B20-ORDER",
-      "modelRefs": ["TypeOK", "Isolation", "Timing"]
-    },
-    {
-      "path": "apps/api/src/services/ledger/events.ts",
-      "obligation": "B20-ORDER",
-      "modelRefs": ["TypeOK", "Isolation", "Timing"]
+      "obligation": "B20-LINK",
+      "modelRefs": ["TypeOK", "Isolation", "Remaining", "OneEvent"]
     },
     {
       "path": "apps/api/src/services/ledger/read-contracts.ts",
-      "obligation": "B20-ADMISSION",
-      "modelRefs": ["Isolation", "Admission", "Timing"]
-    },
-    {
-      "path": "apps/api/src/services/notifications/consumers.test.ts",
-      "obligation": "B20-ORDER",
-      "modelRefs": ["TypeOK", "Isolation", "Timing"]
-    },
-    {
-      "path": "apps/api/src/services/notifications/events.ts",
-      "obligation": "B20-CURRENT",
-      "modelRefs": ["Quiet", "Current", "OneEmail"]
-    },
-    {
-      "path": "apps/api/src/services/notifications/registry.ts",
-      "obligation": "B20-CURRENT",
-      "modelRefs": ["Quiet", "Current", "OneEmail"]
-    },
-    {
-      "path": "apps/api/src/services/notifications/send.ts",
-      "obligation": "B20-CURRENT",
-      "modelRefs": ["Quiet", "Current", "OneEmail"]
+      "obligation": "B20-SPACE",
+      "modelRefs": ["TypeOK", "Isolation", "OneDebit", "Remaining", "OneEvent"]
     },
     {
       "path": "apps/api/src/services/recurring/detection.ts",
-      "obligation": "B20-ADMISSION",
-      "modelRefs": ["Isolation", "Admission", "Timing"]
+      "obligation": "B20-LINK",
+      "modelRefs": ["TypeOK", "Isolation", "Remaining", "OneEvent"]
     },
     {
       "path": "apps/api/src/services/recurring/events.ts",
-      "obligation": "B20-CURRENT",
-      "modelRefs": ["Quiet", "Current", "OneEmail"]
+      "obligation": "B20-LINK",
+      "modelRefs": ["TypeOK", "Isolation", "Remaining", "OneEvent"]
     },
     {
-      "path": "apps/api/src/services/recurring/jobs/index.ts",
-      "obligation": "B20-ORDER",
-      "modelRefs": ["TypeOK", "Isolation", "Timing"]
+      "path": "apps/api/src/services/recurring/invoices.ts",
+      "obligation": "B20-LINK",
+      "modelRefs": ["TypeOK", "Isolation", "Remaining", "OneEvent"]
+    },
+    {
+      "path": "apps/api/src/services/recurring/payments.ts",
+      "obligation": "B20-LINK",
+      "modelRefs": ["TypeOK", "Isolation", "Remaining", "OneEvent"]
     },
     {
       "path": "apps/api/src/services/recurring/read-contracts.ts",
-      "obligation": "B20-ISOLATION",
-      "modelRefs": ["Isolation", "Admission", "Current"]
-    },
-    {
-      "path": "apps/api/src/services/recurring/reminders.ts",
-      "obligation": "B20-TIMING",
-      "modelRefs": ["Admission", "Timing", "Isolation"]
+      "obligation": "B20-SPACE",
+      "modelRefs": ["TypeOK", "Isolation", "OneDebit", "Remaining", "OneEvent"]
     },
     {
       "path": "apps/api/src/services/recurring/series.ts",
-      "obligation": "B20-ADMISSION",
-      "modelRefs": ["Isolation", "Admission", "Timing"]
-    },
-    {
-      "path": "apps/api/src/services/recurring/undo.ts",
-      "obligation": "B20-ADMISSION",
-      "modelRefs": ["Isolation", "Admission", "Timing"]
-    },
-    {
-      "path": "apps/jobs/src/tasks/recurring/detect.ts",
-      "obligation": "B20-ORDER",
-      "modelRefs": ["TypeOK", "Isolation", "Timing"]
-    },
-    {
-      "path": "apps/jobs/src/tasks/recurring/remind-space.ts",
-      "obligation": "B20-ORDER",
-      "modelRefs": ["TypeOK", "Isolation", "Timing"]
-    },
-    {
-      "path": "apps/jobs/src/tasks/recurring/remind.ts",
-      "obligation": "B20-ORDER",
-      "modelRefs": ["TypeOK", "Isolation", "Timing"]
-    },
-    {
-      "path": "apps/jobs/src/tasks/tasks.test.ts",
-      "obligation": "B20-ORDER",
-      "modelRefs": ["TypeOK", "Isolation", "Timing"]
-    },
-    {
-      "path": "apps/jobs/src/trigger-context.test.ts",
-      "obligation": "B20-ORDER",
-      "modelRefs": ["TypeOK", "Isolation", "Timing"]
-    },
-    {
-      "path": "docs/adr/0005-trigger-jobs-over-api-services-one-migration-runner-per-runtime-secrets.md",
-      "obligation": "B20-ORDER",
-      "modelRefs": ["TypeOK", "Isolation", "Timing"]
+      "obligation": "B20-LINK",
+      "modelRefs": ["TypeOK", "Isolation", "Remaining", "OneEvent"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "B20-TIMING",
-      "modelRefs": ["Timing", "Quiet", "Current", "OneEmail"]
-    },
-    {
-      "path": "docs/adr/0019-notifications-are-a-matrix-as-data-over-an-outbox-service-mail-sent-only-by-the-api.md",
-      "obligation": "B20-CURRENT",
-      "modelRefs": ["Quiet", "Current", "OneEmail"]
-    },
-    {
-      "path": "docs/adr/0023-copy-is-keyed-icu-in-namespaced-catalogues-and-locales-open-per-residence.md",
-      "obligation": "B20-CURRENT",
-      "modelRefs": ["Quiet", "Current", "OneEmail"]
+      "obligation": "B20-IDENTITY",
+      "modelRefs": ["TypeOK", "Isolation", "OneDebit", "Remaining", "OneEvent"]
     },
     {
       "path": "docs/product/blocks/B20.md",
-      "obligation": "B20-CURRENT",
-      "modelRefs": ["TypeOK", "Isolation", "Admission", "Timing", "Quiet", "Current", "OneEmail"]
+      "obligation": "B20-IDENTITY",
+      "modelRefs": ["TypeOK", "Isolation", "OneDebit", "Remaining", "OneEvent"]
     },
     {
       "path": "docs/product/domain/events.md",
-      "obligation": "B20-CURRENT",
-      "modelRefs": ["TypeOK", "Isolation", "Admission", "Timing", "Quiet", "Current", "OneEmail"]
+      "obligation": "B20-LINK",
+      "modelRefs": ["TypeOK", "Isolation", "Remaining", "OneEvent"]
     },
     {
-      "path": "docs/product/pending/alex-b20-s4-detection-reminders.md",
-      "obligation": "B20-CURRENT",
-      "modelRefs": ["TypeOK", "Isolation", "Admission", "Timing", "Quiet", "Current", "OneEmail"]
+      "path": "formal/b20-s5-obligation-projection/Obligations.cfg",
+      "obligation": "B20-IDENTITY",
+      "modelRefs": ["TypeOK", "Isolation", "OneDebit", "Remaining", "OneEvent"]
     },
     {
-      "path": "formal/b20-s4-detection-reminders/Reminders.cfg",
-      "obligation": "B20-CURRENT",
-      "modelRefs": ["TypeOK", "Isolation", "Admission", "Timing", "Quiet", "Current", "OneEmail"]
+      "path": "formal/b20-s5-obligation-projection/Obligations.tla",
+      "obligation": "B20-IDENTITY",
+      "modelRefs": ["TypeOK", "Isolation", "OneDebit", "Remaining", "OneEvent"]
     },
     {
-      "path": "formal/b20-s4-detection-reminders/Reminders.tla",
-      "obligation": "B20-CURRENT",
-      "modelRefs": ["TypeOK", "Isolation", "Admission", "Timing", "Quiet", "Current", "OneEmail"]
+      "path": "formal/b20-s5-obligation-projection/contract.md",
+      "obligation": "B20-IDENTITY",
+      "modelRefs": ["TypeOK", "Isolation", "OneDebit", "Remaining", "OneEvent"]
     },
     {
-      "path": "formal/b20-s4-detection-reminders/contract.md",
-      "obligation": "B20-CURRENT",
-      "modelRefs": ["TypeOK", "Isolation", "Admission", "Timing", "Quiet", "Current", "OneEmail"]
+      "path": "formal/b20-s5-obligation-projection/spec-drift.json",
+      "obligation": "B20-IDENTITY",
+      "modelRefs": ["TypeOK", "Isolation", "OneDebit", "Remaining", "OneEvent"]
     },
     {
-      "path": "formal/b20-s4-detection-reminders/spec-drift.json",
-      "obligation": "B20-CURRENT",
-      "modelRefs": ["TypeOK", "Isolation", "Admission", "Timing", "Quiet", "Current", "OneEmail"]
-    },
-    {
-      "path": "packages/db/src/vocabularies.ts",
-      "obligation": "B20-CURRENT",
-      "modelRefs": ["Quiet", "Current", "OneEmail"]
-    },
-    {
-      "path": "packages/email/src/NoticeEmail.tsx",
-      "obligation": "B20-CURRENT",
-      "modelRefs": ["Quiet", "Current", "OneEmail"]
-    },
-    {
-      "path": "packages/email/src/__tests__/subject.test.ts",
-      "obligation": "B20-CURRENT",
-      "modelRefs": ["Quiet", "Current", "OneEmail"]
-    },
-    {
-      "path": "packages/i18n/messages/en-GB/recurring.json",
-      "obligation": "B20-CURRENT",
-      "modelRefs": ["Quiet", "Current", "OneEmail"]
-    },
-    {
-      "path": "packages/i18n/src/namespaces.ts",
-      "obligation": "B20-CURRENT",
-      "modelRefs": ["Quiet", "Current", "OneEmail"]
-    },
-    {
-      "path": "packages/jobs/src/ids.ts",
-      "obligation": "B20-ORDER",
-      "modelRefs": ["TypeOK", "Isolation", "Timing"]
-    },
-    {
-      "path": "packages/jobs/src/payloads.test.ts",
-      "obligation": "B20-ORDER",
-      "modelRefs": ["TypeOK", "Isolation", "Timing"]
-    },
-    {
-      "path": "packages/jobs/src/payloads.ts",
-      "obligation": "B20-ORDER",
-      "modelRefs": ["TypeOK", "Isolation", "Timing"]
-    },
-    {
-      "path": "packages/jobs/src/tasks.ts",
-      "obligation": "B20-ORDER",
-      "modelRefs": ["TypeOK", "Isolation", "Timing"]
-    },
-    {
-      "path": "packages/notifications/src/policy.test.ts",
-      "obligation": "B20-CURRENT",
-      "modelRefs": ["Quiet", "Current", "OneEmail"]
-    },
-    {
-      "path": "packages/notifications/src/policy.ts",
-      "obligation": "B20-TIMING",
-      "modelRefs": ["Admission", "Timing", "Isolation"]
-    },
-    {
-      "path": "packages/notifications/src/registry.ts",
-      "obligation": "B20-CURRENT",
-      "modelRefs": ["Quiet", "Current", "OneEmail"]
-    },
-    {
-      "path": "packages/recurring/src/detect.ts",
-      "obligation": "B20-TIMING",
-      "modelRefs": ["Admission", "Timing", "Isolation"]
+      "path": "packages/recurring/src/cadence.ts",
+      "obligation": "B20-SPACE",
+      "modelRefs": ["TypeOK", "Isolation", "OneDebit", "Remaining", "OneEvent"]
     },
     {
       "path": "packages/recurring/src/index.ts",
-      "obligation": "B20-ADMISSION",
-      "modelRefs": ["Isolation", "Admission", "Timing"]
+      "obligation": "B20-IDENTITY",
+      "modelRefs": ["TypeOK", "Isolation", "OneDebit", "Remaining", "OneEvent"]
     },
     {
-      "path": "packages/recurring/src/types.ts",
-      "obligation": "B20-TIMING",
-      "modelRefs": ["Admission", "Timing", "Isolation"]
+      "path": "packages/recurring/src/payments.ts",
+      "obligation": "B20-LINK",
+      "modelRefs": ["TypeOK", "Isolation", "Remaining", "OneEvent"]
+    },
+    {
+      "path": "packages/recurring/src/projection.test.ts",
+      "obligation": "B20-BALANCE",
+      "modelRefs": ["TypeOK", "Isolation", "OneDebit", "Remaining", "OneEvent"]
+    },
+    {
+      "path": "packages/recurring/src/projection.ts",
+      "obligation": "B20-BALANCE",
+      "modelRefs": ["TypeOK", "Isolation", "OneDebit", "Remaining", "OneEvent"]
     }
   ],
   "domain": {
     "context": "Recurring and calendar",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "apps/api/src/services/recurring/reminders.ts",
-      "symbol": "reminderEvents"
+      "path": "packages/recurring/src/projection.ts",
+      "symbol": "projectBills"
     },
-    "terms": ["Space", "Transaction", "Recurring series", "Bill occurrence", "Inbox item"],
+    "terms": ["Space", "Account", "Transaction", "Recurring series", "Bill occurrence", "Transfer"],
     "invariants": [
       {
         "name": "TypeOK",
@@ -287,24 +132,16 @@
         "modelRef": "Isolation"
       },
       {
-        "name": "Admission",
-        "modelRef": "Admission"
+        "name": "OneDebit",
+        "modelRef": "OneDebit"
       },
       {
-        "name": "Timing",
-        "modelRef": "Timing"
+        "name": "Remaining",
+        "modelRef": "Remaining"
       },
       {
-        "name": "Quiet",
-        "modelRef": "Quiet"
-      },
-      {
-        "name": "Current",
-        "modelRef": "Current"
-      },
-      {
-        "name": "OneEmail",
-        "modelRef": "OneEmail"
+        "name": "OneEvent",
+        "modelRef": "OneEvent"
       }
     ],
     "adrs": [
@@ -314,8 +151,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b20-s4-detection-reminders/spec-drift.json",
-      "criteria": ["B20-ADMISSION", "B20-ORDER", "B20-TIMING", "B20-CURRENT", "B20-ISOLATION"]
+      "matrix": "formal/b20-s5-obligation-projection/spec-drift.json",
+      "criteria": ["B20-IDENTITY", "B20-BALANCE", "B20-LINK", "B20-SPACE"]
     }
   },
   "category": {
@@ -324,174 +161,165 @@
     },
     "objects": [
       {
-        "name": "SpaceDate",
+        "name": "ProjectionInput",
         "link": {
-          "path": "apps/api/src/services/recurring/reminders.ts",
-          "symbol": "reminderDate"
+          "path": "packages/recurring/src/projection.ts",
+          "symbol": "projectBills"
         }
       },
       {
-        "name": "DueDate",
+        "name": "Projection",
         "link": {
-          "path": "apps/api/src/services/recurring/reminders.ts",
-          "symbol": "reminderDate"
+          "path": "packages/recurring/src/projection.ts",
+          "symbol": "projectBills"
         }
       }
     ],
     "arrows": [
       {
-        "name": "reminderDate",
+        "name": "projectBills",
         "link": {
-          "path": "apps/api/src/services/recurring/reminders.ts",
-          "symbol": "reminderDate"
+          "path": "packages/recurring/src/projection.ts",
+          "symbol": "projectBills"
         },
         "effects": [],
-        "from": "SpaceDate",
-        "to": "DueDate"
+        "from": "ProjectionInput",
+        "to": "Projection"
       }
     ],
     "composites": [],
-    "equality": "The same local ISO calendar date yields the same due date three calendar days later.",
+    "equality": "Permutations and repeated sources give the same dated rows, balances and currency totals.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "This single calendar function introduces no custom composition, functor or monad."
+        "reason": "The projection is one pure function. It defines no custom composition, functor or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "This single calendar function introduces no custom composition, functor or monad."
+        "reason": "The projection is one pure function. It defines no custom composition, functor or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "This single calendar function introduces no custom composition, functor or monad."
+        "reason": "The projection is one pure function. It defines no custom composition, functor or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "This single calendar function introduces no custom composition, functor or monad."
+        "reason": "The projection is one pure function. It defines no custom composition, functor or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "This single calendar function introduces no custom composition, functor or monad."
+        "reason": "The projection is one pure function. It defines no custom composition, functor or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "This single calendar function introduces no custom composition, functor or monad."
+        "reason": "The projection is one pure function. It defines no custom composition, functor or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "This single calendar function introduces no custom composition, functor or monad."
+        "reason": "The projection is one pure function. It defines no custom composition, functor or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "This single calendar function introduces no custom composition, functor or monad."
+        "reason": "The projection is one pure function. It defines no custom composition, functor or monad."
       }
     ],
-    "typedWitness": "apps/api/src/__tests__/recurring-reminders.test.ts"
+    "typedWitness": "packages/recurring/src/projection.test.ts"
   },
   "abstraction": {
-    "hides": "Notifications receives current expected occurrences without reading the series or rejection tables.",
+    "hides": "The calendar reads dated obligations without reconciling evidence or applying payment links itself.",
     "callersKnow": [
-      "Use the assigned Space and its local date.",
-      "Dispatch after commit. Check each payment before the first attempt. Recheck email permission for every notice on retry. Send the same group under the same delivery ID or skip the whole delivery."
+      "Supply the Space and date range. Pass schedule rows in the currency of the paying Account.",
+      "Only an outstanding bill reduces cash. Use the separate committed amount for spend."
     ],
-    "deletionTest": "A second eligibility rule in the sender could keep a bill after the User mutes its series.",
+    "deletionTest": "Separate totals for history and schedules would debit one target twice.",
     "alternatives": [
       {
-        "name": "Check the leader only",
-        "rejectedBecause": "A paid leader would suppress the remaining live invoice."
+        "name": "Group by date alone",
+        "rejectedBecause": "Independent Merchant series and invoices can share the same date."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "apps/api/src/services/recurring/detection.ts",
-          "symbol": "detectSeries"
+          "path": "packages/recurring/src/projection.ts",
+          "symbol": "orderedBills"
         },
-        "modelAction": "Detect"
+        "modelAction": "Collect"
       },
       {
         "concrete": {
-          "path": "apps/api/src/services/recurring/reminders.ts",
-          "symbol": "reminderEvents"
+          "path": "packages/recurring/src/projection.ts",
+          "symbol": "projectBills"
         },
-        "modelAction": "Enqueue"
-      },
-      {
-        "concrete": {
-          "path": "apps/api/src/services/notifications/events.ts",
-          "symbol": "emitNotice"
-        },
-        "modelAction": "Enqueue"
+        "modelAction": "Project"
       },
       {
         "concrete": {
           "path": "apps/api/src/services/recurring/read-contracts.ts",
-          "symbol": "expectedBills"
+          "symbol": "recurringProjection"
         },
-        "modelAction": "Cancel"
+        "modelAction": "Project"
       },
       {
         "concrete": {
-          "path": "packages/notifications/src/policy.ts",
-          "symbol": "quietUntil"
+          "path": "apps/api/src/services/recurring/payments.ts",
+          "symbol": "settlePayment"
         },
-        "modelAction": "Release"
+        "modelAction": "Link"
       },
       {
         "concrete": {
-          "path": "apps/api/src/services/notifications/send.ts",
-          "symbol": "evaluate"
+          "path": "apps/api/src/services/recurring/invoices.ts",
+          "symbol": "syncInvoice"
         },
-        "modelAction": "Deliver"
+        "modelAction": "Unmatch"
       },
       {
         "concrete": {
-          "path": "apps/api/src/services/notifications/send.ts",
-          "symbol": "claim"
+          "path": "apps/api/src/services/recurring/events.ts",
+          "symbol": "dispatchConsumers"
         },
-        "modelAction": "Retry"
+        "modelAction": "Publish"
       }
     ],
     "omitted": [
-      "The implementation checks roles and reads payment facts from SQL. The model represents cancellation as removal from the remaining set.",
-      "The clock and ordered job chain have concrete tests. The model starts from the resulting local date and source."
+      "SQL handles concurrency and visibility. The model starts with the ownership decision and a single identified obligation.",
+      "The tests cover dates, missing rates, exact amounts and the next income on each Account."
     ]
   },
   "model": {
-    "module": "formal/b20-s4-detection-reminders/Reminders.tla",
-    "config": "formal/b20-s4-detection-reminders/Reminders.cfg",
+    "module": "formal/b20-s5-obligation-projection/Obligations.tla",
+    "config": "formal/b20-s5-obligation-projection/Obligations.cfg",
     "dependencies": [],
     "bounds": [
-      "One assigned Space and one foreign Space. One series and one invoice share a date.",
-      "Three settings, two confirmation states, five series states, live and historical sources, and two to four calendar days before payment.",
-      "Annual and other cadences have zero to three canonical payments. Either payment can leave before or after the first attempt. One retry checks all combinations of enabled notices and paused email."
+      "One target and one due date in the assigned or foreign Space. History, a hint and a schedule can repeat in any order.",
+      "One or two minor units of balance and obligation. A bill or Transfer takes one of seven states. An unmatch permits another link."
     ],
     "fairness": [],
-    "invariants": ["TypeOK", "Isolation", "Admission", "Timing", "Quiet", "Current", "OneEmail"],
+    "invariants": ["TypeOK", "Isolation", "OneDebit", "Remaining", "OneEvent"],
     "properties": []
   },
   "negative": {
-    "file": "formal/b20-s4-detection-reminders/Reminders.tla",
-    "action": "Deliver",
-    "original": "  /\\ sent' = queued \\cap remaining",
-    "replacement": "  /\\ sent' = queued",
-    "defect": "Ignoring cancellations would send a stale occurrence after quiet hours.",
+    "file": "formal/b20-s5-obligation-projection/Obligations.tla",
+    "action": "Collect",
+    "original": "       /\\ count' = IF owner /\\ source # \"hint\" THEN 1 ELSE count",
+    "replacement": "       /\\ count' = IF owner /\\ source # \"hint\" THEN count + 1 ELSE count",
+    "defect": "Counting each supporting source can debit a target twice.",
     "expect": {
       "kind": "invariant",
-      "name": "Current"
+      "name": "OneDebit"
     }
   },
   "limits": [
-    "The model checks one due date and one channel. Tests verify both channel defaults and cross-Space isolation.",
-    "The model checks the selected notices across retries. The tests compare the delivery ID, headers and request bytes. Delivery depends on the provider.",
-    "The model treats the time zone calculation and history detector as inputs. Integration tests exercise those rules."
+    "A bounded safety check cannot establish eventual delivery or database availability.",
+    "The model checks one key at a time. Tests cover distinct targets, independent invoices and series, currency separation, detection settings and SQL roles."
   ]
 }

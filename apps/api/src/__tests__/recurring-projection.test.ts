@@ -191,91 +191,106 @@ test("[control:B20-SETTLE] detection links a posted member to its original due d
   }
 });
 
-test("[control:B20-MATCH] current invoice evidence survives replay and only its own unmatch reopens the bill", async () => {
-  const database = openDatabase();
-  const owner = await mintUser("invoice-" + uuid() + "@sumdoor.localhost");
-  try {
-    const spaceId = await spaceIdOf(database, owner.id);
-    const transactionId = uuid(),
-      inboxItemId = uuid(),
-      attachmentId = uuid();
-    await asService(database, "read write", async (db) => {
-      const { accountId } = await history(db, spaceId);
-      await db.insert(inboxItems).values({
-        id: inboxItemId,
-        spaceId,
-        source: "upload",
-        type: "invoice",
-        status: "pending",
-        dueDate: "2026-10-04",
-        filePaths: [spaceId + "/inbox/" + inboxItemId],
-      });
-      await db.insert(transactions).values({
-        id: transactionId,
-        accountId,
-        spaceId,
-        manual: true,
-        status: "posted",
-        bookedDate: "2026-10-06",
-        currency: "EUR",
-        amountMinor: -200,
-      });
-    });
-    const attach = () =>
-      asService(database, "read write", (db) =>
-        db.insert(attachments).values({
-          id: attachmentId,
+test.each([
+  { dueDate: "2026-10-04", amountMinor: null, currency: null, status: "late" },
+  { dueDate: "2026-10-06", amountMinor: 200, currency: "USD", status: "paid_different" },
+  { dueDate: "2026-10-06", amountMinor: 200, currency: "EUR", status: "paid" },
+])(
+  "[control:B20-MATCH] invoice evidence for $status survives replay until its own unmatch",
+  async ({ dueDate, amountMinor, currency, status }) => {
+    const database = openDatabase();
+    const owner = await mintUser("invoice-" + uuid() + "@sumdoor.localhost");
+    try {
+      const spaceId = await spaceIdOf(database, owner.id);
+      const transactionId = uuid(),
+        inboxItemId = uuid(),
+        attachmentId = uuid();
+      await asService(database, "read write", async (db) => {
+        const { accountId } = await history(db, spaceId);
+        await db.insert(inboxItems).values({
+          id: inboxItemId,
           spaceId,
-          inboxItemId,
-          transactionId,
-          kind: "invoice",
-          path: spaceId + "/inbox/" + inboxItemId,
-        }),
-      );
-    const deliver = async (event: string, id = transactionId) => {
-      const failures = await dispatchConsumers(
-        { spaceId, actorKind: "system", door: null, correlationId: uuid() },
-        [{ event, payload: { inboxItemId, transactionId: id, attachmentId }, keyParts: [uuid()] }],
-        {
-          transact: (work) => asService(database, "read write", work),
-          log: { info() {}, error() {} },
-          triggerChildrenAndWait: async () => {
-            throw new Error("Unexpected task");
-          },
-        },
-      );
-      expect(failures.filter((f) => f.consumerId === "recurring.storage")).toEqual([]);
-    };
-    const read = () =>
-      asService(database, "read only", async (db) => {
-        const result = await recurringProjection(db, spaceId, { ...range, asOf: "2026-10-07" });
-        const audit = await db.select().from(activities).where(eq(activities.spaceId, spaceId));
-        return {
-          rows: result.rows,
-          audit: audit.filter((a) => a.type === "bill_paid").map((a) => a.payload),
-        };
+          source: "upload",
+          type: "invoice",
+          status: "pending",
+          dueDate,
+          amountMinor,
+          currency,
+          filePaths: [spaceId + "/inbox/" + inboxItemId],
+        });
+        await db.insert(transactions).values({
+          id: transactionId,
+          accountId,
+          spaceId,
+          manual: true,
+          status: "posted",
+          bookedDate: "2026-10-06",
+          currency: "EUR",
+          amountMinor: -200,
+        });
       });
-    await attach();
-    await deliver("receipt.match_confirmed");
-    await deliver("receipt.match_confirmed");
-    await asService(database, "read write", (db) => backfillInvoices(db, spaceId));
-    const paid = await read();
-    expect(paid).toMatchObject({
-      rows: [{ status: "late", amountMinor: null, transactionId, cashMinor: null }],
-      audit: [{ transactionId, inboxItemId, occurrenceId: paid.rows[0]?.occurrenceId }],
-    });
-    await asService(database, "read write", (db) =>
-      db.delete(attachments).where(eq(attachments.id, attachmentId)),
-    );
-    await deliver("receipt.unmatched", uuid());
-    expect(await read()).toEqual(paid);
-    await deliver("receipt.unmatched");
-    expect((await read()).rows).toMatchObject([{ status: "overdue", transactionId: null }]);
-    await attach();
-    await deliver("receipt.match_confirmed");
-    expect(await read()).toEqual(paid);
-  } finally {
-    await owner.drop();
-    await database.$client.end();
-  }
-});
+      const attach = () =>
+        asService(database, "read write", (db) =>
+          db.insert(attachments).values({
+            id: attachmentId,
+            spaceId,
+            inboxItemId,
+            transactionId,
+            kind: "invoice",
+            path: spaceId + "/inbox/" + inboxItemId,
+          }),
+        );
+      const deliver = async (event: string, id = transactionId) => {
+        const failures = await dispatchConsumers(
+          { spaceId, actorKind: "system", door: null, correlationId: uuid() },
+          [
+            {
+              event,
+              payload: { inboxItemId, transactionId: id, attachmentId },
+              keyParts: [uuid()],
+            },
+          ],
+          {
+            transact: (work) => asService(database, "read write", work),
+            log: { info() {}, error() {} },
+            triggerChildrenAndWait: async () => {
+              throw new Error("Unexpected task");
+            },
+          },
+        );
+        expect(failures.filter((f) => f.consumerId === "recurring.storage")).toEqual([]);
+      };
+      const read = () =>
+        asService(database, "read only", async (db) => {
+          const result = await recurringProjection(db, spaceId, { ...range, asOf: "2026-10-07" });
+          const audit = await db.select().from(activities).where(eq(activities.spaceId, spaceId));
+          return {
+            rows: result.rows,
+            audit: audit.filter((a) => a.type === "bill_paid").map((a) => a.payload),
+          };
+        });
+      await attach();
+      await deliver("receipt.match_confirmed");
+      await deliver("receipt.match_confirmed");
+      await asService(database, "read write", (db) => backfillInvoices(db, spaceId));
+      const paid = await read();
+      expect(paid).toMatchObject({
+        rows: [{ status, amountMinor, transactionId, cashMinor: null }],
+        audit: [{ transactionId, inboxItemId, occurrenceId: paid.rows[0]?.occurrenceId }],
+      });
+      await asService(database, "read write", (db) =>
+        db.delete(attachments).where(eq(attachments.id, attachmentId)),
+      );
+      await deliver("receipt.unmatched", uuid());
+      expect(await read()).toEqual(paid);
+      await deliver("receipt.unmatched");
+      expect((await read()).rows).toMatchObject([{ status: "overdue", transactionId: null }]);
+      await attach();
+      await deliver("receipt.match_confirmed");
+      expect(await read()).toEqual(paid);
+    } finally {
+      await owner.drop();
+      await database.$client.end();
+    }
+  },
+);

@@ -7,6 +7,7 @@ import type { CalendarSeries } from "./projection";
 interface Payment {
   id: string;
   amountMinor: bigint;
+  currency: string;
   effectiveDate: string;
 }
 
@@ -14,12 +15,19 @@ export function paymentStatus(
   {
     expectedMinor,
     dueDate,
+    currency,
     tolerancePct,
-  }: { expectedMinor: bigint | null; dueDate: string; tolerancePct: number },
-  { amountMinor, effectiveDate }: Omit<Payment, "id">,
+  }: {
+    expectedMinor: bigint | null;
+    currency: string | null;
+    dueDate: string;
+    tolerancePct: number;
+  },
+  { amountMinor, effectiveDate, currency: paidIn }: Omit<Payment, "id">,
 ) {
   if (effectiveDate > dueDate) return "late";
   if (expectedMinor === null) return "paid";
+  if (currency !== paidIn) return "paid_different";
   const amount = amountMinor < 0n ? -amountMinor : amountMinor;
   const margin = amountMargin(expectedMinor, tolerancePct);
   return amount < expectedMinor - margin || amount > expectedMinor + margin

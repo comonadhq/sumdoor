@@ -15,17 +15,13 @@ export async function settlePayment(
   payment: { id: string; amountMinor: bigint; effectiveDate: string; currency: string },
   tolerancePct: number,
 ): Promise<DomainEvent | null> {
-  if (
-    bill.transactionId === payment.id ||
-    bill.status === "skipped" ||
-    (bill.currency && bill.currency !== payment.currency)
-  )
-    return null;
+  if (bill.transactionId === payment.id || bill.status === "skipped") return null;
   const amount = bill.overrideAmountMinor ?? bill.expectedMinor;
   const status = paymentStatus(
     {
       expectedMinor: amount === null ? null : BigInt(amount),
       dueDate: bill.expectedDate,
+      currency: bill.currency,
       tolerancePct,
     },
     payment,
@@ -71,7 +67,7 @@ export async function settleSeries(
     if (!row || known.has(member) || row.amountMinor === null || row.amountMinor >= 0n) return [];
     const effectiveDate = row.authorizedDate ?? row.bookedDate;
     return effectiveDate && (!lastSeen || effectiveDate > lastSeen)
-      ? [{ id: member, amountMinor: row.amountMinor, effectiveDate }]
+      ? [{ id: member, amountMinor: row.amountMinor, effectiveDate, currency: row.currency }]
       : [];
   });
   if (!payments.length) return [];
@@ -111,12 +107,7 @@ export async function settleSeries(
         )
         .for("update");
       if (!bill) continue;
-      const event = await settlePayment(
-        write,
-        bill,
-        { ...payment, currency: previous.currency },
-        previous.expectedTolerancePct,
-      );
+      const event = await settlePayment(write, bill, payment, previous.expectedTolerancePct);
       if (event) events.push(event);
     }
     return events;

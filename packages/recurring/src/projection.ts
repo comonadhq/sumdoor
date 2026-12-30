@@ -154,7 +154,6 @@ function orderedBills(input: ProjectionInput) {
   for (const row of input.occurrences) {
     if (row.spaceId !== spaceId || row.expectedDate > to) continue;
     const series = row.seriesId ? byId.get(row.seriesId) : undefined;
-    if (row.seriesId && !series) continue;
     const bill: Bill = {
       source: row.source,
       occurrenceId: row.id,
@@ -173,7 +172,9 @@ function orderedBills(input: ProjectionInput) {
     };
     const id = key(bill);
     const previous = bills.get(id);
+    if (row.seriesId && !series && !previous) continue;
     if (previous && !series) {
+      bill.source = previous.source;
       bill.seriesId = previous.seriesId;
       bill.payingAccountId = previous.payingAccountId;
       bill.importance = previous.importance;

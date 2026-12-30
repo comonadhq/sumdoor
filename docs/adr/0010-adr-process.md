@@ -1105,6 +1105,13 @@ They use structural equality and introduce no custom composition, functor, or mo
 > `formal/b23-s3-accounts-home-net-worth/Display.cfg` checks the summaries, gaps, masking and access terms.
 > `formal/b23-s3-accounts-home-net-worth/spec-drift.json` links these checks to the component and browser tests.
 
+> **Landed:** B20/S5 (#760) checks one debit per target, cadence and due date in a Space.
+> `projectBills` in `packages/recurring/src/projection.ts` maps `ProjectionInput` to a dated projection without effects.
+> Repeated sources and a change of order give the same rows and totals. The function defines no custom composition, functor or monad.
+> `Collect` in `formal/b20-s5-obligation-projection/Obligations.tla` counts the target. `Project` separates cash from committed spend.
+> `formal/b20-s5-obligation-projection/Obligations.cfg` checks the invariants. A count per source violates `OneDebit`.
+> `formal/b20-s5-obligation-projection/spec-drift.json` links these rules to `packages/recurring/src/projection.test.ts` and the database tests.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.

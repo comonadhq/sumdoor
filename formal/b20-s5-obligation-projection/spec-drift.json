@@ -1,0 +1,83 @@
+{
+  "version": 1,
+  "specs": [
+    "formal/b20-s5-obligation-projection/contract.md"
+  ],
+  "tests": [
+    "packages/recurring/src/projection.test.ts",
+    "apps/api/src/__tests__/recurring-projection.test.ts",
+    "apps/api/src/__tests__/recurring-reminders.test.ts"
+  ],
+  "links": [
+    {
+      "criterion": "B20-IDENTITY",
+      "controls": [
+        "B20-ONCE",
+        "B20-ORDER",
+        "B20-SCHEDULE",
+        "B20-TRANSFER"
+      ]
+    },
+    {
+      "criterion": "B20-BALANCE",
+      "controls": [
+        "B20-CASH",
+        "B20-PAYER",
+        "B20-GAPS",
+        "B20-RATES"
+      ]
+    },
+    {
+      "criterion": "B20-LINK",
+      "controls": [
+        "B20-TOLERANCE",
+        "B20-SETTLE",
+        "B20-MATCH",
+        "B20-FALLBACK"
+      ]
+    },
+    {
+      "criterion": "B20-SPACE",
+      "controls": [
+        "B20-RANGE",
+        "B20-DATES",
+        "B20-PERIODS",
+        "B20-MODE",
+        "B20-EVIDENCE",
+        "B20-ANNUAL",
+        "B20-OFF",
+        "B20-MUTED",
+        "B20-CADENCE",
+        "B20-ADJUSTED",
+        "B20-HINTS",
+        "B20-DATE",
+        "B20-PERSONAS",
+        "B20-LOCAL",
+        "B20-HISTORY-EVENTS",
+        "B20-MISS"
+      ]
+    }
+  ],
+  "exemptions": [
+    {
+      "control": "B20-FANOUT",
+      "kind": "regression",
+      "reason": "S4 verifies reminder delivery and retry settings separately from payment evidence."
+    },
+    {
+      "control": "B20-DELIVERY",
+      "kind": "regression",
+      "reason": "S4 verifies reminder delivery and retry settings separately from payment evidence."
+    },
+    {
+      "control": "B20-PERMISSION",
+      "kind": "regression",
+      "reason": "S4 verifies reminder delivery and retry settings separately from payment evidence."
+    },
+    {
+      "control": "B20-RETRY",
+      "kind": "regression",
+      "reason": "S4 verifies reminder delivery and retry settings separately from payment evidence."
+    }
+  ]
+}

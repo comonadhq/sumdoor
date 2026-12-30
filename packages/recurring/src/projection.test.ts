@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 
 import {
+  type CalendarSeries,
   detect,
   type HistoryRow,
   type MigrationHint,
@@ -288,10 +289,54 @@ test("[control:B20-DATES] month-end anchors and Category months survive the requ
 test("[control:B20-TOLERANCE] compare the absolute payment with the edited amount, late takes precedence", () => {
   const classify = (amountMinor: bigint, effectiveDate = "2026-04-10") =>
     paymentStatus(
-      { expectedMinor: 500n, dueDate: schedule.dueDate, tolerancePct: 2 },
-      { amountMinor, effectiveDate },
+      { expectedMinor: 500n, currency: "EUR", dueDate: schedule.dueDate, tolerancePct: 2 },
+      { amountMinor, effectiveDate, currency: "EUR" },
     );
   expect(classify(-510n)).toBe("paid");
   expect(classify(-489n)).toBe("paid_different");
   expect(classify(-511n, "2026-04-11")).toBe("late");
+});
+
+test("[control:B20-SCHEDULE] a matching feed cannot reopen a stored target after its series leaves the calendar", () => {
+  const stored = { ...bill, transactionId: "posted", status: "paid" as const };
+  const result = projectBills({ ...input, series: [], occurrences: [stored] });
+  expect(result.rows).toMatchObject([
+    { transactionId: "posted", cashMinor: null, payingAccountId: "payer" },
+  ]);
+  expect(result.committed).toEqual([]);
+  expect(projectBills({ ...input, series: [], schedules: [] }).rows).toEqual([]);
+});
+
+test("[control:B20-RATES] missing FX does not convert or hide the original currency", () => {
+  const withoutRate = projectBills({ ...input, missingRates: new Set(["EUR"]) });
+  expect(withoutRate.coverage).toEqual({ state: "partial", reasons: ["missing_rate"] });
+  expect(withoutRate.committed).toEqual([{ currency: "EUR", amountMinor: 501n }]);
+  const zero = projectBills({ ...input, occurrences: [{ ...bill, overrideAmountMinor: 0n }] });
+  expect(zero.committed).toEqual([{ currency: "EUR", amountMinor: 0n }]);
+  expect(zero.rows[0]?.projectedBalanceMinor).toBe(500n);
+});
+
+test("[control:B20-PERIODS] biweekly, twice-monthly, quarterly and annual dates retain their anchors", () => {
+  const dates = (cadence: CalendarSeries["cadence"], day: number) =>
+    projectBills({
+      ...input,
+      series: [{ ...monthly(), cadence, day, nextExpected: "2026-04-15" }],
+      schedules: [],
+      occurrences: [],
+      to: "2026-07-15",
+    }).rows.map((row) => row.dueDate);
+  expect(dates("quarterly", 15)).toEqual(["2026-04-15", "2026-07-15"]);
+  expect(dates("annual", 15)).toEqual(["2026-04-15"]);
+  expect(dates("semi_monthly", 31)).toEqual([
+    "2026-04-15",
+    "2026-04-30",
+    "2026-05-15",
+    "2026-05-31",
+    "2026-06-15",
+    "2026-06-30",
+    "2026-07-15",
+  ]);
+  expect(dates("biweekly", 1).slice(0, 3)).toEqual(["2026-04-15", "2026-04-29", "2026-05-13"]);
+  expect(dates("weekly", 8).slice(0, 3)).toEqual(["2026-04-15", "2026-04-22", "2026-04-29"]);
+  expect(dates("irregular", 1)).toEqual(["2026-04-15"]);
 });
