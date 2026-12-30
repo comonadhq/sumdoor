@@ -1,5 +1,11 @@
 import type { ReactNode } from "react";
 
+export const AI_CLIENT_LINKS = {
+  claude:
+    "https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp",
+  chatgpt: "https://chatgpt.com/plugins",
+} as const;
+
 export interface OptionalOnboardingStep {
   readonly id: string;
   readonly block: string;
@@ -16,7 +22,7 @@ export const OPTIONAL_ONBOARDING_STEPS: readonly OptionalOnboardingStep[] = [
     block: "B09",
     render: () =>
       import("../get-started/render").then(({ renderOptionalStep }) =>
-        renderOptionalStep("first_data"),
+        renderOptionalStep({ id: "first_data" }),
       ),
   },
   {
@@ -24,7 +30,7 @@ export const OPTIONAL_ONBOARDING_STEPS: readonly OptionalOnboardingStep[] = [
     block: "B09",
     render: () =>
       import("../get-started/render").then(({ renderOptionalStep }) =>
-        renderOptionalStep("ai_client"),
+        renderOptionalStep({ id: "ai_client", links: AI_CLIENT_LINKS }),
       ),
   },
   {
@@ -32,7 +38,7 @@ export const OPTIONAL_ONBOARDING_STEPS: readonly OptionalOnboardingStep[] = [
     block: "B19",
     render: () =>
       import("../get-started/render").then(({ renderOptionalStep }) =>
-        renderOptionalStep("inbox_address"),
+        renderOptionalStep({ id: "inbox_address" }),
       ),
   },
   /* lane: spine */

@@ -1,7 +1,9 @@
+import { createHash, randomBytes } from "node:crypto";
 import { join } from "node:path";
 
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page } from "@playwright/test";
+import { z } from "zod";
 
 import { lane } from "./lane";
 import { HOME_TEXT, runPsql, signInWithLink, test as base } from "./sign-in";
@@ -11,9 +13,10 @@ const test = base.extend<{ watchPage: (page: Page) => void }>({
     async ({ page }, use) => {
       const errors: string[] = [];
       const watch = (tab: Page) => {
-        tab.on("pageerror", (error) => errors.push(error.message));
+        tab.on("pageerror", (error) => errors.push(error.name));
         tab.on("console", (message) => {
-          if (message.type() === "error") errors.push(message.text());
+          if (message.type() === "error" || /hydrat/i.test(message.text()))
+            errors.push(message.type());
         });
       };
       watch(page);
@@ -275,11 +278,19 @@ async function checkSurface(page: Page, prefix: string) {
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
         width,
       );
+      await expect(page).toHaveTitle(/\S/);
       const { violations } = await new AxeBuilder({ page }).analyze();
       expect(violations, `${prefix} ${theme} ${width}`).toEqual([]);
-      if (capture) {
-        if (width === 390 && prefix.startsWith("home--")) {
-          const height = await page.evaluate(() => document.documentElement.scrollHeight);
+      const aiClient = prefix === "onboarding--state-ai_client";
+      if (capture || (aiClient && process.env.SUMDOOR_CAPTURE_SCREENS === "1")) {
+        if (width === 390 && (prefix.startsWith("home--") || aiClient)) {
+          const height = await page.evaluate(() => {
+            window.scrollTo(0, 0);
+            for (const element of document.querySelectorAll("main, main *")) {
+              if (element.scrollTop) element.scrollTop = 0;
+            }
+            return Math.max(window.innerHeight, document.documentElement.scrollHeight);
+          });
           await page.setViewportSize({ width, height });
         }
         const png = await page.screenshot({
@@ -345,6 +356,10 @@ test.describe(
           "href",
           /^https:\/\/support\.claude\.com\/en\/articles\/11175166-/,
         );
+        await expect(page.getByRole("link", { name: "Open ChatGPT Plugins" })).toHaveAttribute(
+          "href",
+          "https://chatgpt.com/plugins",
+        );
         await checkSurface(page, "onboarding--state-ai_client");
         await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
         await page.getByRole("button", { name: "Copy address" }).click();
@@ -384,6 +399,93 @@ test.describe(
         "",
       );
       await expect(page.getByTestId("onboarding-finish")).toBeDisabled();
+    });
+
+    test("[control:S8-RETURN] returning from ChatGPT consent keeps Skip on denial and enables Continue after exchange", async ({
+      page,
+      request,
+      mintedUser,
+      watchPage,
+    }) => {
+      const stack = lane();
+      await signInWithLink(stack, page, mintedUser.email);
+      await page.goto("/onboarding?step=ai_client");
+      const chatgpt = page.getByRole("link", { name: "Open ChatGPT Plugins" });
+      await page
+        .context()
+        .route("https://chatgpt.com/**", (route) =>
+          route.fulfill({ status: 200, contentType: "text/plain", body: "Connector" }),
+        );
+      const popup = page.waitForEvent("popup");
+      await chatgpt.click();
+      const tab = await popup;
+      watchPage(tab);
+      await expect(tab).toHaveURL("https://chatgpt.com/plugins");
+      const redirect = "https://chatgpt.com/connector/oauth/sumdoor";
+      const scope = "profile.read accounts.read profile.write";
+      const registration = await request.post(new URL("/oauth/register", stack.api).href, {
+        headers: { origin: "https://chatgpt.com" },
+        data: {
+          client_name: "ChatGPT",
+          redirect_uris: [redirect],
+          token_endpoint_auth_method: "none",
+          scope,
+        },
+      });
+      expect(registration.status()).toBe(201);
+      const { client_id } = z.object({ client_id: z.string() }).parse(await registration.json());
+
+      for (const decision of ["Deny", "Allow"]) {
+        const verifier = randomBytes(32).toString("base64url");
+        const params = new URLSearchParams({
+          client_id,
+          redirect_uri: redirect,
+          scope,
+          response_type: "code",
+          state: randomBytes(16).toString("hex"),
+          code_challenge: createHash("sha256").update(verifier).digest("base64url"),
+          code_challenge_method: "S256",
+        });
+        await tab.goto(new URL(`/oauth/authorize?${params}`, stack.dashboard).href);
+        await expect(tab.getByRole("heading", { name: "Authorize ChatGPT" })).toBeVisible();
+        await expect(tab.getByRole("checkbox", { name: "Read Profile" })).toBeChecked();
+        await expect(tab.getByRole("checkbox", { name: "Modify Profile" })).not.toBeChecked();
+        await tab.getByRole("button", { name: decision, exact: true }).click();
+        await tab.waitForURL(`${redirect}?**`);
+        const callback = new URL(tab.url()).searchParams;
+        expect(callback.get("state") === params.get("state")).toBe(true);
+        if (decision === "Deny") {
+          expect(callback.get("error")).toBe("access_denied");
+          expect(callback.has("code")).toBe(false);
+        } else {
+          const token = await request.post(new URL("/oauth/token", stack.api).href, {
+            form: {
+              grant_type: "authorization_code",
+              client_id,
+              redirect_uri: redirect,
+              code: callback.get("code") ?? "",
+              code_verifier: verifier,
+            },
+          });
+          expect(token.status()).toBe(200);
+          expect(z.object({ scope: z.string() }).parse(await token.json()).scope).toBe(
+            "profile.read accounts.read",
+          );
+        }
+        await page.bringToFront();
+        const refreshed = page.waitForResponse(
+          (res) => new URL(res.url()).pathname === "/trpc/onboarding.get",
+        );
+        await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+        await refreshed;
+        await expect(page).toHaveURL(/onboarding\?step=ai_client/);
+        await expect(
+          page.getByText(decision === "Deny" ? "Skip for now" : "Continue", { exact: true }),
+        ).toBeVisible();
+      }
+      await tab.close();
+      await page.getByText("Continue", { exact: true }).click();
+      await expect(page).toHaveURL(/onboarding\?step=inbox_address/);
     });
 
     test("focus picks up an active client and Home hides a completed checklist", async ({

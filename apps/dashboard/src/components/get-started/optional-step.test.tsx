@@ -11,6 +11,7 @@ import { renderToReadableStream } from "react-dom/server";
 
 import * as client from "../../trpc/client";
 import { createRefreshQueue } from "../../trpc/refresh-queue";
+import { AI_CLIENT_LINKS } from "../onboarding/registry";
 import { OptionalStep } from "./optional-step";
 import type { StepProps } from "./optional-step";
 
@@ -48,7 +49,11 @@ test.each([
           >
             <QueryClientProvider client={queryClient}>
               <client.TRPCProvider trpcClient={trpcClient} queryClient={queryClient}>
-                <OptionalStep id={id} />
+                {id === "ai_client" ? (
+                  <OptionalStep id={id} links={AI_CLIENT_LINKS} />
+                ) : (
+                  <OptionalStep id={id} />
+                )}
               </client.TRPCProvider>
             </QueryClientProvider>
           </NextIntlClientProvider>
@@ -61,6 +66,11 @@ test.each([
       if (id !== "inbox_address")
         expect(queryClient.getQueryState(trpc.profile.get.queryKey())).toBeUndefined();
       if (id === "first_data") expect(html).toContain(detail);
+      if (id === "ai_client") {
+        expect(html).toContain('href="https://chatgpt.com/plugins"');
+        expect(html).toContain('href="https://support.claude.com/');
+        expect(html).toContain(enGB.onboarding.aiClient.loginCommand);
+      }
     } finally {
       refresh.mockRestore();
     }
