@@ -49,6 +49,7 @@ import {
 } from "./bulk-bar";
 import type { Transaction, TransactionDetail, TransactionFigure } from "./door-types";
 import { TRANSACTION_PLACES, type TransactionPlace, type TransactionPlaceRow } from "./registry";
+import { ReviewQueue } from "./review-queue";
 import { SplitAmount, SplitEditor, updateSplitLine } from "./split-editor";
 import { TransactionFiles } from "./transaction-files";
 import { SheetSection } from "./transaction-sheet";
@@ -61,7 +62,6 @@ import {
 import { TRANSACTIONS_TABLE_DEFAULTS } from "./transactions-table-config";
 import { TransactionsView, useBulkRequests } from "./transactions-view";
 import { LegLink, orderedLegs, PairDetail, TransferBulk } from "./transfer-actions";
-import { TransferReview } from "./transfer-review";
 
 const FORMAT = {
   locale: "en-GB",
@@ -111,6 +111,39 @@ const inCatalogue = (children: ReactNode) => (
   </NextIntlClientProvider>
 );
 
+function transferQueue({
+  items,
+  unallocated,
+}: inferRouterOutputs<AppRouter>["transfers"]["suggestions"]): inferRouterOutputs<AppRouter>["duplicates"]["find"] {
+  const checkedAt = "2026-10-30T12:00:00.000Z";
+  return {
+    items: items.map((proposal) => ({
+      kind: "transfer_pair",
+      id: proposal.id,
+      proposal,
+      createdAt: checkedAt,
+    })),
+    summary: {
+      total: items.length,
+      affectsFigures: items.length,
+      oldestAt: items.length ? checkedAt : null,
+      byKind: {
+        duplicate: 0,
+        transfer_pair: items.length,
+        needs_review: 0,
+        splits_stale: 0,
+        receipt_match: 0,
+        recurring_suggestion: 0,
+      },
+    },
+    unallocated,
+    complete: true,
+    checkedAt,
+    reconnect: null,
+    nextOffset: null,
+  };
+}
+
 function pageOf(
   rows: readonly Transaction[],
   places: readonly TransactionPlaceRow[],
@@ -157,7 +190,8 @@ function pageOf(
   } else {
     client.setQueryData(key("transactions.list", query), read);
   }
-  if (extra.suggestions) client.setQueryData(key("transfers.suggestions"), extra.suggestions);
+  if (extra.suggestions)
+    client.setQueryData(key("duplicates.find", { offset: 0 }), transferQueue(extra.suggestions));
   client.setQueryData(key("accounts.list"), { state: "ready", data: extra.accounts ?? [] });
   client.setQueryData(
     key("tags.list"),
@@ -1447,21 +1481,24 @@ describe("Transfer and Rule feedback", () => {
   test("review flags a failed suggestion acceptance", async () => {
     const { queryClient, api, render, click, mutation, checkAlert, close } = actionDialog();
     try {
-      queryClient.setQueryData(api.transfers.suggestions.queryKey(), {
-        items: [
-          {
-            id: "proposal",
-            kind: "transfer",
-            outgoing: outgoingLeg,
-            incoming: incomingLeg,
-            score: "0.85",
-            evidence: {},
-          },
-        ],
-        unallocated: null,
-      });
+      queryClient.setQueryData(
+        api.duplicates.find.queryKey({ offset: 0 }),
+        transferQueue({
+          items: [
+            {
+              id: "proposal",
+              kind: "transfer",
+              outgoing: outgoingLeg,
+              incoming: incomingLeg,
+              score: "0.85",
+              evidence: {},
+            },
+          ],
+          unallocated: null,
+        }),
+      );
       mutation.mockRejectedValueOnce(new Error("offline"));
-      await render(<TransferReview />);
+      await render(<ReviewQueue />);
       await click(enGB.ledger.transfer.accept);
       checkAlert(enGB.ledger.transfer.failure);
     } finally {

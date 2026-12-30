@@ -92,7 +92,7 @@ function recurringSuggestions(): Card[] {
   return [];
 }
 
-function summarize(cards: readonly Card[]) {
+export function reviewSummary(cards: readonly Pick<Card, "kind" | "createdAt">[]) {
   const byKind = {
     duplicate: 0,
     transfer_pair: 0,
@@ -101,20 +101,24 @@ function summarize(cards: readonly Card[]) {
     receipt_match: 0,
     recurring_suggestion: 0,
   };
-  for (const item of cards) byKind[item.kind]++;
+  let oldestAt: string | null = null;
+  for (const item of cards) {
+    byKind[item.kind]++;
+    if (oldestAt === null || item.createdAt < oldestAt) oldestAt = item.createdAt;
+  }
   return {
     total: cards.length,
     affectsFigures:
       byKind.duplicate + byKind.transfer_pair + byKind.splits_stale + byKind.needs_review,
     byKind,
-    oldestAt: cards[0]?.createdAt ?? null,
+    oldestAt,
   };
 }
 
 type Access = { transfers: boolean; inbox: boolean; connections: boolean };
 const instant = (date: string) => new Date(date).toISOString();
 
-export async function reviewCards(db: Db, spaceId: string, access: Access) {
+export async function reviewCards(db: Db, spaceId: string) {
   const proposals = await db
     .select({
       id: candidates.id,
@@ -127,7 +131,7 @@ export async function reviewCards(db: Db, spaceId: string, access: Access) {
     })
     .from(candidates)
     .where(and(eq(candidates.spaceId, spaceId), eq(candidates.status, "open")));
-  const receipts = access.inbox ? await reviewReceipts(db, spaceId) : [];
+  const receipts = await reviewReceipts(db, spaceId);
   const ids = [
     ...proposals.flatMap((p) => [p.aId, p.bId]),
     ...receipts.map((r) => r.transactionId),
@@ -197,8 +201,8 @@ export async function reviewCards(db: Db, spaceId: string, access: Access) {
         document,
       });
   }
-  const transfers = access.transfers ? await readSuggestions(db, spaceId) : null;
-  for (const proposal of transfers?.items ?? [])
+  const transfers = await readSuggestions(db, spaceId);
+  for (const proposal of transfers.items)
     cards.push({
       kind: "transfer_pair",
       id: proposal.id,
@@ -213,9 +217,8 @@ export async function reviewCards(db: Db, spaceId: string, access: Access) {
   );
   return {
     cards,
-    summary: summarize(cards),
-    complete: access.transfers && access.inbox,
-    unallocated: transfers?.unallocated ?? null,
+    summary: reviewSummary(cards),
+    unallocated: transfers.unallocated,
   };
 }
 
@@ -225,9 +228,16 @@ export async function findReview(
   access: Access,
   { limit = TRANSACTIONS_LIST_DEFAULT_LIMIT, offset = 0 }: z.output<typeof FIND>,
 ) {
-  const { cards, ...review } = await reviewCards(db, spaceId, access);
+  const { cards: all, summary, unallocated } = await reviewCards(db, spaceId);
+  const cards = all.filter(
+    (card) =>
+      (card.kind !== "transfer_pair" || access.transfers) &&
+      (card.kind !== "receipt_match" || access.inbox),
+  );
   return {
-    ...review,
+    summary,
+    complete: cards.length === all.length,
+    unallocated: access.transfers ? unallocated : null,
     items: cards.slice(offset, offset + limit),
     nextOffset: offset + limit < cards.length ? offset + limit : null,
     reconnect: access.connections ? await latestReconnect(db, spaceId) : null,

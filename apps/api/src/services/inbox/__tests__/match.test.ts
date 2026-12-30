@@ -169,7 +169,11 @@ test.each(DOORS)(
       ],
       summary: { byKind: { receipt_match: 1 } },
     });
-    expect(await review(limited)).toMatchObject({ items: [], complete: false });
+    expect(await review(limited)).toMatchObject({
+      items: [],
+      complete: false,
+      summary: { total: 1, affectsFigures: 0, byKind: { receipt_match: 1 } },
+    });
     const read = async (link: string | null) => {
       for (const otherDoor of DOORS) {
         const inbox = dataOf(await doors.call(otherDoor, call("inbox.get", { id })));

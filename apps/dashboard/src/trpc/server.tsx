@@ -26,10 +26,11 @@ async function sessionBearer(): Promise<HTTPHeaders> {
   return token === undefined ? {} : { authorization: `Bearer ${token}` };
 }
 
+export const serverClient = createTRPCClient<AppRouter>({
+  links: apiLinks({ headers: sessionBearer, postQueries: new Set(POST_QUERIES) }),
+});
 export const trpc = createTRPCOptionsProxy<AppRouter>({
-  client: createTRPCClient<AppRouter>({
-    links: apiLinks({ headers: sessionBearer, postQueries: new Set(POST_QUERIES) }),
-  }),
+  client: serverClient,
   queryClient: getQueryClient,
 });
 

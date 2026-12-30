@@ -2,6 +2,7 @@ import type { MessageKey } from "@sumdoor/i18n";
 import type { ComponentType } from "react";
 
 import type { TransactionsQuery } from "../../lib/search-params/transactions";
+import { REVIEW_VIEW } from "../../lib/search-params/transactions";
 import { TransactionsEmptyView } from "../empty/empty-view";
 import { ExportAction, ExportSelectionAction } from "../export/start-dialog";
 /* lane: C */
@@ -9,11 +10,11 @@ import { MerchantLogo, MerchantSection } from "../merchants/merchant-section";
 /* lane: A */
 import { SimilarAction } from "../rules/similar-action";
 import type { Transaction, TransactionDetail } from "./door-types";
+import { ReviewQueue } from "./review-queue";
 import { CategoryChip, type SetTransactionsParams, TransferChip } from "./search-filter";
 import { SplitEditor } from "./split-editor";
 import { TransactionFiles } from "./transaction-files";
 import { TransferBulk, TransferSection, TransferSignal } from "./transfer-actions";
-import { TransferReview } from "./transfer-review";
 
 export const EMPTY_KEYS = {
   sentenceKey: "ledger.empty.transactions.sentence",
@@ -148,12 +149,12 @@ export const TRANSACTION_PLACES: readonly TransactionPlaceRow[] = [
     component: TransferBulk,
   },
   {
-    id: "review",
-    block: "B14",
+    id: REVIEW_VIEW,
+    block: "B21",
     place: "view",
     after: "list",
-    component: TransferReview,
-    titleKey: "ledger.transfer.review",
+    component: ReviewQueue,
+    titleKey: "ledger.review.title",
   },
   /* lane: B */
   /* lane: C */

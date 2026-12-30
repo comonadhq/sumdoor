@@ -150,7 +150,7 @@ for (const door of DOORS)
     }
   }, 20000);
 
-test("review keeps a reconnect outside the figures and refuses broken reads", async () => {
+test("[control:B21-SOURCE] review keeps a reconnect outside the figures and refuses broken reads", async () => {
   const owner = await doors.mintPerson("reconnected", home);
   try {
     const { spaceId } = owner;
