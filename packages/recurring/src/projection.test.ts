@@ -1291,3 +1291,33 @@ test.each(["loan_payment", "card_due"] as const)(
     }
   },
 );
+
+test.each(["2026-10-12", null])(
+  "[control:B20-REOPENED-DATE] a reopened date reserves its match before the linked payment (%s)",
+  (paymentDate) => {
+    const result = projectBills({
+      ...backfilled(null, "2026-10-08"),
+      ...november,
+      asOf: "2026-10-11",
+      series: [{ ...nextPayment, targetAccountId: null, nextExpected: "2026-12-10" }],
+      occurrences: [
+        { ...lateRent, expectedDate: "2026-10-08", paymentDate },
+        {
+          ...septemberBill,
+          id: "open",
+          targetAccountId: null,
+          cadence: null,
+          expectedDate: "2026-10-10",
+          status: "overdue",
+        },
+      ],
+    });
+    expect(result).toMatchObject({
+      overdue: [
+        { dueDate: "2026-10-08", status: "overdue", transactionId: null },
+        { dueDate: "2026-10-10", status: "overdue", transactionId: null },
+      ],
+      committed: [{ currency: "EUR", amountMinor: 100_000n }],
+    });
+  },
+);

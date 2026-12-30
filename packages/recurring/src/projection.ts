@@ -276,6 +276,7 @@ function orderedBills(input: ProjectionInput) {
     }
   }
   const candidates = new Map<string, Bill>();
+  const reopened = new Set<Bill>();
   for (const { spaceId: owner, ...schedule } of input.schedules ?? []) {
     if (owner !== spaceId || schedule.dueDate > to) continue;
     const target = targetKey(schedule.targetAccountId, schedule.cadence, schedule.currency);
@@ -342,8 +343,8 @@ function orderedBills(input: ProjectionInput) {
       amountMinor: row.overrideAmountMinor ?? row.expectedMinor,
     };
     bills.set(id, bill);
-    if (reopen) candidates.delete(id);
-    else candidates.set(id, bill);
+    candidates.set(id, bill);
+    if (reopen) reopened.add(bill);
   }
   const linked = new Set(occurrences.map((row) => row.transactionId));
   const bySeries = occurrencesBySeries([...candidates.values()]);
@@ -358,7 +359,7 @@ function orderedBills(input: ProjectionInput) {
       "candidate",
     )) {
       const bill = byDate.get(dueDate);
-      if (!bill || !isOpenBill(bill) || linked.has(payment.id)) continue;
+      if (!bill || !isOpenBill(bill) || reopened.has(bill) || linked.has(payment.id)) continue;
       bill.seriesId = seriesId;
       bill.transactionId = payment.id;
       bill.status = paymentStatus(

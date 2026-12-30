@@ -4015,3 +4015,32 @@ test("[control:B20-SHIFTED-TARGET-DB] a loan skip without a series replaces a ne
       coverage: { state: "empty" },
     });
   }));
+
+test("[control:B20-REOPENED-DATE-DB] October 8 history leaves both rents due before the linked payment", () =>
+  withProjection(async (db, spaceId) => {
+    const rent = await unpaidRent(db, spaceId, "suggest", throughSeptember, "2026-09-11");
+    const early = await rent.post("Rent", "2026-10-08", -50_000);
+    await rent.post("Rent", "2026-11-10", -50_000);
+    await detectSeries(db, spaceId, decemberRent.asOf, "history");
+    const [series] = await db
+      .select()
+      .from(recurringSeries)
+      .where(eq(recurringSeries.id, rent.series.id));
+    expect(series?.memberTransactionIds).toContain(early.transactionId);
+    const later = await rent.post("Rent", "2026-10-12", -50_000);
+    const id = await storeRent(db, rent, "2026-10-08", "expected");
+    await db
+      .update(billOccurrences)
+      .set({ status: "late", transactionId: later.transactionId })
+      .where(eq(billOccurrences.id, id));
+    const open = await storeRent(db, rent, octoberPayment, "overdue");
+    const stored = await rent.stored();
+    expect(await recurringProjection(db, spaceId, afterOctober)).toMatchObject({
+      overdue: [
+        { occurrenceId: id, dueDate: "2026-10-08", status: "overdue", transactionId: null },
+        { occurrenceId: open, dueDate: octoberPayment, status: "overdue", transactionId: null },
+      ],
+      committed: [{ currency: "EUR", amountMinor: 100_000 }],
+    });
+    expect(await rent.stored()).toEqual(stored);
+  }));

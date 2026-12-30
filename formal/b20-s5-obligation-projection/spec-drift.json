@@ -161,7 +161,9 @@
         "B20-CLOSED-HISTORY",
         "B20-CLOSED-HISTORY-DB",
         "B20-SHIFTED-WEEK",
-        "B20-SHIFTED-WEEK-DB"
+        "B20-SHIFTED-WEEK-DB",
+        "B20-REOPENED-DATE",
+        "B20-REOPENED-DATE-DB"
       ]
     },
     {
