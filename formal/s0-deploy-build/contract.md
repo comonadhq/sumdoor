@@ -41,6 +41,7 @@ The negative control builds nothing when the diff is unknown. It must violate `U
 - Every deploy flag of the Trigger.dev CLI needs a login. So the check calls the modules behind `trigger deploy` at the pinned version, and a new version can move them.
 - The check does not run `vercel build`, because `vercel pull` needs a token.
 - The service also examines the cron pattern and the schedule quota. The check does not.
+- The check fails on an index with no task, but not on one that lost some. The log names each task of the index.
 - The image starts with no Fly secret, so a start defect that depends on the value of a secret stays hidden.
 - `turbo prune` also reads the `package.json` of each workspace that the API does not import. The `api` filter leaves these files out, because the pruned output does not hold them and a changed dependency there also changes `bun.lock`.
 - The work limit is an estimate from production logs and not a sample of hosted runs. A slower job gives a warning until its `timeout-minutes`, 10 minutes.

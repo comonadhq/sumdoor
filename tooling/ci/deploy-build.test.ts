@@ -22,6 +22,7 @@ import {
   judgeTriggerIndex,
   parseApiDeploy,
   parseTriggerDeploy,
+  parseTriggerIndex,
 } from "./deploy-build";
 
 const ROOT = resolve(import.meta.dir, "../..");
@@ -143,7 +144,7 @@ function runCommand(target: string, root: string, env: Readonly<Record<string, s
     env: { ...env, GITHUB_SHA: SHA },
   });
   const errors = [...stderr.matchAll(/^::error::(.*)$/gm)].map(([, message]) => message);
-  return { status, errors, stderr, last: stdout.trimEnd().split("\n").at(-1) };
+  return { status, errors, stdout, stderr, last: stdout.trimEnd().split("\n").at(-1) };
 }
 
 async function start(name: CaseName, editFly?: Edit) {
@@ -366,12 +367,14 @@ function runTrigger({ tasks = TRIGGER_TASKS, install = "npm i --no-audit", layer
 }
 
 describe("the trigger command of deploy-build", () => {
-  test("exits 0 and says so when the service accepts each schedule", () => {
-    expect(runTrigger()).toMatchObject({
+  test("exits 0, says so and names each task when the service accepts each schedule", () => {
+    const { stdout, ...result } = runTrigger();
+    expect(result).toMatchObject({
       status: 0,
       errors: [],
       last: "The trigger build is ready to deploy.",
     });
+    expect(stdout).toContain("The Trigger index holds 2 tasks: fx.daily, ledger.export\n");
   });
 
   test("exits 1 and names each schedule that the service refuses", () => {
@@ -426,8 +429,8 @@ describe("[control:DEPLOY-BUILD-ZONE] the Trigger index must hold only schedules
 
   test("refuses an index with no task, no zone or another shape", () => {
     expect(judgeTriggerIndex({ zones, tasks: [] })).toEqual(["the Trigger index holds no task"]);
-    expect(() => judgeTriggerIndex({ zones: [], tasks: [{ id: "a" }] })).toThrow();
-    expect(() => judgeTriggerIndex({ tasks: [{ id: "a" }] })).toThrow();
+    expect(() => parseTriggerIndex({ zones: [], tasks: [{ id: "a" }] })).toThrow();
+    expect(() => parseTriggerIndex({ tasks: [{ id: "a" }] })).toThrow();
   });
 });
 

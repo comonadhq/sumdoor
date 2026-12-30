@@ -162,9 +162,12 @@ export function parseTriggerDeploy(productionYaml: string): TriggerDeploy {
   return { directory, version };
 }
 
+type TriggerIndex = z.infer<typeof triggerIndex>;
+
+export const parseTriggerIndex = (raw: unknown): TriggerIndex => triggerIndex.parse(raw);
+
 /** The schedules that the service refuses at a deploy, from the index that the CLI builds. */
-export function judgeTriggerIndex(raw: unknown): readonly string[] {
-  const { tasks, zones } = triggerIndex.parse(raw);
+export function judgeTriggerIndex({ tasks, zones }: TriggerIndex): readonly string[] {
   if (tasks.length === 0) return ["the Trigger index holds no task"];
   // Source: isValidScheduleTimezone in triggerdotdev/trigger.dev, UTC and the list of Node.
   const accepted = new Set(["UTC", ...zones]);
@@ -317,7 +320,10 @@ function checkTriggerBundle(root: string, { PATH, HOME }: Env): readonly string[
     const index = join(temp, "index.json");
     const script = join(import.meta.dir, "trigger-index.ts");
     run("node", [script, temp, join(root, deploy.directory), index], root, env);
-    return judgeTriggerIndex(JSON.parse(readFileSync(index, "utf8")));
+    const parsed = parseTriggerIndex(JSON.parse(readFileSync(index, "utf8")));
+    const ids = parsed.tasks.map(({ id }) => id).sort();
+    console.log(`The Trigger index holds ${ids.length} tasks: ${ids.join(", ")}`);
+    return judgeTriggerIndex(parsed);
   } finally {
     rmSync(temp, { recursive: true, force: true });
   }
