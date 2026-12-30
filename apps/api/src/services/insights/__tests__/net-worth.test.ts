@@ -418,6 +418,22 @@ describe("readNetWorth over the stored Accounts and rates", () => {
     });
   });
 
+  test("[control:S2-WRAPPER] an invalid Wrapper leaves the confirmed group unchanged", async () => {
+    await withRates([], async ({ tx, add, read }) => {
+      const id = await add({ kind: "savings", wrapperCode: "gb.isa.cash", currentMinor: 42 });
+      await expect(
+        tx.transaction(async (savepoint) => {
+          await savepoint.execute(
+            sql`update public.accounts set wrapper_code='unknown' where id=${id}`,
+          );
+        }),
+      ).rejects.toMatchObject({ cause: { code: "23503" } });
+      expect(await read()).toMatchObject({
+        data: { groups: [{ group: "cash", liquidity: "instant", netWorthMinor: 42 }] },
+      });
+    });
+  });
+
   test("[control:S2-COVERAGE] distinct starts, gaps and unknown history never supply a missing balance", async () => {
     await withRates([], async ({ tx, add }) => {
       const from = "2026-10-29";
@@ -502,6 +518,19 @@ describe("readNetWorth over the stored Accounts and rates", () => {
         date: SEEDED_TODAY,
         balanceMinor: 100,
         source: "provider",
+      });
+      await tx.insert(transactions).values({
+        spaceId: mine.spaceId,
+        accountId: id,
+        bookedDate: SEEDED_TODAY,
+        status: "posted",
+        amountMinor: 100,
+        currency: "EUR",
+        baseAmountMinor: 75,
+        baseCurrency: "GBP",
+        fxRate: "0.7500000000",
+        fxRateDate: SEEDED_TODAY,
+        lockedFields: ["base_amount_minor"],
       });
       const runId = crypto.randomUUID();
       await tx
