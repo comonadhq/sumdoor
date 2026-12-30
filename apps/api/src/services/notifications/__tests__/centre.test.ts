@@ -162,6 +162,40 @@ test("[control:B16B-ISOLATION] foreign and audit IDs refuse the whole batch, inc
 });
 
 const cell = { type: "export_completed", channel: "email" };
+test.each([
+  { currency: "XXX", amountMinor: 100 },
+  { currency: "ZZZ", amountMinor: 100 },
+  { currency: "EUR", amountMinor: 1.5 },
+])(
+  "an invalid spend threshold %o leaves preferences, cells and audits unchanged",
+  async (threshold) => {
+    const stored = () =>
+      admin.execute(sql`select settings,
+    (select count(*)::int from public.notification_settings where space_id=${owner.spaceId}) as cells,
+    (select count(*)::int from public.activities where space_id=${owner.spaceId} and band='audit') as audits
+    from public.spaces where id=${owner.spaceId}`);
+    const before = await stored();
+    const preferences = { large_spend_threshold: threshold };
+    for (const patch of [{ preferences, cells: [{ ...cell, enabled: false }] }, { preferences }]) {
+      const result = await call("rest", "settingsUpdate", patch);
+      expect(result).toMatchObject({ status: 400, refusal: { code: "BAD_REQUEST" } });
+      if (Number.isInteger(threshold.amountMinor))
+        expect(refusalOf(result).reason).toBe("unknown_currency");
+      expect(await stored()).toEqual(before);
+    }
+  },
+);
+
+test("a valid spend threshold keeps its currency even outside the Base currency", async () => {
+  for (const currency of ["GBP", "EUR"]) {
+    const preferences = { large_spend_threshold: { amountMinor: 100, currency } };
+    expect(dataOf(await call("rest", "settingsUpdate", { preferences }, other.jwt))).toEqual({
+      changed: true,
+    });
+    expect(dataOf(await call("rest", "settingsGet", {}, other.jwt))).toMatchObject({ preferences });
+  }
+});
+
 test("[control:B16B-LOCKS] the entire patch is checked before changing a preference or cell", async () => {
   for (const type of ["api_key_created", "import_completed", "duplicate_found"]) {
     const bad = await call("rest", "settingsUpdate", {

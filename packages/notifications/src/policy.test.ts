@@ -88,6 +88,7 @@ test("settings keep currency and whole minor units and reject invalid times", ()
     { digest: { weekday: 0, hour: 24 } },
     { quiet_hours: { start: "8:00", end: "29:00" } },
     { large_spend_threshold: { amountMinor: 1.1, currency: "USD" } },
+    { large_spend_threshold: { amountMinor: 1, currency: "XXX" } },
     { large_spend_threshold: { amountMinor: 1 } },
     { email_paused: { reason: "other", at: "invalid" } },
   ])

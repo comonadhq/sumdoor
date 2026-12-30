@@ -1,7 +1,13 @@
 import type { Db } from "@sumdoor/db/queries/db";
 import { patchNotificationSettings } from "@sumdoor/db/queries/space-notification-settings";
-import { notificationSettings as cells } from "@sumdoor/db/schema";
-import { changeCell, channelEnabled, notificationPreferences } from "@sumdoor/notifications/policy";
+import { currencies, notificationSettings as cells } from "@sumdoor/db/schema";
+import {
+  changeCell,
+  channelEnabled,
+  hasSpendCurrency,
+  notificationPreferences,
+  spendThresholdInput,
+} from "@sumdoor/notifications/policy";
 import { NOTIFICATION_DEFINITIONS } from "@sumdoor/notifications/registry";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
@@ -24,11 +30,16 @@ export const SETTINGS_PATCH = z
         quiet_hours: fields.quiet_hours.removeDefault().nullish(),
         email_detail: fields.email_detail.removeDefault().nullish(),
         digest: fields.digest.nullable(),
-        large_spend_threshold: fields.large_spend_threshold.nullable(),
+        large_spend_threshold: spendThresholdInput.nullish(),
       })
       .optional(),
   })
-  .refine((input) => Boolean(input.cells?.length || Object.keys(input.preferences ?? {}).length));
+  .refine((input) => Boolean(input.cells?.length || Object.keys(input.preferences ?? {}).length))
+  .refine(
+    ({ preferences }) =>
+      !preferences?.large_spend_threshold || hasSpendCurrency(preferences.large_spend_threshold),
+    { error: "unknown_currency" },
+  );
 export const SETTINGS = z.object({
   timeZone: z.string().nullable(),
   preferences: notificationPreferences,
@@ -103,6 +114,14 @@ export async function updateSettings(
 ) {
   const plan = planChanges(input);
   if (!plan.ok) return plan;
+  const currency = input.preferences?.large_spend_threshold?.currency;
+  if (currency !== undefined) {
+    const [known] = await db
+      .select({ code: currencies.code })
+      .from(currencies)
+      .where(eq(currencies.code, currency));
+    if (!known) return { ok: false, reason: "unknown_currency" } as const;
+  }
   const events: DomainEvent[] = [];
   if (input.preferences && (await patchNotificationSettings(db, spaceId, input.preferences))) {
     events.push({
