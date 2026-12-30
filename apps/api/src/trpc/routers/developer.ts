@@ -7,6 +7,7 @@ import {
   API_KEY_REVOKE_INPUT,
   API_KEY_REVOKE_RESULT,
   API_KEY_SUMMARY,
+  API_KEY_UPDATE_DISABLED_TOOLS_INPUT,
   createApiKey,
   DEVELOPER_TOOL_DESCRIPTOR,
   type DeveloperToolDescriptor,
@@ -17,11 +18,13 @@ import {
   OAUTH_CLIENT_REVOKE_RESULT,
   revokeApiKey,
   revokeOAuthClient,
+  updateDisabledTools,
 } from "../../services/access/api-keys";
 import { privilegedProcedure, router } from "../init";
 
 // Source: ADR 0006 D4 (developer.* is Portal-only); ADR 0009 D2; B05/S6.
 export function developerRouter(getTools: () => readonly DeveloperToolDescriptor[]) {
+  const toolNames = () => new Set(getTools().map((tool) => tool.name));
   return router({
     apiKeys: router({
       list: privilegedProcedure
@@ -31,12 +34,22 @@ export function developerRouter(getTools: () => readonly DeveloperToolDescriptor
         .input(API_KEY_CREATE_INPUT)
         .output(API_KEY_CREATE_RESULT)
         .mutation(async ({ ctx, input }) => {
-          const allowedToolNames = new Set(getTools().map((tool) => tool.name));
-          const created = await createApiKey(ctx, input, allowedToolNames);
+          const created = await createApiKey(ctx, input, toolNames());
           if (!created.ok) {
             throw doorError({ code: "BAD_REQUEST", reason: created.detail });
           }
           return created.result;
+        }),
+      updateDisabledTools: privilegedProcedure
+        .input(API_KEY_UPDATE_DISABLED_TOOLS_INPUT)
+        .output(API_KEY_SUMMARY)
+        .mutation(async ({ ctx, input }) => {
+          const saved = await updateDisabledTools(ctx, input, toolNames());
+          if (saved.ok) return saved.result;
+          if (saved.refusal === "unknown_tool") {
+            throw doorError({ code: "BAD_REQUEST", reason: saved.detail });
+          }
+          throw doorError({ code: "FORBIDDEN" });
         }),
       revoke: privilegedProcedure
         .input(API_KEY_REVOKE_INPUT)

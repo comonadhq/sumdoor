@@ -108,7 +108,7 @@ export function createApp(deps: {
         { emailId },
         { idempotencyKey: "inbox.ingest:" + emailId },
       ));
-  const { resolve, evict } = createPrincipalResolver({
+  const { resolve, resolveForMcp, evict } = createPrincipalResolver({
     database,
     jwks: jwksFrom(env),
     ...(deps.cacheTtlMs !== undefined ? { cacheTtlMs: deps.cacheTtlMs } : {}),
@@ -150,7 +150,16 @@ export function createApp(deps: {
     .route("/", restRouter({ database, router, doors, resolve, serverUrl, encryptionKey }))
     .route(
       "/",
-      mcpRouter({ database, router, doors, resolve, serverUrl, appUrl, env, onToolCalled }),
+      mcpRouter({
+        database,
+        router,
+        doors,
+        resolve: resolveForMcp,
+        serverUrl,
+        appUrl,
+        env,
+        onToolCalled,
+      }),
     )
     .use("/trpc/*", bearerAuth(resolve))
     .all("/trpc/*", (c) =>
