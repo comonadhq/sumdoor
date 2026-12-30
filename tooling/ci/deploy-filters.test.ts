@@ -79,6 +79,14 @@ async function readTriggerBundleAppFiles(): Promise<readonly string[]> {
     .sort();
 }
 
+function docsSnapshots(): string[] {
+  const source = readFileSync(join(ROOT, "apps/docs/src/lib/inventory.ts"), "utf8");
+  return new Bun.Transpiler({ loader: "ts" })
+    .scanImports(source)
+    .map(({ path }) => join("apps/docs/src/lib", path))
+    .filter((file) => !file.startsWith("apps/docs/") && file.endsWith(".json"));
+}
+
 async function readCurrentDeployInput(): Promise<DeployPipelineInput> {
   const workflowRaw = readFileSync(join(ROOT, ".github/workflows/production.yml"), "utf8");
   const parsed: unknown = Bun.YAML.parse(workflowRaw);
@@ -200,6 +208,24 @@ describe("production deploy pipeline graph and caching", () => {
       ],
     });
   });
+
+  test("[control:S9-DEPLOY] changes to every external inventory snapshot deploy the docs", async () => {
+    const { filters } = await readCurrentDeployInput();
+    const snapshots = docsSnapshots();
+    expect(snapshots).toHaveLength(3);
+    expect(snapshots.filter((file) => !filters.docs.includes(file))).toEqual([]);
+  });
+
+  test.each(["build", "test", "typecheck", "transit"])(
+    "[control:S9-CACHE] docs %s tracks the package and every external inventory snapshot",
+    (name) => {
+      const config: unknown = JSON.parse(readFileSync(join(ROOT, "apps/docs/turbo.json"), "utf8"));
+      const task = isRecord(config) && isRecord(config.tasks) ? config.tasks[name] : undefined;
+      const inputs = isRecord(task) ? task.inputs : undefined;
+      const snapshots = docsSnapshots().map((file) => `../../${file}`);
+      expect(inputs).toEqual(expect.arrayContaining(["$TURBO_DEFAULT$", ...snapshots]));
+    },
+  );
 
   test("[control:CI-DEPLOY-DOCKER] apps/api/Dockerfile keeps turbo prune and BuildKit cache mount", () => {
     const dockerfile = readFileSync(join(ROOT, "apps/api/Dockerfile"), "utf8");
