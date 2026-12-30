@@ -122,6 +122,28 @@
     "scope": "documents.read"
   },
   {
+    "operationId": "duplicates.dismiss",
+    "command": "duplicates dismiss",
+    "method": "POST",
+    "path": "/duplicates/dismiss",
+    "scope": "transactions.write"
+  },
+  {
+    "operationId": "duplicates.find",
+    "command": "duplicates find",
+    "method": "GET",
+    "path": "/duplicates",
+    "scope": "transactions.read"
+  },
+  {
+    "operationId": "duplicates.merge",
+    "command": "duplicates merge",
+    "method": "POST",
+    "path": "/duplicates/merge",
+    "scope": "transactions.write",
+    "confirm": true
+  },
+  {
     "operationId": "export.transactions",
     "command": "export transactions",
     "method": "POST",

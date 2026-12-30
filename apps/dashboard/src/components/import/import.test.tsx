@@ -244,13 +244,23 @@ test("only an import refusal with a request ID offers error details", () => {
   expect(renderError("file")).not.toContain("aria-haspopup");
 });
 
-test("the completed batch uses the standard underline for its transactions link", () => {
-  const html = renderPreview({ status: "completed" });
-  expect(html).toContain("/transactions?importBatch=" + batch);
-  expect(html).toContain(
-    "decoration-1 decoration-input underline-offset-3 hover:decoration-foreground",
-  );
-});
+test.each(["/transactions?importBatch=" + batch, "/transactions?view=review"])(
+  "the completed batch uses the standard underline for %s",
+  (href) => {
+    const html = renderPreview({ status: "completed" });
+    const link = html.match(/<a [^>]+>/g)?.find((tag) => tag.includes(`href="${href}"`));
+    const tokens = link?.match(/class="([^"]+)"/)?.[1]?.split(" ");
+    expect(tokens).toEqual(
+      expect.arrayContaining([
+        "underline",
+        "decoration-1",
+        "decoration-input",
+        "underline-offset-3",
+        "hover:decoration-foreground",
+      ]),
+    );
+  },
+);
 
 test("a fixed currency needs three capital letters before checking columns", () => {
   const fixed = { ...mapping, currency: undefined };

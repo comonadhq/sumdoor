@@ -31,7 +31,10 @@ import {
   type RegisteredEvent,
 } from "./registry";
 
-type DomainEvent = LedgerEvent & { readonly noticeSource?: NoticeSource };
+type DomainEvent = LedgerEvent & {
+  readonly noticeSource?: NoticeSource;
+  readonly auditId?: string;
+};
 
 export type {
   ActivityConsumer,
@@ -454,7 +457,10 @@ type PlannedActivity = {
   readonly payload: JsonObject;
   readonly groupId: string | null;
 } & (
-  | (Extract<ActivitySpec, { band: "audit" }> & { readonly undo: JsonObject | null })
+  | (Extract<ActivitySpec, { band: "audit" }> & {
+      readonly auditId: string | undefined;
+      readonly undo: JsonObject | null;
+    })
   | (Extract<ActivitySpec, { band: "notify" }> & {
       readonly undo: null;
       readonly source?: NoticeSource;
@@ -495,7 +501,7 @@ function planActivities(
       seenKeys.add(batchKey);
       planned.push(
         spec.band === "audit"
-          ? { ...spec, ...data, undo }
+          ? { ...spec, ...data, undo, auditId: domainEvent.auditId }
           : {
               ...spec,
               ...data,
@@ -552,6 +558,7 @@ export async function emit(
         const inserted = await db
           .insert(activities)
           .values({
+            id: item.auditId,
             spaceId: envelope.spaceId,
             type: item.type,
             band: "audit",

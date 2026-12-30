@@ -7,6 +7,7 @@ import { activitiesRouter } from "./activities";
 import { categoriesRouter } from "./categories";
 import { developerRouter } from "./developer";
 import { documentsRouter } from "./documents";
+import { duplicatesRouter } from "./duplicates";
 import { exportRouter } from "./export";
 import { fxRouter } from "./fx";
 import { importsRouter } from "./imports";
@@ -54,6 +55,7 @@ export const appRouter = router({
   rules: rulesRouter,
   job: jobRouter,
   /* lane: B */
+  duplicates: duplicatesRouter,
   imports: importsRouter,
   notifications: notificationsRouter,
   /* lane: C */

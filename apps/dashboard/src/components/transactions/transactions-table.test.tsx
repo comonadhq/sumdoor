@@ -47,8 +47,16 @@ import {
   sameSelectionBinding,
   sortedSelectionIds,
 } from "./bulk-bar";
-import type { Transaction, TransactionDetail, TransactionFigure } from "./door-types";
+import type {
+  Review,
+  ReviewCard,
+  Transaction,
+  TransactionDetail,
+  TransactionFigure,
+} from "./door-types";
+import { MergePreview, type useMerge } from "./merge-preview";
 import { TRANSACTION_PLACES, type TransactionPlace, type TransactionPlaceRow } from "./registry";
+import { ReviewQueue } from "./review-queue";
 import { SplitAmount, SplitEditor, updateSplitLine } from "./split-editor";
 import { TransactionFiles } from "./transaction-files";
 import { SheetSection } from "./transaction-sheet";
@@ -61,7 +69,6 @@ import {
 import { TRANSACTIONS_TABLE_DEFAULTS } from "./transactions-table-config";
 import { TransactionsView, useBulkRequests } from "./transactions-view";
 import { LegLink, orderedLegs, PairDetail, TransferBulk } from "./transfer-actions";
-import { TransferReview } from "./transfer-review";
 
 const FORMAT = {
   locale: "en-GB",
@@ -111,6 +118,49 @@ const inCatalogue = (children: ReactNode) => (
   </NextIntlClientProvider>
 );
 
+const checkedAt = "2026-10-30T12:00:00.000Z";
+
+function transferQueue({
+  items,
+  unallocated,
+}: inferRouterOutputs<AppRouter>["transfers"]["suggestions"]): Review {
+  return reviewQueue(
+    items.map((proposal) => ({
+      kind: "transfer_pair",
+      id: proposal.id,
+      proposal,
+      createdAt: checkedAt,
+    })),
+    unallocated,
+  );
+}
+
+function reviewQueue(items: ReviewCard[], unallocated: Review["unallocated"] = null): Review {
+  const byKind = {
+    duplicate: 0,
+    transfer_pair: 0,
+    needs_review: 0,
+    splits_stale: 0,
+    receipt_match: 0,
+    recurring_suggestion: 0,
+  };
+  for (const item of items) byKind[item.kind]++;
+  return {
+    items,
+    summary: {
+      total: items.length,
+      affectsFigures: items.length - byKind.receipt_match - byKind.recurring_suggestion,
+      oldestAt: items.length ? checkedAt : null,
+      byKind,
+    },
+    unallocated,
+    complete: true,
+    checkedAt,
+    reconnect: null,
+    nextOffset: null,
+  };
+}
+
 function pageOf(
   rows: readonly Transaction[],
   places: readonly TransactionPlaceRow[],
@@ -157,7 +207,8 @@ function pageOf(
   } else {
     client.setQueryData(key("transactions.list", query), read);
   }
-  if (extra.suggestions) client.setQueryData(key("transfers.suggestions"), extra.suggestions);
+  if (extra.suggestions)
+    client.setQueryData(key("duplicates.find", { offset: 0 }), transferQueue(extra.suggestions));
   client.setQueryData(key("accounts.list"), { state: "ready", data: extra.accounts ?? [] });
   client.setQueryData(
     key("tags.list"),
@@ -1227,7 +1278,10 @@ function actionDialog() {
   });
   queryClient.setQueryData(api.profile.options.queryKey(), {
     countries: [],
-    currencies: [{ code: "GBP", exponent: 2 }],
+    currencies: [
+      { code: "GBP", exponent: 2 },
+      { code: "EUR", exponent: 2 },
+    ],
   });
   queryClient.setQueryData(api.rules.list.queryKey({}), { rules: [], run: null });
   const source = {
@@ -1326,6 +1380,282 @@ function actionDialog() {
     close,
   };
 }
+
+const purchase = {
+  id: "10000000-0000-4000-8000-000000000001",
+  accountId: "10000000-0000-4000-8000-000000000002",
+  importBatchId: null,
+  description: "Harbour tram",
+  bookedDate: "2026-10-29",
+  currency: "EUR",
+  amountMinor: -1000,
+};
+const receiptMatch = {
+  kind: "receipt_match",
+  id: "10000000-0000-4000-8000-000000000003",
+  createdAt: checkedAt,
+  confidence: 95,
+  transaction: purchase,
+  document: {
+    id: "10000000-0000-4000-8000-000000000004",
+    merchant: "Harbour",
+    date: purchase.bookedDate,
+    currency: "EUR",
+    amountMinor: 1000,
+  },
+} satisfies ReviewCard;
+
+test("receipt review shows an unsigned total beside the signed purchase", async () => {
+  const { queryClient, api, render, doc, close } = actionDialog();
+  try {
+    queryClient.setQueryData(
+      api.duplicates.find.queryKey({ offset: 0 }),
+      reviewQueue([receiptMatch]),
+    );
+    await render(<ReviewQueue />);
+    const [receipt, payment] = doc.querySelectorAll('[data-slot="amount"]');
+    expect(payment?.querySelector('[aria-hidden="true"]')?.textContent).toBe("-€10.00");
+    expect(receipt?.querySelector('[aria-hidden="true"]')?.textContent).toBe("€10.00");
+    expect(receipt?.className).toContain("text-foreground");
+    expect(receipt?.className).not.toContain("text-inflow");
+  } finally {
+    await close();
+  }
+});
+
+test("review shows a neutral status for a missing Transaction amount", async () => {
+  const { queryClient, api, render, doc, close } = actionDialog();
+  try {
+    queryClient.setQueryData(
+      api.duplicates.find.queryKey({ offset: 0 }),
+      reviewQueue([
+        {
+          id: purchase.id,
+          kind: "needs_review",
+          createdAt: checkedAt,
+          reason: "missing_amount",
+          transaction: { ...purchase, amountMinor: null },
+        },
+      ]),
+    );
+    await render(<ReviewQueue />);
+    const card = doc.querySelector('[data-review-card="needs_review"]');
+    expect(card?.textContent).toContain(enGB.status.notAvailable);
+    const chip = card
+      ?.querySelectorAll('[data-slot="status-chip"]')
+      .find((node) => node.textContent === enGB.status.notAvailable);
+    expect(chip?.className ?? "").toContain("text-neutral-ink");
+  } finally {
+    await close();
+  }
+});
+
+const duplicate = {
+  id: "10000000-0000-4000-8000-000000000005",
+  kind: "duplicate",
+  createdAt: checkedAt,
+  tier: 4,
+  score: 1,
+  evidence: { sameAmount: true, daysApart: 1, descriptorSimilarity: 1 },
+  a: purchase,
+  b: { ...purchase, id: "10000000-0000-4000-8000-000000000006", bookedDate: "2026-10-30" },
+} satisfies ReviewCard;
+
+const survivor = {
+  baseCurrency: "EUR",
+  rawDescription: purchase.description,
+  bookedDate: purchase.bookedDate,
+  notes: null,
+  attachments: [],
+  tags: [],
+  splits: [],
+};
+
+type MergePlan = Extract<
+  NonNullable<ReturnType<typeof useMerge>["confirmation"]>,
+  { kind: "merge" }
+>["plan"];
+
+function mergePreview(plan: Pick<MergePlan, "survivingFields" | "conflicts" | "loserValues">) {
+  return (
+    <MergePreview
+      timeZone="America/New_York"
+      format={FORMAT}
+      action={{
+        busy: false,
+        failed: false,
+        lastMerge: null,
+        preview: mock(),
+        previewUndo: mock(),
+        confirm: mock(),
+        cancel: mock(),
+        confirmation: {
+          kind: "merge",
+          pair: duplicate,
+          choice: purchase.id,
+          token: "preview",
+          plan: { canonicalId: purchase.id, loserId: duplicate.b.id, ...plan },
+        },
+      }}
+    />
+  );
+}
+
+test.each([null, -990])(
+  "merge preview shows a neutral status for an unavailable base amount (%s)",
+  async (loser) => {
+    const { render, doc, close } = actionDialog();
+    try {
+      await render(
+        mergePreview({
+          survivingFields: { ...survivor, baseAmountMinor: -1000 },
+          loserValues: { baseCurrency: null },
+          conflicts: [{ field: "baseAmountMinor", survivor: -1000, loser, winner: "survivor" }],
+        }),
+      );
+      const dialog = doc.querySelector('[role="dialog"]');
+      expect(dialog?.textContent).toContain("€10.00");
+      const chip = dialog?.querySelector('[data-slot="status-chip"]');
+      expect(chip?.textContent).toBe(enGB.status.notAvailable);
+      expect(chip?.className ?? "").toContain("text-neutral-ink");
+    } finally {
+      await close();
+    }
+  },
+);
+
+test("merge preview formats calendar dates in the summary and both rows", async () => {
+  const { render, doc, close } = actionDialog();
+  try {
+    await render(
+      mergePreview({
+        survivingFields: {
+          ...survivor,
+          authorizedDate: "2026-10-28",
+          fxRateDate: "2026-10-27",
+          reconciledAt: checkedAt,
+        },
+        loserValues: { baseCurrency: "EUR" },
+        conflicts: [
+          {
+            field: "bookedDate",
+            survivor: purchase.bookedDate,
+            loser: duplicate.b.bookedDate,
+            winner: "survivor",
+          },
+          { field: "authorizedDate", survivor: "2026-10-28", loser: null, winner: "survivor" },
+          { field: "fxRateDate", survivor: "2026-10-27", loser: null, winner: "survivor" },
+          { field: "reconciledAt", survivor: checkedAt, loser: null, winner: "survivor" },
+        ],
+      }),
+    );
+    const dialog = doc.querySelector('[role="dialog"]');
+    expect(dialog?.textContent).not.toContain("2026-10-");
+    expect(dialog?.querySelectorAll("time").map((node) => node.textContent)).toEqual([
+      "29 Oct 2026",
+      "29 Oct 2026",
+      "30 Oct 2026",
+      "29 Oct 2026",
+      "28 Oct 2026",
+      "28 Oct 2026",
+      "27 Oct 2026",
+      "27 Oct 2026",
+      "30 Oct 2026, 08:00",
+      "30 Oct 2026, 08:00",
+    ]);
+  } finally {
+    await close();
+  }
+});
+
+test("merge preview names Categories on Transactions and Splits and hides unknown IDs", async () => {
+  const { queryClient, render, doc, close } = actionDialog();
+  const travel = "20000000-0000-4000-8000-000000000001";
+  const fares = "20000000-0000-4000-8000-000000000002";
+  const missing = "20000000-0000-4000-8000-000000000003";
+  const splits = [
+    {
+      id: "30000000-0000-4000-8000-000000000001",
+      categoryId: fares,
+      currency: "EUR",
+      amountMinor: -1000,
+      note: null,
+    },
+  ];
+  try {
+    queryClient.setQueryData([["categories", "list"], { type: "query" }], {
+      state: "ready",
+      data: [
+        { id: travel, name: "Travel" },
+        { id: fares, name: "Fares" },
+      ],
+    });
+    await render(
+      mergePreview({
+        survivingFields: { ...survivor, categoryId: travel, splits },
+        loserValues: { baseCurrency: "EUR" },
+        conflicts: [
+          { field: "categoryId", survivor: travel, loser: missing, winner: "survivor" },
+          { field: "splits", survivor: splits, loser: [], winner: "survivor" },
+        ],
+      }),
+    );
+    const text = doc.querySelector('[role="dialog"]')?.textContent;
+    expect(text).not.toContain(travel);
+    expect(text?.match(/Travel/g)).toHaveLength(2);
+    expect(text?.match(/Fares/g)).toHaveLength(2);
+    expect(text).toContain(enGB.ledger.transactions.splits.categoryUnavailable);
+    for (const id of [fares, missing]) expect(text).not.toContain(id);
+  } finally {
+    await close();
+  }
+});
+
+test("the empty review queue shows the last check in the profile locale and time zone", async () => {
+  const { queryClient, api, render, doc, close } = actionDialog();
+  try {
+    queryClient.setQueryData([["profile", "get"], { type: "query" }], {
+      locale: "en-US",
+      timezone: "America/New_York",
+      space: { id: "owner" },
+    });
+    queryClient.setQueryData(api.duplicates.find.queryKey({ offset: 0 }), reviewQueue([]));
+    await render(<ReviewQueue />);
+    expect(doc.body?.textContent).toContain("Last checked at 8:00 AM.");
+  } finally {
+    await close();
+  }
+});
+
+test("review shortcuts announce the key and its action once", () => {
+  const html = pageOf([], TRANSACTION_PLACES, "?view=review", {
+    suggestions: { items: [], unallocated: null },
+  });
+  const hints = [...html.matchAll(/<kbd ([^>]*)>([^<]+)<\/kbd>([^<]+)/g)];
+  expect(
+    hints.map(([, attributes, key]) => attributes?.match(/aria-label="([^"]+)"/)?.[1] ?? key),
+  ).toEqual(["j", "k", "m", "l", "d", "u"]);
+  expect(Object.fromEntries(hints.map(([, , key, action]) => [key, action]))).toEqual(
+    enGB.ledger.review.key,
+  );
+});
+
+test.each([
+  { card: duplicate, button: enGB.ledger.review.dismiss },
+  { card: receiptMatch, button: enGB.ledger.review.accept },
+  { card: receiptMatch, button: enGB.ledger.review.decline },
+])("review shows a destructive alert when $button fails", async ({ card, button }) => {
+  const { queryClient, api, render, click, mutation, checkAlert, close } = actionDialog();
+  try {
+    queryClient.setQueryData(api.duplicates.find.queryKey({ offset: 0 }), reviewQueue([card]));
+    mutation.mockRejectedValueOnce(new Error("offline"));
+    await render(<ReviewQueue />);
+    await click(button);
+    checkAlert(enGB.ledger.review.actionFailed);
+  } finally {
+    await close();
+  }
+});
 
 test("a completed similar Rule refreshes Transactions once after the pending run", async () => {
   const {
@@ -1447,21 +1777,24 @@ describe("Transfer and Rule feedback", () => {
   test("review flags a failed suggestion acceptance", async () => {
     const { queryClient, api, render, click, mutation, checkAlert, close } = actionDialog();
     try {
-      queryClient.setQueryData(api.transfers.suggestions.queryKey(), {
-        items: [
-          {
-            id: "proposal",
-            kind: "transfer",
-            outgoing: outgoingLeg,
-            incoming: incomingLeg,
-            score: "0.85",
-            evidence: {},
-          },
-        ],
-        unallocated: null,
-      });
+      queryClient.setQueryData(
+        api.duplicates.find.queryKey({ offset: 0 }),
+        transferQueue({
+          items: [
+            {
+              id: "proposal",
+              kind: "transfer",
+              outgoing: outgoingLeg,
+              incoming: incomingLeg,
+              score: "0.85",
+              evidence: {},
+            },
+          ],
+          unallocated: null,
+        }),
+      );
       mutation.mockRejectedValueOnce(new Error("offline"));
-      await render(<TransferReview />);
+      await render(<ReviewQueue />);
       await click(enGB.ledger.transfer.accept);
       checkAlert(enGB.ledger.transfer.failure);
     } finally {

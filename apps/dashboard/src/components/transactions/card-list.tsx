@@ -17,7 +17,9 @@ export function CardList<TRow>({
   getRowId,
   renderCard,
   isSelected,
+  fitContent = false,
 }: {
+  readonly fitContent?: boolean;
   readonly ariaLabel: string;
   readonly loadingLabel: string;
   readonly rows: readonly TRow[];
@@ -60,7 +62,8 @@ export function CardList<TRow>({
       aria-label={ariaLabel}
       data-slot="transaction-cards"
       className={cn(
-        "h-[70dvh] overflow-y-auto rounded-md border border-border bg-card md:hidden",
+        "overflow-y-auto rounded-md border border-border bg-card md:hidden",
+        fitContent ? "max-h-[70dvh]" : "h-[70dvh]",
         focusRingInset,
       )}
     >

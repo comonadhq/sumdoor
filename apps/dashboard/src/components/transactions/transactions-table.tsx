@@ -171,7 +171,11 @@ function TableAndCards<TRow>({
       rowSelection={rowSelection}
       onRowSelectionChange={onRowSelectionChange}
       bulkActions={bulkActions}
-      viewportHeightPx={VIEWPORT_HEIGHT_PX}
+      viewportHeightPx={
+        tableId === PREVIEW_TABLE_ID
+          ? Math.min(VIEWPORT_HEIGHT_PX, (rows.length + 1) * DATA_TABLE_ROW_HEIGHT_PX)
+          : VIEWPORT_HEIGHT_PX
+      }
     />
   );
   return (
@@ -184,6 +188,7 @@ function TableAndCards<TRow>({
         )}
       </div>
       <CardList
+        fitContent={tableId === PREVIEW_TABLE_ID}
         ariaLabel={t("tableAria")}
         loadingLabel={t("loading")}
         rows={rows}

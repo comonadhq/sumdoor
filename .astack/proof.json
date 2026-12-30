@@ -1,132 +1,417 @@
 {
   "version": 1,
-  "change": "B25/S7 MCP resources and prompts follow the caller's visible tools",
-  "base": "27fff509729f663735b3e6fc653166a2d1431fff",
+  "change": "B21/S5 The review queue explains each statement overlap before merge",
+  "base": "bb83d9f8efb509e0a8884e74c9824e7ef79ed81b",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "S7-VIEW",
-      "modelRefs": ["TypeOK", "Visible", "Guarded", "ReadOnly", "Isolated"]
+      "obligation": "B21-CONFIRMATION",
+      "modelRefs": [
+        "CountBeforePage",
+        "ReadOnly",
+        "Isolation",
+        "BoundPreview",
+        "OneDecision",
+        "SingleUndo",
+        "Completion"
+      ]
     },
     {
-      "path": "apps/api/src/mcp/catalogue.test.ts",
-      "obligation": "S7-DATA",
-      "modelRefs": ["TypeOK", "Visible", "Guarded", "ReadOnly", "Isolated"]
+      "path": "apps/api/src/__snapshots__/openapi.json",
+      "obligation": "B21-CONFIRMATION",
+      "modelRefs": ["ReadOnly", "Isolation", "BoundPreview"]
     },
     {
-      "path": "apps/api/src/mcp/merchant-resource.test.ts",
-      "obligation": "S7-DATA",
-      "modelRefs": ["Visible", "Guarded", "Isolated"]
+      "path": "apps/api/src/__tests__/duplicate-doors.test.ts",
+      "obligation": "B21-EVIDENCE",
+      "modelRefs": ["ReadOnly", "Isolation"]
     },
     {
-      "path": "apps/api/src/mcp/report-doors.test.ts",
-      "obligation": "S7-CALL",
-      "modelRefs": ["Visible", "Guarded"]
+      "path": "apps/api/src/__tests__/review-doors.test.ts",
+      "obligation": "B21-CONFIRMATION",
+      "modelRefs": [
+        "CountBeforePage",
+        "ReadOnly",
+        "Isolation",
+        "BoundPreview",
+        "OneDecision",
+        "SingleUndo",
+        "Completion"
+      ]
     },
     {
-      "path": "apps/api/src/mcp/server.ts",
-      "obligation": "S7-DATA",
-      "modelRefs": ["ReadOnly", "Isolated"]
+      "path": "apps/api/src/__tests__/transfer-doors.test.ts",
+      "obligation": "B21-CARDS",
+      "modelRefs": ["CountBeforePage", "ReadOnly", "Isolation"]
     },
     {
-      "path": "apps/api/src/rest/routers/mcp.ts",
-      "obligation": "S7-CALL",
-      "modelRefs": ["Guarded", "ReadOnly"]
+      "path": "apps/api/src/mcp/filter.test.ts",
+      "obligation": "B21-CARDS",
+      "modelRefs": ["CountBeforePage", "ReadOnly", "Isolation"]
+    },
+    {
+      "path": "apps/api/src/mcp/tools.snapshot.json",
+      "obligation": "B21-CONFIRMATION",
+      "modelRefs": ["ReadOnly", "Isolation", "BoundPreview"]
+    },
+    {
+      "path": "apps/api/src/services/inbox/__tests__/match.test.ts",
+      "obligation": "B21-CARDS",
+      "modelRefs": ["CountBeforePage", "ReadOnly", "Isolation"]
+    },
+    {
+      "path": "apps/api/src/services/inbox/read-contracts.ts",
+      "obligation": "B21-CARDS",
+      "modelRefs": ["CountBeforePage", "ReadOnly", "Isolation"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/__tests__/review-summary.test.ts",
+      "obligation": "B21-CARDS",
+      "modelRefs": ["CountBeforePage", "ReadOnly", "Isolation"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/import-contract.ts",
+      "obligation": "B21-EVIDENCE",
+      "modelRefs": ["ReadOnly", "Isolation"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/review.ts",
+      "obligation": "B21-CARDS",
+      "modelRefs": ["CountBeforePage", "ReadOnly", "Isolation"]
+    },
+    {
+      "path": "apps/api/src/services/ledger/transfer-reads.ts",
+      "obligation": "B21-CARDS",
+      "modelRefs": ["CountBeforePage", "ReadOnly", "Isolation"]
+    },
+    {
+      "path": "apps/api/src/services/notifications/events.ts",
+      "obligation": "B21-DECISIONS",
+      "modelRefs": ["OneDecision", "SingleUndo", "Isolation"]
+    },
+    {
+      "path": "apps/api/src/services/notifications/read-contracts.ts",
+      "obligation": "B21-CARDS",
+      "modelRefs": ["CountBeforePage", "ReadOnly", "Isolation"]
+    },
+    {
+      "path": "apps/api/src/trpc/routers/_app.ts",
+      "obligation": "B21-CONFIRMATION",
+      "modelRefs": ["ReadOnly", "Isolation", "BoundPreview"]
+    },
+    {
+      "path": "apps/api/src/trpc/routers/duplicates.ts",
+      "obligation": "B21-CONFIRMATION",
+      "modelRefs": [
+        "CountBeforePage",
+        "ReadOnly",
+        "Isolation",
+        "BoundPreview",
+        "OneDecision",
+        "SingleUndo",
+        "Completion"
+      ]
+    },
+    {
+      "path": "apps/dashboard/e2e/review.spec.ts",
+      "obligation": "B21-CONFIRMATION",
+      "modelRefs": [
+        "CountBeforePage",
+        "ReadOnly",
+        "Isolation",
+        "BoundPreview",
+        "OneDecision",
+        "SingleUndo",
+        "Completion"
+      ]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/import--state-overlaps__dark__1440.png",
+      "obligation": "B21-EVIDENCE",
+      "modelRefs": ["ReadOnly", "Isolation"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/import--state-overlaps__dark__390.png",
+      "obligation": "B21-EVIDENCE",
+      "modelRefs": ["ReadOnly", "Isolation"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/import--state-overlaps__light__1440.png",
+      "obligation": "B21-EVIDENCE",
+      "modelRefs": ["ReadOnly", "Isolation"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/import--state-overlaps__light__390.png",
+      "obligation": "B21-EVIDENCE",
+      "modelRefs": ["ReadOnly", "Isolation"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--state-review__dark__1440.png",
+      "obligation": "B21-CARDS",
+      "modelRefs": ["CountBeforePage", "ReadOnly", "Isolation"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--state-review__dark__390.png",
+      "obligation": "B21-CARDS",
+      "modelRefs": ["CountBeforePage", "ReadOnly", "Isolation"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--state-review__light__1440.png",
+      "obligation": "B21-CARDS",
+      "modelRefs": ["CountBeforePage", "ReadOnly", "Isolation"]
+    },
+    {
+      "path": "apps/dashboard/e2e/screens/transactions--state-review__light__390.png",
+      "obligation": "B21-CARDS",
+      "modelRefs": ["CountBeforePage", "ReadOnly", "Isolation"]
+    },
+    {
+      "path": "apps/dashboard/src/app/[locale]/(app)/(sidebar)/import/page.tsx",
+      "obligation": "B21-EVIDENCE",
+      "modelRefs": ["ReadOnly", "Isolation"]
+    },
+    {
+      "path": "apps/dashboard/src/app/[locale]/(app)/(sidebar)/transactions/page.tsx",
+      "obligation": "B21-CARDS",
+      "modelRefs": ["CountBeforePage", "ReadOnly", "Isolation"]
+    },
+    {
+      "path": "apps/dashboard/src/components/import/import.test.tsx",
+      "obligation": "B21-EVIDENCE",
+      "modelRefs": ["ReadOnly", "Isolation"]
+    },
+    {
+      "path": "apps/dashboard/src/components/import/preview.tsx",
+      "obligation": "B21-EVIDENCE",
+      "modelRefs": ["ReadOnly", "Isolation"]
+    },
+    {
+      "path": "apps/dashboard/src/components/transactions/card-list.tsx",
+      "obligation": "B21-EVIDENCE",
+      "modelRefs": ["ReadOnly", "Isolation"]
+    },
+    {
+      "path": "apps/dashboard/src/components/transactions/door-types.ts",
+      "obligation": "B21-CARDS",
+      "modelRefs": ["CountBeforePage", "ReadOnly", "Isolation"]
+    },
+    {
+      "path": "apps/dashboard/src/components/transactions/merge-preview.tsx",
+      "obligation": "B21-EVIDENCE",
+      "modelRefs": ["ReadOnly", "Isolation"]
+    },
+    {
+      "path": "apps/dashboard/src/components/transactions/overlap-evidence.tsx",
+      "obligation": "B21-EVIDENCE",
+      "modelRefs": ["ReadOnly", "Isolation"]
+    },
+    {
+      "path": "apps/dashboard/src/components/transactions/registry.ts",
+      "obligation": "B21-CARDS",
+      "modelRefs": ["CountBeforePage", "ReadOnly", "Isolation"]
+    },
+    {
+      "path": "apps/dashboard/src/components/transactions/review-challenge.ts",
+      "obligation": "B21-CONFIRMATION",
+      "modelRefs": ["ReadOnly", "Isolation", "BoundPreview"]
+    },
+    {
+      "path": "apps/dashboard/src/components/transactions/review-queue.tsx",
+      "obligation": "B21-DECISIONS",
+      "modelRefs": ["OneDecision", "SingleUndo", "Isolation"]
+    },
+    {
+      "path": "apps/dashboard/src/components/transactions/transactions-table.test.tsx",
+      "obligation": "B21-EVIDENCE",
+      "modelRefs": ["ReadOnly", "Isolation"]
+    },
+    {
+      "path": "apps/dashboard/src/components/transactions/transactions-table.tsx",
+      "obligation": "B21-EVIDENCE",
+      "modelRefs": ["ReadOnly", "Isolation"]
+    },
+    {
+      "path": "apps/dashboard/src/components/transactions/transactions-view.tsx",
+      "obligation": "B21-CARDS",
+      "modelRefs": ["CountBeforePage", "ReadOnly", "Isolation"]
+    },
+    {
+      "path": "apps/dashboard/src/components/transactions/transfer-review.tsx",
+      "obligation": "B21-DECISIONS",
+      "modelRefs": ["OneDecision", "SingleUndo", "Isolation"]
+    },
+    {
+      "path": "apps/dashboard/src/lib/search-params/transactions.ts",
+      "obligation": "B21-CARDS",
+      "modelRefs": ["CountBeforePage", "ReadOnly", "Isolation"]
+    },
+    {
+      "path": "apps/dashboard/src/trpc/server.tsx",
+      "obligation": "B21-CONFIRMATION",
+      "modelRefs": ["ReadOnly", "Isolation", "BoundPreview"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "S7-VIEW",
-      "modelRefs": ["TypeOK", "Visible", "Guarded", "ReadOnly", "Isolated"]
+      "obligation": "B21-CONFIRMATION",
+      "modelRefs": [
+        "CountBeforePage",
+        "ReadOnly",
+        "Isolation",
+        "BoundPreview",
+        "OneDecision",
+        "SingleUndo",
+        "Completion"
+      ]
     },
     {
-      "path": "docs/adr/0011-mcp-sdk-v2-in-hono-descriptors-oauth-contract-test.md",
-      "obligation": "S7-VIEW",
-      "modelRefs": ["TypeOK", "Visible", "Guarded", "ReadOnly", "Isolated"]
+      "path": "docs/adr/0014-transaction-identity-relink-dedup-pending-merge.md",
+      "obligation": "B21-CONFIRMATION",
+      "modelRefs": [
+        "CountBeforePage",
+        "ReadOnly",
+        "Isolation",
+        "BoundPreview",
+        "OneDecision",
+        "SingleUndo",
+        "Completion"
+      ]
     },
     {
-      "path": "docs/product/blocks/B25.md",
-      "obligation": "S7-VIEW",
-      "modelRefs": ["TypeOK", "Visible", "Guarded", "ReadOnly", "Isolated"]
+      "path": "docs/product/blocks/B21.md",
+      "obligation": "B21-CONFIRMATION",
+      "modelRefs": [
+        "CountBeforePage",
+        "ReadOnly",
+        "Isolation",
+        "BoundPreview",
+        "OneDecision",
+        "SingleUndo",
+        "Completion"
+      ]
     },
     {
-      "path": "docs/product/pending/alex-b25-s7-mcp-resources-prompts.md",
-      "obligation": "S7-VIEW",
-      "modelRefs": ["TypeOK", "Visible", "Guarded", "ReadOnly", "Isolated"]
+      "path": "docs/product/pending/alex-b21-s5-review-queue.md",
+      "obligation": "B21-CONFIRMATION",
+      "modelRefs": [
+        "CountBeforePage",
+        "ReadOnly",
+        "Isolation",
+        "BoundPreview",
+        "OneDecision",
+        "SingleUndo",
+        "Completion"
+      ]
     },
     {
-      "path": "formal/b25-s7-mcp-resources-prompts/Catalogue.cfg",
-      "obligation": "S7-VIEW",
-      "modelRefs": ["TypeOK", "Visible", "Guarded", "ReadOnly", "Isolated"]
+      "path": "formal/b21-s5-review-queue/ReviewQueue.cfg",
+      "obligation": "B21-CONFIRMATION",
+      "modelRefs": [
+        "CountBeforePage",
+        "ReadOnly",
+        "Isolation",
+        "BoundPreview",
+        "OneDecision",
+        "SingleUndo",
+        "Completion"
+      ]
     },
     {
-      "path": "formal/b25-s7-mcp-resources-prompts/Catalogue.tla",
-      "obligation": "S7-VIEW",
-      "modelRefs": ["TypeOK", "Visible", "Guarded", "ReadOnly", "Isolated"]
+      "path": "formal/b21-s5-review-queue/ReviewQueue.tla",
+      "obligation": "B21-CONFIRMATION",
+      "modelRefs": [
+        "CountBeforePage",
+        "ReadOnly",
+        "Isolation",
+        "BoundPreview",
+        "OneDecision",
+        "SingleUndo",
+        "Completion"
+      ]
     },
     {
-      "path": "formal/b25-s7-mcp-resources-prompts/contract.md",
-      "obligation": "S7-VIEW",
-      "modelRefs": ["TypeOK", "Visible", "Guarded", "ReadOnly", "Isolated"]
+      "path": "formal/b21-s5-review-queue/contract.md",
+      "obligation": "B21-CONFIRMATION",
+      "modelRefs": [
+        "CountBeforePage",
+        "ReadOnly",
+        "Isolation",
+        "BoundPreview",
+        "OneDecision",
+        "SingleUndo",
+        "Completion"
+      ]
     },
     {
-      "path": "formal/b25-s7-mcp-resources-prompts/spec-drift.json",
-      "obligation": "S7-VIEW",
-      "modelRefs": ["TypeOK", "Visible", "Guarded", "ReadOnly", "Isolated"]
+      "path": "formal/b21-s5-review-queue/spec-drift.json",
+      "obligation": "B21-CONFIRMATION",
+      "modelRefs": [
+        "CountBeforePage",
+        "ReadOnly",
+        "Isolation",
+        "BoundPreview",
+        "OneDecision",
+        "SingleUndo",
+        "Completion"
+      ]
     },
     {
-      "path": "packages/mcp/conformance.test.ts",
-      "obligation": "S7-WIRE",
-      "modelRefs": ["Visible", "Guarded", "ReadOnly"]
+      "path": "packages/cli/src/__snapshots__/commands.json",
+      "obligation": "B21-CONFIRMATION",
+      "modelRefs": ["ReadOnly", "Isolation", "BoundPreview"]
     },
     {
-      "path": "packages/mcp/src/guard.ts",
-      "obligation": "S7-READ",
-      "modelRefs": ["Visible", "ReadOnly"]
+      "path": "packages/cli/src/commands.ts",
+      "obligation": "B21-CONFIRMATION",
+      "modelRefs": ["ReadOnly", "Isolation", "BoundPreview"]
     },
     {
-      "path": "packages/mcp/src/index.ts",
-      "obligation": "S7-CALL",
-      "modelRefs": ["Guarded"]
+      "path": "packages/cli/src/door-usage.ts",
+      "obligation": "B21-CONFIRMATION",
+      "modelRefs": ["ReadOnly", "Isolation", "BoundPreview"]
     },
     {
-      "path": "packages/mcp/src/resources.ts",
-      "obligation": "S7-READ",
-      "modelRefs": ["TypeOK", "Visible", "Guarded", "ReadOnly", "Isolated"]
+      "path": "packages/i18n/messages/en-GB/ledger.json",
+      "obligation": "B21-EVIDENCE",
+      "modelRefs": ["ReadOnly", "Isolation"]
     },
     {
-      "path": "packages/mcp/src/server.ts",
-      "obligation": "S7-VIEW",
-      "modelRefs": ["Visible", "Isolated"]
+      "path": "tooling/parity/report.md",
+      "obligation": "B21-CONFIRMATION",
+      "modelRefs": ["ReadOnly", "Isolation", "BoundPreview"]
     }
   ],
   "domain": {
-    "context": "Agentic surface",
+    "context": "Ledger — accounts, transactions, transfers, FX",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "packages/mcp/src/resources.ts",
-      "symbol": "visibleCatalogue"
+      "path": "apps/api/src/services/ledger/review.ts",
+      "symbol": "reviewSummary"
     },
-    "terms": ["Space", "User", "Door", "Scope", "API key", "MCP tool", "MCP resource / prompt"],
+    "terms": ["Duplicate candidate", "Transaction", "Transfer", "Space"],
     "invariants": [
       {
-        "name": "TypeOK",
-        "modelRef": "TypeOK"
-      },
-      {
-        "name": "Visible",
-        "modelRef": "Visible"
-      },
-      {
-        "name": "Guarded",
-        "modelRef": "Guarded"
+        "name": "CountBeforePage",
+        "modelRef": "CountBeforePage"
       },
       {
         "name": "ReadOnly",
         "modelRef": "ReadOnly"
       },
       {
-        "name": "Isolated",
-        "modelRef": "Isolated"
+        "name": "Isolation",
+        "modelRef": "Isolation"
+      },
+      {
+        "name": "BoundPreview",
+        "modelRef": "BoundPreview"
+      },
+      {
+        "name": "OneDecision",
+        "modelRef": "OneDecision"
+      },
+      {
+        "name": "SingleUndo",
+        "modelRef": "SingleUndo"
       }
     ],
     "adrs": [
@@ -136,8 +421,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/b25-s7-mcp-resources-prompts/spec-drift.json",
-      "criteria": ["S7-READ", "S7-VIEW", "S7-CALL", "S7-DATA", "S7-WIRE"]
+      "matrix": "formal/b21-s5-review-queue/spec-drift.json",
+      "criteria": ["B21-CARDS", "B21-EVIDENCE", "B21-CONFIRMATION", "B21-DECISIONS"]
     }
   },
   "category": {
@@ -146,150 +431,171 @@
     },
     "objects": [
       {
-        "name": "CatalogueRequest",
+        "name": "OpenCards",
         "link": {
-          "path": "packages/mcp/src/resources.ts",
-          "symbol": "catalogueDependencies"
+          "path": "apps/api/src/services/ledger/review.ts",
+          "symbol": "reviewSummary"
         }
       },
       {
-        "name": "RequiredReads",
+        "name": "ReviewCounts",
         "link": {
-          "path": "packages/mcp/src/resources.ts",
-          "symbol": "catalogueDependencies"
+          "path": "apps/api/src/services/ledger/review.ts",
+          "symbol": "reviewSummary"
         }
       }
     ],
     "arrows": [
       {
-        "name": "catalogueDependencies",
+        "name": "reviewSummary",
+        "from": "OpenCards",
+        "to": "ReviewCounts",
         "link": {
-          "path": "packages/mcp/src/resources.ts",
-          "symbol": "catalogueDependencies"
+          "path": "apps/api/src/services/ledger/review.ts",
+          "symbol": "reviewSummary"
         },
-        "effects": [],
-        "from": "CatalogueRequest",
-        "to": "RequiredReads"
+        "effects": []
       }
     ],
     "composites": [],
-    "equality": "Equal request parameters, method and report registry give the same ordered read names.",
+    "equality": "Equal sets of open cards yield identical counts and the same earliest time in every order.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "Dependency lookup defines no custom composition, functor or monad."
+        "reason": "This projection defines no custom composition, functor or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "Dependency lookup defines no custom composition, functor or monad."
+        "reason": "This projection defines no custom composition, functor or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "Dependency lookup defines no custom composition, functor or monad."
+        "reason": "This projection defines no custom composition, functor or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "Dependency lookup defines no custom composition, functor or monad."
+        "reason": "This projection defines no custom composition, functor or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "Dependency lookup defines no custom composition, functor or monad."
+        "reason": "This projection defines no custom composition, functor or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "Dependency lookup defines no custom composition, functor or monad."
+        "reason": "This projection defines no custom composition, functor or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "Dependency lookup defines no custom composition, functor or monad."
+        "reason": "This projection defines no custom composition, functor or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "Dependency lookup defines no custom composition, functor or monad."
+        "reason": "This projection defines no custom composition, functor or monad."
       }
     ],
-    "typedWitness": "packages/mcp/conformance.test.ts"
+    "typedWitness": "apps/api/src/services/ledger/__tests__/review-summary.test.ts"
   },
   "abstraction": {
-    "hides": "Registration and batch admission use the same read dependencies, including the secondary read of a prompt.",
+    "hides": "One projection collects the open cards and counts them before it selects the page.",
     "callersKnow": [
-      "Supply the current principal and the registered descriptors for each request.",
-      "A read requires its Scope and must be enabled on the key."
+      "Transfer and receipt details require the corresponding read Scope.",
+      "Confirmation requires the same principal, input and effect.",
+      "Undo uses the audit ID of the confirmed merge."
     ],
-    "deletionTest": "Without the catalogue each handler would have to repeat the dependency check for discovery and direct calls.",
+    "deletionTest": "Separate counts could disagree with the open cards or hide a failed read.",
     "alternatives": [
       {
-        "name": "One global registration",
-        "rejectedBecause": "A subsequent caller could discover a read that only a previous caller could use."
+        "name": "Count the page",
+        "rejectedBecause": "A page can omit open pairs."
+      },
+      {
+        "name": "Use a saved plan",
+        "rejectedBecause": "An edit can change the survivor after the first call."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "packages/mcp/src/resources.ts",
-          "symbol": "visibleCatalogue"
+          "path": "apps/api/src/services/ledger/review.ts",
+          "symbol": "reviewCards"
         },
-        "modelAction": "Discover"
+        "modelAction": "Read"
       },
       {
         "concrete": {
-          "path": "apps/api/src/rest/routers/mcp.ts",
-          "symbol": "hiddenToolRefusal"
+          "path": "apps/api/src/services/ledger/duplicate-merge.ts",
+          "symbol": "previewMerge"
         },
-        "modelAction": "Dispatch"
+        "modelAction": "Preview"
       },
       {
         "concrete": {
-          "path": "packages/mcp/src/resources.ts",
-          "symbol": "registerCatalogue"
+          "path": "apps/api/src/services/ledger/duplicate-merge.ts",
+          "symbol": "confirmMerge"
         },
-        "modelAction": "Dispatch"
+        "modelAction": "Confirm"
       },
       {
         "concrete": {
-          "path": "apps/api/src/mcp/server.ts",
-          "symbol": "handleRequest"
+          "path": "apps/api/src/services/ledger/duplicate-merge.ts",
+          "symbol": "dismissDuplicate"
         },
-        "modelAction": "Finish"
+        "modelAction": "Dismiss"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/ledger/duplicate-merge.ts",
+          "symbol": "unmerge"
+        },
+        "modelAction": "Undo"
       }
     ],
     "omitted": [
-      "Tests cover both revisions, Zod parsing, response sizes, the Merchant projection and database isolation."
+      "Tests compare evidence on both views and all four Doors.",
+      "Ledger locks the pair and validates each field."
     ]
   },
   "model": {
-    "module": "formal/b25-s7-mcp-resources-prompts/Catalogue.tla",
-    "config": "formal/b25-s7-mcp-resources-prompts/Catalogue.cfg",
+    "module": "formal/b21-s5-review-queue/ReviewQueue.tla",
+    "config": "formal/b21-s5-review-queue/ReviewQueue.cfg",
     "dependencies": [],
     "bounds": [
-      "Two Spaces, two reads, one write and every subset of available, granted and disabled reads.",
-      "Three surfaces, four request sets and three target ID cases."
+      "Two open cards, one visible page slot and one source that can fail.",
+      "Three callers, two decisions, four retry conditions and three inverse conditions.",
+      "One decision and two Undo attempts."
     ],
-    "fairness": [],
-    "invariants": ["TypeOK", "Visible", "Guarded", "ReadOnly", "Isolated"],
-    "properties": []
+    "fairness": ["Weak fairness of Next requires both attempts to finish."],
+    "invariants": [
+      "CountBeforePage",
+      "ReadOnly",
+      "Isolation",
+      "BoundPreview",
+      "OneDecision",
+      "SingleUndo"
+    ],
+    "properties": ["Completion"]
   },
   "negative": {
-    "file": "formal/b25-s7-mcp-resources-prompts/Catalogue.tla",
-    "action": "Dispatch",
-    "original": "Required(request') \\subseteq Allowed",
-    "replacement": "Required(request') \\subseteq (installed \\cap granted \\cap Reads)",
-    "defect": "Dispatch ignores disabled tools and can run a read absent from discovery.",
+    "file": "formal/b21-s5-review-queue/ReviewQueue.tla",
+    "action": "Confirm",
+    "original": "IF token /\\ Fresh",
+    "replacement": "IF token",
+    "defect": "A token can confirm a different input, principal or plan.",
     "expect": {
       "kind": "invariant",
-      "name": "Guarded"
+      "name": "BoundPreview"
     }
   },
   "limits": [
-    "The model represents a batch by the union of its dependencies. HTTP tests exercise dispatch order and the refusal body.",
-    "The model abstracts RLS to a comparison of Spaces. API tests use the database and two Users."
+    "A single bit represents the current plan. The Door tests change its input, principal and fields.",
+    "The model covers the first page. Tests compare all six counts and permissions for each source."
   ]
 }

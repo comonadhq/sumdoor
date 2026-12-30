@@ -157,6 +157,21 @@ for (const door of DOORS)
     expect(await call("transfers.suggestions")).toMatchObject({
       items: [{ id: suggestionId, evidence: { exact_amount: true } }],
     });
+    const summary = { total: 1, affectsFigures: 1, byKind: { transfer_pair: 1 } };
+    expect(await call("duplicates.find")).toMatchObject({
+      summary,
+      items: [
+        {
+          kind: "transfer_pair",
+          id: suggestionId,
+          proposal: { outgoing: { id: outflowId }, incoming: { id: inflowId } },
+        },
+      ],
+    });
+    const limited = await doors.mintKey(owner, ["transactions.read"]);
+    expect(
+      dataOf(await doors.call(door, { procedure: "duplicates.find", input: {}, bearer: limited })),
+    ).toMatchObject({ summary, items: [], complete: false, unallocated: null });
     const draft = {
       draftId: crypto.randomUUID(),
       priority: 0,
