@@ -190,6 +190,40 @@ test.each(["current_minor", "current_anchor", "provider"])(
   },
 );
 
+async function reconciliationCounts(spaceId: string) {
+  const [counts] = await sql`select
+    (select count(*)::int from reconciliations where space_id=${spaceId}) as "rowCount",
+    (select count(*)::int from activities where space_id=${spaceId}
+      and type='reconciliation_started') as "auditCount"`;
+  return z.object({ rowCount: z.int(), auditCount: z.int() }).parse(counts);
+}
+
+test("REST and tRPC share one reconciliation when optional keys are omitted or undefined", async () => {
+  const owner = await doors.mintPerson("retry", home);
+  try {
+    const { spaceId, jwt: bearer } = owner;
+    const accountId = await mintAccount(db, spaceId, "EUR");
+    const input = { accountId, currency: "EUR", statementDate, statementBalanceMinor: 0 };
+    const start = { bearer, procedure: "reconcile.start", input };
+    const first = guid.parse(dataOf(await doors.call("rest", start)));
+    const retry = guid.parse(
+      dataOf(
+        await doors.call("trpc", {
+          ...start,
+          input: { ...input, inboxItemId: undefined, requestId: undefined },
+        }),
+      ),
+    );
+    expect({ sameId: retry.id === first.id, ...(await reconciliationCounts(spaceId)) }).toEqual({
+      sameId: true,
+      rowCount: 1,
+      auditCount: 1,
+    });
+  } finally {
+    await owner.user.drop();
+  }
+});
+
 const empty = {
   duplicate: 0,
   transfer_pair: 0,

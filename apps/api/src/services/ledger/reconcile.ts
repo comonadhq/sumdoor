@@ -138,7 +138,14 @@ export async function startReconciliation(
   const { accountId, currency, statementDate, statementBalanceMinor, inboxItemId } = input;
   const account = await lockAccount(db, spaceId, accountId);
   if (!account) return refused({ code: "FORBIDDEN" });
-  const requestKey = creationDigest(input);
+  const requestKey = creationDigest({
+    accountId,
+    statementDate,
+    currency,
+    statementBalanceMinor: Object.is(statementBalanceMinor, -0) ? 0 : statementBalanceMinor,
+    inboxItemId: inboxItemId ?? null,
+    requestId: input.requestId ?? null,
+  });
   const prior = await reconciliationBy(db, spaceId, { requestKey });
   if (prior) return { ok: true, result: RECONCILIATION.parse(prior), created: false };
   if (inboxItemId && !(await hasStatement(db, spaceId, inboxItemId)))
