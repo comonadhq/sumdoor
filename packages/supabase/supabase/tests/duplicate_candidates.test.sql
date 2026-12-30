@@ -3,7 +3,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = extensions, public;
 grant sumdoor_service, sumdoor_jobs to postgres with set true, inherit false;
-select plan(28);
+select plan(31);
 
 select results_eq(
   $$ select count(*), count(distinct t.account_id), count(distinct t.space_id),
@@ -84,11 +84,28 @@ select is((select count(*) from attachments where id=pg_temp.tx(8)),1::bigint,'o
 select is_empty($$update attachments set transaction_id=pg_temp.tx(2) where id=pg_temp.tx(8) returning id$$,
   '[control:B21-FILE] authenticated cannot move the Inbox link');
 set local role sumdoor_service;
+update transactions set notes=case when id=pg_temp.tx(2) then 'kept' else 'old' end,
+  locked_fields=array['notes'], provider_txn_id=id::text
+  where space_id=(select space_id from fixture where n=1) and id in (pg_temp.tx(2),pg_temp.tx(3));
 update duplicate_candidates set status='merged',evidence='{"merge":{"loserValues":{"notes":"old"}}}'
   where space_id=(select space_id from fixture where n=1) and a_id=pg_temp.tx(2) and b_id=pg_temp.tx(3);
 update transactions set merged_into_id=pg_temp.tx(2) where id=pg_temp.tx(3);
 update attachments set transaction_id=pg_temp.tx(2) where id=pg_temp.tx(8) and transaction_id=pg_temp.tx(3);
+set local role sumdoor_jobs;
+select is_empty($$insert into duplicate_candidates(space_id,a_id,b_id,tier,score,evidence)
+  select space_id,pg_temp.tx(2),pg_temp.tx(3),4,1,'{}' from fixture where n=1
+  on conflict (space_id,a_id,b_id) do nothing returning id$$,
+  '[control:S10-PAIR] I20_merge_precedence replay cannot replace the original decision');
+select is_empty($$insert into transactions(space_id,account_id,provider_txn_id,amount_minor,currency,booked_date,status)
+  select space_id,account_id,pg_temp.tx(3)::text,-500,'EUR','2026-10-20','posted' from fixture where n=1
+  on conflict do nothing returning id$$,'I14_no_resurrection the hidden Provider ID remains occupied');
 set local role authenticated;
+select results_eq($$select t.notes,t.locked_fields,c.evidence #>> '{merge,loserValues,notes}',l.notes
+  from duplicate_candidates c join transactions t on (t.space_id,t.id)=(c.space_id,c.a_id)
+  join transactions l on (l.space_id,l.id,l.merged_into_id)=(c.space_id,c.b_id,t.id)
+  where c.status='merged' and c.b_id=pg_temp.tx(3)$$,
+  $$values ('kept'::text,array['notes'],'old'::text,'old'::text)$$,
+  'I20_merge_precedence the survivor keeps its lock and the evidence identifies the other edit');
 select is((select evidence #>> '{merge,loserValues,notes}' from duplicate_candidates
   where status='merged' and a_id=pg_temp.tx(2) and b_id=pg_temp.tx(3)), 'old','I20_merge_precedence retains the other value on the original pair');
 select is((select merged_into_id from transactions where id=pg_temp.tx(3)),pg_temp.tx(2),'I14_no_resurrection retains the loser');

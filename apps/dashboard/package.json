@@ -15,6 +15,7 @@
     "@dnd-kit/core": "6.3.1",
     "@dnd-kit/sortable": "10.0.0",
     "@dnd-kit/utilities": "3.2.2",
+    "@number-flow/react": "0.6.2",
     "@sumdoor/api": "workspace:*",
     "@sumdoor/categories": "workspace:*",
     "@sumdoor/i18n": "workspace:*",
@@ -37,6 +38,7 @@
     "posthog-js": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
+    "recharts": "catalog:",
     "superjson": "catalog:",
     "zod": "catalog:"
   },

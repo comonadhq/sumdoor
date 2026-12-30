@@ -13,9 +13,9 @@ import { useTRPC } from "../../trpc/client";
 import { AccountsTable } from "./accounts-table";
 import { HeaderPlace } from "./header-place";
 import { LoadFailed } from "./load-failed";
-import { NetWorthSummary } from "./net-worth-summary";
+import { NetWorthSummary, useNetWorth } from "./net-worth-summary";
 import { ACCOUNT_PLACES, type AccountPlaceFiller } from "./registry";
-import { useMoneyFormat } from "./use-money-format";
+import { useAccountFormat } from "./use-money-format";
 
 export function AccountsView({
   initialSettings,
@@ -28,10 +28,11 @@ export function AccountsView({
   const trpc = useTRPC();
   const { openAddData, openAccount } = useSheet();
   const onOpenAccount = useCallback((id: string) => void openAccount(id), [openAccount]);
+  const report = useNetWorth().data;
   const accounts = useQuery(trpc.accounts.list.queryOptions());
   const wallets = useQuery(trpc.wallets.list.queryOptions());
   const kinds = useQuery(trpc.accounts.kinds.queryOptions());
-  const { format, queries: formatQueries } = useMoneyFormat();
+  const { format, queries: formatQueries } = useAccountFormat();
   const queries = [accounts, wallets, kinds, ...formatQueries];
 
   const title = <h1 className="text-xl font-semibold tracking-tight">{t("shell.nav.accounts")}</h1>;
@@ -86,6 +87,7 @@ export function AccountsView({
         <NetWorthSummary format={format} />
       </HeaderPlace>
       <AccountsTable
+        report={report?.state === "ready" || report?.state === "partial" ? report.data : undefined}
         accounts={accounts.data.data}
         wallets={wallets.data.state === "ready" ? wallets.data.data : []}
         kinds={kinds.data.data}

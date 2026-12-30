@@ -48,3 +48,36 @@ export function orderedIds(a: string, b: string): PairIds {
 export function pairKey(a: string, b: string): string {
   return JSON.stringify(orderedIds(a, b));
 }
+
+type ScoredOverlap = {
+  readonly loserId: string;
+  readonly canonicalId: string;
+  readonly tier: 4 | 5;
+  readonly evidence: { readonly daysApart: number; readonly descriptorSimilarity: number };
+};
+
+/** Select one-to-one links from scored pairs in a single Account's overlap window (ADR 0014 D2, D5). */
+export function assignOverlaps(source: "relink" | "csv", pairs: readonly ScoredOverlap[]) {
+  const ranked = pairs
+    .filter(({ tier, evidence: { daysApart, descriptorSimilarity } }) =>
+      source === "csv"
+        ? tier === 4 && daysApart <= 3
+        : daysApart <= 1 && descriptorSimilarity >= 0.8,
+    )
+    .sort(
+      (a, b) =>
+        b.evidence.descriptorSimilarity - a.evidence.descriptorSimilarity ||
+        a.evidence.daysApart - b.evidence.daysApart ||
+        a.loserId.localeCompare(b.loserId) ||
+        a.canonicalId.localeCompare(b.canonicalId),
+    );
+  const used = new Set<string>();
+  const links = [];
+  for (const { loserId, canonicalId } of ranked) {
+    if (loserId === canonicalId || used.has(loserId) || used.has(canonicalId)) continue;
+    used.add(loserId);
+    used.add(canonicalId);
+    links.push({ loserId, canonicalId });
+  }
+  return links;
+}

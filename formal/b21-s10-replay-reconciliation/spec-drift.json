@@ -1,0 +1,94 @@
+{
+  "version": 1,
+  "specs": [
+    "formal/b21-s10-replay-reconciliation/contract.md"
+  ],
+  "tests": [
+    "apps/api/src/__tests__/duplicates-doors.test.ts",
+    "apps/api/src/services/ledger/__tests__/canonical-replay.test.ts",
+    "apps/api/src/services/ledger/__tests__/import-undo.test.ts",
+    "apps/api/src/services/ledger/__tests__/merge.test.ts",
+    "apps/api/src/services/ledger/__tests__/reconciliation.test.ts",
+    "packages/db/__tests__/invariants/I14_no_resurrection.test.ts",
+    "packages/ledger/relink-merge.test.ts",
+    "packages/supabase/supabase/tests/duplicate_candidates.test.sql",
+    "packages/supabase/supabase/tests/reconciliations.test.sql"
+  ],
+  "links": [
+    {
+      "criterion": "S10-CANONICAL",
+      "controls": [
+        "B21-FORWARD",
+        "B21-TOMBSTONE",
+        "B21-FLAG",
+        "B21-LOCKED-REPLAY",
+        "B21-PATH-REFUSAL",
+        "B21-FLAG-PAIR",
+        "B21-STABLE-STATUS",
+        "B21-STABLE-LOSER",
+        "B21-EXPANDED",
+        "B21-FLAG-IDS",
+        "S10-REFUSAL",
+        "S10-ORDER",
+        "B21-INVERSE",
+        "B21-ATOMIC",
+        "B21-LINK",
+        "B21-REPLAY",
+        "B21-SUGGESTIONS",
+        "S10-UNMERGE",
+        "B07-S8-I14",
+        "S10-STORED",
+        "S10-RELINK",
+        "S10-CSV",
+        "B21-SEED",
+        "B21-PAIR",
+        "B21-FILE",
+        "S10-PAIR"
+      ]
+    },
+    {
+      "criterion": "S10-IMPORT",
+      "controls": [
+        "B11-REVIEW",
+        "B11-STATE",
+        "B11-RESTORE",
+        "B11-PARTITION",
+        "B14-UNDO",
+        "B21-IMPORT",
+        "S10-KEEP",
+        "S10-RESTORE"
+      ]
+    },
+    {
+      "criterion": "S10-STATEMENT",
+      "controls": [
+        "S9-BALANCE",
+        "S9-COVERAGE",
+        "S9-SPREAD",
+        "S9-REVERSE",
+        "S10-ELIGIBLE",
+        "S10-MINOR",
+        "S9-OUTCOME",
+        "S10-HISTORY"
+      ]
+    },
+    {
+      "criterion": "S10-ACCESS",
+      "controls": [
+        "S9-DOORS",
+        "S9-QUEUE",
+        "S9-SCOPE",
+        "S10-RETRY",
+        "S10-DOORS",
+        "S10-SPACE",
+        "B21-REPLAY-RLS",
+        "B11-ACCESS",
+        "B21-OWNER",
+        "S9-COUNTS",
+        "B21-GRANTS",
+        "S9-GRANTS"
+      ]
+    }
+  ],
+  "exemptions": []
+}

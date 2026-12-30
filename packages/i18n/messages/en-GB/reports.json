@@ -84,6 +84,58 @@
     "thisMonth": "This month",
     "up": "Move up {name}"
   },
+  "netWorth": {
+    "access": {
+      "instant": "Instant access",
+      "locked": "Locked",
+      "notice": "Notice required",
+      "unknown": "Access unknown"
+    },
+    "accounts": "View accounts",
+    "adjustments": "Adjustments",
+    "assets": "Assets",
+    "basis": "Report date",
+    "comparison": "Comparison unavailable",
+    "coverage": "{covered} of {enabled, plural, one {# account} other {# accounts}} included today.",
+    "currencyFailed": "The change to {to} failed.",
+    "currencyUpdating": "Changing the base currency to {to}.",
+    "debt": "Liabilities today",
+    "delta": "Δ",
+    "deltaLabel": "Change in net worth",
+    "flows": "Flows",
+    "fx": "FX",
+    "gap": "{from} to {through} ·",
+    "group": {
+      "cash": "Cash",
+      "investment": "Investments",
+      "pension": "Pension"
+    },
+    "instructions": "Use the arrow keys to explore dates. Press Enter to read the table.",
+    "liabilities": "Liabilities",
+    "market": "Market",
+    "masked": "Amounts are hidden.",
+    "missing": "Daily balances are missing for part of this period.",
+    "noHistory": "Daily balances are unavailable.",
+    "partial": "{covered} of {enabled, plural, one {# account} other {# accounts}} included.",
+    "range": {
+      "all": "All",
+      "month": "1M",
+      "quarter": "3M",
+      "year": "1Y"
+    },
+    "rate": "{currency} rate from {date}",
+    "source": {
+      "adjustment": "Adjustment",
+      "current": "Current balance",
+      "derived": "Calculated",
+      "provider": "Provider",
+      "reverseDerived": "Calculated backwards",
+      "valuation": "Valuation"
+    },
+    "spark": "{name} in {currency} from {from} to {asOf}",
+    "summary": "Net worth from {from} to {asOf} in {currency}.",
+    "unknownGroup": "Other accounts"
+  },
   "sankey": {
     "accrual": "Accrual",
     "august": "August",

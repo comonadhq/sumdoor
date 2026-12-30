@@ -19,8 +19,14 @@
   "exemptions": [
     { "control": "DS408-BUDGET", "kind": "shared", "reason": "formal/s0-ci-shard-scaling links this control." },
     { "control": "NOISE-REPLAY", "kind": "shared", "reason": "formal/s0-ci-noise links this control." },
+    { "control": "NOISE-REPLAY-STEPS", "kind": "shared", "reason": "formal/s0-ci-noise links this control." },
     { "control": "NOISE-WORK", "kind": "shared", "reason": "formal/s0-ci-noise links this control." },
     { "control": "NOISE-SETUP", "kind": "shared", "reason": "formal/s0-ci-noise links this control." },
+    { "control": "NOISE-STEP", "kind": "shared", "reason": "formal/s0-ci-noise links this control." },
+    { "control": "NOISE-STEP-SUMMARY", "kind": "shared", "reason": "formal/s0-ci-noise links this control." },
+    { "control": "NOISE-STEP-TIME", "kind": "shared", "reason": "formal/s0-ci-noise links this control." },
+    { "control": "NOISE-LEVEL", "kind": "shared", "reason": "formal/s0-ci-noise links this control." },
+    { "control": "NOISE-COMMAND", "kind": "shared", "reason": "formal/s0-ci-noise links this control." },
     { "control": "NOISE-LIMIT", "kind": "shared", "reason": "formal/s0-ci-noise links this control." }
   ]
 }

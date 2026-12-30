@@ -1614,6 +1614,7 @@ const TABLE_OWNERS: ReadonlyMap<string, DatabaseOwner> = new Map([
   ["transfers", "Ledger"],
   ["transferSuggestions", "Ledger"],
   ["duplicateCandidates", "Ledger"],
+  ["reconciliations", "Ledger"],
   ["valuations", "Ledger"],
   ["wallets", "Ledger"],
   ["activities", "Notifications & Audit"],
@@ -1658,6 +1659,7 @@ const QUERY_OWNERS: ReadonlyMap<string, DatabaseOwner> = new Map([
   ["queries/transactions", "Ledger"],
   ["queries/transfers", "Ledger"],
   ["queries/duplicates", "Ledger"],
+  ["queries/reconciliations", "Ledger"],
   ["queries/valuations", "Ledger"],
   ["queries/wallets", "Ledger"],
 ]);

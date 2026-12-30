@@ -41,6 +41,7 @@ import { z } from "zod";
 
 import { doorError } from "../../api/errors";
 import { today } from "../../api/today";
+import { confirmedMemberships } from "../recurring/read-contracts";
 import { NO_CURRENCY } from "./accounts";
 import { statementOverlaps } from "./duplicates";
 import {
@@ -357,12 +358,10 @@ async function undoBatch(
     .select({ id: transactions.id })
     .from(transactions)
     .where(and(eq(transactions.spaceId, spaceId), eq(transactions.importBatchId, batch.id)));
-  const locked = await lockPurchaseCredits(
-    db,
-    spaceId,
-    targets.map((row) => row.id),
-  );
-  const rows = await markImportRows(db, spaceId, batch.id, undoneAt);
+  const ids = targets.map((row) => row.id);
+  const locked = await lockPurchaseCredits(db, spaceId, ids);
+  const members = await confirmedMemberships(db, spaceId, ids);
+  const rows = await markImportRows(db, spaceId, batch.id, undoneAt, [...members.keys()]);
   const { softDeletedIds, keptForReview } = reviewImportRows(rows);
   const derived = await refreshPurchaseCredits(db, spaceId, softDeletedIds, locked);
   await triggerSnapshot(db, spaceId, hooks);

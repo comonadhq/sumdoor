@@ -29,9 +29,9 @@ export function accountsTableDefaults(places: readonly AccountPlaceFiller[]): Ta
     defaultWidths: {
       name: 188,
       amount: AMOUNT_COLUMN_MIN_WIDTH_PX,
-      kind: 300,
-      classification: 220,
-      status: 226,
+      kind: 216,
+      classification: 160,
+      status: 154,
       ...widthsOf(132),
     },
     nonHideableIds: new Set(["name", "amount"]),

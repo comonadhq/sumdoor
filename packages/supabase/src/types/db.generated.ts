@@ -1466,6 +1466,76 @@ export type Database = {
           },
         ]
       }
+      reconciliations: {
+        Row: {
+          account_id: string
+          complete_from: string | null
+          currency: string
+          difference_minor: number | null
+          id: string
+          inbox_item_id: string | null
+          ledger_balance_minor: number | null
+          reason: string | null
+          request_key: string
+          space_id: string
+          statement_balance_minor: number
+          statement_date: string
+          status: string
+        }
+        Insert: {
+          account_id: string
+          complete_from?: string | null
+          currency: string
+          difference_minor?: number | null
+          id?: string
+          inbox_item_id?: string | null
+          ledger_balance_minor?: number | null
+          reason?: string | null
+          request_key: string
+          space_id: string
+          statement_balance_minor: number
+          statement_date: string
+          status: string
+        }
+        Update: {
+          account_id?: string
+          complete_from?: string | null
+          currency?: string
+          difference_minor?: number | null
+          id?: string
+          inbox_item_id?: string | null
+          ledger_balance_minor?: number | null
+          reason?: string | null
+          request_key?: string
+          space_id?: string
+          statement_balance_minor?: number
+          statement_date?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "reconciliations_space_id_account_id_currency_fkey"
+            columns: ["space_id", "account_id", "currency"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["space_id", "id", "currency"]
+          },
+          {
+            foreignKeyName: "reconciliations_space_id_fkey"
+            columns: ["space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reconciliations_space_id_inbox_item_id_fkey"
+            columns: ["space_id", "inbox_item_id"]
+            isOneToOne: false
+            referencedRelation: "inbox_items"
+            referencedColumns: ["space_id", "id"]
+          },
+        ]
+      }
       recurring_events: {
         Row: {
           at: string

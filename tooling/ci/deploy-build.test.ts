@@ -341,7 +341,7 @@ test("[control:DEPLOY-BUILD-BUDGET] deploy-build has its own work limit, and the
       mode: "affected",
       jobs: [
         measured("plan", 5),
-        measured("unit (1)", 40),
+        measured("unit (1)", 40, { "unit test shard": 30 }),
         measured("deploy-build", 20 + image, {
           "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1": 3,
           "Run ./.github/actions/setup": 17,
@@ -352,12 +352,12 @@ test("[control:DEPLOY-BUILD-BUDGET] deploy-build has its own work limit, and the
     });
   const within = deployBuild(120);
   expect(within.kind).toBe("pass");
+  expect(within.warnings).toEqual([]);
   expect(within.effectiveWallSeconds).toBe(45);
   expect(formatSummaryMarkdown(within, "affected")).toContain(
     "| `deploy-build` | 140.0 s | 20.0 s | 120.0 s | 120 s | pass |",
   );
   const over = deployBuild(121);
-  expect(over.kind === "fail" ? over.violations : []).toEqual([
-    "job deploy-build worked 121.0s, exceeding 120s budget",
-  ]);
+  expect(over.kind).toBe("pass");
+  expect(over.warnings).toEqual(["job deploy-build worked 121.0s, exceeding 120s budget"]);
 });

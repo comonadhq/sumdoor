@@ -6,7 +6,7 @@
 - **Implements:** D7 (the programme kit), D14 (full kit incl. ADRs + `docs:check`), D55 (PR conventions), D65 (everything logged, any agent can resume), D72 (records describe Sumdoor only)
 - **Amended:** 2026-10-08 by DZ-72 — §D8 citation forms and the Context table cite only Sumdoor's own material and external specifications; §D2 and §D6 add the `Amended:` header line for an owner decision that rewrites an unbuilt record in place
 - **Builds on:** none — establishes the process every ADR from 0001 follows from its first version
-- **Landed:** in part · B03 — §D7's gate as `docs:check` legs in `tooling/docs-check.test.ts` (B03/S1). `adr index` examines the index against the files, both Status copies, the *Lands* column and the *Reserved numbers* sentence (§D1, §D7). `adr headers` examines §D2's fields and order, §D5's `Landed:` forms and §D6's `Amended:` line. `adr citations` examines §D8's `ADR NNNN Dn`, `§Dn` and `D<n>` forms. `adr landed` examines §D5's rule that a Proposed record whose *Lands* block merged a session has a `Landed:` clause for it, and that a `none yet` clause names a session. `forbidden-words` examines §D7's alias rule. B25/S8 (#751) applies §D4. `formal/b25-s8-chatgpt-handshake/Handshake.tla` and `formal/b25-s8-chatgpt-handshake/Handshake.cfg` model the callback, consent, tool list and return to onboarding. `formal/b25-s8-chatgpt-handshake/spec-drift.json` links the tests to `formal/b25-s8-chatgpt-handshake/contract.md`. The negative control lists tools for an unapproved Scope. B21/S6 (#731) applies §D4 to bulk review. `formal/b21-s6-bulk-review/BulkReview.tla` and `formal/b21-s6-bulk-review/BulkReview.cfg` cover the selection, confirmation, retry and Undo. `formal/b21-s6-bulk-review/spec-drift.json` links each criterion to its tests. B25/S9 (#752, DS-384) records the public inventory check under §D4 in `formal/b25-s9-developers-docs/Inventory.tla`. The negative control admits a portal-only procedure when the snapshots agree. B21/S7 (#732) applies §D4 to pending edits. `formal/b21-s7-pending-carry/PendingCarry.tla` and `formal/b21-s7-pending-carry/PendingCarry.cfg` cover I1 and I5. `formal/b21-s7-pending-carry/spec-drift.json` links the tests to the contract. B23/S2 (#779) applies §D4 to the dated projection in `netWorthOf`. `formal/b23-s2-net-worth-history/History.tla` and `formal/b23-s2-net-worth-history/History.cfg` check coverage, signed groups, the previous Base currency and Scope. `formal/b23-s2-net-worth-history/spec-drift.json` links the contract to the service and Door tests. The negative control reveals Account ids without `accounts.read`.
+- **Landed:** in part · B03 — §D7's gate as `docs:check` legs in `tooling/docs-check.test.ts` (B03/S1). `adr index` examines the index against the files, both Status copies, the *Lands* column and the *Reserved numbers* sentence (§D1, §D7). `adr headers` examines §D2's fields and order, §D5's `Landed:` forms and §D6's `Amended:` line. `adr citations` examines §D8's `ADR NNNN Dn`, `§Dn` and `D<n>` forms. `adr landed` examines §D5's rule that a Proposed record whose *Lands* block merged a session has a `Landed:` clause for it, and that a `none yet` clause names a session. `forbidden-words` examines §D7's alias rule. B25/S8 (#751) applies §D4. `formal/b25-s8-chatgpt-handshake/Handshake.tla` and `formal/b25-s8-chatgpt-handshake/Handshake.cfg` model the callback, consent, tool list and return to onboarding. `formal/b25-s8-chatgpt-handshake/spec-drift.json` links the tests to `formal/b25-s8-chatgpt-handshake/contract.md`. The negative control lists tools for an unapproved Scope. B21/S6 (#731) applies §D4 to bulk review. `formal/b21-s6-bulk-review/BulkReview.tla` and `formal/b21-s6-bulk-review/BulkReview.cfg` cover the selection, confirmation, retry and Undo. `formal/b21-s6-bulk-review/spec-drift.json` links each criterion to its tests. B25/S9 (#752, DS-384) records the public inventory check under §D4 in `formal/b25-s9-developers-docs/Inventory.tla`. The negative control admits a portal-only procedure when the snapshots agree. B21/S7 (#732) applies §D4 to pending edits. `formal/b21-s7-pending-carry/PendingCarry.tla` and `formal/b21-s7-pending-carry/PendingCarry.cfg` cover I1 and I5. `formal/b21-s7-pending-carry/spec-drift.json` links the tests to the contract. B23/S2 (#779) applies §D4 to the dated projection in `netWorthOf`. `formal/b23-s2-net-worth-history/History.tla` and `formal/b23-s2-net-worth-history/History.cfg` check coverage, signed groups, the previous Base currency and Scope. `formal/b23-s2-net-worth-history/spec-drift.json` links the contract to the service and Door tests. The negative control reveals Account ids without `accounts.read`. B21/S8 (#733) applies §D4 to I4. `formal/b21-s8-canonical-replay/CanonicalReplay.tla` and `formal/b21-s8-canonical-replay/CanonicalReplay.cfg` check expiry, canonical changes and the Salt Edge decision. `formal/b21-s8-canonical-replay/spec-drift.json` links the tests to the contract. B21/S9 (#734) applies §D4 to review counts and statement checks in PR #790. `formal/b21-s9-reconciliation-doors/Reconciliation.tla` and `formal/b21-s9-reconciliation-doors/Reconciliation.cfg` cover counts, marks and retry. `formal/b21-s9-reconciliation-doors/spec-drift.json` links `formal/b21-s9-reconciliation-doors/contract.md` to the tests. The negative control marks a mismatch.
 - **Context:** — (programme-wide)
 
 ## Context
@@ -215,7 +215,7 @@ The matrix in `formal/b21-s5-review-queue/spec-drift.json` links each criterion 
 For B20/S2 (#757), `formal/b20-s2-events-tolerances/Lifecycle.tla` and `formal/b20-s2-events-tolerances/Lifecycle.cfg` check I8.
 The matrix in `formal/b20-s2-events-tolerances/spec-drift.json` links the rules to tests.
 
-For S0, CI noise, `formal/s0-ci-noise/CiNoise.tla` and `formal/s0-ci-noise/CiNoise.cfg` check `SetupNeverFails`, `SlowWorkFails` and `SlowSetupWarns` for the duration budget.
+For S0, CI noise, `formal/s0-ci-noise/CiNoise.tla` and `formal/s0-ci-noise/CiNoise.cfg` check `OnlyStepsFail`, `SlowStepFails` and `SlowRunWarns` for the duration budget.
 They check `KeptReservations`, `StackPortsFree` and `SecondStackRefused` for the ports of the local stack.
 They check `MainMoveIgnored` and `ScopeHoleFails` for the base of the proof.
 The matrix in `formal/s0-ci-noise/spec-drift.json` links each criterion to its tests.
@@ -573,6 +573,7 @@ They use structural equality and introduce no custom composition, functor, or mo
 > `evaluateRunBudgets` maps `BudgetEvaluationInput` to `BudgetEvaluationVerdict` without I/O effects.
 > `tooling/ci/check-budgets.test.ts` is its compiled typed witness.
 > The selected model is `formal/ci-budgets/CiBudgets.tla` with `formal/ci-budgets/CiBudgets.cfg`, checking `AdmittedRunWithinBudgets` and `AdmittedRunNonEmpty`.
+> Since 2026-12-30 only a step over its hard limit fails (DS-408), so the model checks `AdmittedRunWithinStepLimits`, `AdmittedRunNonEmpty` and `SlowJobOrWallAdmitted`.
 > `formal/ci-budgets/spec-drift.json` links the implementation controls.
 > It uses structural equality and introduces no custom composition, functor, or monad.
 
@@ -1094,6 +1095,22 @@ They use structural equality and introduce no custom composition, functor, or mo
 > `evaluateRunBudgets` in `tooling/ci/check-budgets.ts` maps recorded jobs and the budget file to a verdict with warnings.
 > The typed witness is `tooling/ci/check-budgets.test.ts`. The function defines no custom composition, functor or monad.
 
+> **Landed:** B21/S8 (#733) checks the Salt Edge flag under §D4.
+> `eligibleForSaltEdgeDuplicate` maps a decision and an ordered pair of Transactions to a Boolean without effects.
+> The typed witness in `apps/api/src/services/ledger/__tests__/canonical-replay.test.ts` compares both directions after a confirmed merge.
+> Equal inputs give the same answer. The function defines no custom composition, functor or monad.
+
+> **Landed:** B21/S10 (#735) checks replay and Reconciliation under §D4.
+> `assignOverlaps` maps scored pairs to links. The witness in `packages/ledger/relink-merge.test.ts` checks ties, repeats and reverse order.
+> `formal/b21-s10-replay-reconciliation/Replay.tla` and `formal/b21-s10-replay-reconciliation/Replay.cfg` check both replay orders and the first mark.
+> `formal/b21-s10-replay-reconciliation/spec-drift.json` links the contract to the tests. The negative control reopens a refused pair.
+
+> **Landed:** B23/S3 (#788) applies §D4 to the Net worth chart and table on Accounts and Home.
+> `datedSeries` maps each day in the report to a plot point. A gap keeps its date and has no amount.
+> `Render` in `formal/b23-s3-accounts-home-net-worth/Display.tla` models two dates in one authorised report.
+> `formal/b23-s3-accounts-home-net-worth/Display.cfg` checks the summaries, gaps, masking and access terms.
+> `formal/b23-s3-accounts-home-net-worth/spec-drift.json` links these checks to the component and browser tests.
+
 > **Note 2026-12-30, S0, deploy build**
 > `selectDeployBuilds` in `tooling/ci/deploy-filters.ts` maps the path filters and the changed paths to the builds of a run.
 > The typed witness is `tooling/ci/deploy-inputs.test.ts`. The function defines no custom composition, functor or monad.
@@ -1333,6 +1350,7 @@ Check 2 of `schema:drift`, `pullCheck`, is its catcher of the shape class.
 > **Note 2026-12-02, S0 — CI duration budget enforcement (Change 9).**
 > Source: `formal/ci-budgets/contract.md` and `tooling/ci/check-budgets.ts`.
 > `evaluateRunBudgets` corresponds to `AdmitWithinBudget` and `RejectBudgetViolation`, preserving `AdmittedRunWithinBudgets` and `AdmittedRunNonEmpty` across `.github/workflows/check.yml`, `tooling/ci/budgets.json`, and `tooling/ci/check-budgets.ts`.
+> Since 2026-12-30 `AdmittedRunWithinStepLimits` replaces `AdmittedRunWithinBudgets`, and `SlowJobOrWallAdmitted` admits a slow job or critical path.
 > `formal/ci-budgets/CiBudgets.tla`, `formal/ci-budgets/CiBudgets.cfg`, and `formal/ci-budgets/spec-drift.json` record the finite correspondence and controls.
 > ADR 0010 D4 governs the gate proof record.
 
@@ -1672,7 +1690,7 @@ ADR 0026 remains Proposed. Its planned procedure is a checked candidate rather t
 > `Assign` models one append in `assignShards`. Replacing the contents of a used shard loses a file and violates `NoOmissions`.
 > For DS-408, `CheckBudget` models the comparisons in `evaluateRunBudgets` after assignment.
 > `BudgetBoundary` rejects a DB step over 90 seconds or a full run over 260 seconds.
-> Since 2026-12-30 the full run limit is 115 seconds of work (`formal/s0-ci-noise/contract.md`).
+> Since 2026-12-30 it rejects only a DB step over 180 seconds. A DB step over 90 seconds or a full run over 115 seconds of work gives a warning (`formal/s0-ci-noise/contract.md`).
 
 > **S0 broadcasts for a Space (#439), 2026-12-29**
 > `CheckLayout` models the owner test in `checkSchemas` and the migration as in `realtimeAmendments`.
@@ -1834,7 +1852,7 @@ ADR 0026 remains Proposed. Its planned procedure is a checked candidate rather t
 > See `formal/b21-s7-pending-carry/contract.md` for the bounds.
 
 > **Note 2026-12-30, S0, CI noise**
-> `Judge` represents `evaluateRunBudgets` with the split of `splitJobTime`. The budget of DS-408 now limits work, so `CheckBudget` in `formal/s0-ci-shard-scaling/ShardScaling.tla` tests 115 seconds of work.
+> `Judge` represents `evaluateRunBudgets` with the split of `splitJobTime`. Under DS-408 only a step over its hard limit fails. A slow step, job, critical path or setup warns. So `CheckBudget` in `formal/s0-ci-shard-scaling/ShardScaling.tla` fails a DB step over 180 seconds, and it warns over 90 seconds or over 115 seconds of work.
 > `Reserve` represents the step of `.github/actions/setup-supabase/action.yml` that `verifyStackPorts` checks. `Start` represents `supabase start`.
 > `Prove` represents the scope check of the proof command with the base from `baseRef`.
 > See `formal/s0-ci-noise/contract.md` for the measure, the sample and the bounds.

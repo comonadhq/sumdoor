@@ -1,9 +1,10 @@
 {
   "version": 1,
   "runner": "ubuntu-latest",
-  "notes": "Budgets for the work of check.yml jobs on 4-vCPU GitHub-hosted ubuntu-latest runners. Work is the whole job less checkout, tool, dependency and Supabase setup and the runner's own steps. A step that the checker does not know counts as work. Each job and wall limit is the maximum of the sample plus 10 seconds, rounded up to 5 seconds. Each setup warning is the 99th percentile of the setup time in the sample, rounded up to 5 seconds. The wall limits cover the test jobs. The path of deploy-build has the limits of plan and deploy-build.",
+  "notes": "Budgets for the work of check.yml jobs on 4-vCPU GitHub-hosted ubuntu-latest runners. Only a step over its fail limit fails the run. A step over its warn level, a job over its work limit and a critical path over its wall limit each give a warning. Work is the whole job less checkout, tool, dependency and Supabase setup and the runner's own steps. A step that the checker does not know counts as work. Each job and wall limit is the maximum of the sample plus 10 seconds, rounded up to 5 seconds. Each run does static and build in full, so no wall limit is lower than the limit of either job. The warn level of a step is the limit that failed a run before 2026-12-30. Its fail limit is the larger of twice that level and the maximum of the step sample plus 10 seconds, rounded up to 5 seconds. Each setup warning is the 99th percentile of the setup time in the sample of the jobs, rounded up to 5 seconds. The repository does not hold that measurement, so no test calculates the warning levels of the setup. The wall limits cover the test jobs. The path of deploy-build has the limits of plan and deploy-build.",
   "sample": {
-    "runs": "421 green first attempts of check.yml to 2026-12-30: each push run from 2026-12-24 and each pull request run from 2026-12-27. tooling/ci/fixtures/green-budget-runs.csv holds the work of each job. Each wall limit takes only the runs that the checker measures against it.",
+    "runs": "Each run of check.yml with a green first attempt: the 123 push runs created from 2026-12-24T23:55Z to 2026-12-30T08:05Z and the 298 pull request runs created from 2026-12-27T00:00Z to 2026-12-30T08:05Z. tooling/ci/fixtures/green-budget-runs.csv holds the id and the work of each run, from 51689901598 to 52708315602. Each wall limit takes only the runs that the checker measures against it.",
+    "stepRuns": "The first attempt of each run of check.yml created from 2026-12-29T00:11Z to 2026-12-30T11:21Z whose last attempt ended with success or failure: 251 runs, from 52414810428 to 52739347625. Cancelled runs are not in it. tooling/ci/fixtures/step-budget-runs.csv holds the id of each run and the seconds of each budgeted step with the conclusion success.",
     "jobs": {
       "plan": {
         "median": 5,
@@ -28,6 +29,33 @@
       "db-integrity": {
         "median": 10,
         "max": 28
+      }
+    },
+    "steps": {
+      "static/lint": {
+        "runs": 251,
+        "median": 0,
+        "max": 1
+      },
+      "static/typecheck": {
+        "runs": 250,
+        "median": 10,
+        "max": 23
+      },
+      "unit/unit test shard": {
+        "runs": 251,
+        "median": 34,
+        "max": 70
+      },
+      "db-test/db test shard": {
+        "runs": 237,
+        "median": 58,
+        "max": 111
+      },
+      "db-integrity/pgTAP": {
+        "runs": 234,
+        "median": 8,
+        "max": 68
       }
     },
     "effectiveWallSeconds": {
@@ -64,16 +92,31 @@
     }
   },
   "steps": {
-    "static/lint": 10,
-    "static/typecheck": 60,
-    "unit/unit test shard": 60,
-    "db-test/db test shard": 90,
-    "db-integrity/pgTAP": 30
+    "static/lint": {
+      "warn": 10,
+      "fail": 20
+    },
+    "static/typecheck": {
+      "warn": 60,
+      "fail": 120
+    },
+    "unit/unit test shard": {
+      "warn": 60,
+      "fail": 120
+    },
+    "db-test/db test shard": {
+      "warn": 90,
+      "fail": 180
+    },
+    "db-integrity/pgTAP": {
+      "warn": 30,
+      "fail": 80
+    }
   },
   "effectiveWallSeconds": {
     "full": 115,
     "affectedWithDb": 100,
-    "affectedNoDb": 65
+    "affectedNoDb": 90
   },
   "setupWarningSeconds": {
     "plan": 20,
