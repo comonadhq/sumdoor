@@ -620,7 +620,7 @@ test("[control:S9-SCOPE] discovery and execution require the same Scopes on an e
 }, 20000);
 
 for (const door of DOORS) {
-  test(`[control:S9-BALANCE] ${door} needs accounts.read to compare a statement or read the comparison`, async () => {
+  test(`${door} needs accounts.read to compare a statement or read the comparison`, async () => {
     const owner = await doors.mintPerson("balance", home);
     const { spaceId } = owner;
     try {
