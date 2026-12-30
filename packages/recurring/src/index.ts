@@ -24,6 +24,7 @@ export {
 } from "./projection";
 export {
   isSlotOccupied,
+  reserveMargin,
   seriesSchedule,
   slotMargin,
   stepSeriesDate,

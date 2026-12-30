@@ -19,6 +19,10 @@ export function slotMargin(cadence: Cadence, dayWindow: number) {
   return Math.max(dayWindow, slotMargins[cadence]);
 }
 
+export function reserveMargin(cadence: Cadence, dayWindow: number) {
+  return Math.max(slotMargin(cadence, dayWindow), 2 * dayWindow);
+}
+
 export function isSlotOccupied(
   storedDays: readonly number[],
   candidateDay: number,

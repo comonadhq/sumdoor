@@ -1548,46 +1548,69 @@ test.each(["series", "loan_payment"] as const)(
   },
 );
 
-test("[control:B20-LOOKAHEAD-RESERVE] the next weekly schedule reserves September 30 history", () => {
-  const series = {
-    ...nextPayment,
-    nextExpected: "2026-10-07",
-    cadence: "weekly",
-    dayWindow: 2,
-  } satisfies CalendarSeries;
-  const overdue = {
-    ...septemberBill,
-    expectedDate: "2026-09-28",
-    cadence: series.cadence,
-    status: "overdue",
-  } satisfies Occurrence;
-  const read = (schedules: ScheduleRow[]) =>
-    projectBills({
-      ...september,
-      asOf: september.to,
-      accounts: [payer],
-      series: [series],
-      occurrences: [overdue],
-      schedules,
-      memberPayments: [
+test.each(["schedule", "skip"] as const)(
+  "[control:B20-LOOKAHEAD-RESERVE] the October %s reserves the nearer payment across both September cutoffs",
+  (source) => {
+    const series = {
+      ...nextPayment,
+      nextExpected: "2026-10-07",
+      cadence: "weekly",
+      dayWindow: 2,
+    } satisfies CalendarSeries;
+    const overdue = {
+      ...septemberBill,
+      expectedDate: "2026-09-28",
+      cadence: series.cadence,
+      status: "overdue",
+    } satisfies Occurrence;
+    const read = (to: string, occurrences: Occurrence[], schedules: ScheduleRow[]) =>
+      projectBills({
+        ...september,
+        to,
+        asOf: september.to,
+        accounts: [payer],
+        series: [series],
+        occurrences,
+        schedules,
+        memberPayments: [
+          {
+            seriesId: series.id,
+            targetAccountId: series.targetAccountId,
+            cadence: series.cadence,
+            dayWindow: series.dayWindow,
+            tolerancePct: 2,
+            payments: [{ ...payment, effectiveDate: september.to }],
+          },
+        ],
+      });
+    expect(read(september.to, [overdue], []).rows).toMatchObject([
+      { status: "late", transactionId: payment.id },
+    ]);
+    const skipped = {
+      ...overdue,
+      id: "october",
+      expectedDate: october.from,
+      status: "skipped",
+    } satisfies Occurrence;
+    const next = { ...septemberSchedule, cadence: series.cadence, dueDate: october.from };
+    const project = (to: string) =>
+      source === "schedule" ? read(to, [overdue], [next]) : read(to, [overdue, skipped], []);
+    const full = project(september.to);
+    expect(full).toMatchObject({
+      rows: [
         {
-          seriesId: series.id,
-          targetAccountId: series.targetAccountId,
-          cadence: series.cadence,
-          dayWindow: series.dayWindow,
-          tolerancePct: 2,
-          payments: [{ ...payment, effectiveDate: september.to }],
+          dueDate: overdue.expectedDate,
+          status: "overdue",
+          transactionId: null,
+          committedMinor: 50_000n,
         },
       ],
+      overdue: [],
+      committed: [{ currency: "EUR", amountMinor: 50_000n }],
     });
-  expect(read([]).rows).toMatchObject([{ status: "late", transactionId: payment.id }]);
-  expect(
-    read([{ ...septemberSchedule, cadence: series.cadence, dueDate: october.from }]),
-  ).toMatchObject({
-    rows: [{ dueDate: overdue.expectedDate, status: "overdue", transactionId: null }],
-    committed: [{ currency: "EUR", amountMinor: 50_000n }],
-  });
-});
+    expect(project(overdue.expectedDate)).toEqual(full);
+  },
+);
 
 test("[control:B20-LOOKAHEAD-EMPTY] an October schedule without a payer adds no September gap", () => {
   const base = { ...september, series: [], accounts: [payer], occurrences: [] };

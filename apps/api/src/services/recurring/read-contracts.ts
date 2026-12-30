@@ -12,6 +12,7 @@ import {
   isSlotOccupied,
   openOccurrences,
   projectBills,
+  reserveMargin,
   type ScheduleRow,
   slotMargin,
   targetKey,
@@ -360,8 +361,8 @@ export async function recurringProjection(
     ...inRangeSchedules.map((s) => s.dueDate),
   ].reduce((a, b) => (a < b ? a : b));
   const lookahead = active.reduce(
-    (days, s) => Math.max(days, slotMargin(s.cadence, s.dayWindow)),
-    ownedSchedules.reduce((days, s) => Math.max(days, slotMargin(s.cadence, 0)), 0),
+    (days, s) => Math.max(days, reserveMargin(s.cadence, s.dayWindow)),
+    ownedSchedules.reduce((days, s) => Math.max(days, reserveMargin(s.cadence, 0)), 0),
   );
   const lookaheadTo = Temporal.PlainDate.from(to).add({ days: lookahead }).toString();
   const schedules = ownedSchedules.filter((s) => s.dueDate <= lookaheadTo);

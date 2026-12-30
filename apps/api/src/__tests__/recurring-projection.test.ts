@@ -4840,43 +4840,53 @@ test.each(["series", "loan_payment"] as const)(
     }),
 );
 
-test("[control:B20-LOOKAHEAD-RESERVE-DB] the October weekly payment protects overdue September debt", () =>
-  withProjection(async (db, spaceId) => {
-    const { pay, schedule } = await loan(db, spaceId);
-    for (const date of ["2026-09-09", "2026-09-16", "2026-09-23"]) await pay(date);
-    const transactionId = await pay(september.to);
-    await detectSeries(db, spaceId, september.to, "history");
-    const [series] = await db
-      .update(recurringSeries)
-      .set({ importance: "essential" })
-      .where(eq(recurringSeries.spaceId, spaceId))
-      .returning();
-    if (!series) throw new Error("Missing weekly loan");
-    expect(series).toMatchObject({ cadence: "weekly", nextExpected: "2026-10-07" });
-    expect(series.memberTransactionIds).toContain(transactionId);
-    await db.insert(billOccurrences).values({
-      spaceId,
-      seriesId: series.id,
-      source: "series",
-      targetAccountId: schedule.targetAccountId,
-      cadence: "weekly",
-      currency: "EUR",
-      expectedMinor: 50_000,
-      expectedDate: "2026-09-28",
-      status: "overdue",
-    });
-    const period = { ...september, asOf: september.to };
-    expect((await recurringProjection(db, spaceId, period)).rows).toMatchObject([
-      { status: "late", transactionId },
-    ]);
-    const result = await recurringProjection(db, spaceId, period, [
-      { ...schedule, cadence: "weekly", dueDate: range.from },
-    ]);
-    expect(result).toMatchObject({
-      rows: [{ dueDate: "2026-09-28", status: "overdue", transactionId: null }],
-      committed: committedPayment,
-    });
-  }));
+test.each(["schedule", "skip"] as const)(
+  "[control:B20-LOOKAHEAD-RESERVE-DB] the October %s keeps the September 28 loan overdue at either cutoff",
+  (source) =>
+    withProjection(async (db, spaceId) => {
+      const { pay, schedule } = await loan(db, spaceId);
+      for (const date of ["2026-09-09", "2026-09-16", "2026-09-23"]) await pay(date);
+      const transactionId = await pay(september.to);
+      await detectSeries(db, spaceId, september.to, "history");
+      const [series] = await db
+        .update(recurringSeries)
+        .set({ importance: "essential" })
+        .where(eq(recurringSeries.spaceId, spaceId))
+        .returning();
+      if (!series) throw new Error("Missing weekly loan");
+      expect(series).toMatchObject({ cadence: "weekly", nextExpected: "2026-10-07" });
+      expect(series.memberTransactionIds).toContain(transactionId);
+      const bill = {
+        spaceId,
+        seriesId: series.id,
+        source: "series",
+        targetAccountId: schedule.targetAccountId,
+        cadence: "weekly",
+        currency: "EUR",
+        expectedMinor: 50_000,
+      } as const;
+      const due = "2026-09-28";
+      await db.insert(billOccurrences).values({ ...bill, expectedDate: due, status: "overdue" });
+      const period = { ...september, asOf: september.to };
+      expect((await recurringProjection(db, spaceId, period)).rows).toMatchObject([
+        { status: "late", transactionId },
+      ]);
+      if (source === "skip")
+        await db
+          .insert(billOccurrences)
+          .values({ ...bill, expectedDate: range.from, status: "skipped" });
+      const next = { ...schedule, cadence: bill.cadence, dueDate: range.from };
+      const read = (to: string) =>
+        recurringProjection(db, spaceId, { ...period, to }, source === "schedule" ? [next] : []);
+      const full = await read(september.to);
+      expect(full).toMatchObject({
+        rows: [{ dueDate: due, status: "overdue", transactionId: null, committedMinor: 50_000 }],
+        overdue: [],
+        committed: committedPayment,
+      });
+      expect(await read(due)).toEqual({ ...full, to: due });
+    }),
+);
 
 test.each(["active", "empty"] as const)(
   "[control:B20-CARD-LOOKAHEAD] an October payer leaves an %s card-only September unchanged",

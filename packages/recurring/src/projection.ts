@@ -7,6 +7,7 @@ import {
   nearestSlot,
   type Payment,
   paymentStatus,
+  reserveMargin,
   slotMargin,
   stepSeriesDate,
 } from "./payments";
@@ -269,7 +270,8 @@ function orderedBills(input: ProjectionInput) {
     const target = targetKey(schedule.targetAccountId, schedule.cadence, schedule.currency);
     const series = byTarget.get(target);
     const dayWindow = series?.dayWindow ?? 0;
-    if (calendarDay(schedule.dueDate) > endDay + slotMargin(schedule.cadence, dayWindow)) continue;
+    if (calendarDay(schedule.dueDate) > endDay + reserveMargin(schedule.cadence, dayWindow))
+      continue;
     const dates = slots.get(target);
     const dueDate = dates
       ? nearestSlot(dates, schedule.dueDate, schedule.cadence, dayWindow)
