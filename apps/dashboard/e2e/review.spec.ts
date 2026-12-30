@@ -218,22 +218,11 @@ test(
     const errors = watchErrors(page);
     const userId = z.uuid().parse(mintedUser.id);
     const space = z.uuid().parse(sql(`select id from public.spaces where owner_id='${userId}'`));
-    sql(`with account as (
-    insert into public.accounts(space_id,name,kind,classification,currency,manual,history_complete_from)
-    values ('${space}','Everyday','checking','asset','EUR',true,'2026-10-01') returning id
-  ), purchases as (
-    insert into public.transactions(space_id,account_id,currency,amount_minor,booked_date,raw_description,status,manual,notes,locked_fields)
-    select '${space}',account.id,'EUR',amount,day::date,description,'posted',true,note,array['notes']
-    from account cross join (values
-      (-360,'2026-10-03','Harbour tram','Return ticket','Tram'),
-      (-1825,'2026-10-09','Orchard Press','Cookbook','Book'),
-      (-895,'2026-10-12','Birch Café','Lunch','Café')
-    ) t(amount,day,description,note1,note2) cross join lateral (values (note1),(note2)) n(note)
-    returning id, booked_date, notes
-  )
-  insert into public.duplicate_candidates(space_id,a_id,b_id,tier,score,evidence,created_at)
-    select '${space}',a.id,b.id,4,1,'{"sameAmount":true,"daysApart":0,"descriptorSimilarity":1}',a.booked_date::timestamp at time zone 'UTC'
-    from purchases a join purchases b on a.booked_date=b.booked_date and a.id<b.id`);
+    const fixture = readFileSync(
+      join(import.meta.dirname, "fixtures/duplicate-review.sql"),
+      "utf8",
+    );
+    sql(fixture.replace("SPACE_ID", space));
     await signInWithLink(stack, page, mintedUser.email);
     await page.goto(queue);
     const cards = page.locator('[data-review-card="duplicate"]');
