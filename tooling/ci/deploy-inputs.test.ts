@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, relative, resolve } from "node:path";
+import { dirname, join, normalize, relative, resolve } from "node:path";
 
 import { gitEnv } from "../never-name";
 import { DEPLOY_CHECKS, parseDeployFilters, selectDeployBuilds } from "./deploy-filters";
@@ -39,6 +39,32 @@ const readTriggerBundleFiles = () =>
 // `turbo prune` copies whole packages, and the API reads no file of the Supabase stack.
 const isInert = (file: string) => file.startsWith("packages/supabase/supabase/");
 
+function copiedSources(dockerfile: string): readonly string[] {
+  let stage: string | undefined;
+  return dockerfile
+    .replaceAll("\\\n", " ")
+    .split("\n")
+    .flatMap((line) => {
+      if (/^\s*FROM\s/i.test(line)) stage = /\sAS\s+(\w+)\s*$/i.exec(line)?.[1];
+      if (!/^\s*(?:ONBUILD\s+)?(?:COPY|ADD)\s/i.test(line)) return [];
+      if (stage === "pruner" && line === "COPY . .") return [];
+      const [instruction = "", ...words] = line.trim().split(/\s+/);
+      const from = words.find((word) => word.startsWith("--from="))?.slice("--from=".length);
+      if (from === "installer") return [];
+      const root = from === "pruner" ? "/app/" : "";
+      const sources = words.filter((word) => !word.startsWith("--")).slice(0, -1);
+      const paths = sources.map((source) => normalize(source.slice(root.length)));
+      const readable =
+        /^(?:COPY|ADD)$/i.test(instruction) &&
+        (from === undefined || from === "pruner") &&
+        sources.length > 0 &&
+        sources.every((source) => source.startsWith(root) && /^[\w./-]+$/.test(source)) &&
+        paths.every((path) => /^[\w.-]*\w/.test(path));
+      if (!readable) throw new Error(`the path list cannot read ${line}`);
+      return paths.filter((path) => !path.startsWith("out/"));
+    });
+}
+
 /** What the API imports, and what `turbo prune` and each COPY of its Dockerfile put in the image. */
 async function readApiImageFiles(): Promise<readonly string[]> {
   const imported = await bundledFiles(["apps/api/src/index.ts"], "bun");
@@ -50,10 +76,11 @@ async function readApiImageFiles(): Promise<readonly string[]> {
     );
     if (prune.exitCode !== 0) throw new Error(prune.stderr.toString());
     const dockerfile = readFileSync(join(ROOT, "apps/api/Dockerfile"), "utf8");
-    const copied = [...dockerfile.matchAll(/^COPY (?:--from=pruner \/app\/)?(\w[^ ]*) /gm)]
-      .map(([, path = ""]) => path)
-      .filter((path) => !path.startsWith("out/"))
-      .flatMap((path) => gitFiles(path));
+    const copied = copiedSources(dockerfile).flatMap((source) => {
+      const files = gitFiles(source);
+      if (files.length === 0) throw new Error(`the Dockerfile copies no tracked file at ${source}`);
+      return files;
+    });
     const pruned = ["full", "json"].flatMap((folder) => [
       ...new Bun.Glob("**").scanSync({ cwd: join(out, folder), dot: true }),
     ]);
@@ -133,6 +160,31 @@ describe("the inputs of the deploy builds", () => {
       const others = patterns.filter((candidate) => candidate !== pattern);
       expect(missedBy(others, files)).toContain(file);
     }
+  });
+
+  test.each([
+    ["COPY a.ts ./x.ts", ["a.ts"]],
+    ["COPY --chown=bun:bun a.ts ./x.ts", ["a.ts"]],
+    ["COPY package.json a.ts ./x/", ["package.json", "a.ts"]],
+    ["COPY ./tooling/a.ts \\\n  ./x.ts", ["tooling/a.ts"]],
+    ["ADD a.ts ./x.ts", ["a.ts"]],
+    ["COPY --from=pruner /app/packages/db/a.crt /app/a.crt", ["packages/db/a.crt"]],
+    ["COPY --from=pruner --chown=bun:bun /app/out/full/ .", []],
+    ["COPY --from=installer /app/node_modules ./node_modules", []],
+  ])("%j copies %j from the repository", (line, sources) => {
+    expect(copiedSources(`FROM base AS runner\n${line}\n`)).toEqual(sources);
+  });
+
+  test.each([
+    "COPY . .",
+    'COPY ["a.ts", "./x.ts"]',
+    "COPY <<EOF ./x.ts",
+    "COPY $FILE ./x.ts",
+    "COPY --from=oven/bun /usr/a ./a",
+    "ADD https://sumdoor.com/a.ts ./x.ts",
+    "ONBUILD COPY a.ts ./x.ts",
+  ])("refuses %j outside the pruner", (line) => {
+    expect(() => copiedSources(`FROM base AS runner\n${line}\n`)).toThrow("path list cannot read");
   });
 
   test("[control:DEPLOY-BUILD-SELECT] a change selects the builds whose deploy reads it", () => {
