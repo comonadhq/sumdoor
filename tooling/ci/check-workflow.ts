@@ -236,6 +236,11 @@ export function verifyCheckWorkflow(yamlText: WorkflowYaml): CheckWorkflowVerdic
   if (!updateTimings) {
     violations.push("missing required update-timings job");
   } else {
+    const afterCheck = "!failure() && !cancelled() && needs.check.result == 'success'";
+    const onMain = "github.event_name == 'push' && github.ref == 'refs/heads/main'";
+    if (updateTimings.if !== `\${{ ${afterCheck} && ${onMain} }}`) {
+      violations.push("update-timings must run after a green check that has a skipped job");
+    }
     const uses = stepUses(updateTimings);
     if (!uses.some((u) => u.startsWith("actions/cache/save@"))) {
       violations.push("update-timings job must store timings via actions/cache/save");

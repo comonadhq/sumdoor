@@ -519,6 +519,11 @@ describe("[control:DEPLOY-BUILD-CHECK] the deploy-build job of check.yml", () =>
       'RUN_DEPLOY_BUILD: "false"',
       "check aggregator must read run_deploy_build from the plan",
     ],
+    [
+      "!failure() && !cancelled() && needs.check.result == 'success' && github.event_name == 'push'",
+      "github.event_name == 'push'",
+      "update-timings must run after a green check that has a skipped job",
+    ],
   ])("refuses %s changed to %s", (from, to, violation) => {
     expect(yaml).toContain(from);
     expect(verifyCheckWorkflow(yaml.replace(from, to))).toEqual({
