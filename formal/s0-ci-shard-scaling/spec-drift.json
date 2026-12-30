@@ -20,8 +20,11 @@
     { "control": "P8-CI", "kind": "shared", "reason": "This control selects Transfer and duplicate tests." },
     { "control": "P10-CI", "kind": "shared", "reason": "This control selects Sankey tests." },
     { "control": "NOISE-REPLAY", "kind": "shared", "reason": "formal/s0-ci-noise links this control." },
+    { "control": "NOISE-REPLAY-STEPS", "kind": "shared", "reason": "formal/s0-ci-noise links this control." },
     { "control": "NOISE-WORK", "kind": "shared", "reason": "formal/s0-ci-noise links this control." },
     { "control": "NOISE-SETUP", "kind": "shared", "reason": "formal/s0-ci-noise links this control." },
+    { "control": "NOISE-STEP", "kind": "shared", "reason": "formal/s0-ci-noise links this control." },
+    { "control": "NOISE-STEP-SUMMARY", "kind": "shared", "reason": "formal/s0-ci-noise links this control." },
     { "control": "NOISE-LEVEL", "kind": "shared", "reason": "formal/s0-ci-noise links this control." },
     { "control": "NOISE-LIMIT", "kind": "shared", "reason": "formal/s0-ci-noise links this control." }
   ]

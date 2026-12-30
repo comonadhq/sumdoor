@@ -1,11 +1,16 @@
 import { appendFileSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
+export interface StepLimit {
+  readonly warn: number;
+  readonly fail: number;
+}
+
 export interface BudgetConfig {
   readonly version: 1;
   readonly runner: string;
   readonly jobs: Readonly<Record<string, number>>;
-  readonly steps: Readonly<Record<string, number>>;
+  readonly steps: Readonly<Record<string, StepLimit>>;
   readonly effectiveWallSeconds: {
     readonly full: number;
     readonly affectedWithDb: number;
@@ -51,7 +56,7 @@ export interface StepMeasurement {
   readonly jobName: string;
   readonly stepKey: string;
   readonly durationSeconds: number;
-  readonly budgetSeconds: number;
+  readonly limit: StepLimit;
 }
 
 export type BudgetEvaluationVerdict =
@@ -99,6 +104,21 @@ function parsePositiveNumberMap(raw: unknown, label: string): Record<string, num
   return result;
 }
 
+function parseStepLimits(raw: unknown): Record<string, StepLimit> {
+  if (!isRecord(raw)) {
+    throw new Error("steps must be an object");
+  }
+  const result: Record<string, StepLimit> = {};
+  for (const [key, value] of Object.entries(raw)) {
+    const { warn, fail } = parsePositiveNumberMap(value, `steps.${key}`);
+    if (warn === undefined || fail === undefined || fail < warn) {
+      throw new Error(`steps.${key} must define warn, and fail that is not lower than warn`);
+    }
+    result[key] = { warn, fail };
+  }
+  return result;
+}
+
 export function parseBudgetConfig(raw: unknown): BudgetConfig {
   if (!isRecord(raw)) {
     throw new Error("budget config must be an object");
@@ -110,7 +130,7 @@ export function parseBudgetConfig(raw: unknown): BudgetConfig {
     throw new Error("budget config runner must be a non-empty string");
   }
   const jobs = parsePositiveNumberMap(raw.jobs, "jobs");
-  const steps = parsePositiveNumberMap(raw.steps, "steps");
+  const steps = parseStepLimits(raw.steps);
   const wall = parsePositiveNumberMap(raw.effectiveWallSeconds, "effectiveWallSeconds");
   const full = wall.full;
   const affectedWithDb = wall.affectedWithDb;
@@ -253,18 +273,19 @@ export function evaluateRunBudgets(input: BudgetEvaluationInput): BudgetEvaluati
     for (const step of job.steps) {
       if (step.conclusion === "skipped") continue;
       const stepKey = `${budgetKey}/${step.name}`;
-      const stepBudget = input.config.steps[stepKey];
-      if (stepBudget === undefined) continue;
+      const limit = input.config.steps[stepKey];
+      if (limit === undefined) continue;
       checkedSteps.push({
         jobName: job.name,
         stepKey,
         durationSeconds: step.durationSeconds,
-        budgetSeconds: stepBudget,
+        limit,
       });
-      if (step.durationSeconds > stepBudget) {
-        violations.push(
-          `step ${job.name}/${step.name} took ${step.durationSeconds.toFixed(1)}s, exceeding ${stepBudget}s budget`,
-        );
+      const took = `step ${job.name}/${step.name} took ${step.durationSeconds.toFixed(1)}s`;
+      if (step.durationSeconds > limit.fail) {
+        violations.push(`${took}, exceeding ${limit.fail}s hard limit`);
+      } else if (step.durationSeconds > limit.warn) {
+        warnings.push(`${took}, over the ${limit.warn}s warning level`);
       }
     }
   }
@@ -382,7 +403,7 @@ export function formatSummaryMarkdown(verdict: BudgetEvaluationVerdict, mode: st
     "",
     `Effective critical path of work: **${verdict.effectiveWallSeconds.toFixed(1)} s** / ${verdict.wallBudgetSeconds} s budget${slowPath}`,
     "",
-    "Work is the whole job less checkout, tool, dependency and Supabase setup and the runner's own steps. A job or a critical path over its budget gives a warning. Only a step over its budget fails the run.",
+    "Work is the whole job less checkout, tool, dependency and Supabase setup and the runner's own steps. A job or a critical path over its budget gives a warning. Only a step over its hard limit fails the run.",
     "",
     "| Job | Whole job | Setup | Work | Work budget | Status |",
     "|---|---:|---:|---:|---:|---|",
@@ -395,11 +416,16 @@ export function formatSummaryMarkdown(verdict: BudgetEvaluationVerdict, mode: st
     );
   }
   if (verdict.checkedSteps.length > 0) {
-    lines.push("", "| Step | Duration | Budget | Status |", "|---|---:|---:|---|");
-    for (const step of verdict.checkedSteps) {
-      const status = step.durationSeconds <= step.budgetSeconds ? "pass" : "FAIL";
+    lines.push(
+      "",
+      "| Step | Duration | Warning level | Hard limit | Status |",
+      "|---|---:|---:|---:|---|",
+    );
+    for (const { jobName, stepKey, durationSeconds, limit } of verdict.checkedSteps) {
+      const status =
+        durationSeconds > limit.fail ? "FAIL" : durationSeconds > limit.warn ? "WARN" : "pass";
       lines.push(
-        `| \`${step.jobName}/${step.stepKey.split("/")[1]}\` | ${step.durationSeconds.toFixed(1)} s | ${step.budgetSeconds} s | ${status} |`,
+        `| \`${jobName}/${stepKey.split("/")[1]}\` | ${durationSeconds.toFixed(1)} s | ${limit.warn} s | ${limit.fail} s | ${status} |`,
       );
     }
   }

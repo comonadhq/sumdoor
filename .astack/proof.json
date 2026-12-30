@@ -116,6 +116,11 @@
       "modelRefs": ["SetupNeverFails", "SlowWorkFails", "SlowSetupWarns", "Judge"]
     },
     {
+      "path": "tooling/ci/fixtures/step-budget-runs.csv",
+      "obligation": "NOISE-LIMIT",
+      "modelRefs": ["SetupNeverFails", "SlowWorkFails", "SlowSetupWarns", "Judge"]
+    },
+    {
       "path": "tooling/ci/stack-ports.test.ts",
       "obligation": "NOISE-PORT",
       "modelRefs": ["KeptReservations", "StackPortsFree", "SecondStackRefused", "Reserve", "Start"]
@@ -198,6 +203,7 @@
       "criteria": [
         "NOISE-WORK",
         "NOISE-SETUP",
+        "NOISE-STEP",
         "NOISE-LEVEL",
         "NOISE-LIMIT",
         "NOISE-REPLAY",

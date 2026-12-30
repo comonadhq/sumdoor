@@ -23,6 +23,14 @@
       ]
     },
     {
+      "criterion": "NOISE-STEP",
+      "controls": [
+        "NOISE-STEP",
+        "NOISE-STEP-SUMMARY",
+        "CI-BUDGET-EVAL"
+      ]
+    },
+    {
       "criterion": "NOISE-LEVEL",
       "controls": [
         "NOISE-LEVEL",
@@ -39,7 +47,8 @@
     {
       "criterion": "NOISE-REPLAY",
       "controls": [
-        "NOISE-REPLAY"
+        "NOISE-REPLAY",
+        "NOISE-REPLAY-STEPS"
       ]
     },
     {

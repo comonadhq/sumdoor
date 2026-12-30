@@ -7,12 +7,22 @@ This contract keeps each gate and removes the runner from what it measures.
 
 Source: the jobs of the 421 green first attempts in `tooling/ci/fixtures/green-budget-runs.csv` and of the eleven red runs in `tooling/ci/fixtures/red-budget-runs.json`, read from the GitHub jobs API on 2026-12-30.
 The green runs are 326 full runs, 52 affected runs with DB jobs and 43 affected runs without DB jobs.
+The step sample in `tooling/ci/fixtures/step-budget-runs.csv` comes from the same API. It holds the first attempt of the 251 runs that were created from 2026-12-29T00:11Z to 2026-12-30T11:21Z and that ended with success or failure. It takes each budgeted step with the conclusion success, also from a run that failed.
 
 - [criterion:NOISE-WORK] A budget limits the work of a job. Work is the whole job less checkout, Bun setup, dependency setup, `setup-supabase` and the runner's own steps. The critical path uses the same measure. The Post step of an action takes the class of its main step. A step that `splitJobTime` does not know counts as work, and so does time that no step holds.
 - [criterion:NOISE-SETUP] The summary shows the whole duration, the setup time and the work of each job. Setup over its warning level prints a warning and never fails the run.
-- [criterion:NOISE-LEVEL] Only a step over its limit, or a run with no completed job that has a budget, fails. A job over its work limit and a critical path over its wall limit each print one warning and get a mark in the summary. The owner decided this on 2026-12-30 (DS-408), after run 52724951796 failed because `static` worked 53 of 50 seconds with no defect in the code.
-- [criterion:NOISE-LIMIT] Each job and wall limit is the sample maximum plus 10 seconds, rounded up to 5 seconds. Each wall limit uses only the runs that `evaluateRunBudgets` measures against it. Each run does `static` and `build` in full, so no wall limit is lower than the limit of either job. The test calculates the sample from the recorded runs. The step limits do not change.
-- [criterion:NOISE-REPLAY] Eight of the eleven recorded red runs pass, and run 52724951796 gives one warning, for `static`. The other three still fail, each for one work step over its own limit: pgTAP at 79 and 68 seconds, and a DB shard at 92 seconds.
+- [criterion:NOISE-STEP] A step with a budget has two numbers in `budgets.json`. Over `warn` it prints one warning and gets a mark in the summary. Over `fail`, its hard limit, it fails the run in full and in affected mode.
+- [criterion:NOISE-LEVEL] Only a step over its hard limit, or a run with no completed job that has a budget, fails. A job over its work limit and a critical path over its wall limit each print one warning and get a mark in the summary. The owner decided this on 2026-12-30 (DS-408), after run 52724951796 failed because `static` worked 53 of 50 seconds with no defect in the code.
+- [criterion:NOISE-LIMIT] Each job and wall limit is the sample maximum plus 10 seconds, rounded up to 5 seconds. Each wall limit uses only the runs that `evaluateRunBudgets` measures against it. Each run does `static` and `build` in full, so no wall limit is lower than the limit of either job. The warning level of a step is its limit from before this rule. Its hard limit is the larger of that level and the maximum of the step sample plus 10 seconds, rounded up to 5 seconds. The test calculates both samples from the recorded runs.
+- [criterion:NOISE-REPLAY] Each of the eleven recorded red runs passes. Run 52724951796 gives one warning, for `static`. Three runs keep a warning for a slow step: pgTAP at 79 and 68 seconds, and a DB shard at 92 seconds. Each run of the step sample passes too. The old step limits failed 18 of these 251 runs.
+
+| Step | Median | Maximum | Warning level | Hard limit |
+| --- | ---: | ---: | ---: | ---: |
+| lint | 0 s | 1 s | 10 s | 15 s |
+| typecheck | 10 s | 23 s | 60 s | 60 s |
+| unit test shard | 34 s | 70 s | 60 s | 80 s |
+| db test shard | 58 s | 111 s | 90 s | 125 s |
+| pgTAP | 8 s | 68 s | 30 s | 80 s |
 
 `Judge` represents `evaluateRunBudgets`. The model gives setup, known work and unknown work small integers.
 `SetupNeverFails` allows a failure only for work over the limit. `SlowWorkFails` allows no pass over it. `SlowSetupWarns` ties the warning to the setup time.
