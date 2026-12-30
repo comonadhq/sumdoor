@@ -220,7 +220,7 @@ They check `KeptReservations`, `StackPortsFree` and `SecondStackRefused` for the
 They check `MainMoveIgnored` and `ScopeHoleFails` for the base of the proof.
 The matrix in `formal/s0-ci-noise/spec-drift.json` links each criterion to its tests.
 
-For S0, deploy build, `formal/s0-deploy-build/DeployBuild.tla` and `formal/s0-deploy-build/DeployBuild.cfg` check `DefectStops`, `UnknownDiffBuildsAll`, `UnreadPathBuildsNothing`, `SkippedJobPasses` and `CancelledJobStops`.
+For S0, deploy build, `formal/s0-deploy-build/DeployBuild.tla` and `formal/s0-deploy-build/DeployBuild.cfg` check `DefectStops`, `UnknownDiffBuildsAll`, `UnreadPathBuildsNothing`, `SkippedJobPasses`, `SkippedBuildStops` and `CancelledJobStops`.
 The matrix in `formal/s0-deploy-build/spec-drift.json` links each criterion to its tests.
 
 For B20/S3 (#758), `formal/b20-s3-recurring-storage/Storage.tla` and `formal/b20-s3-recurring-storage/Storage.cfg` check replay.

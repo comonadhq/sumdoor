@@ -33,7 +33,7 @@ The service accepts `UTC`, the list of Node and 19 newer names, such as `Asia/Ko
 
 `Plan` represents `selectDeployBuilds`. `Build` represents the job. `Judge` represents the step `verify required jobs`.
 `DefectStops` allows no pass beside a defect in a changed input. `UnknownDiffBuildsAll` holds for a run with no diff.
-`UnreadPathBuildsNothing` and `SkippedJobPasses` keep the job out of other pull requests. `CancelledJobStops` holds for a cancelled job.
+`UnreadPathBuildsNothing` and `SkippedJobPasses` keep the job out of other pull requests. In the model a job with a selected build can also be cancelled or skipped. `CancelledJobStops` and `SkippedBuildStops` allow no pass then.
 The negative control builds nothing when the diff is unknown. It must violate `UnknownDiffBuildsAll`.
 
 ## Limits

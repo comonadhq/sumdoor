@@ -11,13 +11,14 @@
         "UnknownDiffBuildsAll",
         "UnreadPathBuildsNothing",
         "SkippedJobPasses",
+        "SkippedBuildStops",
         "CancelledJobStops"
       ]
     },
     {
       "path": ".github/workflows/check.yml",
       "obligation": "DEPLOY-BUILD-CHECK",
-      "modelRefs": ["Judge", "SkippedJobPasses", "CancelledJobStops"]
+      "modelRefs": ["Judge", "SkippedJobPasses", "SkippedBuildStops", "CancelledJobStops"]
     },
     {
       "path": ".github/workflows/production.yml",
@@ -37,6 +38,7 @@
         "UnknownDiffBuildsAll",
         "UnreadPathBuildsNothing",
         "SkippedJobPasses",
+        "SkippedBuildStops",
         "CancelledJobStops"
       ]
     },
@@ -48,6 +50,7 @@
         "UnknownDiffBuildsAll",
         "UnreadPathBuildsNothing",
         "SkippedJobPasses",
+        "SkippedBuildStops",
         "CancelledJobStops"
       ]
     },
@@ -59,6 +62,7 @@
         "UnknownDiffBuildsAll",
         "UnreadPathBuildsNothing",
         "SkippedJobPasses",
+        "SkippedBuildStops",
         "CancelledJobStops"
       ]
     },
@@ -75,12 +79,12 @@
     {
       "path": "tooling/ci/check-workflow.test.ts",
       "obligation": "DEPLOY-BUILD-CHECK",
-      "modelRefs": ["Judge", "SkippedJobPasses", "CancelledJobStops"]
+      "modelRefs": ["Judge", "SkippedJobPasses", "SkippedBuildStops", "CancelledJobStops"]
     },
     {
       "path": "tooling/ci/check-workflow.ts",
       "obligation": "DEPLOY-BUILD-CHECK",
-      "modelRefs": ["Judge", "SkippedJobPasses", "CancelledJobStops"]
+      "modelRefs": ["Judge", "SkippedJobPasses", "SkippedBuildStops", "CancelledJobStops"]
     },
     {
       "path": "tooling/ci/deploy-build.test.ts",
@@ -146,6 +150,10 @@
       {
         "name": "SkippedJobPasses",
         "modelRef": "SkippedJobPasses"
+      },
+      {
+        "name": "SkippedBuildStops",
+        "modelRef": "SkippedBuildStops"
       },
       {
         "name": "CancelledJobStops",
@@ -319,7 +327,7 @@
     "dependencies": [],
     "bounds": [
       "Two builds and one path that no build reads.",
-      "One run of the job, which can be cancelled once.",
+      "One run of the job, which can also be cancelled or skipped.",
       "A known or an unknown diff."
     ],
     "fairness": [],
@@ -329,6 +337,7 @@
       "UnknownDiffBuildsAll",
       "UnreadPathBuildsNothing",
       "SkippedJobPasses",
+      "SkippedBuildStops",
       "CancelledJobStops"
     ],
     "properties": []
