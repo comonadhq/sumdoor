@@ -70,6 +70,9 @@ test("[control:B21-PREVIEW] four Doors return the same statement evidence withou
   await db`insert into transactions (id,space_id,account_id,currency,amount_minor,status,booked_date,authorized_date,raw_description)
     values (${exact},${owner.spaceId},${accountId},'EUR',-100,'posted','2026-10-23','2026-10-12','AB'),
            (${fuzzy},${owner.spaceId},${accountId},'EUR',-200,'posted','2026-10-29','2026-10-25','AB X')`;
+  const otherAccount = await mintAccount(stores.owner, owner.spaceId, "EUR");
+  await db`insert into transactions (space_id,account_id,currency,amount_minor,status,booked_date,raw_description)
+    values (${owner.spaceId},${otherAccount},'EUR',-100,'posted','2026-10-26','AB')`;
   const { id, preview } = await create([
     "2026-10-26,AB,-1.00,EUR",
     "2026-10-26,AB,-2.00,EUR",
@@ -78,7 +81,7 @@ test("[control:B21-PREVIEW] four Doors return the same statement evidence withou
     "2026-10-26,AB,1.00,EUR",
   ]);
   const before = await counts();
-  expect(before[0]).toMatchObject({ rows: 2, candidates: 0 });
+  expect(before[0]).toMatchObject({ rows: 3, candidates: 0 });
   expect(preview).toMatchObject({
     data: {
       duplicateCount: 0,
@@ -140,6 +143,24 @@ test("[control:B21-CONFIRM] a committed load uses the current evidence and sends
     input: { id },
   });
   expect(dataOf(reply)).toEqual({ id });
+  for (const door of DOORS) {
+    const page = dataOf(
+      await doors.call(door, { procedure: "duplicates.find", bearer: readOnly, input: {} }),
+    );
+    expect(page).toMatchObject({
+      summary: { total: 2 },
+      items: expect.arrayContaining([
+        expect.objectContaining({
+          tier: 4,
+          evidence: { sameAmount: true, daysApart: 0, descriptorSimilarity: 1 },
+        }),
+        expect.objectContaining({
+          tier: 5,
+          evidence: { sameAmount: true, daysApart: 2, descriptorSimilarity: 0.6 },
+        }),
+      ]),
+    });
+  }
   const pairs =
     await db`select c.tier,c.score,c.evidence,c.status, t.import_batch_id from duplicate_candidates c
     join transactions t on t.space_id=c.space_id and t.id in (c.a_id,c.b_id)

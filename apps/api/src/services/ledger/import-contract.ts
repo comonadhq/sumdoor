@@ -80,6 +80,12 @@ export const IMPORT_ROW = z.strictObject({
   originalAmountMinor: z.int().optional(),
   originalCurrency: z.string().optional(),
 });
+export const OVERLAP_EVIDENCE = z.object({
+  sameAmount: z.literal(true),
+  daysApart: z.int().nonnegative(),
+  descriptorSimilarity: z.number().min(0).max(1),
+});
+
 export const PREVIEW = z.object({
   state: z.literal("ready"),
   data: z.object({
@@ -102,11 +108,7 @@ export const PREVIEW = z.object({
           transactionId: z.guid(),
           tier: z.literal([4, 5]),
           score: z.number().min(0).max(1),
-          evidence: z.object({
-            sameAmount: z.literal(true),
-            daysApart: z.int().nonnegative(),
-            descriptorSimilarity: z.number().min(0).max(1),
-          }),
+          evidence: OVERLAP_EVIDENCE,
         }),
       )
       .optional(),

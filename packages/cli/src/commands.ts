@@ -386,6 +386,28 @@ export const CLI_COMMANDS = [
   },
 
   {
+    operationId: "duplicates.find",
+    command: "duplicates find",
+    method: "GET",
+    path: "/duplicates",
+    scope: "transactions.read",
+  },
+  {
+    operationId: "duplicates.merge",
+    command: "duplicates merge",
+    method: "POST",
+    path: "/duplicates/merge",
+    scope: "transactions.write",
+    confirm: true,
+  },
+  {
+    operationId: "duplicates.dismiss",
+    command: "duplicates dismiss",
+    method: "POST",
+    path: "/duplicates/dismiss",
+    scope: "transactions.write",
+  },
+  {
     operationId: "imports.list",
     command: "import list",
     method: "GET",
