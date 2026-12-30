@@ -193,9 +193,17 @@ describe("[control:P-step] the change-proof step on a test merge commit", () => 
     mkdirSync(dirname(join(root, path)), { recursive: true });
     writeFileSync(join(root, path), text);
   };
-  const step = (event: string) => {
+  const commit = (ref: string) => {
+    const run = spawnSync("git", ["-C", root, "rev-parse", `${ref}^{commit}`], {
+      encoding: "utf8",
+      env,
+    });
+    if (run.status !== 0) throw new Error(`git rev-parse ${ref}: ${run.stderr}`);
+    return run.stdout.trim();
+  };
+  const step = (event: string, before = "") => {
     writeFileSync(output, "");
-    const run = spawnSync(process.execPath, [SCRIPT, event, ""], {
+    const run = spawnSync(process.execPath, [SCRIPT, event, before], {
       cwd: root,
       encoding: "utf8",
       env: { ...gitEnv(), GITHUB_OUTPUT: output },
@@ -248,6 +256,7 @@ describe("[control:P-step] the change-proof step on a test merge commit", () => 
         field(step, "env"),
         field(step, "run"),
         field(step, "uses"),
+        field(step, "with"),
       ]),
     ).toEqual([
       [
@@ -259,6 +268,7 @@ describe("[control:P-step] the change-proof step on a test merge commit", () => 
         },
         'bun tooling/proof-scope.ts "$EVENT" "$BEFORE"',
         undefined,
+        undefined,
       ],
       [
         undefined,
@@ -266,8 +276,50 @@ describe("[control:P-step] the change-proof step on a test merge commit", () => 
         undefined,
         undefined,
         "./.astack/actions/proof",
+        { base: expression("steps.scope.outputs.base") },
       ],
     ]);
+  });
+
+  test("[control:NOISE-BASE] the proof action needs the base of the event and gives it to the proof command", () => {
+    const file = ".astack/actions/proof/action.yml";
+    const input = ["inputs", "base", "required"].reduce(
+      field,
+      Bun.YAML.parse(readFileSync(join(REPO_ROOT, file), "utf8")),
+    );
+    expect(input).toBe(true);
+    const proof = yamlList(file, ["runs", "steps"]).find(
+      (candidate) => field(candidate, "name") === "change-proof",
+    );
+    expect(field(proof, "if")).toBe("${{ !cancelled() }}");
+    const bin = join(dirname(output), "bin");
+    const seen = join(dirname(output), "arguments");
+    mkdirSync(bin, { recursive: true });
+    const [command = ""] = String(field(proof, "run")).split(" ");
+    writeFileSync(join(bin, command), '#!/bin/sh\nprintf "%s\\n" "$@" > "$SEEN"\n', {
+      mode: 0o755,
+    });
+    const run = spawnSync(
+      "bash",
+      ["--noprofile", "--norc", "-eo", "pipefail", "-c", String(field(proof, "run"))],
+      { encoding: "utf8", env: { PATH: `${bin}:/usr/bin:/bin`, SEEN: seen, BASE: commit("main") } },
+    );
+    expect(run.status).toBe(0);
+    expect(readFileSync(seen, "utf8")).toBe(`check\nproof\n--base\n${commit("main")}\n`);
+    expect(field(proof, "env")).toEqual({ BASE: "${{ inputs.base }}" });
+  });
+
+  test("[control:NOISE-BASE-PUSH] a push run gives the commit before the push, not a base that main has passed", () => {
+    must("checkout", "-q", "-b", "push", "main");
+    const before = commit("HEAD");
+    write("tooling/gates.ts", "push\n");
+    must("add", "-A");
+    must("commit", "-q", "-m", "a squash merge");
+    expect(step("push", before)).toMatchObject({
+      code: 0,
+      output: `required=true\nbase=${before}\n`,
+    });
+    must("checkout", "-q", "main");
   });
 
   test("a PR that changes only a brief passes with the reason, though its base changed a gate", () => {
@@ -277,7 +329,7 @@ describe("[control:P-step] the change-proof step on a test merge commit", () => 
       stdout:
         "change-proof: not required (DZ-95): none of the 1 paths changed since HEAD^1 is a gate, a proof record or a formal model\n",
       stderr: "",
-      output: "required=false\n",
+      output: `required=false\nbase=${commit("HEAD^1")}\n`,
     });
   });
 
@@ -288,7 +340,7 @@ describe("[control:P-step] the change-proof step on a test merge commit", () => 
       stdout:
         "change-proof: required (DZ-95): 1 of 1 paths changed since HEAD^1 are a gate, a proof record or a formal model:\n  tooling/gates.ts\n",
       stderr: "",
-      output: "required=true\n",
+      output: `required=true\nbase=${commit("HEAD^1")}\n`,
     });
   });
 
@@ -315,7 +367,7 @@ describe("[control:P-step] the change-proof step on a test merge commit", () => 
       stdout:
         "change-proof: required (DZ-95): 1 of 2 paths changed since HEAD^1 are a gate, a proof record or a formal model:\n  .github/workflows/check.yml\n",
       stderr: "",
-      output: "required=true\n",
+      output: `required=true\nbase=${commit("HEAD^1")}\n`,
     });
   });
 });
