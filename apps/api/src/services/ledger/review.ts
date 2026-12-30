@@ -6,7 +6,7 @@ import {
 } from "@sumdoor/db/queries/transactions";
 import { duplicateCandidates as candidates, transactions as t } from "@sumdoor/db/schema";
 import { DUPLICATE_PROPOSAL_TIERS } from "@sumdoor/db/vocabularies";
-import { and, eq, inArray, ne, or, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { reviewReceipts } from "../inbox/read-contracts";
@@ -32,6 +32,11 @@ const row = z.object({
 });
 const base = z.object({ id: z.guid(), createdAt: z.iso.datetime() });
 const tieEvidence = OVERLAP_EVIDENCE.extend({ reason: z.literal("tie"), sameAmount: z.boolean() });
+const needsReview = base.extend({ kind: z.literal("needs_review"), transaction: row });
+const tieCard = needsReview.extend({
+  reason: z.literal("tie"),
+  ties: z.array(z.object({ candidateId: z.guid(), pending: row, evidence: tieEvidence })).min(1),
+});
 const card = z.discriminatedUnion("kind", [
   base.extend({
     kind: z.literal("duplicate"),
@@ -39,7 +44,6 @@ const card = z.discriminatedUnion("kind", [
     tier: z.literal(DUPLICATE_PROPOSAL_TIERS),
     score: z.number(),
     evidence: OVERLAP_EVIDENCE.extend({
-      reason: z.literal("tie").optional(),
       providerFlags: z.array(z.string()).optional(),
     }),
     a: row,
@@ -51,12 +55,10 @@ const card = z.discriminatedUnion("kind", [
     reason: z.literal("amount_changed"),
     transaction: row,
   }),
-  base.extend({
-    kind: z.literal("needs_review"),
-    reason: z.enum(["missing_amount", "check_currency", "amount_changed"]),
-    evidence: tieEvidence.optional(),
-    transaction: row,
-  }),
+  z.discriminatedUnion("reason", [
+    needsReview.extend({ reason: z.enum(["missing_amount", "check_currency"]) }),
+    tieCard,
+  ]),
   base.extend({
     kind: z.literal("receipt_match"),
     transaction: row,
@@ -157,7 +159,8 @@ export async function reviewCards(db: Db, spaceId: string) {
       evidence: candidates.evidence,
     })
     .from(candidates)
-    .where(and(eq(candidates.spaceId, spaceId), eq(candidates.status, "open")));
+    .where(and(eq(candidates.spaceId, spaceId), eq(candidates.status, "open")))
+    .orderBy(asc(candidates.createdAt), asc(candidates.id));
   const receipts = await reviewReceipts(db, spaceId);
   const ids = [
     ...proposals.flatMap((p) => [p.aId, p.bId]),
@@ -203,7 +206,7 @@ export async function reviewCards(db: Db, spaceId: string) {
         transaction,
       });
   }
-  const changedTies = new Set<string>();
+  const tiesByPosted = new Map<string, z.output<typeof tieCard>>();
   for (const p of proposals) {
     const a = byId.get(p.aId),
       b = byId.get(p.bId);
@@ -212,26 +215,31 @@ export async function reviewCards(db: Db, spaceId: string) {
     if (tie.success) {
       const [pending, transaction] = a.status === "pending" ? [a, b] : [b, a];
       if (p.tier !== 3 || pending.status !== "pending" || transaction.status !== "posted") continue;
-      if (!tie.data.sameAmount) {
-        if (!changedTies.has(transaction.id)) {
-          changedTies.add(transaction.id);
-          cards.push({
-            id: transaction.id,
-            kind: "needs_review",
-            createdAt: instant(p.createdAt),
-            transaction,
-            reason: "amount_changed",
-            evidence: tie.data,
-          });
-        }
-        continue;
-      }
-    } else if (a.status !== "posted" || b.status !== "posted") continue;
+      const candidate = {
+        candidateId: p.id,
+        pending,
+        evidence: { ...tie.data, sameAmount: pending.amountMinor === transaction.amountMinor },
+      };
+      const existing = tiesByPosted.get(transaction.id);
+      if (existing) existing.ties.push(candidate);
+      else
+        tiesByPosted.set(transaction.id, {
+          id: transaction.id,
+          kind: "needs_review",
+          createdAt: instant(p.createdAt),
+          transaction,
+          reason: "tie",
+          ties: [candidate],
+        });
+      continue;
+    }
+    if (a.status !== "posted" || b.status !== "posted") continue;
     const version = reviewVersion(p, a.version, b.version);
     cards.push(
       card.parse({ ...p, version, kind: "duplicate", createdAt: instant(p.createdAt), a, b }),
     );
   }
+  cards.push(...tiesByPosted.values());
   for (const { id, transactionId, confidence, document } of receipts) {
     const transaction = byId.get(transactionId);
     if (transaction)

@@ -20,6 +20,7 @@ import { orderedIds } from "@sumdoor/ledger/candidates";
 import { planSupersession } from "@sumdoor/matching";
 import { and, eq, isNull, sql } from "drizzle-orm";
 
+import { dataOf, DOORS, openFourDoors } from "../../../__tests__/four-doors";
 import { openDatabase, userPrincipal } from "../../../__tests__/harness";
 import { rlsContextStatement } from "../../../api/roles";
 import { dispatchConsumers } from "../../emission";
@@ -28,7 +29,7 @@ import { createRecordedTransaction } from "../../jobs/context";
 import { applyCanonicalEdits, lockState, mergeRow } from "../duplicate-merge";
 import { dismissDuplicate } from "../duplicates";
 import { applyPending } from "../pending";
-import { reviewCards } from "../review";
+import { findReview, REVIEW, reviewCards } from "../review";
 import { canonicalMove, linkPair, moveCanonical } from "../transfers";
 import { moveLedgerAttachments } from "../write-contracts";
 import { openRecomputeStores, type Transact } from "./recompute-commits";
@@ -298,25 +299,34 @@ test.each(["live", "first_sync"] as const)(
         });
       expect((await run()).moved).toEqual([]);
       const { cards, summary } = await reviewCards(db, spaceId);
-      expect(summary.byKind.needs_review).toBe(0);
-      expect(summary.byKind.duplicate).toBe(2);
-      expect(cards).toHaveLength(2);
+      expect(summary).toMatchObject({
+        total: 1,
+        affectsFigures: 1,
+        byKind: { needs_review: 1, duplicate: 0 },
+      });
+      expect(cards).toMatchObject([
+        {
+          kind: "needs_review",
+          reason: "tie",
+          id: to,
+          transaction: { id: to, amountMinor: -1000 },
+          ties: expect.arrayContaining(
+            [one, two].map((id) =>
+              expect.objectContaining({
+                candidateId: expect.any(String),
+                pending: expect.objectContaining({ id }),
+                evidence: {
+                  reason: "tie",
+                  sameAmount: true,
+                  daysApart: 3,
+                  descriptorSimilarity: 1,
+                },
+              }),
+            ),
+          ),
+        },
+      ]);
       for (const id of [one, two]) {
-        const [a, b] = orderedIds(id, to);
-        expect(cards).toContainEqual(
-          expect.objectContaining({
-            kind: "duplicate",
-            tier: 3,
-            evidence: expect.objectContaining({
-              reason: "tie",
-              sameAmount: true,
-              daysApart: 3,
-              descriptorSimilarity: 1,
-            }),
-            a: expect.objectContaining({ id: a }),
-            b: expect.objectContaining({ id: b }),
-          }),
-        );
         expect(await getTransactionById(db, spaceId, id)).toMatchObject({
           status: "pending",
           supersededById: null,
@@ -335,22 +345,121 @@ test.each(["live", "first_sync"] as const)(
   },
 );
 
-test("[control:B21-TIE-TIP] a tie with a tip keeps both amounts and shows the difference", async () => {
-  await stores.withCommittedSpace("EUR", "EUR", async (space) => {
-    const { spaceId } = space;
-    const { to } = await cafeTie(space, [], -1250);
-    expect((await link(space)).moved).toEqual([]);
-    expect((await reviewCards(db, spaceId)).cards).toMatchObject([
-      {
-        id: to,
-        kind: "needs_review",
-        reason: "amount_changed",
+test.each(["tip", "later change"] as const)(
+  "[control:B21-TIE-TIP] a %s shows both current amounts on each tie",
+  async (change) => {
+    await stores.withCommittedSpace("EUR", "EUR", async (space) => {
+      const { spaceId, accountId } = space;
+      const { to } = await cafeTie(space, [], change === "tip" ? -1250 : -1000);
+      expect((await link(space)).moved).toEqual([]);
+      if (change === "later change")
+        await applyPending(stores.jobContext(crypto.randomUUID()), {
+          spaceId,
+          accountId,
+          provider: "saltedge",
+          kind: "modify",
+          providerTxnId: after.providerTxnId,
+          amountMinor: -1250,
+          source: { origin: "live" },
+        });
+      const tie = {
+        pending: { amountMinor: -1000 },
         evidence: { reason: "tie", sameAmount: false },
-        transaction: { amountMinor: -1250 },
-      },
-    ]);
-  });
-});
+      };
+      const access = { transfers: false, inbox: false, connections: false };
+      const { items, summary } = REVIEW.parse(await findReview(db, spaceId, access, {}));
+      expect(summary).toMatchObject({
+        affectsFigures: 1,
+        byKind: { duplicate: 0, needs_review: 1 },
+      });
+      expect(items).toMatchObject([
+        {
+          id: to,
+          kind: "needs_review",
+          reason: "tie",
+          ties: [tie, tie],
+          transaction: { amountMinor: -1250 },
+        },
+      ]);
+    });
+  },
+);
+
+for (const door of DOORS)
+  test.each(["dismiss", "merge"] as const)(
+    `[control:B21-TIE-DOORS] ${door} keeps ties out of bulk %s and accepts a single dismissal`,
+    async (action) => {
+      const doors = await openFourDoors(api);
+      const owner = await doors.mintPerson("pending", { homeCountry: "DE", baseCurrency: "EUR" });
+      try {
+        const { spaceId } = owner;
+        const bearer = await doors.mintKey(owner, ["transactions.read", "transactions.write"]);
+        const accountId = await mintAccount(db, spaceId, "EUR");
+        const space = { spaceId, accountId, userId: owner.user.id, currency: "EUR" };
+        const { one, two, to } = await cafeTie(space);
+        await link(space);
+        const [aId, bId] = orderedIds(await insertInBase(db, space), await insertInBase(db, space));
+        const id = crypto.randomUUID();
+        await db.insert(duplicateCandidates).values({
+          spaceId,
+          id,
+          aId,
+          bId,
+          tier: 4,
+          score: 1,
+          evidence: { sameAmount: true, daysApart: 0, descriptorSimilarity: 1 },
+        });
+        const find = async () =>
+          REVIEW.parse(
+            dataOf(await doors.call(door, { bearer, procedure: "duplicates.find", input: {} })),
+          );
+        const { items, summary } = await find();
+        const selection = items.flatMap((card) =>
+          card.kind === "duplicate"
+            ? [
+                {
+                  candidateId: card.id,
+                  version: card.version,
+                  ...(action === "merge" ? { choice: card.a.id } : {}),
+                },
+              ]
+            : [],
+        );
+        const call = { bearer, procedure: "duplicates." + action, input: { selection } };
+        const result =
+          action === "merge" ? await doors.confirmed(door, call) : await doors.call(door, call);
+        expect(dataOf(result)).toMatchObject({ decisions: [{ candidateId: id }] });
+        expect(summary).toMatchObject({
+          total: 2,
+          affectsFigures: 2,
+          byKind: { needs_review: 1, duplicate: 1 },
+        });
+        const [card] = (await find()).items;
+        if (card?.kind !== "needs_review" || card.reason !== "tie") throw new Error("Missing tie");
+        const first = card.ties.find(({ pending }) => pending.id === one);
+        if (!first) throw new Error("Missing pending candidate");
+        const { candidateId } = first;
+        expect(
+          dataOf(
+            await doors.call(door, {
+              bearer,
+              procedure: "duplicates.dismiss",
+              input: { candidateId },
+            }),
+          ),
+        ).toMatchObject({ candidateId });
+        expect(await find()).toMatchObject({
+          summary: { total: 1, affectsFigures: 1, byKind: { needs_review: 1, duplicate: 0 } },
+          items: [
+            { kind: "needs_review", reason: "tie", id: to, ties: [{ pending: { id: two } }] },
+          ],
+        });
+      } finally {
+        await owner.user.drop();
+        await doors.close();
+      }
+    },
+  );
 
 test.each(["transfers", "series", "kind"] as const)(
   "[control:B21-REFUSAL] conflicting %s leave the independent pair free to carry",
