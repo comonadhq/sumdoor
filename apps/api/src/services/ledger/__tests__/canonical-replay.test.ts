@@ -1,5 +1,6 @@
 import { afterAll, expect, test } from "bun:test";
 
+import { listLinkCandidates } from "@sumdoor/db/queries/accounts";
 import { createImportBatch } from "@sumdoor/db/queries/import-batches";
 import { getTransactionById, listTransactions } from "@sumdoor/db/queries/transactions";
 import {
@@ -16,6 +17,7 @@ import { scoreDuplicateCandidate } from "@sumdoor/matching";
 import { eq, sql } from "drizzle-orm";
 
 import { openDatabase, userPrincipal } from "../../../__tests__/harness";
+import { confirmedSeries } from "../../../__tests__/series-fixture";
 import { rlsContextStatement } from "../../../api/roles";
 import {
   confirmMerge,
@@ -31,7 +33,6 @@ import { detectTransfers, linkPair, moveCanonical } from "../transfers";
 import { mergeReceipt } from "./confirmed-merge";
 import { openRecomputeStores } from "./recompute-commits";
 import { insertInBase, type MintedAccount } from "./recompute-fixture";
-import { confirmedSeries } from "./series-fixture";
 import { mintAccount } from "./snapshot-fixture";
 
 const stores = openRecomputeStores(3);
@@ -492,7 +493,25 @@ for (const change of ["merge", "supersession", "relink"] as const) {
           });
           expect(result.moved).toEqual([to]);
         } else {
-          await stores.jobs.transaction((tx) => moveCanonical(tx, spaceId, from, to, change));
+          const prior = await stored(from);
+          const current = await stored(to);
+          if (!prior || !current) throw new Error("Missing relink pair");
+          const match = scoreDuplicateCandidate(
+            { ...prior, provider: "plaid", description: prior.rawDescription },
+            { ...current, provider: "plaid", description: current.rawDescription },
+            duplicateRules,
+          );
+          if (match.kind !== "proposal" || match.tier === 3)
+            throw new Error("Missing relink score");
+          const links = assignOverlaps("relink", [
+            { loserId: from, canonicalId: to, tier: match.tier, evidence: match.evidence },
+          ]);
+          expect(links).toEqual([{ loserId: from, canonicalId: to }]);
+          for (const { loserId, canonicalId } of links) {
+            await stores.jobs.transaction((tx) =>
+              moveCanonical(tx, spaceId, loserId, canonicalId, change),
+            );
+          }
         }
         for (const transactionId of [from, to, peer, to]) {
           expect(
@@ -532,6 +551,16 @@ test.each(["merge first", "supersede first"])(
         status: "completed",
       });
       if (!batch) throw new Error("Missing Import");
+      const csv = await insertInBase(db, space, {
+        importBatchId: batch.id,
+        bookedDate: "2026-10-27",
+        rawDescription: " RAIL ",
+        reconciledAt: "2026-10-30T11:00:00Z",
+      });
+      const candidates = await listLinkCandidates(db, spaceId);
+      expect(candidates.find((row) => row.accountId === accountId)?.syncFromDateDefault).toBe(
+        "2026-10-28",
+      );
       const pending = await insertInBase(db, space, {
         providerTxnId: "pending",
         status: "pending",
@@ -543,12 +572,6 @@ test.each(["merge first", "supersede first"])(
         providerTxnId: "posted",
         pendingProviderId: "pending",
         rawDescription: "Rail",
-      });
-      const csv = await insertInBase(db, space, {
-        importBatchId: batch.id,
-        bookedDate: "2026-10-27",
-        rawDescription: " RAIL ",
-        reconciledAt: "2026-10-30T11:00:00Z",
       });
       const imported = await stored(csv);
       const bank = await stored(posted);

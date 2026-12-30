@@ -22,6 +22,7 @@ import {
   type Person,
 } from "../../../__tests__/four-doors";
 import { keepPatReadLastUsed, openDatabase, SEED_PAT_READ } from "../../../__tests__/harness";
+import { confirmedSeries } from "../../../__tests__/series-fixture";
 import { emit } from "../../notifications/events";
 import { BALANCES_READ } from "../balances";
 import { IMPORT_UNDO, IMPORT_UNDONE, IMPORTS_READ } from "../import-contract";
@@ -29,7 +30,6 @@ import { restoreImport, reviewImportRows } from "../import-undo";
 import { TRANSACTIONS_READ } from "../transactions";
 import { linkPair } from "../transfers";
 import { openRecomputeStores } from "./recompute-commits";
-import { confirmedSeries } from "./series-fixture";
 import { insertRow } from "./snapshot-fixture";
 
 const database = openDatabase();
