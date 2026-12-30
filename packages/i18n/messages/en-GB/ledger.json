@@ -112,7 +112,7 @@
     "amountChanged": "The amount changed. Check that the splits add up to the new total.",
     "cancel": "Cancel",
     "checkCurrency": "Check the amount and currency against the original statement.",
-    "checked": "Last checked at {time} UTC.",
+    "checked": "Last checked at {time}.",
     "combined": "{tags, plural, one {# tag} other {# tags}}, {files, plural, one {# attachment} other {# attachments}}, {splits, plural, one {# split} other {# splits}}.",
     "confirm": "Confirm merge",
     "confirmUndo": "Confirm undo",

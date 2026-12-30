@@ -7,14 +7,14 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@sumdoor/ui/components/dialog";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
 import { z } from "zod";
 
 import { useTRPC } from "../../trpc/client";
 import type { MoneyFormat } from "../accounts/use-money-format";
-import { AbsentWord, SignedMoney } from "./cells";
+import { AbsentWord, DateText, SignedMoney } from "./cells";
 import type { ReviewCard } from "./door-types";
 import { reviewChallenge } from "./review-challenge";
 
@@ -69,7 +69,7 @@ const plan = z.object({
     .object({
       baseCurrency: z.string().nullable(),
       rawDescription: z.string().nullable(),
-      bookedDate: z.string().nullable(),
+      bookedDate: z.iso.date().nullable(),
       notes: z.string().nullable(),
       attachments: z.array(z.guid()),
       tags: z.array(z.guid()),
@@ -171,9 +171,29 @@ export function useMerge() {
   };
 }
 
-function Differences({ result, format }: { result: Plan; format: MoneyFormat }) {
+function Differences({
+  result,
+  format,
+  timeZone,
+}: {
+  result: Plan;
+  format: MoneyFormat;
+  timeZone: string;
+}) {
   const t = useTranslations("ledger.review");
   const translate = useTranslations();
+  const trpc = useTRPC();
+  const { data, isPending } = useQuery(
+    trpc.categories.list.queryOptions(undefined, {
+      enabled: result.conflicts.some(({ field }) => field === "categoryId" || field === "splits"),
+    }),
+  );
+  const names = new Map(data?.state === "ready" ? data.data.map(({ id, name }) => [id, name]) : []);
+  const categoryName = (id: string) =>
+    names.get(id) ??
+    (isPending
+      ? translate("categories.loading")
+      : translate("ledger.transactions.splits.categoryUnavailable"));
   const fields = result.survivingFields;
   const currencyChange = result.conflicts.find(({ field }) => field === "baseCurrency");
   const originalCurrency = currencyChange ? currencyChange.survivor : fields.baseCurrency;
@@ -188,13 +208,32 @@ function Differences({ result, format }: { result: Plan; format: MoneyFormat }) 
         <AbsentWord />
       );
     if (v == null || v === "") return t("missing");
+    if (field === "categoryId") return typeof v === "string" ? categoryName(v) : <AbsentWord />;
+    if (field === "bookedDate" || field === "authorizedDate" || field === "fxRateDate") {
+      const date = z.iso.date().safeParse(v);
+      return date.success ? <DateText date={date.data} locale={format.locale} /> : <AbsentWord />;
+    }
+    if (field === "reconciledAt") {
+      if (typeof v !== "string") return <AbsentWord />;
+      const instant = new Date(v);
+      if (!Number.isFinite(instant.getTime())) return <AbsentWord />;
+      return (
+        <time dateTime={v}>
+          {new Intl.DateTimeFormat(format.locale, {
+            dateStyle: "medium",
+            timeStyle: "short",
+            timeZone,
+          }).format(instant)}
+        </time>
+      );
+    }
     if (typeof v !== "object") return String(v);
     const parts = z.array(split).parse(v);
     if (!parts.length) return t("missing");
     return parts.map(({ id, amountMinor, currency, note, categoryId }) => (
       <span key={id} className="block">
         <SignedMoney figure={{ state: "ready", data: { amountMinor, currency } }} format={format} />{" "}
-        {note} {categoryId}
+        {note} {categoryId && categoryName(categoryId)}
       </span>
     ));
   };
@@ -203,7 +242,12 @@ function Differences({ result, format }: { result: Plan; format: MoneyFormat }) 
       <div className="rounded-md border border-border bg-muted p-3">
         <h3 className="font-semibold">{t("result")}</h3>
         <p>
-          {fields.rawDescription ?? <AbsentWord />} · {fields.bookedDate ?? <AbsentWord />}
+          {fields.rawDescription ?? <AbsentWord />} ·{" "}
+          {fields.bookedDate ? (
+            <DateText date={fields.bookedDate} locale={format.locale} />
+          ) : (
+            <AbsentWord />
+          )}
         </p>
         {fields.notes && <p>{fields.notes}</p>}
         <p className="text-xs text-muted-foreground">
@@ -251,9 +295,11 @@ function Differences({ result, format }: { result: Plan; format: MoneyFormat }) 
 export function MergePreview({
   action,
   format,
+  timeZone,
 }: {
   action: ReturnType<typeof useMerge>;
   format: MoneyFormat;
+  timeZone: string;
 }) {
   const t = useTranslations("ledger.review");
   const { confirmation, busy, confirm, cancel } = action;
@@ -275,7 +321,7 @@ export function MergePreview({
           </DialogDescription>
         </DialogHeader>
         {confirmation.kind === "merge" && (
-          <Differences result={confirmation.plan} format={format} />
+          <Differences result={confirmation.plan} format={format} timeZone={timeZone} />
         )}
         <DialogFooter>
           <Button disabled={busy} variant="ghost" onClick={cancel}>

@@ -1479,6 +1479,7 @@ type MergePlan = Extract<
 function mergePreview(plan: Pick<MergePlan, "survivingFields" | "conflicts" | "loserValues">) {
   return (
     <MergePreview
+      timeZone="America/New_York"
       format={FORMAT}
       action={{
         busy: false,
@@ -1522,6 +1523,109 @@ test.each([null, -990])(
     }
   },
 );
+
+test("merge preview formats calendar dates in the summary and both rows", async () => {
+  const { render, doc, close } = actionDialog();
+  try {
+    await render(
+      mergePreview({
+        survivingFields: {
+          ...survivor,
+          authorizedDate: "2026-10-28",
+          fxRateDate: "2026-10-27",
+          reconciledAt: checkedAt,
+        },
+        loserValues: { baseCurrency: "EUR" },
+        conflicts: [
+          {
+            field: "bookedDate",
+            survivor: purchase.bookedDate,
+            loser: duplicate.b.bookedDate,
+            winner: "survivor",
+          },
+          { field: "authorizedDate", survivor: "2026-10-28", loser: null, winner: "survivor" },
+          { field: "fxRateDate", survivor: "2026-10-27", loser: null, winner: "survivor" },
+          { field: "reconciledAt", survivor: checkedAt, loser: null, winner: "survivor" },
+        ],
+      }),
+    );
+    const dialog = doc.querySelector('[role="dialog"]');
+    expect(dialog?.textContent).not.toContain("2026-10-");
+    expect(dialog?.querySelectorAll("time").map((node) => node.textContent)).toEqual([
+      "29 Oct 2026",
+      "29 Oct 2026",
+      "30 Oct 2026",
+      "29 Oct 2026",
+      "28 Oct 2026",
+      "28 Oct 2026",
+      "27 Oct 2026",
+      "27 Oct 2026",
+      "30 Oct 2026, 08:00",
+      "30 Oct 2026, 08:00",
+    ]);
+  } finally {
+    await close();
+  }
+});
+
+test("merge preview names Categories on Transactions and Splits and hides unknown IDs", async () => {
+  const { queryClient, render, doc, close } = actionDialog();
+  const travel = "20000000-0000-4000-8000-000000000001";
+  const fares = "20000000-0000-4000-8000-000000000002";
+  const missing = "20000000-0000-4000-8000-000000000003";
+  const splits = [
+    {
+      id: "30000000-0000-4000-8000-000000000001",
+      categoryId: fares,
+      currency: "EUR",
+      amountMinor: -1000,
+      note: null,
+    },
+  ];
+  try {
+    queryClient.setQueryData([["categories", "list"], { type: "query" }], {
+      state: "ready",
+      data: [
+        { id: travel, name: "Travel" },
+        { id: fares, name: "Fares" },
+      ],
+    });
+    await render(
+      mergePreview({
+        survivingFields: { ...survivor, categoryId: travel, splits },
+        loserValues: { baseCurrency: "EUR" },
+        conflicts: [
+          { field: "categoryId", survivor: travel, loser: missing, winner: "survivor" },
+          { field: "splits", survivor: splits, loser: [], winner: "survivor" },
+        ],
+      }),
+    );
+    const text = doc.querySelector('[role="dialog"]')?.textContent;
+    expect(text).not.toContain(travel);
+    expect(text?.match(/Travel/g)).toHaveLength(2);
+    expect(text?.match(/Fares/g)).toHaveLength(2);
+    expect(text).toContain(enGB.ledger.transactions.splits.categoryUnavailable);
+    for (const id of [fares, missing]) expect(text).not.toContain(id);
+  } finally {
+    await close();
+  }
+});
+
+test("the empty review queue shows the last check in the profile locale and time zone", async () => {
+  const { queryClient, api, render, doc, close } = actionDialog();
+  try {
+    queryClient.setQueryData([["profile", "get"], { type: "query" }], {
+      locale: "en-US",
+      timezone: "America/New_York",
+      space: { id: "owner" },
+    });
+    queryClient.setQueryData(api.duplicates.find.queryKey({ offset: 0 }), reviewQueue([]));
+    await render(<ReviewQueue />);
+    expect(doc.body?.textContent).toContain("Last checked at 8:00 AM.");
+  } finally {
+    await close();
+  }
+});
 
 test("a completed similar Rule refreshes Transactions once after the pending run", async () => {
   const {

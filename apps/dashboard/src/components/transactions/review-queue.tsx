@@ -338,6 +338,7 @@ export function ReviewQueue() {
   const profile = queries[0].data;
   if (!answer.data || !format || !profile) return <Skeleton className="h-24" />;
   const { items, checkedAt, complete, summary, unallocated, reconnect, nextOffset } = answer.data;
+  const timeZone = profile.timezone ?? "UTC";
   return (
     <section className="mx-auto max-w-4xl space-y-4 pb-6 text-sm">
       <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
@@ -357,7 +358,13 @@ export function ReviewQueue() {
       {complete && !summary.total && (
         <div className="space-y-1 rounded-md border border-border p-6 text-center">
           <h3 className="font-medium">{t("empty")}</h3>
-          <p className="text-muted-foreground">{t("checked", { time: checkedAt.slice(11, 16) })}</p>
+          <p className="text-muted-foreground">
+            {t("checked", {
+              time: new Intl.DateTimeFormat(format.locale, { timeStyle: "short", timeZone }).format(
+                new Date(checkedAt),
+              ),
+            })}
+          </p>
           <p className="text-xs text-muted-foreground">{translate("ledger.transfer.none")}</p>
         </div>
       )}
@@ -403,7 +410,7 @@ export function ReviewQueue() {
           </span>
         ))}
       </footer>
-      <MergePreview action={action} format={format} />
+      <MergePreview action={action} format={format} timeZone={timeZone} />
     </section>
   );
 }
