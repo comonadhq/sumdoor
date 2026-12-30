@@ -3,12 +3,13 @@ import { headers } from "next/headers";
 import { Header } from "../../../../components/header";
 import { Sidebar } from "../../../../components/sidebar";
 import { requireOnboarded } from "../../../../lib/onboarding/require-onboarded";
-import { HydrateClient } from "../../../../trpc/server";
+import { HydrateClient, prefetch, trpc } from "../../../../trpc/server";
 
 export default async function SidebarLayout({ children }: LayoutProps<"/[locale]">) {
   const headerStore = await headers();
   const currentPath = headerStore.get("x-sumdoor-pathname");
   await requireOnboarded(currentPath);
+  await prefetch(trpc.notifications.list.queryOptions({}));
 
   return (
     <HydrateClient>

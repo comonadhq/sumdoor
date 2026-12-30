@@ -27,6 +27,7 @@
     "./jobs/recompute-base-account": "./src/services/ledger/jobs/recompute-base-account.ts",
     "./jobs/retry-snapshots": "./src/services/ledger/jobs/retry-snapshots.ts",
     "./jobs/retry-snapshots-space": "./src/services/ledger/jobs/retry-snapshots-space.ts",
+    "./jobs/recurring": "./src/services/recurring/jobs/index.ts",
     "./jobs/rollup": "./src/services/insights/jobs/rollup.ts",
     "./jobs/snapshot-balances": "./src/services/ledger/jobs/snapshot-balances.ts",
     "./jobs/snapshot-balances-daily": "./src/services/ledger/jobs/snapshot-balances-daily.ts",

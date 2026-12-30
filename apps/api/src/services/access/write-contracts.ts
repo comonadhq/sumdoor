@@ -3,6 +3,7 @@ import { sql } from "drizzle-orm";
 import { z } from "zod";
 
 import type { DomainEvent } from "../emission";
+import { type DetectionMode, detectionMode } from "./read-contracts";
 
 const rotation = z.object({
   inbox_slug: z.string(),
@@ -36,4 +37,13 @@ export async function rotateInboxAddress(
     rotatedAt: new Date(rotated_at),
     event: rotationEvent(spaceId, rotated_at),
   };
+}
+
+export async function setRecurringDetection(db: Db, spaceId: string, mode: DetectionMode) {
+  const [updated] = await db.execute(sql`
+    update public.spaces set settings = jsonb_set(settings, '{recurring}',
+      coalesce(nullif(settings->'recurring','null'::jsonb), '{}'::jsonb)
+        || jsonb_build_object('detection', ${detectionMode.parse(mode)}::text))
+    where id = ${spaceId} returning id`);
+  return updated !== undefined;
 }

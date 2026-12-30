@@ -1,3 +1,4 @@
+import type { CadenceHint } from "@sumdoor/categories";
 import type { Db } from "@sumdoor/db/queries/db";
 import {
   recurringEvents,
@@ -135,6 +136,10 @@ function eventPayload(event: SeriesEvent) {
 }
 
 export async function recordSeries(db: Db, spaceId: string, proposal: Series) {
+  return (await saveSeries(db, spaceId, proposal))?.id ?? null;
+}
+
+export async function saveSeries(db: Db, spaceId: string, proposal: Series, hint?: CadenceHint) {
   const row = evidence(spaceId, proposal);
   return withRecurringWrite(db, spaceId, async (write) => {
     const canonical = await canonicalRecurringMembers(write, spaceId, row.evidenceIds);
@@ -160,7 +165,9 @@ export async function recordSeries(db: Db, spaceId: string, proposal: Series) {
       .limit(1)
       .for("update");
     if (await isDismissed(write, row, memberTransactionIds, previous)) return null;
-    if (canonical.size !== row.evidenceIds.length) return previous?.id ?? null;
+    if (canonical.size !== row.evidenceIds.length)
+      return previous ? { id: previous.id, change: null } : null;
+    const dayRule = { day: Number(lastSeen.slice(-2)), ...(hint && { cadence_hint: hint }) };
     const evidenceIds = previous
       ? [
           ...new Set([
@@ -189,7 +196,7 @@ export async function recordSeries(db: Db, spaceId: string, proposal: Series) {
         ...timeline,
         amountClusterId,
         nameKey: proposal.identity.kind === "name" ? proposal.identity.nameKey : null,
-        dayRule: { day: Number(lastSeen.slice(-2)) },
+        dayRule,
         membershipTolerancePct: proposal.membershipTolerancePct,
       })
       .onConflictDoUpdate({
@@ -205,33 +212,47 @@ export async function recordSeries(db: Db, spaceId: string, proposal: Series) {
               end))`,
         set: {
           ...timeline,
+          dayRule: sql`(${series.dayRule} - 'cadence_hint') || excluded.day_rule`,
           status: sql`case when ${series.status} = 'muted' then 'muted' else excluded.status end`,
         },
       })
-      .returning({ id: series.id });
+      .returning({
+        id: series.id,
+        importance: series.importance,
+        status: series.status,
+        userConfirmed: series.userConfirmed,
+      });
     if (!saved) {
-      if (previous) return previous.id;
+      if (previous) return { id: previous.id, change: null };
       const [current] = await write
         .select({ id: series.id })
         .from(series)
         .where(and(eq(series.spaceId, spaceId), eq(series.amountClusterId, amountClusterId)));
       if (!current) throw new Error("Missing Recurring series");
-      return current.id;
+      return { id: current.id, change: null };
     }
-    if (proposal.events.length)
-      await write
-        .insert(recurringEvents)
-        .values(
-          proposal.events.map((event) => ({
-            spaceId,
-            seriesId: saved.id,
-            kind: event.kind,
-            at: event.at,
-            payload: eventPayload(event),
-          })),
-        )
-        .onConflictDoNothing();
-    return saved.id;
+    const events =
+      saved.status === "muted"
+        ? proposal.events.filter(
+            ({ kind }) => kind !== "missed" && kind !== "tombstoned" && kind !== "resumed",
+          )
+        : proposal.events;
+    const transitions = events.length
+      ? await write
+          .insert(recurringEvents)
+          .values(
+            events.map((event) => ({
+              spaceId,
+              seriesId: saved.id,
+              kind: event.kind,
+              at: event.at,
+              payload: eventPayload(event),
+            })),
+          )
+          .onConflictDoNothing()
+          .returning({ kind: recurringEvents.kind, payload: recurringEvents.payload })
+      : [];
+    return { id: saved.id, change: { created: !previous, saved, transitions } };
   });
 }
 

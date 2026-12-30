@@ -123,8 +123,14 @@ function evidence({ history, detection }: DetectionInput, cutoff: number): Evide
   });
 }
 
-function groupKey(row: Evidence) {
+type SeriesGroup = Pick<Series, "spaceId" | "currency" | "direction" | "identity">;
+
+function groupKey(row: SeriesGroup) {
   return JSON.stringify([row.spaceId, row.currency, row.direction, row.identity]);
+}
+
+export function seriesKey(group: SeriesGroup, firstPaymentId: string) {
+  return JSON.stringify([groupKey(group), firstPaymentId]);
 }
 
 interface Cluster {
@@ -221,9 +227,30 @@ function changes(
   }
 }
 
-function lifecycle(cluster: Cluster, cutoff: number, muted: boolean) {
+function lifecycle(
+  cluster: Cluster,
+  cutoff: number,
+  muted: boolean,
+  expectedByLastPayment: DetectionInput["expectedByLastPayment"],
+) {
   const { members } = cluster;
   const { gaps, cadences, schedules } = inferCadence(members);
+  const stored = expectedByLastPayment?.get(cluster.last.id);
+  const last = schedules.at(-1);
+  if (
+    stored &&
+    last &&
+    stored.spaceId === cluster.last.spaceId &&
+    stored.lastSeen === cluster.last.date &&
+    stored.memberIds.length === members.length &&
+    members.every((row, i) => row.id === stored.memberIds[i])
+  ) {
+    const due = stored.nextExpected ? calendarDay(stored.nextExpected) : null;
+    schedules[members.length - 1] =
+      due !== null && due > cluster.last.day
+        ? { ...last, due, end: due + (last.end - last.due) }
+        : undefined;
+  }
   const events: SeriesEvent[] = [];
   let total = 0n;
   let squares = 0n;
@@ -296,10 +323,10 @@ export function detect(input: DetectionInput): Series[] {
   for (const cluster of clusterAmounts(evidence(input, cutoff))) {
     const { first, last, members } = cluster;
     if (members.length < 2) continue;
-    const key = JSON.stringify([groupKey(first), first.id]);
+    const key = seriesKey(first, first.id);
     const decision = input.decisions?.get(key);
     if (decision === "dismissed") continue;
-    const timeline = lifecycle(cluster, cutoff, decision === "muted");
+    const timeline = lifecycle(cluster, cutoff, decision === "muted", input.expectedByLastPayment);
     const { identity, spaceId, currency, direction } = first;
     const corroborated =
       identity.kind === "target" &&

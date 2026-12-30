@@ -188,3 +188,19 @@ export async function latestReconnect(db: Db, spaceId: string) {
     .limit(1);
   return notice ? RECONNECT.parse(notice.payload) : null;
 }
+
+export function notifyRows(db: Db, spaceId: string) {
+  return db
+    .select({
+      activityId: activities.id,
+      type: activities.type,
+      status: activities.status,
+      group: activities.groupId,
+      createdAt: activities.createdAt,
+      transactionId: sql<unknown>`${activities.payload}->>'transactionId'`,
+      jobId: sql<unknown>`${activities.payload}->>'jobId'`,
+    })
+    .from(activities)
+    .where(and(eq(activities.spaceId, spaceId), eq(activities.band, "notify")))
+    .orderBy(desc(activities.createdAt), desc(activities.id));
+}

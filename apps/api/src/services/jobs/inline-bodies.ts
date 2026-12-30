@@ -38,7 +38,24 @@ import { run as rollup } from "../insights/jobs/rollup";
 import { run as detectTransfers } from "../ledger/jobs/detect-transfers";
 import { run as snapshotBalances } from "../ledger/jobs/snapshot-balances";
 import { run as snapshotBalancesDaily } from "../ledger/jobs/snapshot-balances-daily";
+import { detectRecurring, remind, remindSpace } from "../recurring/jobs";
 const LANE_A_INLINE_BODIES = {
+  "recurring.detect": {
+    transactionMode: "explicit",
+    run: (payload: unknown, ctx: ExplicitJobContext) =>
+      detectRecurring(TASK_PAYLOADS["recurring.detect"].parse(payload), ctx),
+  },
+  "recurring.remind": {
+    transactionMode: "explicit",
+    run: (payload: unknown, ctx: ExplicitJobContext) =>
+      remind(TASK_PAYLOADS["recurring.remind"].parse(payload), ctx),
+  },
+  "recurring.remind_space": {
+    transactionMode: "explicit",
+    run: (payload: unknown, ctx: ExplicitJobContext) =>
+      remindSpace(TASK_PAYLOADS["recurring.remind_space"].parse(payload), ctx),
+  },
+
   "analytics.rollup": {
     transactionMode: "ambient",
     run: (payload: unknown, ctx: AmbientJobContext) =>

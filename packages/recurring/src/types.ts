@@ -74,6 +74,10 @@ export interface MigrationHint {
 export interface DetectionInput {
   hints?: readonly MigrationHint[];
   detection?: ReadonlyMap<string, "off" | "suggest" | "auto">;
+  expectedByLastPayment?: ReadonlyMap<
+    string,
+    Pick<Series, "spaceId" | "lastSeen" | "memberIds" | "nextExpected">
+  >;
   decisions?: ReadonlyMap<string, "dismissed" | "muted">;
   asOf: string;
   history: readonly HistoryRow[];

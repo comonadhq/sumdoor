@@ -8,6 +8,9 @@ export const LANE_A_TASK_IDS = [
   "ledger.detect_transfers",
   "rules.apply",
   "analytics.rollup",
+  "recurring.detect",
+  "recurring.remind",
+  "recurring.remind_space",
 ] as const;
 
 /* ═══ Lane B — connections & budgets (ADR 0005 D1) ═══════════════════════════════════════════ */

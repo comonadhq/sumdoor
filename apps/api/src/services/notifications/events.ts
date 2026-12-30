@@ -189,6 +189,16 @@ registerActivityEvents(LANE_A_ACTIVITY_TYPES, [
 
 registerActivityEvents(LANE_B_ACTIVITY_TYPES, [
   {
+    event: "notification.marked_read",
+    includeCorrelationIdInKey: true,
+    activities: [{ type: "notification_marked_read", band: "audit", priority: 4 }],
+  },
+  {
+    event: "notification.preferences_changed",
+    includeCorrelationIdInKey: true,
+    activities: [{ type: "notification_preferences_changed", band: "audit", priority: 4 }],
+  },
+  {
     event: "notification.settings_changed",
     includeCorrelationIdInKey: true,
     activities: [{ type: "notification_settings_changed", band: "audit", priority: 4 }],
@@ -494,6 +504,7 @@ function planActivities(
 
     const data = { dedupKey, payload: domainEvent.payload, groupId };
     for (const spec of registration.activities) {
+      if (spec.band === "notify" && spec.when && !spec.when(domainEvent.payload)) continue;
       const batchKey = `${spec.band}\u001f${spec.type}\u001f${dedupKey}`;
       if (seenKeys.has(batchKey)) {
         throw new DuplicateActivityEventError(spec.band, spec.type, dedupKey);
@@ -613,4 +624,23 @@ export async function emit(
   }
 
   return results;
+}
+
+export function postedSource({ envelope: { spaceId }, event: { payload } }: ConsumerInput) {
+  const { transactionId, importBatchId, syncRunId, postedIds } = payload;
+  if (
+    [transactionId, importBatchId, syncRunId].filter((id) => id !== undefined).length > 1 ||
+    payload.to !== undefined
+  )
+    throw new Error("Ambiguous posted Transaction source");
+  if (importBatchId !== undefined)
+    return { spaceId, importBatchId: z.string().parse(importBatchId) };
+  if (syncRunId !== undefined) return { spaceId, syncRunId: z.string().parse(syncRunId) };
+  return {
+    spaceId,
+    transactionId:
+      transactionId === undefined
+        ? z.tuple([z.string()]).parse(postedIds)[0]
+        : z.string().parse(transactionId),
+  };
 }
