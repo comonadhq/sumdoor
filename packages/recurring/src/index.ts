@@ -1,6 +1,6 @@
 export { amountMargin } from "./amounts";
 export { detect, seriesKey } from "./detect";
-export { nextAfterMembers, nextDueDate } from "./cadence";
+export { dueDates, nextAfterMembers, nextDueDate } from "./cadence";
 export type {
   Cadence,
   DetectionInput,
@@ -20,4 +20,4 @@ export {
   type ScheduleRow,
   type ProjectionInput,
 } from "./projection";
-export { paymentStatus, paymentDates } from "./payments";
+export { matchDates, paymentStatus, paymentDates } from "./payments";

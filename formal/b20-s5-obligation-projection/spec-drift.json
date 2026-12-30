@@ -39,7 +39,15 @@
         "B20-GAP-MONTH",
         "B20-GAP-WINDOW",
         "B20-GAP-WEEK",
-        "B20-GAP-SALARY"
+        "B20-GAP-SALARY",
+        "B20-UNPAID",
+        "B20-UNPAID-MULTIPLE",
+        "B20-UNPAID-TARGET",
+        "B20-UNPAID-DECISION",
+        "B20-UNPAID-FIRST",
+        "B20-UNPAID-LATER",
+        "B20-UNPAID-HISTORY",
+        "B20-UNPAID-INCOME"
       ]
     },
     {

@@ -4,13 +4,15 @@ import { minorUnitsFromDriver } from "@sumdoor/db/types";
 import { matchingKey } from "@sumdoor/merchants";
 import {
   amountMargin,
+  dueDates,
   type HistoryRow,
+  matchDates,
   nextAfterMembers,
   nextDueDate,
   paymentDates,
   paymentStatus,
 } from "@sumdoor/recurring";
-import { and, eq, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, lt, ne, or, sql } from "drizzle-orm";
 
 import type { DomainEvent } from "../emission";
 import { canonicalRecurringMembers, postedPayment } from "../ledger/read-contracts";
@@ -184,6 +186,7 @@ export async function settleSeries(
   memberIds: readonly string[],
   history: ReadonlyMap<string, HistoryRow>,
   dayWindow: number,
+  eligibleAsOf: string | undefined,
   evidence: "member" | "candidate" = "member",
 ) {
   const { spaceId, id, targetAccountId, cadence, lastSeen } = previous;
@@ -198,41 +201,58 @@ export async function settleSeries(
     )
       return [];
     const effectiveDate = row.authorizedDate ?? row.bookedDate;
-    return effectiveDate && (!lastSeen || effectiveDate > lastSeen)
+    return effectiveDate
       ? [{ id: member, amountMinor: row.amountMinor, effectiveDate, currency: row.currency }]
       : [];
   });
-  const matches = paymentDates(previous, payments, dayWindow, evidence);
-  if (!matches.length || previous.direction === "inflow") return { events: [], matches };
+  const newer = lastSeen ? payments.filter((p) => p.effectiveDate > lastSeen) : payments;
+  const matches = paymentDates(previous, newer, dayWindow, evidence);
+  if (previous.direction === "inflow") return { events: [], matches };
+  const earlier =
+    eligibleAsOf && lastSeen ? payments.filter((p) => p.effectiveDate <= lastSeen) : [];
+  if (!matches.length && !earlier.length) return { events: [], matches };
   return withRecurringWrite(db, spaceId, async (write) => {
     const events: DomainEvent[] = [];
     const settled = [];
+    const open = and(
+      eq(bills.spaceId, spaceId),
+      inArray(bills.status, ["expected", "overdue", "missed"]),
+      isNull(bills.transactionId),
+      paymentIdentity(previous),
+    );
+    if (earlier.length && previous.nextExpected) {
+      const dates = await write
+        .select({ date: bills.expectedDate })
+        .from(bills)
+        .where(and(open, lt(bills.expectedDate, previous.nextExpected)))
+        .orderBy(bills.expectedDate);
+      matches.unshift(
+        ...matchDates(
+          dates.map(({ date }) => date),
+          earlier,
+          previous.dayWindow,
+          "candidate",
+        ),
+      );
+    }
+    const occurrence = {
+      spaceId,
+      source: "series" as const,
+      seriesId: id,
+      expectedMinor: minorUnitsFromDriver(previous.expectedMinor),
+      currency: previous.currency,
+      targetAccountId,
+      cadence: targetAccountId ? cadence : null,
+    };
     for (const { dueDate, payment } of matches) {
       await write
         .insert(bills)
-        .values({
-          spaceId,
-          source: "series",
-          seriesId: id,
-          expectedDate: dueDate,
-          expectedMinor: minorUnitsFromDriver(previous.expectedMinor),
-          currency: previous.currency,
-          targetAccountId,
-          cadence: targetAccountId ? cadence : null,
-        })
+        .values({ ...occurrence, expectedDate: dueDate })
         .onConflictDoNothing();
       const [bill] = await write
         .select()
         .from(bills)
-        .where(
-          and(
-            eq(bills.spaceId, spaceId),
-            eq(bills.expectedDate, dueDate),
-            inArray(bills.status, ["expected", "overdue", "missed"]),
-            isNull(bills.transactionId),
-            paymentIdentity(previous),
-          ),
-        )
+        .where(and(open, eq(bills.expectedDate, dueDate)))
         .for("update");
       if (!bill) continue;
       const event = await settlePayment(write, bill, payment, previous.expectedTolerancePct);
@@ -240,6 +260,20 @@ export async function settleSeries(
         events.push(event);
         settled.push({ dueDate, payment });
       }
+    }
+    const last = (evidence === "candidate" ? settled : matches).at(-1);
+    if (eligibleAsOf && last && previous.nextExpected && previous.nextExpected < last.dueDate) {
+      const matched = new Set(matches.map(({ dueDate }) => dueDate));
+      const unpaid: (typeof bills.$inferInsert)[] = [];
+      for (const expectedDate of dueDates(previous, last.dueDate)) {
+        if (!matched.has(expectedDate))
+          unpaid.push({
+            ...occurrence,
+            expectedDate,
+            status: openStatus(expectedDate, eligibleAsOf),
+          });
+      }
+      if (unpaid.length) await write.insert(bills).values(unpaid).onConflictDoNothing();
     }
     return { events, matches: settled };
   });
@@ -272,6 +306,7 @@ export async function settleConfirmed(
   spaceId: string,
   confirmed: readonly (typeof recurringSeries.$inferSelect)[],
   history: readonly HistoryRow[],
+  asOf: string,
 ) {
   return withRecurringWrite(db, spaceId, async (write) => {
     const available = new Map(history.map((row) => [row.id, row]));
@@ -290,6 +325,7 @@ export async function settleConfirmed(
         candidates,
         available,
         schedule.dayWindow,
+        asOf,
         "candidate",
       );
       const last = settled.matches.at(-1);
@@ -301,12 +337,14 @@ export async function settleConfirmed(
       await write
         .update(recurringSeries)
         .set({
-          primaryAccountId: payer.accountId,
-          matchRule: sql`jsonb_set(${recurringSeries.matchRule}, '{account_id}', to_jsonb(${payer.accountId}::uuid))`,
           memberTransactionIds: [...stored.memberTransactionIds, ...ids],
           evidenceIds: [...new Set([...stored.evidenceIds, ...ids])],
-          lastSeen: last.payment.effectiveDate,
-          nextExpected: nextDueDate(schedule, last.dueDate),
+          ...((!stored.lastSeen || last.payment.effectiveDate > stored.lastSeen) && {
+            primaryAccountId: payer.accountId,
+            matchRule: sql`jsonb_set(${recurringSeries.matchRule}, '{account_id}', to_jsonb(${payer.accountId}::uuid))`,
+            lastSeen: last.payment.effectiveDate,
+            nextExpected: nextDueDate(schedule, last.dueDate),
+          }),
         })
         .where(and(eq(recurringSeries.spaceId, spaceId), eq(recurringSeries.id, stored.id)));
       events.push(...settled.events);

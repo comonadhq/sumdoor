@@ -562,6 +562,13 @@
       {
         "concrete": {
           "path": "apps/api/src/services/recurring/payments.ts",
+          "symbol": "settleSeries"
+        },
+        "modelAction": "Advance"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/recurring/payments.ts",
           "symbol": "settleConfirmed"
         },
         "modelAction": "Confirmed"
@@ -656,6 +663,7 @@
     "bounds": [
       "One target and one due date in the assigned or foreign Space. History, a hint and a schedule can repeat in any order.",
       "One or two minor units of balance and obligation. A bill or Transfer takes one of seven states. An unmatch permits another link.",
+      "An advance carries an unpaid date forward once. It creates no payment or notice for that date.",
       "One calendar rule for the first, the last or two days. February and March have 28 and 31 days here. The payer is a current Account or a card.",
       "A linked payment can fall after the balance date. The projection must still debit the amount.",
       "One eligible payment arrives on admission or confirmation. History can settle an open bill with or without a schedule. The match sends no notice. An available survivor replaces the evidence and can change the payment status. Removal or another invoice's claim reopens the date.",
@@ -691,6 +699,7 @@
     "The model checks one key at a time. Tests cover distinct targets, independent invoices and series, currency separation, detection settings and SQL roles.",
     "Tests check the exact date window, Account changes, price variation and the effect of posted income on the next bill.",
     "Tests check the dates of surviving Transactions after import restore and status changes when no Bill occurrence records the due date.",
+    "Database tests cover unpaid dates under all detection settings. They check later payment, removal, history, first detection and income.",
     "Tests cover missed cycles, early and late payments across months, and progress through each cadence up to the last valid date.",
     "Tests check that history leaves stored bills unchanged. The projection matches by series or by target and cadence. It keeps the edited amount, a skip and an existing payment link.",
     "The model follows one obligation. Database tests cover links outside the date range and links on muted series. Each Transaction can pay only one bill in a Space.",

@@ -37,7 +37,8 @@ Collect ==
 Advance ==
   /\ monthEnd' = IF monthEnd = 28 THEN 31 ELSE 28
   /\ rule' = rule
-  /\ UNCHANGED <<evidence, link>>
+  /\ link' = IF Due /\ link = "none" THEN "carried" ELSE link
+  /\ UNCHANGED evidence
 
 Settle ==
   /\ owner /\ status \in Open
@@ -110,7 +111,7 @@ TypeOK ==
   /\ owner \in BOOLEAN /\ transfer \in BOOLEAN /\ available \in {1,2}
   /\ current \in BOOLEAN /\ anchors \in Rules /\ rule \subseteq 1..31
   /\ monthEnd \in {28,31} /\ dueDays \subseteq 1..31
-  /\ link \in {"none","mature","confirmed","member","survivor","linked","future","removed","claimed"}
+  /\ link \in {"none","carried","mature","confirmed","member","survivor","linked","future","removed","claimed"}
   /\ checking \in BOOLEAN /\ shallow \in BOOLEAN
   /\ sources \subseteq Sources /\ count \in Nat /\ amount \in {1,2}
   /\ status \in Open \cup Paid \cup {"skipped"}
@@ -124,6 +125,7 @@ KeepAnchors ==
 PaidAtMaturity ==
   link \in {"mature","confirmed"} => (committed /\ status \in Paid /\ (stage = "shown" => cash = 0))
 CanonicalPayment ==
+  /\ (link = "carried" => (count = 1 /\ status \in Open \cup {"skipped"} /\ ~committed /\ notices = 0))
   /\ (link \in {"member","survivor","linked","future"} => status \in Paid)
   /\ (link = "member" => (~committed /\ notices = 0))
   /\ (link \in {"removed","claimed"} => status \in Open \cup {"skipped"})

@@ -195,7 +195,7 @@ export async function detectSeries(
   const [trigger] = triggered;
   if (typeof source === "object" && !trigger) return [];
   if (confirmed)
-    return settleConfirmed(db, spaceId, confirmed, source === "daily" ? history : triggered);
+    return settleConfirmed(db, spaceId, confirmed, source === "daily" ? history : triggered, asOf);
   const schedules = await lockedSchedules(db, spaceId);
   const eligible = new Set(
     (
@@ -264,6 +264,7 @@ export async function detectSeries(
           proposal.memberIds,
           byId,
           proposal.matchRule.dayWindow,
+          wasEligible ? asOf : undefined,
         );
         events.push(...settled.events);
       }
