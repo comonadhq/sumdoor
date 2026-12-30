@@ -6,12 +6,31 @@
     {
       "path": ".astack/proof.json",
       "obligation": "NOISE-WORK",
-      "modelRefs": ["SetupNeverFails", "SlowWorkFails", "SlowSetupWarns"]
+      "modelRefs": [
+        "SetupNeverFails",
+        "SlowWorkFails",
+        "SlowSetupWarns",
+        "KeptReservations",
+        "StackPortsFree",
+        "SecondStackRefused"
+      ]
+    },
+    {
+      "path": ".github/actions/setup-supabase/action.yml",
+      "obligation": "NOISE-PORT",
+      "modelRefs": ["KeptReservations", "StackPortsFree", "SecondStackRefused", "Reserve", "Start"]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
       "obligation": "NOISE-WORK",
-      "modelRefs": ["SetupNeverFails", "SlowWorkFails", "SlowSetupWarns"]
+      "modelRefs": [
+        "SetupNeverFails",
+        "SlowWorkFails",
+        "SlowSetupWarns",
+        "KeptReservations",
+        "StackPortsFree",
+        "SecondStackRefused"
+      ]
     },
     {
       "path": "docs/product/decision-log.md",
@@ -26,7 +45,14 @@
     {
       "path": "formal/s0-ci-noise/*",
       "obligation": "NOISE-WORK",
-      "modelRefs": ["SetupNeverFails", "SlowWorkFails", "SlowSetupWarns"]
+      "modelRefs": [
+        "SetupNeverFails",
+        "SlowWorkFails",
+        "SlowSetupWarns",
+        "KeptReservations",
+        "StackPortsFree",
+        "SecondStackRefused"
+      ]
     },
     {
       "path": "formal/s0-ci-shard-scaling/*",
@@ -52,6 +78,21 @@
       "path": "tooling/ci/fixtures/red-budget-runs.json",
       "obligation": "NOISE-REPLAY",
       "modelRefs": ["SetupNeverFails", "SlowWorkFails", "SlowSetupWarns", "Judge"]
+    },
+    {
+      "path": "tooling/ci/stack-ports.test.ts",
+      "obligation": "NOISE-PORT",
+      "modelRefs": ["KeptReservations", "StackPortsFree", "SecondStackRefused", "Reserve", "Start"]
+    },
+    {
+      "path": "tooling/ci/stack-ports.ts",
+      "obligation": "NOISE-PORT",
+      "modelRefs": ["KeptReservations", "StackPortsFree", "SecondStackRefused", "Reserve", "Start"]
+    },
+    {
+      "path": "tooling/supabase-config.test.ts",
+      "obligation": "NOISE-PORT",
+      "modelRefs": ["KeptReservations", "StackPortsFree", "SecondStackRefused", "Reserve", "Start"]
     }
   ],
   "domain": {
@@ -78,6 +119,18 @@
       {
         "name": "SlowSetupWarns",
         "modelRef": "SlowSetupWarns"
+      },
+      {
+        "name": "KeptReservations",
+        "modelRef": "KeptReservations"
+      },
+      {
+        "name": "StackPortsFree",
+        "modelRef": "StackPortsFree"
+      },
+      {
+        "name": "SecondStackRefused",
+        "modelRef": "SecondStackRefused"
       }
     ],
     "adrs": [
@@ -88,7 +141,7 @@
     ],
     "controls": {
       "matrix": "formal/s0-ci-noise/spec-drift.json",
-      "criteria": ["NOISE-WORK", "NOISE-SETUP", "NOISE-LIMIT", "NOISE-REPLAY"]
+      "criteria": ["NOISE-WORK", "NOISE-SETUP", "NOISE-LIMIT", "NOISE-REPLAY", "NOISE-PORT"]
     }
   },
   "category": {
@@ -173,7 +226,8 @@
     "hides": "The checker splits each job into setup and work by the step names that the runner records.",
     "callersKnow": [
       "A budget limits work. Slow setup gives a warning.",
-      "An unknown step, and a job with no recorded step, count as work."
+      "An unknown step, and a job with no recorded step, count as work.",
+      "The kernel gives no outgoing connection a port of the local stack. A second stack on such a port still stops the start."
     ],
     "deletionTest": "Without the split, a slow checkout fails a run whose tests are fast.",
     "alternatives": [
@@ -184,6 +238,14 @@
       {
         "name": "Rerun a red run",
         "rejectedBecause": "The same tree gets another answer, and nobody reads the first one."
+      },
+      {
+        "name": "Retry the start on a bind error",
+        "rejectedBecause": "A retry hides a real second stack."
+      },
+      {
+        "name": "Move the stack below the ephemeral range",
+        "rejectedBecause": "Over 20 files name the port."
       }
     ],
     "relation": [
@@ -200,20 +262,39 @@
           "symbol": "splitJobTime"
         },
         "modelAction": "Judge"
+      },
+      {
+        "concrete": {
+          "path": "tooling/ci/stack-ports.ts",
+          "symbol": "verifyStackPorts"
+        },
+        "modelAction": "Reserve"
       }
     ],
     "omitted": [
       "The model gives setup and work small integers. Tests use the recorded durations.",
-      "The step limits do not change, so the model leaves them out."
+      "The step limits do not change, so the model leaves them out.",
+      "The model has one stack port, one port that was reserved before and one free port."
     ]
   },
   "model": {
     "module": "formal/s0-ci-noise/CiNoise.tla",
     "config": "formal/s0-ci-noise/CiNoise.cfg",
     "dependencies": [],
-    "bounds": ["Setup takes 0 to 3 units. Known and unknown work take 0 to 2 units each."],
+    "bounds": [
+      "Setup takes 0 to 3 units. Known and unknown work take 0 to 2 units each.",
+      "One outgoing connection and at most one second stack."
+    ],
     "fairness": [],
-    "invariants": ["TypeOK", "SetupNeverFails", "SlowWorkFails", "SlowSetupWarns"],
+    "invariants": [
+      "TypeOK",
+      "SetupNeverFails",
+      "SlowWorkFails",
+      "SlowSetupWarns",
+      "KeptReservations",
+      "StackPortsFree",
+      "SecondStackRefused"
+    ],
     "properties": []
   },
   "negative": {
@@ -229,6 +310,7 @@
   },
   "limits": [
     "The migration replay in setup-supabase counts as setup, so a slow migration only warns.",
-    "The sample holds green runs only."
+    "The sample holds green runs only.",
+    "No Linux kernel ran the reservation before the first hosted run. The tests run the script of the step with a stand-in for sysctl."
   ]
 }

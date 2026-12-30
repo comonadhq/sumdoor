@@ -4,7 +4,8 @@
     "formal/s0-ci-noise/contract.md"
   ],
   "tests": [
-    "tooling/ci/check-budgets.test.ts"
+    "tooling/ci/check-budgets.test.ts",
+    "tooling/ci/stack-ports.test.ts"
   ],
   "links": [
     {
@@ -31,6 +32,14 @@
       "criterion": "NOISE-REPLAY",
       "controls": [
         "NOISE-REPLAY"
+      ]
+    },
+    {
+      "criterion": "NOISE-PORT",
+      "controls": [
+        "NOISE-PORT-CONFIG",
+        "NOISE-PORT-REFUSED",
+        "NOISE-PORT-KEEP"
       ]
     }
   ],

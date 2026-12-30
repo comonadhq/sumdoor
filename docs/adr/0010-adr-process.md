@@ -215,7 +215,8 @@ The matrix in `formal/b21-s5-review-queue/spec-drift.json` links each criterion 
 For B20/S2 (#757), `formal/b20-s2-events-tolerances/Lifecycle.tla` and `formal/b20-s2-events-tolerances/Lifecycle.cfg` check I8.
 The matrix in `formal/b20-s2-events-tolerances/spec-drift.json` links the rules to tests.
 
-For S0, CI noise, `formal/s0-ci-noise/CiNoise.tla` and `formal/s0-ci-noise/CiNoise.cfg` check `SetupNeverFails`, `SlowWorkFails` and `SlowSetupWarns`.
+For S0, CI noise, `formal/s0-ci-noise/CiNoise.tla` and `formal/s0-ci-noise/CiNoise.cfg` check `SetupNeverFails`, `SlowWorkFails` and `SlowSetupWarns` for the duration budget.
+They check `KeptReservations`, `StackPortsFree` and `SecondStackRefused` for the ports of the local stack.
 The matrix in `formal/s0-ci-noise/spec-drift.json` links each criterion to its tests.
 
 #### Category composition
@@ -1813,6 +1814,7 @@ ADR 0026 remains Proposed. Its planned procedure is a checked candidate rather t
 
 > **Note 2026-12-30, S0, CI noise**
 > `Judge` represents `evaluateRunBudgets` with the split of `splitJobTime`. The budget of DS-408 now limits work, so `CheckBudget` in `formal/s0-ci-shard-scaling/ShardScaling.tla` tests 115 seconds of work.
+> `Reserve` represents the step of `.github/actions/setup-supabase/action.yml` that `verifyStackPorts` checks. `Start` represents `supabase start`.
 > See `formal/s0-ci-noise/contract.md` for the measure, the sample and the bounds.
 
 #### Verification

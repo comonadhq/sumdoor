@@ -9,6 +9,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
+import { configPorts } from "./ci/stack-ports";
 import { LANE_PORTS } from "./stack/lanes";
 import { laneConfigValues, renderConfig } from "./stack/render";
 
@@ -34,7 +35,6 @@ const DECADE = { min: 54820, max: 54829 };
 const PROJECT_ID = "sumdoor";
 const SITE_URL = "https://app.sumdoor.localhost";
 const REDIRECT_URLS = ["http://localhost:3501/**", "https://app.sumdoor.localhost/**"];
-const PORT_KEY = /(?:^|_)port$/;
 
 type Table = Record<string, unknown>;
 
@@ -49,23 +49,6 @@ function at(root: Table, path: string): unknown {
     node = node[key];
   }
   return node;
-}
-
-// Every `*port` key with the path to it and whether its service is on: a table, or any table above
-// it, with `enabled = false` binds nothing.
-function ports(
-  node: Table,
-  prefix = "",
-  enabled = true,
-): { path: string; port: unknown; on: boolean }[] {
-  const on = enabled && node.enabled !== false;
-  const found: { path: string; port: unknown; on: boolean }[] = [];
-  for (const [key, value] of Object.entries(node)) {
-    const path = prefix ? `${prefix}.${key}` : key;
-    if (isTable(value)) found.push(...ports(value, path, on));
-    else if (PORT_KEY.test(key)) found.push({ path, port: value, on });
-  }
-  return found;
 }
 
 function stringList(value: unknown): string[] | null {
@@ -94,7 +77,7 @@ export function checkConfig(text: string): string[] {
       problems.push(`${path} is ${JSON.stringify(value)}, not ${port}`);
     }
   }
-  for (const { path, port, on } of ports(parsed)) {
+  for (const { path, port, on } of configPorts(parsed)) {
     if (typeof port !== "number" || port === 0) continue;
     const range = on ? BOUND : DECADE;
     if (port < range.min || port > range.max) {

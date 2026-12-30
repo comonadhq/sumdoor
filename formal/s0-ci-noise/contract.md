@@ -16,7 +16,19 @@ Source: the jobs of 421 green first attempts and of the ten red runs in `tooling
 `SetupNeverFails` allows a failure only for work over the limit. `SlowWorkFails` allows no pass over it. `SlowSetupWarns` ties the warning to the setup time.
 The negative control adds setup to the measured work and must violate `SetupNeverFails`.
 
+## Stack ports
+
+Source: runs 52116056943, 52129677380, 52168112511 and 52208343267, and the [kernel documentation](https://docs.kernel.org/networking/ip-sysctl.html) of `ip_local_reserved_ports`.
+
+The stack binds 54822, which lies in the ephemeral range of Linux, 32768 to 60999. The kernel gave that port to an outgoing connection, and then the bind of the database failed with `address already in use`.
+
+- [criterion:NOISE-PORT] `setup-supabase` reserves the ports 54820 to 54829 before `supabase start`. The kernel then gives none of them to a connection that asks for any free port. The step keeps each port that the runner reserved before. `verifyStackPorts` fails when an ephemeral port of `config.toml` has no reservation. A bind to a named port does not change, so a second stack on a port still stops the start.
+
+`Reserve` represents the step. `Connect` represents an outgoing connection, and `Start` represents `supabase start`.
+`StackPortsFree` allows a refused start only for a second stack. `SecondStackRefused` allows no start beside one. `KeptReservations` holds the earlier list.
+
 ## Limits
 
 `setup-supabase` replays the migrations and the seed. A migration that becomes slow now gives a warning and no failure.
 The sample holds only green runs, so the old limits cut its tail.
+A connection that an earlier step opened can still hold a stack port when the reservation starts. The model has no such connection.
