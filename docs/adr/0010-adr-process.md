@@ -1074,6 +1074,11 @@ They use structural equality and introduce no custom composition, functor, or mo
 > The typed witness in `packages/matching/src/dedup.test.ts` compares both orders and checks a prior claim.
 > The function defines no custom composition, functor or monad.
 
+> **Landed:** B21/S8 (#733) checks the Salt Edge flag under §D4.
+> `eligibleForSaltEdgeDuplicate` maps a decision and an ordered pair of Transactions to a Boolean without effects.
+> The typed witness in `apps/api/src/services/ledger/__tests__/canonical-replay.test.ts` compares both directions after a confirmed merge.
+> Equal inputs give the same answer. The function defines no custom composition, functor or monad.
+
 #### Implementation correspondence
 
 For B03, `checkHeaders` corresponds to `CheckClause`.
