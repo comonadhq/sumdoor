@@ -64,6 +64,7 @@ let doors: FourDoors;
 let owner: Person;
 let other: Person;
 let bearer: string;
+let uploadKey: string;
 let readOnly: string;
 let eur: string;
 let usd: string;
@@ -78,7 +79,9 @@ beforeAll(async () => {
   });
   owner = await doors.mintPerson("csv-owner", home);
   other = await doors.mintPerson("csv-other", home);
-  bearer = await doors.mintKey(owner, ["transactions.read", "transactions.write", "accounts.read"]);
+  const writerScopes = ["transactions.read", "transactions.write", "accounts.read"];
+  bearer = await doors.mintKey(owner, writerScopes);
+  uploadKey = await doors.mintKey(owner, writerScopes);
   readOnly = await doors.mintKey(owner, ["transactions.read"]);
   eur = await mintAccount(stores.owner, owner.spaceId, "EUR");
   usd = await mintAccount(stores.owner, owner.spaceId, "USD");
@@ -111,7 +114,9 @@ function one(file: string, accountId = eur) {
   return { file, mapping, targets: [{ currency: "EUR", accountId }] };
 }
 async function create(file: string, account = eur, door: DoorName = "rest") {
-  const [batch] = CREATED.parse(dataOf(await call(door, "create", one(file, account)))).batches;
+  const [batch] = CREATED.parse(
+    dataOf(await call(door, "create", one(file, account), uploadKey)),
+  ).batches;
   if (!batch) throw new Error("Missing batch");
   return batch;
 }
@@ -348,7 +353,8 @@ test("I12_account_identity_and_currency [control:B11-TARGETS] every refusal prec
     reason: "currency_unknown",
   });
   for (const verb of ["create", "proposeMapping"]) {
-    const upload = (file: string) => call("rest", verb, verb === "create" ? one(file) : { file });
+    const upload = (file: string) =>
+      call("rest", verb, verb === "create" ? one(file) : { file }, uploadKey);
     expect(refusalOf(await upload(Buffer.alloc(FILE_BYTES + 1).toString("base64")))).toMatchObject({
       code: "BAD_REQUEST",
       reason: expect.stringContaining("file"),
@@ -872,7 +878,9 @@ async function presetProposal(preset: string) {
     join(import.meta.dir, `../../../../../../packages/import/goldens/${preset}.csv`),
   ).text();
   const file = fileOf(text.split(/\r?\n/).slice(0, 2).join("\n"));
-  const proposed = PROPOSAL.parse(dataOf(await ownerRest("proposeMapping", { file })));
+  const proposed = PROPOSAL.parse(
+    dataOf(await call("rest", "proposeMapping", { file }, uploadKey)),
+  );
   if (proposed.state !== "ready" || !proposed.data.mapping) throw Error("Missing proposal");
   return { file, proposed, mapping: proposed.data.mapping };
 }
