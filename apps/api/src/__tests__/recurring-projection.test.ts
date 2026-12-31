@@ -6950,3 +6950,45 @@ test("[control:B20-PEER-OPEN-DB] restoring a suggested loan payment leaves the s
       [{ seriesId: null, status: "overdue", transactionId: null }],
     );
   }));
+
+test("[control:B20-LOAN-MERGE-DUE-DB] a loan payment already linked to July keeps August due after a merge", () =>
+  withProjection(async (db, spaceId, userId) => {
+    const { pay, bill } = await monthlyLoans(db, spaceId);
+    const june = await pay("2026-06-10");
+    const july = await pay("2026-07-10");
+    const loserId = await pay("2026-08-11");
+    await detectSeries(db, spaceId, september.asOf, "history");
+    const history = () =>
+      db.select().from(recurringSeries).where(eq(recurringSeries.spaceId, spaceId));
+    expect(await history()).toMatchObject([
+      { nextExpected: "2026-09-11", memberTransactionIds: [june, july, loserId] },
+    ]);
+    const canonicalId = await pay("2026-08-10");
+    const id = uuid();
+    await db.insert(billOccurrences).values({
+      ...bill,
+      id,
+      expectedDate: "2026-07-10",
+      expectedMinor: 50_000,
+      status: "late",
+      transactionId: canonicalId,
+    });
+    await unlinkPayment(db, spaceId, userId, loserId);
+    await db
+      .update(transactions)
+      .set({ mergedIntoId: canonicalId })
+      .where(eq(transactions.id, loserId));
+    await withPinnedDay(september.asOf, () =>
+      deliverHistory(db, spaceId, "duplicate.merged", { loserId, canonicalId }),
+    );
+    expect(await history()).toMatchObject([
+      {
+        lastSeen: "2026-08-10",
+        nextExpected: "2026-08-11",
+        memberTransactionIds: [june, july, canonicalId],
+      },
+    ]);
+    expect(await db.select().from(billOccurrences).where(eq(billOccurrences.id, id))).toMatchObject(
+      [{ seriesId: null, status: "late", transactionId: canonicalId, expectedDate: "2026-07-10" }],
+    );
+  }));

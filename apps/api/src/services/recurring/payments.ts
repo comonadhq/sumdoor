@@ -500,7 +500,8 @@ export async function reconcileSeriesPayments(
     const owner = bill.seriesId
       ? bySeries.get(bill.seriesId)?.previous
       : original
-        ? targets.find((row) => row.memberTransactionIds.includes(original))
+        ? (targets.find((row) => row.memberTransactionIds.includes(original)) ??
+          targets.find((row) => bySeries.get(row.id)?.memberTransactionIds.includes(original)))
         : undefined;
     const history = owner && bySeries.get(owner.id);
     let candidate = bill;
