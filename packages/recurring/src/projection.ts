@@ -442,7 +442,7 @@ export function orderedBills(
       if (dueDate <= to) bills.set(idKey, bill);
     }
   }
-  const consumedSingleUseSlots = new Map<string, string>();
+  const consumedSingleUseSlots = new Set<string>();
   function sharedSlots(target: string, owners: readonly CalendarSeries[]) {
     const [first, ...others] = owners;
     if (!first) return unownedTargetSlots.get(target);
@@ -625,7 +625,6 @@ export function orderedBills(
     closest,
     order,
   } of schedules) {
-    const claim = uniqueOwner ?? order;
     const multipleOwners = series === null && owners.length > 1;
     function available(date: string) {
       if (series && ownSlotsBySeries.get(series.id)?.has(date)) return true;
@@ -640,8 +639,7 @@ export function orderedBills(
         const unowned = unownedTargetSlots.get(target)?.has(date) ?? false;
         if (unowned !== (owners.length === 0)) return false;
       }
-      const taken = consumedSingleUseSlots.get(slot);
-      return taken === undefined || taken === claim;
+      return !consumedSingleUseSlots.has(slot);
     }
     let dueDate = closest;
     if (!peerId && !available(closest)) {
@@ -691,7 +689,7 @@ export function orderedBills(
     }
     const singleUse = !ownerId && !peerId && singleUseSlots.has(slot);
     const matched = singleUse && rawDates?.has(dueDate) && available(dueDate);
-    if (matched) consumedSingleUseSlots.set(slot, claim);
+    if (matched) consumedSingleUseSlots.add(slot);
     if (ownerId) claimedSeriesSlots.add(`${ownerId}\0${dueDate}`);
     const id = peerId
       ? JSON.stringify([dueDate, "peer", peerId])

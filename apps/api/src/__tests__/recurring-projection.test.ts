@@ -9083,6 +9083,28 @@ test.each([
     }),
 );
 
+async function emptyPayer(db: Db, spaceId: string) {
+  const accountId = uuid();
+  await db.insert(accounts).values({
+    id: accountId,
+    spaceId,
+    name: accountId,
+    kind: "checking",
+    classification: "asset",
+    currency: "EUR",
+    historyCompleteFrom: "2025-01-01",
+  });
+  await db.insert(accountBalancesDaily).values({
+    spaceId,
+    accountId,
+    date: september.asOf,
+    balanceMinor: 0,
+    currency: "EUR",
+    source: "derived",
+  });
+  return accountId;
+}
+
 async function siblingPayers(
   db: Db,
   spaceId: string,
@@ -9439,24 +9461,7 @@ test.each([
         undefined,
         day,
       );
-      const fourth = uuid();
-      await db.insert(accounts).values({
-        id: fourth,
-        spaceId,
-        name: fourth,
-        kind: "checking",
-        classification: "asset",
-        currency: "EUR",
-        historyCompleteFrom: "2025-01-01",
-      });
-      await db.insert(accountBalancesDaily).values({
-        spaceId,
-        accountId: fourth,
-        date: september.asOf,
-        balanceMinor: 0,
-        currency: "EUR",
-        source: "derived",
-      });
+      const fourth = await emptyPayer(db, spaceId);
       const dueDate = "2026-09-10";
       const shifted = { ...schedule, dueDate: september.asOf };
       for (const skipped of [false, true]) {
@@ -9825,4 +9830,80 @@ test("[control:B20-HISTORICAL-PAYER-DB] reopened September rent uses its origina
         cashMinor: null,
       },
     ]);
+  }));
+
+test.each([
+  { status: "skipped", samePayer: false },
+  { status: "paid", samePayer: false },
+  { status: "skipped", samePayer: true },
+] as const)(
+  "[control:B20-SHARED-ONCE-DB] a shared $status bill takes only one extra schedule with the same payer $samePayer",
+  ({ status, samePayer }) =>
+    withProjection(async (db, spaceId) => {
+      const { schedule, other, third, bill, pay } = await siblingPayers(
+        db,
+        spaceId,
+        false,
+        undefined,
+        samePayer ? "10" : "12",
+      );
+      const dueDate = "2026-09-10";
+      const expectedDate = samePayer ? dueDate : september.asOf;
+      const id = uuid();
+      await db.insert(billOccurrences).values({
+        ...bill,
+        id,
+        expectedDate,
+        expectedMinor: 50_000,
+        status,
+        transactionId: status === "paid" ? await pay(expectedDate) : null,
+      });
+      const shifted = { ...schedule, dueDate: september.asOf };
+      const schedules = [
+        shifted,
+        { ...shifted, payingAccountId: other },
+        { ...schedule, dueDate, payingAccountId: third },
+        samePayer
+          ? { ...shifted, payingAccountId: third }
+          : { ...schedule, dueDate, payingAccountId: await emptyPayer(db, spaceId) },
+      ];
+      const read = () => recurringProjection(db, spaceId, september, schedules);
+      const result = await read();
+      expect(result.committed).toEqual([{ currency: "EUR", amountMinor: 150_000 }]);
+      expect(result.rows).toHaveLength(4);
+      expect(result.rows.find((row) => row.occurrenceId === id)).toMatchObject({
+        status,
+        cashMinor: null,
+      });
+      expect(result.rows.find((row) => row.mayNotBeCovered)).toMatchObject({
+        dueDate: samePayer ? september.asOf : dueDate,
+        projectedBalanceMinor: -50_000,
+      });
+      schedules.reverse();
+      expect(await read()).toEqual(result);
+    }),
+);
+
+test("[control:B20-PAID-ONCE-DB] without a series the next day's equal payment stays due", () =>
+  withProjection(async (db, spaceId) => {
+    const { schedule, bill, pay } = await monthlyLoans(db, spaceId);
+    const expectedDate = "2026-09-10";
+    await db.insert(billOccurrences).values({
+      ...bill,
+      expectedDate,
+      expectedMinor: 25_000,
+      status: "paid",
+      transactionId: await pay(expectedDate, undefined, 25_000),
+    });
+    const first = { ...schedule, dueDate: expectedDate, amountMinor: 25_000n };
+    const schedules = [first, { ...first, dueDate: september.asOf }];
+    const read = () => recurringProjection(db, spaceId, september, schedules);
+    const result = await read();
+    expect(result.committed).toEqual([{ currency: "EUR", amountMinor: 25_000 }]);
+    expect(result.rows).toMatchObject([
+      { status: "paid", cashMinor: null },
+      { dueDate: september.asOf, committedMinor: 25_000 },
+    ]);
+    schedules.reverse();
+    expect(await read()).toEqual(result);
   }));

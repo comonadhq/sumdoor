@@ -14,6 +14,10 @@
       "criterion": "B20-IDENTITY",
       "controls": [
         "B20-ONCE",
+        "B20-SHARED-ONCE",
+        "B20-SHARED-ONCE-DB",
+        "B20-PAID-ONCE",
+        "B20-PAID-ONCE-DB",
         "B20-SIBLING-FALLBACK",
         "B20-SIBLING-FALLBACK-DB",
         "B20-SLOT-OWNERSHIP",

@@ -3484,3 +3484,78 @@ test.each([
     ]);
   },
 );
+
+test.each([
+  { status: "skipped", samePayer: false },
+  { status: "paid", samePayer: false },
+  { status: "skipped", samePayer: true },
+] as const)(
+  "[control:B20-SHARED-ONCE] a shared $status bill takes only one extra schedule with the same payer $samePayer",
+  ({ status, samePayer }) => {
+    const second = samePayer ? largeLoan : smallLoan;
+    const series = [
+      largeLoan,
+      { ...second, id: "second", primaryAccountId: "second", expectedMinor: 50_000n },
+    ];
+    const accounts = ["payer", "second", "third", "fourth"].map((accountId) => ({
+      ...payer,
+      accountId,
+      balanceMinor: accountId === "payer" || accountId === "second" ? 50_000n : 0n,
+    }));
+    const expectedDate = samePayer ? septemberSchedule.dueDate : september.asOf;
+    const stored = {
+      ...targetBill,
+      expectedDate,
+      expectedMinor: 50_000n,
+      status,
+      ...(status === "paid" && { transactionId: payment.id, paymentDate: expectedDate }),
+    };
+    const shifted = { ...septemberSchedule, dueDate: september.asOf };
+    const schedules = [
+      shifted,
+      { ...shifted, payingAccountId: "second" },
+      { ...septemberSchedule, payingAccountId: "third" },
+      samePayer
+        ? { ...shifted, payingAccountId: "third" }
+        : { ...septemberSchedule, payingAccountId: "fourth" },
+    ];
+    const read = () =>
+      projectBills({ ...september, series, accounts, schedules, occurrences: [stored] });
+    const result = read();
+    expect(result.committed).toEqual([{ currency: "EUR", amountMinor: 150_000n }]);
+    expect(result.rows).toHaveLength(4);
+    expect(result.rows.find((row) => row.occurrenceId === stored.id)).toMatchObject({
+      status,
+      cashMinor: null,
+    });
+    expect(result.rows.find((row) => row.mayNotBeCovered)).toMatchObject({
+      dueDate: samePayer ? september.asOf : septemberSchedule.dueDate,
+      projectedBalanceMinor: -50_000n,
+    });
+    series.reverse();
+    schedules.reverse();
+    expect(read()).toEqual(result);
+  },
+);
+
+test("[control:B20-PAID-ONCE] without a series the next day's equal payment stays due", () => {
+  const first = { ...septemberSchedule, amountMinor: 25_000n };
+  const schedules = [first, { ...first, dueDate: september.asOf }];
+  const stored: Occurrence = {
+    ...targetBill,
+    expectedMinor: first.amountMinor,
+    status: "paid",
+    transactionId: payment.id,
+    paymentDate: first.dueDate,
+  };
+  const read = () =>
+    projectBills({ ...september, accounts: [payer], series: [], schedules, occurrences: [stored] });
+  const result = read();
+  expect(result.committed).toEqual([{ currency: "EUR", amountMinor: 25_000n }]);
+  expect(result.rows).toMatchObject([
+    { status: "paid", cashMinor: null },
+    { dueDate: september.asOf, committedMinor: 25_000n },
+  ]);
+  schedules.reverse();
+  expect(read()).toEqual(result);
+});
