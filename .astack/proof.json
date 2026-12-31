@@ -284,6 +284,18 @@
       ]
     },
     {
+      "path": "packages/recurring/src/payments.test.ts",
+      "obligation": "B20-LINK",
+      "modelRefs": [
+        "TypeOK",
+        "Isolation",
+        "Remaining",
+        "OneEvent",
+        "PaidAtMaturity",
+        "CanonicalPayment"
+      ]
+    },
+    {
       "path": "packages/recurring/src/payments.ts",
       "obligation": "B20-LINK",
       "modelRefs": [

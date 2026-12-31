@@ -4913,3 +4913,26 @@ test.each(
     expect(result.committed).toEqual([]);
   },
 );
+
+test("[control:B20-ONE-PAYMENT] two copies of a payment beside a skip leave the next debit due", () => {
+  const loan = { ...largeLoan, nextExpected: "2026-10-10", dayWindow: 10 };
+  const read = (payments: (typeof payment)[]) =>
+    projectBills({
+      ...september,
+      asOf: "2026-09-20",
+      series: [loan],
+      accounts: [payer],
+      memberPayments: [{ ...loanMember(loan, payment.effectiveDate), payments }],
+      occurrences: [
+        { ...detachedBill, id: "skipped", status: "skipped", expectedDate: "2026-09-09" },
+        { ...detachedBill, id: "open", expectedDate: "2026-09-15" },
+      ],
+    });
+  const single = read([payment]);
+  expect(single.rows).toMatchObject([
+    { occurrenceId: "skipped", status: "skipped", transactionId: null },
+    { occurrenceId: "open", status: "overdue", transactionId: null },
+  ]);
+  expect(single.committed).toEqual([{ currency: "EUR", amountMinor: 50_000n }]);
+  expect(read([payment, { ...payment }])).toEqual(single);
+});

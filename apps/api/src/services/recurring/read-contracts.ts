@@ -819,22 +819,30 @@ export async function recurringProjection(
         .where(and(eq(bills.spaceId, spaceId), inArray(bills.transactionId, canonicalIds)))
     : [];
   const alreadyLinked = new Set(links.map((row) => row.transactionId));
+  function paymentsFor(ids: readonly string[]) {
+    const seen = new Set<string>();
+    return ids.flatMap((id) => {
+      const member = members.get(id);
+      if (
+        !member ||
+        seen.has(member.id) ||
+        alreadyLinked.has(member.id) ||
+        member.effectiveDate > asOf ||
+        member.amountMinor === null ||
+        member.amountMinor >= 0n
+      )
+        return [];
+      seen.add(member.id);
+      return [{ ...member, amountMinor: member.amountMinor }];
+    });
+  }
   const memberPayments = matching.map((s) => ({
     seriesId: s.id,
     targetAccountId: s.targetAccountId,
     cadence: s.cadence,
     dayWindow: s.dayWindow,
     tolerancePct: s.expectedTolerancePct,
-    payments: s.memberTransactionIds.flatMap((id) => {
-      const member = members.get(id);
-      return member &&
-        !alreadyLinked.has(member.id) &&
-        member.effectiveDate <= asOf &&
-        member.amountMinor !== null &&
-        member.amountMinor < 0n
-        ? [{ ...member, amountMinor: member.amountMinor }]
-        : [];
-    }),
+    payments: paymentsFor(s.memberTransactionIds),
   }));
   const resolved = mode
     ? orderedBills({

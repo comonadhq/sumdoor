@@ -257,13 +257,17 @@ export function paymentDates(
   return matchDates([...dueDates(series, through)], payments, dayWindow, evidence);
 }
 
+export function uniquePayments(payments: readonly Payment[]) {
+  return [...new Map(payments.map((payment) => [payment.id, payment])).values()];
+}
+
 export function matchDates(
   dates: readonly string[],
   payments: readonly Payment[],
   dayWindow: number,
   evidence: "member" | "candidate",
 ) {
-  const ordered = [...payments].sort(
+  const ordered = uniquePayments(payments).sort(
     (a, b) => a.effectiveDate.localeCompare(b.effectiveDate) || a.id.localeCompare(b.id),
   );
   const matches = [];

@@ -11290,3 +11290,45 @@ test.each(
       expect(result.committed).toEqual([]);
     }),
 );
+
+test("[control:B20-ONE-PAYMENT-DB] merged member IDs beside a skip leave the next debit due", () =>
+  withProjection(async (db, spaceId) => {
+    const { series, schedule } = await monthlyLoans(db, spaceId);
+    const seriesId = uuid();
+    await series(seriesId, "10");
+    const winner = await loanMember(db, spaceId, seriesId, schedule.payingAccountId, "2026-09-10");
+    await db
+      .update(recurringSeries)
+      .set({
+        nextExpected: "2026-10-10",
+        matchRule: sql`jsonb_set(match_rule, '{day_window}', '10')`,
+      })
+      .where(eq(recurringSeries.id, seriesId));
+    const bill = {
+      spaceId,
+      source: "series",
+      seriesId,
+      expectedMinor: 50_000,
+      currency: "EUR",
+    } as const;
+    await db.insert(billOccurrences).values([
+      { ...bill, expectedDate: "2026-09-09", status: "skipped" },
+      { ...bill, expectedDate: "2026-09-15", status: "expected" },
+    ]);
+    const read = () => recurringProjection(db, spaceId, { ...september, asOf: "2026-09-20" });
+    const single = await read();
+    expect(single.rows).toMatchObject([
+      { dueDate: "2026-09-09", status: "skipped", transactionId: null },
+      { dueDate: "2026-09-15", status: "overdue", transactionId: null },
+    ]);
+    expect(single.committed).toEqual(committedPayment);
+    const loser = await loanMember(db, spaceId, seriesId, schedule.payingAccountId, "2026-09-10");
+    await db.update(transactions).set({ mergedIntoId: winner }).where(eq(transactions.id, loser));
+    await db
+      .update(recurringSeries)
+      .set({
+        memberTransactionIds: sql`array_prepend(${loser}::uuid, array_remove(member_transaction_ids, ${loser}::uuid))`,
+      })
+      .where(eq(recurringSeries.id, seriesId));
+    expect(await read()).toEqual(single);
+  }));

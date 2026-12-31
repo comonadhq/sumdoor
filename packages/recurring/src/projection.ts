@@ -16,6 +16,7 @@ import {
   stepSeriesDate,
   targetBillOwner,
   targetBillOwners,
+  uniquePayments,
 } from "./payments";
 import type { Cadence, HistoryRow, Series } from "./types";
 
@@ -489,9 +490,9 @@ export function orderedBills(
     .filter((s) => s.spaceId === spaceId)
     .sort((a, b) => a.id.localeCompare(b.id));
   const byId = new Map(seriesInSpace.map((s) => [s.id, s]));
-  const memberPayments = [...(input.memberPayments ?? [])].sort((a, b) =>
-    a.seriesId.localeCompare(b.seriesId),
-  );
+  const memberPayments = (input.memberPayments ?? [])
+    .map((member) => ({ ...member, payments: uniquePayments(member.payments) }))
+    .sort((a, b) => a.seriesId.localeCompare(b.seriesId));
   function directSeries(row: Occurrence) {
     const series = row.seriesId ? byId.get(row.seriesId) : undefined;
     return series?.currency === row.currency ? series : undefined;

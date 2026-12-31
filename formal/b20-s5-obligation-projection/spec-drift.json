@@ -4,6 +4,7 @@
     "formal/b20-s5-obligation-projection/contract.md"
   ],
   "tests": [
+    "packages/recurring/src/payments.test.ts",
     "packages/recurring/src/projection.test.ts",
     "apps/api/src/__tests__/recurring-projection.test.ts",
     "apps/api/src/__tests__/recurring-reminders.test.ts",
@@ -314,6 +315,9 @@
         "B20-CANONICAL-AMOUNT",
         "B20-PAYMENT-DIRECTION-DB",
         "B20-LINK-DIRECTION-DB",
+        "B20-ONE-PAYMENT",
+        "B20-ONE-PAYMENT-DATES",
+        "B20-ONE-PAYMENT-DB",
         "B20-INCOME-DIRECTION-DB",
         "B20-PAYMENT-UPDATE-DB",
         "B20-DATE-UPDATE-DB",
