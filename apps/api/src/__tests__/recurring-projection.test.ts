@@ -9146,7 +9146,7 @@ async function siblingPayers(
       source: "derived" as const,
     })),
   );
-  return { first, second, other, third, schedule, bill, pay };
+  return { first, second, other, third, schedule, bill, pay, series };
 }
 
 test.each([
@@ -9907,3 +9907,56 @@ test("[control:B20-PAID-ONCE-DB] without a series the next day's equal payment s
     schedules.reverse();
     expect(await read()).toEqual(result);
   }));
+
+test.each(["same payer", "three payers", "new payer"])(
+  "[control:B20-AVAILABLE-LOAN-DB] a shift with %s uses the remaining loan in either order",
+  async (scenario) => {
+    const same = scenario === "same payer";
+    const three = scenario === "three payers";
+    for (const reverse of [false, true]) {
+      await withProjection(async (db, spaceId) => {
+        const { second, other, third, schedule, series } = await siblingPayers(
+          db,
+          spaceId,
+          reverse,
+          {
+            expectedMinor: 50_000,
+            amountAgnostic: false,
+            balance: same ? 100_000 : 50_000,
+            thirdBalance: 50_000,
+          },
+          same ? "13" : "12",
+        );
+        if (same)
+          await db
+            .update(recurringSeries)
+            .set({ primaryAccountId: schedule.payingAccountId })
+            .where(eq(recurringSeries.id, second));
+        const schedules = [{ ...schedule, dueDate: "2026-09-10" }];
+        if (three) {
+          const id = uuid();
+          await series(id, "14", undefined, 50_000);
+          await db
+            .update(recurringSeries)
+            .set({ primaryAccountId: third })
+            .where(eq(recurringSeries.id, id));
+          schedules.push({ ...schedule, payingAccountId: other, dueDate: "2026-09-12" });
+        }
+        schedules.push({
+          ...schedule,
+          payingAccountId: same ? schedule.payingAccountId : third,
+          dueDate: same || three ? september.asOf : "2026-09-10",
+        });
+        const read = (feed: ScheduleRow[]) => recurringProjection(db, spaceId, september, feed);
+        const result = await read(schedules);
+        expect(result.committed).toEqual([
+          { currency: "EUR", amountMinor: three ? 150_000 : 100_000 },
+        ]);
+        expect(result.rows).toHaveLength(three ? 3 : 2);
+        for (const row of result.rows) expect(row.mayNotBeCovered).toBe(false);
+        expect(result.rows).toEqual((await read([])).rows);
+        expect(await read(schedules.reverse())).toEqual(result);
+      });
+    }
+  },
+);

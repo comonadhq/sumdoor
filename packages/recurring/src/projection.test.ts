@@ -3559,3 +3559,56 @@ test("[control:B20-PAID-ONCE] without a series the next day's equal payment stay
   schedules.reverse();
   expect(read()).toEqual(result);
 });
+
+test.each(["same payer", "three payers", "new payer"])(
+  "[control:B20-AVAILABLE-LOAN] a shift with %s uses the remaining loan in either order",
+  (scenario) => {
+    const same = scenario === "same payer";
+    const three = scenario === "three payers";
+    const series = [
+      largeLoan,
+      {
+        ...largeLoan,
+        id: "second",
+        primaryAccountId: same ? "payer" : "second",
+        day: same ? 13 : 12,
+        nextExpected: same ? "2026-09-13" : "2026-09-12",
+      },
+    ];
+    if (three)
+      series.push({
+        ...largeLoan,
+        id: "third",
+        primaryAccountId: "third",
+        day: 14,
+        nextExpected: "2026-09-14",
+      });
+    const accounts = ["payer", "second", "third"].map((accountId) => ({
+      ...payer,
+      accountId,
+      balanceMinor: same && accountId === "payer" ? 100_000n : 50_000n,
+    }));
+    const schedules = [septemberSchedule];
+    if (three)
+      schedules.push({ ...septemberSchedule, payingAccountId: "second", dueDate: "2026-09-12" });
+    schedules.push({
+      ...septemberSchedule,
+      payingAccountId: same ? "payer" : "third",
+      dueDate: same || three ? september.asOf : septemberSchedule.dueDate,
+    });
+    const read = (feed: ScheduleRow[]) =>
+      projectBills({ ...september, series, accounts, occurrences: [], schedules: feed });
+    const result = read(schedules);
+    expect(result.committed).toEqual([
+      { currency: "EUR", amountMinor: three ? 150_000n : 100_000n },
+    ]);
+    expect(result.rows).toHaveLength(three ? 3 : 2);
+    for (const row of result.rows) expect(row.mayNotBeCovered).toBe(false);
+    expect(result.rows).toEqual(read([]).rows);
+    series.reverse();
+    expect(read(schedules)).toEqual(result);
+    expect(read(schedules.reverse())).toEqual(result);
+    series.reverse();
+    expect(read(schedules)).toEqual(result);
+  },
+);

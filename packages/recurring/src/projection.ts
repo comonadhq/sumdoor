@@ -521,13 +521,9 @@ export function orderedBills(
       const nearest =
         series === null && matchesGroup(group, identity) ? targetBillOwners(group, identity) : [];
       const owners = [...nearest];
-      if (nearest.length === 1 && nearest[0]?.primaryAccountId !== schedule.payingAccountId) {
+      if (series === null && (!nearest.length || unclaimedDates(nearest, scheduledDay).size)) {
         for (const sibling of group) {
-          if (
-            sibling.primaryAccountId !== schedule.payingAccountId ||
-            !matchesGroup([sibling], identity)
-          )
-            continue;
+          if (nearest.includes(sibling) || !matchesGroup([sibling], identity)) continue;
           if (unclaimedDates([sibling], scheduledDay).size) owners.push(sibling);
         }
       }
@@ -590,6 +586,7 @@ export function orderedBills(
           peerId,
           series,
           owners,
+          nearest,
           ownerId,
           dayWindow,
           reserve,
@@ -618,6 +615,7 @@ export function orderedBills(
     peerId,
     series,
     owners,
+    nearest,
     ownerId: uniqueOwner,
     dayWindow,
     reserve,
@@ -718,7 +716,7 @@ export function orderedBills(
       previous && (previous.source === "series" || scheduleOrder(previous) <= scheduleOrder(bill))
         ? previous
         : bill;
-    for (const owner of owners) addDate(sharedScheduleDates, owner.id, dueDate);
+    for (const owner of nearest) addDate(sharedScheduleDates, owner.id, dueDate);
     if (dueDate <= to) {
       bills.set(id, selected);
       if (selected.source !== "series") reserved.delete(selected);
