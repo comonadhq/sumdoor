@@ -399,6 +399,7 @@ export function orderedBills(
   const ownSlotsBySeries = new Map<string, Set<string>>();
   const singleUseSlots = new Map<string, SingleUseSlot>();
   const sharedScheduleDates = new Map<string, Set<string>>();
+  const rejectedOwners = new WeakMap<Bill, Set<string>>();
   function addDate(index: Map<string, Set<string>>, id: string, date: string) {
     const dates = index.get(id);
     if (dates) dates.add(date);
@@ -656,18 +657,28 @@ export function orderedBills(
       if (calendarDay(dueDate) > through) continue;
       const bill = { ...blank, ...schedule, dueDate };
       let id: string;
-      if (slot?.kind === "series") id = JSON.stringify([dueDate, "series", slot.owner.id]);
-      else if (slot?.kind === "singleUse") {
+      if (slot?.kind === "series") {
+        id = JSON.stringify([dueDate, "series", slot.owner.id]);
+        addDate(sharedScheduleDates, slot.owner.id, dueDate);
+      } else if (slot?.kind === "singleUse") {
         id = key(bill);
       } else {
         id = JSON.stringify([dueDate, "schedule", target, order]);
+        const choices = edges.get(row) ?? [];
         if (slot) historicalOwners.set(bill, slot.owner.id);
+        else if (choices.length) {
+          const rejected = new Set<string>();
+          for (const { slot } of choices)
+            if (slot.kind !== "singleUse") rejected.add(slot.owner.id);
+          if (rejected.size) rejectedOwners.set(bill, rejected);
+        }
         const owner =
-          slot?.owner ?? (nearest.length === 1 && !edges.get(row)?.length ? nearest[0] : undefined);
-        if (owner) historicalOrder.set(id, JSON.stringify([dueDate, "series", owner.id]));
+          slot?.owner ?? (nearest.length === 1 && !choices.length ? nearest[0] : undefined);
+        if (owner) {
+          historicalOrder.set(id, JSON.stringify([dueDate, "series", owner.id]));
+          addDate(sharedScheduleDates, owner.id, dueDate);
+        }
       }
-      const owners = !slot ? nearest : slot.kind === "singleUse" ? slot.owners : [slot.owner];
-      for (const owner of owners) addDate(sharedScheduleDates, owner.id, dueDate);
       placeSchedule(id, bill);
     }
   }
@@ -911,7 +922,7 @@ export function orderedBills(
     const group = siblings(series);
     const byDate = new Map<string, Bill>();
     for (const bill of bySeries(series)) {
-      if (peerBills.has(bill)) continue;
+      if (peerBills.has(bill) || rejectedOwners.get(bill)?.has(seriesId)) continue;
       if (!bill.seriesId && isSeriesScoped(seriesId, bill.dueDate)) continue;
       if (!bill.seriesId && group.length > 1) {
         const identity = {

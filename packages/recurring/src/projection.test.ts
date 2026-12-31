@@ -4006,3 +4006,123 @@ test.each(["AB", "B", "A", "ABC"])(
     }
   },
 );
+
+function loanMember(series: CalendarSeries, effectiveDate: string, id = payment.id) {
+  return {
+    seriesId: series.id,
+    targetAccountId: series.targetAccountId,
+    cadence: series.cadence,
+    dayWindow: series.dayWindow ?? 4,
+    tolerancePct: 2,
+    payments: [{ ...payment, effectiveDate, id }],
+  };
+}
+
+test.each([
+  { day: 11, dayWindow: 4, skipped: "2026-09-06", paid: "2026-09-04" },
+  { day: 25, dayWindow: 10, skipped: "2026-09-13", paid: "2026-09-09" },
+])(
+  "[control:B20-SHARED-SKIP] the skip on $skipped leaves the payment on $paid with the first loan",
+  ({ day, dayWindow, skipped, paid }) => {
+    const first = { ...largeLoan, day: 1, nextExpected: september.from, dayWindow };
+    const second = {
+      ...first,
+      id: "second",
+      primaryAccountId: "B",
+      day,
+      nextExpected: "2026-09-" + day,
+    };
+    const result = projectBills({
+      ...september,
+      asOf: "2026-09-15",
+      accounts: [
+        { ...payer, balanceMinor: 0n },
+        { ...payer, accountId: "B", balanceMinor: 50_000n },
+        { ...payer, accountId: "C", balanceMinor: 0n },
+      ],
+      series: [first, second],
+      occurrences: [
+        { ...septemberBill, expectedDate: first.nextExpected },
+        { ...targetBill, expectedDate: skipped, expectedMinor: 50_000n, status: "skipped" },
+      ],
+      schedules: [{ ...septemberSchedule, payingAccountId: "C", dueDate: skipped }],
+      memberPayments: [loanMember(first, paid)],
+    });
+    expect(result.rows).toMatchObject([
+      {
+        dueDate: first.nextExpected,
+        seriesId: first.id,
+        status: "late",
+        transactionId: payment.id,
+        mayNotBeCovered: false,
+      },
+      { dueDate: skipped, status: "skipped", transactionId: null },
+      {
+        dueDate: second.nextExpected,
+        seriesId: second.id,
+        committedMinor: 50_000n,
+        mayNotBeCovered: false,
+      },
+    ]);
+    expect(result.committed).toEqual([{ currency: "EUR", amountMinor: 50_000n }]);
+  },
+);
+
+test.each(["2026-09-12", "2026-09-13"])(
+  "[control:B20-EXTRA-DATE] the extra schedule on %s leaves both loan payments in place",
+  (dueDate) => {
+    const first = { ...largeLoan, nextExpected: "2026-10-10" };
+    const second = {
+      ...largeLoan,
+      id: "second",
+      primaryAccountId: "B",
+      day: 14,
+      nextExpected: "2026-09-14",
+    };
+    const schedules = [
+      septemberSchedule,
+      { ...septemberSchedule, payingAccountId: "B", dueDate: second.nextExpected },
+      { ...septemberSchedule, payingAccountId: "C", dueDate },
+    ];
+    const read = () =>
+      projectBills({
+        ...september,
+        asOf: "2026-09-15",
+        accounts: [payer.accountId, "B", "C"].map((accountId) => ({
+          ...payer,
+          accountId,
+          balanceMinor: 0n,
+        })),
+        series: [first, second],
+        occurrences: [{ ...septemberBill, seriesId: second.id, expectedDate: second.nextExpected }],
+        schedules,
+        memberPayments: [
+          loanMember(first, payment.effectiveDate),
+          loanMember(second, september.asOf, "early"),
+        ],
+      });
+    const result = read();
+    expect(result.rows).toMatchObject([
+      { seriesId: first.id, status: "paid", transactionId: payment.id },
+      {
+        dueDate,
+        payingAccountId: "C",
+        seriesId: null,
+        transactionId: null,
+        status: "overdue",
+        mayNotBeCovered: true,
+      },
+      {
+        dueDate: second.nextExpected,
+        payingAccountId: "B",
+        seriesId: second.id,
+        status: "paid",
+        transactionId: "early",
+        mayNotBeCovered: false,
+      },
+    ]);
+    expect(result.committed).toEqual([{ currency: "EUR", amountMinor: 50_000n }]);
+    schedules.reverse();
+    expect(read()).toEqual(result);
+  },
+);

@@ -10355,3 +10355,159 @@ test.each([
       expect(await read()).toEqual(result);
     }),
 );
+
+async function loanMember(
+  db: Db,
+  spaceId: string,
+  seriesId: string,
+  accountId: string,
+  bookedDate: string,
+) {
+  const id = uuid();
+  await db.insert(transactions).values({
+    spaceId,
+    id,
+    accountId,
+    bookedDate,
+    currency: "EUR",
+    amountMinor: -50_000,
+    status: "posted",
+    manual: true,
+  });
+  await db
+    .update(recurringSeries)
+    .set({
+      memberTransactionIds: sql`array_append(member_transaction_ids, ${id}::uuid)`,
+    })
+    .where(eq(recurringSeries.id, seriesId));
+  return id;
+}
+
+test.each([
+  { day: "11", dayWindow: 4, skipped: "2026-09-06", paid: "2026-09-04" },
+  { day: "25", dayWindow: 10, skipped: "2026-09-13", paid: "2026-09-09" },
+])(
+  "[control:B20-SHARED-SKIP-DB] the skip on $skipped leaves the payment on $paid with the first loan",
+  ({ day, dayWindow, skipped, paid }) =>
+    withProjection(async (db, spaceId) => {
+      const { first, second, schedule, bill, third, other } = await siblingPayers(
+        db,
+        spaceId,
+        false,
+        undefined,
+        day,
+      );
+      await db
+        .update(recurringSeries)
+        .set({ dayRule: { day: 1 }, nextExpected: september.from })
+        .where(eq(recurringSeries.id, first));
+      await db
+        .update(recurringSeries)
+        .set({
+          matchRule: sql`jsonb_set(match_rule, '{day_window}', to_jsonb(${dayWindow}::int))`,
+        })
+        .where(eq(recurringSeries.spaceId, spaceId));
+      const transactionId = await loanMember(db, spaceId, first, schedule.payingAccountId, paid);
+      await db.insert(billOccurrences).values([
+        {
+          ...bill,
+          source: "series",
+          seriesId: first,
+          expectedDate: september.from,
+          expectedMinor: 50_000,
+          status: "expected",
+        },
+        { ...bill, expectedDate: skipped, expectedMinor: 50_000, status: "skipped" },
+      ]);
+      await db
+        .update(accountBalancesDaily)
+        .set({
+          date: midSeptember.asOf,
+          balanceMinor: sql`case when account_id = ${other} then 50000 else 0 end`,
+        })
+        .where(eq(accountBalancesDaily.spaceId, spaceId));
+      const result = await recurringProjection(db, spaceId, midSeptember, [
+        { ...schedule, payingAccountId: third, dueDate: skipped },
+      ]);
+      expect(result.rows).toMatchObject([
+        {
+          dueDate: september.from,
+          seriesId: first,
+          status: "late",
+          transactionId,
+          mayNotBeCovered: false,
+        },
+        { dueDate: skipped, status: "skipped", transactionId: null },
+        {
+          dueDate: "2026-09-" + day,
+          seriesId: second,
+          committedMinor: 50_000,
+          mayNotBeCovered: false,
+        },
+      ]);
+      expect(result.committed).toEqual(committedPayment);
+    }),
+);
+
+test.each(["2026-09-12", "2026-09-13"])(
+  "[control:B20-EXTRA-DATE-DB] the extra schedule on %s leaves both loan payments in place",
+  (dueDate) =>
+    withProjection(async (db, spaceId) => {
+      const { first, second, schedule, bill, third, other } = await siblingPayers(
+        db,
+        spaceId,
+        false,
+        undefined,
+        "14",
+      );
+      const firstDue = "2026-09-10";
+      const secondDue = "2026-09-14";
+      const backfill = await loanMember(db, spaceId, first, schedule.payingAccountId, firstDue);
+      const early = await loanMember(db, spaceId, second, other, september.asOf);
+      await db
+        .update(recurringSeries)
+        .set({ nextExpected: "2026-10-10" })
+        .where(eq(recurringSeries.id, first));
+      await db.insert(billOccurrences).values({
+        ...bill,
+        source: "series",
+        seriesId: second,
+        expectedDate: secondDue,
+        expectedMinor: 50_000,
+        status: "expected",
+      });
+      await db
+        .update(accountBalancesDaily)
+        .set({ date: midSeptember.asOf, balanceMinor: 0 })
+        .where(eq(accountBalancesDaily.spaceId, spaceId));
+      const schedules = [
+        { ...schedule, dueDate: firstDue },
+        { ...schedule, payingAccountId: other, dueDate: secondDue },
+        { ...schedule, payingAccountId: third, dueDate },
+      ];
+      const read = () => recurringProjection(db, spaceId, midSeptember, schedules);
+      const result = await read();
+      expect(result.rows).toMatchObject([
+        { seriesId: first, status: "paid", transactionId: backfill },
+        {
+          dueDate,
+          payingAccountId: third,
+          seriesId: null,
+          transactionId: null,
+          status: "overdue",
+          mayNotBeCovered: true,
+        },
+        {
+          dueDate: secondDue,
+          payingAccountId: other,
+          seriesId: second,
+          status: "paid",
+          transactionId: early,
+          mayNotBeCovered: false,
+        },
+      ]);
+      expect(result.committed).toEqual(committedPayment);
+      schedules.reverse();
+      expect(await read()).toEqual(result);
+    }),
+);

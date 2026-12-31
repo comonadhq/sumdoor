@@ -14,6 +14,10 @@
       "criterion": "B20-IDENTITY",
       "controls": [
         "B20-ONCE",
+        "B20-SHARED-SKIP",
+        "B20-SHARED-SKIP-DB",
+        "B20-EXTRA-DATE",
+        "B20-EXTRA-DATE-DB",
         "B20-HISTORY-SLOT",
         "B20-HISTORY-SLOT-DB",
         "B20-TARGET-EXACT",
