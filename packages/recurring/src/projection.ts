@@ -234,6 +234,7 @@ export function orderedBills(
   const expectedByBill = new WeakMap<Bill, bigint | null>();
   const reserved = new Set<Bill>();
   const slots = new Map<string, Set<string>>();
+  const slotsBySeries = new Map<string, Set<string>>();
   const sharedScheduleDates = new Map<string, Set<string>>();
   function addDate(index: Map<string, Set<string>>, id: string, date: string) {
     const dates = index.get(id);
@@ -242,13 +243,25 @@ export function orderedBills(
   }
   const occurrences = input.occurrences.filter((row) => row.spaceId === spaceId);
   const stored = occurrencesBySeries(occurrences);
+  function storedOwner(group: CalendarSeries[], row: Occurrence) {
+    if (group.length < 2) return group[0]?.id;
+    return targetBillOwner(group, {
+      transactionId: row.seriesId === null ? row.transactionId : null,
+      amountMinor: row.expectedMinor ?? row.overrideAmountMinor,
+      currency: row.currency,
+      dueDate: row.expectedDate,
+    });
+  }
   if (input.schedules?.length) {
     for (const row of occurrences) {
       const direct = directSeries(row);
       const target = row.targetAccountId ?? direct?.targetAccountId;
       const cadence = row.cadence ?? direct?.cadence;
-      if (target && cadence && row.currency)
-        addDate(slots, targetKey(target, cadence, row.currency), row.expectedDate);
+      if (!target || !cadence || !row.currency) continue;
+      const key = targetKey(target, cadence, row.currency);
+      addDate(slots, key, row.expectedDate);
+      const ownerId = direct?.id ?? storedOwner(byTarget.get(key) ?? [], row);
+      if (ownerId) addDate(slotsBySeries, ownerId, row.expectedDate);
     }
   }
   for (const series of [...byId.values()].sort((a, b) => a.id.localeCompare(b.id))) {
@@ -266,13 +279,7 @@ export function orderedBills(
     const storedDates = new Set(
       stored(series).flatMap((row) => {
         if (row.seriesId === id || group.length < 2) return [row.expectedDate];
-        const owner = targetBillOwner(group, {
-          transactionId: row.transactionId,
-          amountMinor: row.expectedMinor ?? row.overrideAmountMinor,
-          currency: row.currency,
-          dueDate: row.expectedDate,
-        });
-        return owner === id ? [row.expectedDate] : [];
+        return storedOwner(group, row) === id ? [row.expectedDate] : [];
       }),
     );
     const storedDays = [...storedDates].map(calendarDay);
@@ -297,7 +304,10 @@ export function orderedBills(
       if (dueDay > through) break;
       if (!storedDates.has(dueDate) && isSlotOccupied(storedDays, dueDay, cadence, dayWindow))
         continue;
-      if (scheduleTarget) addDate(slots, targetKey(scheduleTarget, cadence, currency), dueDate);
+      if (scheduleTarget) {
+        addDate(slots, targetKey(scheduleTarget, cadence, currency), dueDate);
+        addDate(slotsBySeries, id, dueDate);
+      }
       if (dueDay > reserveThrough) continue;
       const bill = {
         ...blank,
@@ -325,12 +335,23 @@ export function orderedBills(
     if (owner !== spaceId) continue;
     const target = targetKey(schedule.targetAccountId, schedule.cadence, schedule.currency);
     const series = singleSeries(target);
-    const dayWindow = series?.dayWindow ?? 0;
-    const reserveWindow = reserveDayWindowByTarget.get(target) ?? 0;
+    const group = byTarget.get(target) ?? [];
+    const ownerId =
+      series === null
+        ? targetBillOwner(group, {
+            transactionId: null,
+            amountMinor: schedule.amountMinor,
+            currency: schedule.currency,
+            dueDate: schedule.dueDate,
+          })
+        : undefined;
+    const ownerSeries = series ?? (ownerId ? byId.get(ownerId) : undefined);
+    const dayWindow = ownerSeries?.dayWindow ?? 0;
+    const reserveWindow = ownerSeries ? dayWindow : (reserveDayWindowByTarget.get(target) ?? 0);
     const reserve = reserveMargin(schedule.cadence, reserveWindow);
     if (calendarDay(schedule.dueDate) > endDay + reserve + slotMargin(schedule.cadence, dayWindow))
       continue;
-    const dates = slots.get(target);
+    const dates = ownerId === undefined ? slots.get(target) : slotsBySeries.get(ownerId);
     const dueDate = dates
       ? nearestSlot(dates, schedule.dueDate, schedule.cadence, dayWindow)
       : schedule.dueDate;
@@ -355,13 +376,6 @@ export function orderedBills(
         ? previous
         : bill;
     if (series === null) {
-      const group = byTarget.get(target) ?? [];
-      const ownerId = targetBillOwner(group, {
-        transactionId: null,
-        amountMinor: schedule.amountMinor,
-        currency: schedule.currency,
-        dueDate: schedule.dueDate,
-      });
       if (ownerId) addDate(sharedScheduleDates, ownerId, dueDate);
       else for (const sibling of group) addDate(sharedScheduleDates, sibling.id, dueDate);
     }

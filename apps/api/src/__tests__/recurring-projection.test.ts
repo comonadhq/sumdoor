@@ -6315,3 +6315,116 @@ test("[control:B20-SUGGEST-OWNER-DB] only the confirmed loan can settle its shif
     expect(after.committed).toEqual([]);
     expect(after.rows).toMatchObject([{ occurrenceId: id, status: "paid", transactionId }]);
   }));
+
+test.each(["open", "paid"])(
+  "[control:B20-OWNER-SLOT-DB] the second schedule survives when the first loan is %s",
+  (state) =>
+    withProjection(async (db, spaceId) => {
+      const { series, bill, schedule } = await monthlyLoans(db, spaceId);
+      const first = uuid();
+      const paid = state === "paid";
+      const transactionId = await series(first, "10", paid ? "10" : undefined);
+      await series(uuid(), "12", "12");
+      if (paid)
+        await db.insert(billOccurrences).values({
+          ...bill,
+          seriesId: first,
+          source: "series",
+          expectedDate: "2026-09-10",
+          expectedMinor: 50_000,
+          status: "paid",
+          transactionId,
+        });
+      const result = await recurringProjection(db, spaceId, september, [
+        { ...schedule, dueDate: "2026-09-12", amountMinor: 15_000n },
+      ]);
+      expect(result.rows).toMatchObject([
+        { dueDate: "2026-09-10", amountMinor: 50_000, status: paid ? "paid" : "overdue" },
+        { dueDate: "2026-09-12", amountMinor: 15_000, status: "expected" },
+      ]);
+      expect(result.committed).toEqual([{ currency: "EUR", amountMinor: paid ? 15_000 : 65_000 }]);
+    }),
+);
+
+test.each(["2026-09-29", "2026-09-30"])(
+  "[control:B20-OWNER-WEEK-DB] the closest weekly bill on the same loan takes the payment on %s",
+  (effectiveDate) =>
+    withProjection(async (db, spaceId) => {
+      const { schedule, transactionId, primary, due } = await weeklyLoanReservation(db, spaceId);
+      const later = effectiveDate === september.to;
+      if (!later)
+        await db
+          .update(transactions)
+          .set({ authorizedDate: effectiveDate })
+          .where(eq(transactions.id, transactionId));
+      const result = await recurringProjection(
+        db,
+        spaceId,
+        { ...september, asOf: september.to, to: later ? "2026-10-05" : september.to },
+        [{ ...schedule, cadence: "weekly", dueDate: "2026-10-01" }],
+      );
+      expect(result.rows.find((row) => row.transactionId === transactionId)).toMatchObject({
+        seriesId: primary.id,
+        dueDate: later ? "2026-10-01" : due,
+        status: later ? "paid" : "late",
+      });
+      expect(result.committed).toEqual([{ currency: "EUR", amountMinor: later ? 65_000 : 15_000 }]);
+    }),
+);
+
+test.each([
+  {
+    day: "10",
+    paid: "13",
+    other: "12",
+    dueDate: "2026-09-14",
+    amount: 50_000,
+    remaining: 15_000,
+    status: "late",
+  },
+  {
+    day: "12",
+    paid: "10",
+    other: "10",
+    dueDate: "2026-09-11",
+    amount: 15_000,
+    remaining: 50_000,
+    status: "paid",
+  },
+])(
+  "[control:B20-OWNER-SHIFT-DB] the shifted schedule on $dueDate leaves the other loan due",
+  ({ day, paid, other, dueDate, amount, remaining, status }) =>
+    withProjection(async (db, spaceId) => {
+      const { series, bill, schedule } = await monthlyLoans(db, spaceId);
+      const seriesId = uuid();
+      const transactionId = await series(seriesId, day, paid);
+      await series(uuid(), other);
+      const expectedDate = "2026-09-" + day;
+      await db.insert(billOccurrences).values({
+        ...bill,
+        seriesId,
+        source: "series",
+        expectedDate,
+        expectedMinor: amount,
+        status: "overdue",
+      });
+      await db.insert(accountBalancesDaily).values({
+        spaceId,
+        accountId: schedule.payingAccountId,
+        date: midSeptember.asOf,
+        balanceMinor: 40_000,
+        currency: "EUR",
+        source: "derived",
+      });
+      const result = await recurringProjection(db, spaceId, midSeptember, [
+        { ...schedule, dueDate, amountMinor: BigInt(amount) },
+      ]);
+      expect(result.rows.find((row) => row.seriesId === seriesId)).toMatchObject({
+        dueDate: expectedDate,
+        status,
+        transactionId,
+        mayNotBeCovered: false,
+      });
+      expect(result.committed).toEqual([{ currency: "EUR", amountMinor: remaining }]);
+    }),
+);

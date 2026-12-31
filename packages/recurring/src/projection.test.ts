@@ -2121,3 +2121,122 @@ test.each([
     }
   },
 );
+
+const largeLoan = { ...nextPayment, nextExpected: "2026-09-10", dayWindow: 4 };
+const smallLoan = {
+  ...largeLoan,
+  id: "second",
+  day: 12,
+  expectedMinor: 15_000n,
+  nextExpected: "2026-09-12",
+};
+
+test.each(["open", "paid"])(
+  "[control:B20-OWNER-SLOT] the September 12 schedule stays separate when the first loan is %s",
+  (state) => {
+    const paid = state === "paid";
+    const result = projectBills({
+      ...september,
+      accounts: [payer],
+      series: [largeLoan, { ...smallLoan, nextExpected: "2026-10-12" }],
+      occurrences: paid
+        ? [
+            {
+              ...septemberBill,
+              status: "paid",
+              transactionId: payment.id,
+              paymentDate: payment.effectiveDate,
+            },
+          ]
+        : [],
+      schedules: [{ ...schedule, dueDate: "2026-09-12", amountMinor: 15_000n }],
+    });
+    expect(result.rows).toMatchObject([
+      { dueDate: "2026-09-10", amountMinor: 50_000n, status: paid ? "paid" : "overdue" },
+      { dueDate: "2026-09-12", amountMinor: 15_000n, status: "expected" },
+    ]);
+    expect(result.committed).toEqual([{ currency: "EUR", amountMinor: paid ? 15_000n : 65_000n }]);
+  },
+);
+
+test.each(["2026-09-29", "2026-09-30"])(
+  "[control:B20-OWNER-WEEK] the October schedule competes with September 28 for the payment on %s",
+  (effectiveDate) => {
+    const loans = weeklyLoans("2026-09-29");
+    const later = effectiveDate === september.to;
+    const result = projectBills({
+      ...loans,
+      to: later ? "2026-10-05" : september.to,
+      accounts: [{ ...payer, balanceMinor: 40_000n }],
+      occurrences: [
+        { ...septemberBill, cadence: "weekly", expectedDate: "2026-09-28", status: "overdue" },
+      ],
+      schedules: [{ ...septemberSchedule, cadence: "weekly", dueDate: "2026-10-01" }],
+      memberPayments: loans.memberPayments.map((member) => ({
+        ...member,
+        payments: [{ ...payment, effectiveDate }],
+      })),
+    });
+    expect(result.rows.find((row) => row.transactionId === payment.id)).toMatchObject(
+      later ? { dueDate: "2026-10-01", status: "paid" } : { dueDate: "2026-09-28", status: "late" },
+    );
+    expect(result.committed).toEqual([{ currency: "EUR", amountMinor: later ? 65_000n : 15_000n }]);
+  },
+);
+
+test.each([
+  {
+    paid: largeLoan,
+    other: smallLoan,
+    effectiveDate: "2026-09-13",
+    dueDate: "2026-09-14",
+    status: "late",
+  },
+  {
+    paid: smallLoan,
+    other: largeLoan,
+    effectiveDate: "2026-09-10",
+    dueDate: "2026-09-11",
+    status: "paid",
+  },
+])(
+  "[control:B20-OWNER-SHIFT] the schedule on $dueDate keeps the stored date of its own loan",
+  ({ paid, other, effectiveDate, dueDate, status }) => {
+    const result = projectBills({
+      ...september,
+      asOf: "2026-09-15",
+      accounts: [{ ...payer, balanceMinor: 40_000n }],
+      series: [
+        { ...paid, nextExpected: paid.id === largeLoan.id ? "2026-10-10" : "2026-10-12" },
+        other,
+      ],
+      occurrences: [
+        {
+          ...septemberBill,
+          seriesId: paid.id,
+          expectedDate: paid.nextExpected,
+          expectedMinor: paid.expectedMinor,
+          status: "overdue",
+        },
+      ],
+      memberPayments: [
+        {
+          seriesId: paid.id,
+          targetAccountId: paid.targetAccountId,
+          cadence: paid.cadence,
+          dayWindow: paid.dayWindow,
+          tolerancePct: 2,
+          payments: [{ ...payment, effectiveDate, amountMinor: -paid.expectedMinor }],
+        },
+      ],
+      schedules: [{ ...schedule, dueDate, amountMinor: paid.expectedMinor }],
+    });
+    expect(result.rows.find((row) => row.seriesId === paid.id)).toMatchObject({
+      dueDate: paid.nextExpected,
+      status,
+      transactionId: payment.id,
+      mayNotBeCovered: false,
+    });
+    expect(result.committed).toEqual([{ currency: "EUR", amountMinor: other.expectedMinor }]);
+  },
+);

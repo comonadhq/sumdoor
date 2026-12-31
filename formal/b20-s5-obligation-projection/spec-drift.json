@@ -80,6 +80,8 @@
         "B20-TARGET-AMBIGUOUS-DB",
         "B20-TARGET-PROJECTION-DB",
         "B20-SLOT-RESERVE",
+        "B20-OWNER-SLOT",
+        "B20-OWNER-SLOT-DB",
         "B20-EDIT-OWNER-DB",
         "B20-EDIT-REMINDER-DB",
         "B20-EQUAL-SKIP-DB",
@@ -141,6 +143,8 @@
         "B20-MUTED-SLOT-DB",
         "B20-TARGET-TOTAL-DB",
         "B20-SHARED-CUTOFF-DB",
+        "B20-OWNER-SHIFT",
+        "B20-OWNER-SHIFT-DB",
         "B20-SCHEDULE-OWNER-DB"
       ]
     },
@@ -234,6 +238,8 @@
         "B20-SHARED-RESERVE",
         "B20-SHARED-RESERVE-MERCHANT",
         "B20-SHARED-RESERVE-DB",
+        "B20-OWNER-WEEK",
+        "B20-OWNER-WEEK-DB",
         "B20-TARGET-RECLAIM-DB",
         "B20-TARGET-UNTOUCHED-DB",
         "B20-TARGET-RESTORE-DB",
