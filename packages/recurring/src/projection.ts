@@ -349,8 +349,7 @@ export function orderedBills(
       previous && (previous.source === "series" || scheduleOrder(previous) <= scheduleOrder(bill))
         ? previous
         : bill;
-    if (series === null && selected.source === "series")
-      addDate(sharedScheduleDates, target, dueDate);
+    if (series === null) addDate(sharedScheduleDates, target, dueDate);
     if (dueDate <= to) {
       bills.set(id, selected);
       if (selected.source !== "series") reserved.delete(selected);
