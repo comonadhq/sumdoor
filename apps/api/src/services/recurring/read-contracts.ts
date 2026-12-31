@@ -11,9 +11,9 @@ import {
   isOpenBill,
   isSlotOccupied,
   openOccurrences,
+  orderedBills,
   projectResolvedBills,
   reserveMargin,
-  resolveBills,
   type ScheduleRow,
   slotMargin,
   targetKey,
@@ -471,7 +471,7 @@ export async function recurringProjection(
     }),
   }));
   const resolved = mode
-    ? resolveBills({ memberPayments, spaceId, asOf, to, series: active, occurrences, schedules })
+    ? orderedBills({ memberPayments, spaceId, asOf, to, series: active, occurrences, schedules })
     : [];
   const activeBills = resolved.filter(
     (b) => b.dueDate >= from || (isOpenBill(b) && (b.direction === "outflow" || b.dueDate >= asOf)),

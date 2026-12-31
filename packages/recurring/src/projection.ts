@@ -181,7 +181,7 @@ const blank = {
   direction: "outflow",
 } as const;
 
-export function resolveBills(
+export function orderedBills(
   input: Pick<
     ProjectionInput,
     "spaceId" | "to" | "asOf" | "series" | "occurrences" | "schedules" | "memberPayments"
@@ -437,7 +437,7 @@ function movement(bill: Bill) {
 }
 
 export function projectBills(input: ProjectionInput) {
-  return projectResolvedBills(input, resolveBills(input));
+  return projectResolvedBills(input, orderedBills(input));
 }
 
 export function projectResolvedBills(

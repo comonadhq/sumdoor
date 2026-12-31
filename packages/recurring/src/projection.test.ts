@@ -1700,7 +1700,7 @@ test.each([
   ["semi_monthly", ["2024-03-15", "2024-02-29", "2024-02-15", "2024-01-31"]],
   ["annual", ["2024-02-29", "2023-02-28", "2022-02-28", "2021-02-28", "2020-02-29"]],
 ] as const)(
-  "[control:B20-RESTORE-CYCLE] %s keeps the anchor through short months",
+  "[control:B20-RESTORE-CYCLE-ANCHOR] %s keeps the anchor through short months",
   (cadence, chain) => {
     const rule = {
       cadence,
@@ -1722,7 +1722,7 @@ test.each([
   ["weekly", "2026-01-28"],
   ["biweekly", "2026-01-21"],
   ["semi_monthly", "2026-01-31"],
-] as const)("[control:B20-RESTORE-CYCLE] %s skips February and March", (cadence, previous) => {
+] as const)("[control:B20-RESTORE-CYCLE-HINT] %s skips February and March", (cadence, previous) => {
   const rule = {
     cadence,
     day: 1,
@@ -1733,7 +1733,7 @@ test.each([
   expect(previousDueDate(rule, rule.nextExpected)).toBe(previous);
 });
 
-test("[control:B20-RESTORE-CYCLE] a reverse step needs an earlier calendar date", () => {
+test("[control:B20-RESTORE-CYCLE-BOUND] a reverse step needs an earlier calendar date", () => {
   const rule = { day: 1, nextExpected: null };
   expect(previousDueDate({ ...rule, cadence: "irregular" }, "2026-04-01")).toBeNull();
   for (const cadence of [
@@ -1805,7 +1805,7 @@ test.each([
   },
 );
 
-test("[control:B20-SHARED-RESERVE] the next weekly Merchant bill keeps a nearer payment across cutoffs", () => {
+test("[control:B20-SHARED-RESERVE-MERCHANT] the next weekly Merchant bill keeps a nearer payment across cutoffs", () => {
   const due = "2026-09-28";
   const cadence = "weekly";
   const series = {
@@ -1881,7 +1881,7 @@ test.each([
   ["weekly", 2, "2026-10-04", "2026-10-06", "2026-10-02"],
   ["biweekly", 3, "2026-10-06", "2026-10-11", "2026-10-03"],
 ] as const)(
-  "[control:B20-NEAREST-LOOKAHEAD] the %s schedule with a %i day window on %s leaves the September payment in place",
+  "[control:B20-NEAREST-LOOKAHEAD-WINDOW] the %s schedule with a %i day window on %s leaves the September payment in place",
   (cadence, dayWindow, dueDate, nextExpected, effectiveDate) => {
     const series = { ...nextPayment, cadence, dayWindow, nextExpected };
     for (const to of [october.to, september.to]) {

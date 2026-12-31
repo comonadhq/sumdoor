@@ -64,7 +64,12 @@
         "B20-SKIP-STEP-DB",
         "B20-LATER-SKIP",
         "B20-LATER-SKIP-DB",
-        "B20-LATER-SKIP-CSV"
+        "B20-LATER-SKIP-CSV",
+        "B20-RESTORE-CYCLE",
+        "B20-RESTORE-CYCLE-ANCHOR",
+        "B20-RESTORE-CYCLE-HINT",
+        "B20-RESTORE-CYCLE-BOUND",
+        "B20-RESTORE-CYCLE-DB"
       ]
     },
     {
@@ -110,7 +115,13 @@
         "B20-LOOKAHEAD-DB",
         "B20-LOOKAHEAD-EMPTY",
         "B20-LOOKAHEAD-EMPTY-DB",
-        "B20-CARD-LOOKAHEAD"
+        "B20-CARD-LOOKAHEAD",
+        "B20-RESOLVED-PAYER",
+        "B20-RESOLVED-PAYER-SKIP",
+        "B20-RESOLVED-PAYER-CASH",
+        "B20-NEAREST-LOOKAHEAD",
+        "B20-NEAREST-LOOKAHEAD-WINDOW",
+        "B20-NEAREST-LOOKAHEAD-DB"
       ]
     },
     {
@@ -199,7 +210,10 @@
         "B20-TARGET-CURRENCY-MEMBER",
         "B20-SAME-DATE-CURRENCY",
         "B20-SAME-DATE-CURRENCY-ID",
-        "B20-SAME-DATE-CURRENCY-DB"
+        "B20-SAME-DATE-CURRENCY-DB",
+        "B20-SHARED-RESERVE",
+        "B20-SHARED-RESERVE-MERCHANT",
+        "B20-SHARED-RESERVE-DB"
       ]
     },
     {

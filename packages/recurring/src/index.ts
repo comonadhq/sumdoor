@@ -15,9 +15,9 @@ export type {
 export {
   isOpenBill,
   openOccurrences,
+  orderedBills,
   projectBills,
   projectResolvedBills,
-  resolveBills,
   targetKey,
   type CalendarSeries,
   type Occurrence,

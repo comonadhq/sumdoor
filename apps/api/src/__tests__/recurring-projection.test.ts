@@ -5059,7 +5059,7 @@ test.each([
     later: "2026-09-28",
   },
 ])(
-  "[control:B20-RESTORE-CYCLE] restoring the $cadence payment leaves $overdue open",
+  "[control:B20-RESTORE-CYCLE-DB] restoring the $cadence payment leaves $overdue open",
   ({ cadence, history, nextExpected, overdue, payment, later }) =>
     withProjection(async (db, spaceId) => {
       const rent = await unpaidRent(db, spaceId, "suggest", history, nextExpected);
@@ -5129,7 +5129,7 @@ test.each(["2026-09-28", "2026-10-02"])(
 );
 
 test.each(["active", "empty", "past"] as const)(
-  "[control:B20-RESOLVED-PAYER] the %s range ignores a payer for a skip outside the range",
+  "[control:B20-RESOLVED-PAYER-SKIP] the %s range ignores a payer for a skip outside the range",
   (scenario) =>
     withProjection(async (db, spaceId) => {
       const { deep, schedule } = await cardPayers(db, spaceId);
@@ -5182,7 +5182,7 @@ test.each(["active", "empty", "past"] as const)(
 );
 
 test.each(["checking", "credit_card"] as const)(
-  "[control:B20-RESOLVED-PAYER] the %s payer funds an intervening bill and a bill in the range",
+  "[control:B20-RESOLVED-PAYER-CASH] the %s payer funds an intervening bill and a bill in the range",
   (kind) =>
     withProjection(async (db, spaceId) => {
       const { schedule } =
@@ -5234,7 +5234,7 @@ test.each(["checking", "credit_card"] as const)(
     }),
 );
 
-test("[control:B20-SHARED-RESERVE] both weekly loan series keep September 28 overdue across cutoffs", () =>
+test("[control:B20-SHARED-RESERVE-DB] both weekly loan series keep September 28 overdue across cutoffs", () =>
   withProjection(async (db, spaceId) => {
     const { schedule, pay } = await loan(db, spaceId);
     for (const date of ["2026-09-09", "2026-09-16", "2026-09-23"]) await pay(date);
@@ -5286,7 +5286,7 @@ test("[control:B20-SHARED-RESERVE] both weekly loan series keep September 28 ove
   }));
 
 test.each(["stored", "series", "September"] as const)(
-  "[control:B20-NEAREST-LOOKAHEAD] the October schedule uses the nearest %s date at either cutoff",
+  "[control:B20-NEAREST-LOOKAHEAD-DB] the October schedule uses the nearest %s date at either cutoff",
   (nearest) =>
     withProjection(async (db, spaceId) => {
       const { schedule, pay } = await loan(db, spaceId);
