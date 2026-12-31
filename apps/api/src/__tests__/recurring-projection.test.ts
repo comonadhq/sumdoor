@@ -36,6 +36,7 @@ import {
   recurringProjection,
 } from "../services/recurring/read-contracts";
 import { reminderEvents } from "../services/recurring/reminders";
+import { recheckHistory } from "../services/recurring/series";
 import { mintUser, openDatabase, spaceIdOf, userPrincipal, withPinnedDay } from "./harness";
 
 const uuid = () => crypto.randomUUID();
@@ -5545,6 +5546,59 @@ test.each(["backward", "forward"])(
     }),
 );
 
+async function monthlyLoans(db: Db, spaceId: string) {
+  const { schedule, pay } = await loan(db, spaceId);
+  const { targetAccountId, cadence, currency, payingAccountId, source } = schedule;
+  async function series(
+    id: string,
+    anchor: string,
+    septemberDay?: string,
+    expectedMinor = anchor === "10" ? 50_000 : 15_000,
+    paidMinor = expectedMinor,
+    expectedTolerancePct = 2,
+  ) {
+    const members: string[] = [];
+    for (const month of ["06", "07", "08"]) {
+      members.push(await pay("2026-" + month + "-" + anchor, undefined, expectedMinor));
+    }
+    const lastSeen = septemberDay ? "2026-09-" + septemberDay : "2026-08-" + anchor;
+    if (septemberDay) members.push(await pay(lastSeen, undefined, paidMinor));
+    const [amountClusterId] = members;
+    if (!amountClusterId) throw new Error("Missing loan history");
+    await db.insert(recurringSeries).values({
+      id,
+      spaceId,
+      cadence,
+      currency,
+      expectedMinor,
+      amountClusterId,
+      direction: "outflow",
+      status: "mature",
+      importance: "essential",
+      expectedTolerancePct,
+      lastSeen,
+      nextExpected: (septemberDay ? "2026-10-" : "2026-09-") + anchor,
+      matchRule: {
+        target_account_id: targetAccountId,
+        account_id: payingAccountId,
+        day_window: 4,
+        amount_min_minor: expectedMinor,
+        amount_max_minor: expectedMinor,
+      },
+      dayRule: { day: Number(anchor) },
+      primaryAccountId: payingAccountId,
+      evidenceIds: members,
+      memberTransactionIds: members,
+    });
+    const payment = members.at(-1);
+    if (!payment) throw new Error("Missing loan payment");
+    return payment;
+  }
+
+  const bill = { spaceId, targetAccountId, cadence, currency, source };
+  return { series, bill, pay };
+}
+
 test.each([
   { scenario: "on time", day: "12", paid: "12", status: "paid" },
   { scenario: "five days late", day: "10", paid: "15", status: "late" },
@@ -5554,63 +5608,20 @@ test.each([
   "[control:B20-TARGET-RECLAIM-DB] a shared loan returns to the second series $scenario",
   ({ scenario, day, paid, status }) =>
     withProjection(async (db, spaceId) => {
-      const { schedule, pay } = await loan(db, spaceId);
-      const { targetAccountId, cadence, currency, payingAccountId, source } = schedule;
+      const { series, bill } = await monthlyLoans(db, spaceId);
       const [first, second] = orderedIds(uuid(), uuid());
       const siblingDay = day === "12" ? "10" : "12";
       const asOf = "2026-09-17";
-      async function series(id: string, anchor: string, septemberDay?: string) {
-        const expectedMinor = anchor === "10" ? 50_000 : 15_000;
-        const members: string[] = [];
-        for (const month of ["06", "07", "08"]) {
-          members.push(await pay("2026-" + month + "-" + anchor, undefined, expectedMinor));
-        }
-        const lastSeen = septemberDay ? "2026-09-" + septemberDay : "2026-08-" + anchor;
-        if (septemberDay) members.push(await pay(lastSeen, undefined, expectedMinor));
-        const [amountClusterId] = members;
-        if (!amountClusterId) throw new Error("Missing loan history");
-        await db.insert(recurringSeries).values({
-          id,
-          spaceId,
-          cadence,
-          currency,
-          expectedMinor,
-          amountClusterId,
-          direction: "outflow",
-          status: "mature",
-          importance: "essential",
-          expectedTolerancePct: 2,
-          lastSeen,
-          nextExpected: (septemberDay ? "2026-10-" : "2026-09-") + anchor,
-          matchRule: {
-            target_account_id: targetAccountId,
-            account_id: payingAccountId,
-            day_window: 4,
-            amount_min_minor: expectedMinor,
-            amount_max_minor: expectedMinor,
-          },
-          dayRule: { day: Number(anchor) },
-          primaryAccountId: payingAccountId,
-          evidenceIds: members,
-          memberTransactionIds: members,
-        });
-        return members.at(-1);
-      }
       const joint = scenario === "on a joint restore";
       const withSiblingPayment = joint || scenario === "beside a backfill";
       const sibling = await series(first, siblingDay, withSiblingPayment ? siblingDay : undefined);
       const transactionId = await series(second, day, paid);
-      if (!sibling || !transactionId) throw new Error("Missing loan payment");
       const ids = joint ? [sibling, transactionId] : [transactionId];
       const expectedDate = "2026-09-" + day;
       const id = uuid();
       await db.insert(billOccurrences).values({
         id,
-        spaceId,
-        source,
-        targetAccountId,
-        cadence,
-        currency,
+        ...bill,
         expectedDate,
         status,
         expectedMinor: day === "12" ? 15_000 : 50_000,
@@ -5647,4 +5658,47 @@ test.each([
         ]);
       });
     }),
+);
+
+async function excludeLoan(db: Db, spaceId: string, transactionId: string) {
+  await db
+    .update(transactions)
+    .set({ status: "excluded" })
+    .where(eq(transactions.id, transactionId));
+  await deliverHistory(db, spaceId, "transaction.updated", {
+    transactionId,
+    diff: [{ field: "status" }],
+  });
+}
+
+test.each([
+  { scenario: "another series", kind: "series", amount: 15_000 },
+  { scenario: "a payment within tolerance", kind: "series", amount: 15_400 },
+  { scenario: "a one-off payment", kind: "manual", amount: 15_000 },
+  { scenario: "a one-off payment on full replay", kind: "replay", amount: 15_400 },
+])("[control:B20-TARGET-UNTOUCHED-DB] a loan change preserves $scenario", ({ kind, amount }) =>
+  withProjection(async (db, spaceId, userId) => {
+    const { series, bill, pay } = await monthlyLoans(db, spaceId);
+    const first = await series(uuid(), "10", "10");
+    const manual = kind !== "series";
+    const expectedDate = manual ? "2026-09-20" : "2026-09-12";
+    const transactionId = manual
+      ? await pay(expectedDate, undefined, amount)
+      : await series(uuid(), "12", "12", 15_000, amount, 5);
+    await db
+      .insert(billOccurrences)
+      .values({ ...bill, expectedDate, expectedMinor: 15_000, status: "paid", transactionId });
+    await withPinnedDay(lateSeptember.asOf, async () => {
+      await unlinkPayment(db, spaceId, userId, first);
+      if (kind === "replay") {
+        await db.update(transactions).set({ status: "excluded" }).where(eq(transactions.id, first));
+        await recheckHistory(db, spaceId);
+      } else await excludeLoan(db, spaceId, first);
+    });
+    const stored = await db
+      .select()
+      .from(billOccurrences)
+      .where(eq(billOccurrences.spaceId, spaceId));
+    expect(stored).toMatchObject([{ seriesId: null, transactionId, status: "paid" }]);
+  }),
 );

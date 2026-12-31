@@ -221,7 +221,8 @@
         "B20-SHARED-RESERVE",
         "B20-SHARED-RESERVE-MERCHANT",
         "B20-SHARED-RESERVE-DB",
-        "B20-TARGET-RECLAIM-DB"
+        "B20-TARGET-RECLAIM-DB",
+        "B20-TARGET-UNTOUCHED-DB"
       ]
     },
     {

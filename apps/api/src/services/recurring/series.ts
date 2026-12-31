@@ -15,7 +15,7 @@ import {
   type SeriesEvent,
   stepSeriesDate,
 } from "@sumdoor/recurring";
-import { and, arrayOverlaps, eq, isNull, or, sql } from "drizzle-orm";
+import { and, arrayOverlaps, eq, inArray, isNull, or, sql } from "drizzle-orm";
 
 import { today } from "../../api/today";
 import { recurringDetection, timeZone } from "../access/read-contracts";
@@ -308,11 +308,20 @@ export async function recheckHistory(db: Db, spaceId: string, transactionId?: st
     return { previous, ...current, changed, eligible: eligible.has(previous.id) };
   });
   const asOf = today(await timeZone(db, spaceId));
+  const targets = rows.flatMap((row) => (row.targetAccountId ? [row.targetAccountId] : []));
+  const targetSeries =
+    affected && targets.length
+      ? await db
+          .select()
+          .from(series)
+          .where(and(eq(series.spaceId, spaceId), inArray(series.targetAccountId, targets)))
+      : rows;
   const { decisions, lastDue } = await reconcileSeriesPayments(
     db,
     spaceId,
     asOf,
     histories,
+    targetSeries,
     canonical,
     affected,
   );

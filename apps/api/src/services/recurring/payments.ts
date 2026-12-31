@@ -396,6 +396,7 @@ export async function reconcileSeriesPayments(
     memberTransactionIds: string[];
     lastSeen: string | null;
   }[],
+  targetSeries: readonly (typeof recurringSeries.$inferSelect)[],
   canonical: Awaited<ReturnType<typeof canonicalRecurringMembers>>,
   affected: string[] | undefined,
 ) {
@@ -450,33 +451,38 @@ export async function reconcileSeriesPayments(
         )
     : [];
   const linked = new Set(owners.map((row) => row.transactionId));
-  function matchingHistories(bill: Bill) {
+  function matchingSeries(bill: Bill) {
     if (bill.seriesId) {
       const direct = bySeries.get(bill.seriesId);
-      return direct ? [direct] : [];
+      return direct ? [direct.previous] : [];
     }
     if (!bill.targetAccountId) return [];
-    return histories.filter(
-      ({ previous }) =>
-        previous.targetAccountId === bill.targetAccountId &&
-        previous.cadence === bill.cadence &&
-        previous.currency === bill.currency,
+    return targetSeries.filter(
+      (row) =>
+        row.targetAccountId === bill.targetAccountId &&
+        row.cadence === bill.cadence &&
+        row.currency === bill.currency,
     );
   }
   for (const bill of rows) {
-    const targets = matchingHistories(bill);
+    const targets = matchingSeries(bill);
     const original = bill.transactionId;
-    const owner = original
-      ? (targets.find(({ previous }) => previous.memberTransactionIds.includes(original)) ??
-        targets[0])
-      : undefined;
+    const owner = bill.seriesId
+      ? bySeries.get(bill.seriesId)?.previous
+      : original
+        ? targets.find((row) => row.memberTransactionIds.includes(original))
+        : undefined;
     let candidate = bill;
     if (original) {
+      const history = owner && bySeries.get(owner.id);
+      if (!bill.seriesId && !history && affected && !affected.includes(original)) continue;
       const current = canonical.get(original) ?? otherLinks.get(original);
+      if (!bill.seriesId && !owner && current?.id === original && current.amountMinor !== null)
+        continue;
       let payment =
         current &&
         current.amountMinor !== null &&
-        (!owner?.changed || owner.memberTransactionIds.includes(current.id))
+        (!history?.changed || history.memberTransactionIds.includes(current.id))
           ? { ...current, amountMinor: current.amountMinor }
           : null;
       if (
@@ -487,12 +493,12 @@ export async function reconcileSeriesPayments(
         payment = null;
       if (payment) {
         linked.add(payment.id);
-        if (owner && payment.effectiveDate === owner.lastSeen)
-          lastDue.set(owner.previous.id, bill.expectedDate);
+        if (history && payment.effectiveDate === history.lastSeen)
+          lastDue.set(history.previous.id, bill.expectedDate);
       }
       const transactionId = payment?.id ?? null;
       const status = payment
-        ? settlementStatus(bill, payment, owner?.previous.expectedTolerancePct ?? 0)
+        ? settlementStatus(bill, payment, owner?.expectedTolerancePct ?? 0)
         : openStatus(bill.expectedDate, asOf);
       if (transactionId !== original || status !== bill.status) {
         await db
@@ -508,10 +514,7 @@ export async function reconcileSeriesPayments(
         candidate = { ...bill, transactionId, status };
       }
     }
-    const seriesIds =
-      candidate.transactionId && owner
-        ? [owner.previous.id]
-        : targets.map(({ previous }) => previous.id);
+    const seriesIds = candidate.transactionId && owner ? [owner.id] : targets.map((row) => row.id);
     const open = isOpenBill(candidate);
     const state = open && candidate.status !== "missed" ? "open" : "closed";
     for (const id of seriesIds) {
@@ -524,7 +527,7 @@ export async function reconcileSeriesPayments(
       dates.set(candidate.expectedDate, {
         bill: candidate,
         seriesIds,
-        priorOwner: owner?.previous.id,
+        priorOwner: owner?.id,
       });
       outstanding.set(id, dates);
     }
