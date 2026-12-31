@@ -8869,3 +8869,87 @@ test.each([
       expect(await read()).toEqual(result);
     }),
 );
+
+test.each(["paid", "skipped"] as const)(
+  "[control:B20-TOMBSTONED-TARGET-DB] a smaller loan's %s bill leaves the active loan due with or without schedules",
+  (status) =>
+    withProjection(async (db, spaceId) => {
+      const { series, pay, schedule, bill } = await monthlyLoans(db, spaceId);
+      const active = uuid();
+      const peer = uuid();
+      const expectedDate = "2026-09-10";
+      await series(active, "10");
+      const member = await series(peer, "10", status === "paid" ? "10" : undefined, 15_000);
+      await db
+        .update(recurringSeries)
+        .set({ status: "tombstoned" })
+        .where(eq(recurringSeries.id, peer));
+      await db.insert(billOccurrences).values({
+        ...bill,
+        status,
+        expectedDate,
+        expectedMinor: 15_000,
+        transactionId: status === "paid" ? member : null,
+      });
+      const read = (dueDate?: string) =>
+        recurringProjection(db, spaceId, september, dueDate ? [{ ...schedule, dueDate }] : []);
+      const without = await read();
+      const matching = await read(expectedDate);
+      const later = await read("2027-12-10");
+      const reminders = await reminderEvents(db, spaceId, "2026-09-07");
+      const transactionId = await pay(expectedDate);
+      const events = await detectSeries(db, spaceId, september.asOf, { transactionId });
+      const payments = events.filter((row) => row.event === "bill.paid");
+      expect({
+        without: without.committed,
+        matching: matching.committed,
+        later: later.committed,
+        reminders: reminders.map((row) => row.event),
+        payments: payments.length,
+      }).toEqual({
+        without: committedPayment,
+        matching: committedPayment,
+        later: committedPayment,
+        reminders: ["bill.due_soon"],
+        payments: 1,
+      });
+      expect(without.rows).toMatchObject([{ seriesId: active, committedMinor: 50_000 }]);
+      expect(later.rows).toEqual(without.rows);
+      expect(payments).toMatchObject([{ payload: { seriesId: active, transactionId } }]);
+      const [stored] = await db
+        .select()
+        .from(billOccurrences)
+        .where(eq(billOccurrences.seriesId, active));
+      expect(reminders).toMatchObject([{ payload: { occurrenceId: stored?.id } }]);
+    }),
+);
+
+test.each(["member", "skip", "manual"] as const)(
+  "[control:B20-TOMBSTONED-REPLACEMENT-DB] the previous payer keeps only its own payment for a same-amount %s",
+  (kind) =>
+    withProjection(async (db, spaceId) => {
+      const { series, pay, bill, schedule } = await monthlyLoans(db, spaceId);
+      const peer = uuid();
+      const active = uuid();
+      const member = await series(peer, "10", kind === "member" ? "10" : undefined);
+      await db
+        .update(recurringSeries)
+        .set({ status: "tombstoned" })
+        .where(eq(recurringSeries.id, peer));
+      await series(active, "12", undefined, 50_000);
+      const expectedDate = "2026-09-10";
+      const transactionId =
+        kind === "manual" ? await pay(expectedDate) : kind === "member" ? member : null;
+      const status = transactionId ? "paid" : "skipped";
+      await db
+        .insert(billOccurrences)
+        .values({ ...bill, expectedDate, expectedMinor: 50_000, transactionId, status });
+      for (const schedules of [[], [{ ...schedule, dueDate: expectedDate }]]) {
+        const result = await recurringProjection(db, spaceId, september, schedules);
+        expect(result.committed).toEqual(kind === "member" ? committedPayment : []);
+        if (kind === "member")
+          expect(result.rows).toMatchObject([{ seriesId: active, committedMinor: 50_000 }]);
+        else expect(result.rows).toMatchObject([{ status, transactionId, cashMinor: null }]);
+      }
+    }),
+);

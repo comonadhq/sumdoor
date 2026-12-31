@@ -163,16 +163,12 @@ type TargetBill = Pick<
   | "expectedDate"
 >;
 
-async function targetGroups(
-  db: Db,
-  spaceId: string,
-  active: CalendarSeries[],
-  targets: string[],
-  schedules: readonly ScheduleRow[] = [],
-) {
-  const groups = new Map<string, { eligible: CalendarSeries[]; peers: CalendarSeries[] }>();
+type TargetSeries = CalendarSeries & Pick<typeof series.$inferSelect, "status">;
+
+async function targetGroups(db: Db, spaceId: string, active: TargetSeries[], targets: string[]) {
+  const groups = new Map<string, { eligible: TargetSeries[]; peers: TargetSeries[] }>();
   const ids = new Set(active.map((row) => row.id));
-  function add(row: CalendarSeries, kind: "eligible" | "peers") {
+  function add(row: TargetSeries, kind: "eligible" | "peers") {
     if (!row.targetAccountId || row.direction !== "outflow") return;
     const key = targetKey(row.targetAccountId, row.cadence, row.currency);
     const group = groups.get(key) ?? { eligible: [], peers: [] };
@@ -192,16 +188,7 @@ async function targetGroups(
         inArray(series.targetAccountId, targets),
       ),
     );
-  const scheduled = new Set(
-    schedules.map((row) => targetKey(row.targetAccountId, row.cadence, row.currency)),
-  );
   for (const row of candidates) {
-    if (
-      row.status === "tombstoned" &&
-      (!row.targetAccountId ||
-        !scheduled.has(targetKey(row.targetAccountId, row.cadence, row.currency)))
-    )
-      continue;
     if (!ids.has(row.id)) add(calendarSeries(row), "peers");
   }
   return groups;
@@ -238,7 +225,7 @@ function peerIds(owners: readonly CalendarSeries[]) {
 
 function ownedByIneligiblePeer(
   eligible: CalendarSeries[],
-  peers: CalendarSeries[],
+  peers: TargetSeries[],
   bill: TargetBill,
 ): readonly string[] | undefined {
   if (
@@ -254,7 +241,7 @@ function ownedByIneligiblePeer(
     if (members.length) return peerIds(members);
   }
   const competing = matchesEligibleAmount(eligible, bill)
-    ? peers.filter((s) => !s.amountAgnostic)
+    ? peers.filter((s) => s.status !== "tombstoned" && !s.amountAgnostic)
     : peers;
   if (!competing.length) return;
   const competingIds = new Set(competing.map((s) => s.id));
@@ -671,10 +658,24 @@ function visibleTargetBills(
     peerScheduleOwners.set(index, token);
     peerDayWindows.set(token, dayWindow);
   }
+  const detachedDates = new Set(
+    saved.flatMap((bill) =>
+      bill.seriesId && !bill.targetAccountId && activeIds.has(bill.seriesId)
+        ? [JSON.stringify([bill.seriesId, bill.currency, bill.expectedDate])]
+        : [],
+    ),
+  );
   const hidden = new Set<string>();
-  for (const { bill, hasEligible } of peerBills) {
+  for (const { bill, hasEligible, key, peers, ids } of peerBills) {
     if (peerOwners.has(bill.id)) continue;
-    if (bill.seriesId || (hasEligible && !isOpenAsOf(bill))) hidden.add(bill.id);
+    const storedTogether =
+      peers.some((peer) => peer.status === "tombstoned" && ids.includes(peer.id)) &&
+      groups
+        .get(key)
+        ?.eligible.some((active) =>
+          detachedDates.has(JSON.stringify([active.id, bill.currency, bill.expectedDate])),
+        );
+    if (bill.seriesId || (hasEligible && !storedTogether && !isOpenAsOf(bill))) hidden.add(bill.id);
     else if (hasEligible) peerOwners.set(bill.id, "bill:" + bill.id);
   }
   for (const { index, ids, order, solo } of peerSchedules) {
@@ -713,7 +714,7 @@ export async function recurringProjection(
     ...new Set([...active, ...rows].flatMap((s) => (s.targetAccountId ? [s.targetAccountId] : []))),
   ];
   const allTargetIds = targetsFor(ownedSchedules);
-  const groups = await targetGroups(db, spaceId, active, allTargetIds, ownedSchedules);
+  const groups = await targetGroups(db, spaceId, active, allTargetIds);
   const peerById = new Map<string, CalendarSeries>();
   for (const { peers } of groups.values()) {
     for (const peer of peers) peerById.set(peer.id, peer);
