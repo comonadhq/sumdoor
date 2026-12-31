@@ -9166,6 +9166,65 @@ test.each([
     }),
 );
 
+test.each([
+  { status: "skipped", dueDate: "2026-09-10" },
+  { status: "skipped", dueDate: "2026-09-11" },
+  { status: "paid", dueDate: "2026-09-10" },
+  { status: "paid", dueDate: "2026-09-11" },
+] as const)(
+  "[control:B20-SLOT-OWNERSHIP-DB] the $status smaller bill on $dueDate leaves the third loan due",
+  ({ status, dueDate }) =>
+    withProjection(async (db, spaceId) => {
+      const { schedule, other, third, pay, bill } = await siblingPayers(
+        db,
+        spaceId,
+        status === "paid",
+      );
+      const id = uuid();
+      await db.insert(billOccurrences).values({
+        ...bill,
+        id,
+        expectedDate: dueDate,
+        expectedMinor: 25_000,
+        status,
+        transactionId: status === "paid" ? await pay(dueDate, undefined, 25_000) : null,
+      });
+      const first = { ...schedule, dueDate: "2026-09-10" };
+      const loans = [first, { ...first, payingAccountId: other }];
+      const extra = { ...schedule, dueDate, payingAccountId: third };
+      const small = { ...schedule, dueDate, amountMinor: 25_000n };
+      for (const schedules of [
+        [...loans, extra],
+        [...loans, extra, small],
+      ]) {
+        const result = await recurringProjection(db, spaceId, september, schedules);
+        expect(result.committed).toEqual([{ currency: "EUR", amountMinor: 150_000 }]);
+        expect(result.rows).toHaveLength(4);
+        expect(result.rows.find((row) => row.occurrenceId === id)).toMatchObject({
+          status,
+          amountMinor: 25_000,
+          cashMinor: null,
+        });
+        expect(result.rows.find((row) => row.payingAccountId === third)).toMatchObject({
+          amountMinor: 50_000,
+          dueDate,
+          projectedBalanceMinor: -50_000,
+          mayNotBeCovered: true,
+        });
+        expect(await recurringProjection(db, spaceId, september, schedules.reverse())).toEqual(
+          result,
+        );
+      }
+      await db
+        .update(billOccurrences)
+        .set({ expectedMinor: 50_000, status: "skipped", transactionId: null })
+        .where(eq(billOccurrences.id, id));
+      const separate = await recurringProjection(db, spaceId, september, [...loans, small]);
+      expect(separate.committed).toEqual([{ currency: "EUR", amountMinor: 125_000 }]);
+      expect(separate.rows.find((row) => row.amountMinor === 25_000)?.committedMinor).toBe(25_000);
+    }),
+);
+
 test.each(["name", "amount"])(
   "[control:B20-SIBLING-MIDPOINT-DB] schedules with a distinct %s use both dates of the same payer",
   (field) =>

@@ -16,6 +16,8 @@
         "B20-ONCE",
         "B20-SIBLING-FALLBACK",
         "B20-SIBLING-FALLBACK-DB",
+        "B20-SLOT-OWNERSHIP",
+        "B20-SLOT-OWNERSHIP-DB",
         "B20-SIBLING-MIDPOINT",
         "B20-SIBLING-MIDPOINT-DB",
         "B20-ORDER",

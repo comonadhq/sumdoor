@@ -3097,6 +3097,60 @@ test.each([
   },
 );
 
+test.each([
+  { status: "skipped", dueDate: "2026-09-10" },
+  { status: "skipped", dueDate: "2026-09-11" },
+  { status: "paid", dueDate: "2026-09-10" },
+  { status: "paid", dueDate: "2026-09-11" },
+] as const)(
+  "[control:B20-SLOT-OWNERSHIP] the $status smaller bill on $dueDate leaves the third loan due",
+  ({ status, dueDate }) => {
+    const series = [largeLoan, { ...largeLoan, id: "second", primaryAccountId: "second" }];
+    const accounts = ["payer", "second", "third"].map((accountId) => ({
+      ...payer,
+      accountId,
+      balanceMinor: accountId === "third" ? 0n : 50_000n,
+    }));
+    const stored = {
+      ...targetBill,
+      expectedDate: dueDate,
+      expectedMinor: 25_000n,
+      status,
+      ...(status === "paid" && { transactionId: payment.id, paymentDate: dueDate }),
+    };
+    const loans = [septemberSchedule, { ...septemberSchedule, payingAccountId: "second" }];
+    const extra = { ...septemberSchedule, dueDate, payingAccountId: "third" };
+    const small = { ...septemberSchedule, dueDate, amountMinor: 25_000n };
+    const read = (schedules: ScheduleRow[], occurrence: Occurrence) =>
+      projectBills({ ...september, series, accounts, schedules, occurrences: [occurrence] });
+    for (const schedules of [
+      [...loans, extra],
+      [...loans, extra, small],
+    ]) {
+      const result = read(schedules, stored);
+      expect(result.committed).toEqual([{ currency: "EUR", amountMinor: 150_000n }]);
+      expect(result.rows).toHaveLength(4);
+      expect(result.rows.find((row) => row.occurrenceId === stored.id)).toMatchObject({
+        status,
+        amountMinor: 25_000n,
+        cashMinor: null,
+      });
+      expect(result.rows.find((row) => row.payingAccountId === "third")).toMatchObject({
+        amountMinor: 50_000n,
+        dueDate,
+        projectedBalanceMinor: -50_000n,
+        mayNotBeCovered: true,
+      });
+      series.reverse();
+      expect(read(schedules.reverse(), stored)).toEqual(result);
+    }
+    const groupBill = { ...stored, expectedMinor: 50_000n };
+    const result = read([...loans, small], groupBill);
+    expect(result.committed).toEqual([{ currency: "EUR", amountMinor: 125_000n }]);
+    expect(result.rows.find((row) => row.amountMinor === 25_000n)?.committedMinor).toBe(25_000n);
+  },
+);
+
 test.each(["name", "amount"])(
   "[control:B20-SIBLING-MIDPOINT] schedules with a distinct %s use both dates of the same payer",
   (field) => {

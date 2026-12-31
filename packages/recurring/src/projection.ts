@@ -641,6 +641,10 @@ export function orderedBills(
           return true;
         if (!singleUseSlots.has(slot)) return false;
       }
+      if (series === null && singleUseSlots.has(slot)) {
+        const unowned = unownedTargetSlots.get(target)?.has(date) ?? false;
+        if (unowned !== (owners.length === 0)) return false;
+      }
       const taken = consumedSingleUseSlots.get(slot);
       return taken === undefined || taken === claim;
     }
@@ -696,16 +700,15 @@ export function orderedBills(
         )?.id;
     }
     const singleUse = !ownerId && !peerId && singleUseSlots.has(slot);
-    const claimedElsewhere = singleUse && !available(dueDate);
-    const matched = singleUse && rawDates?.has(dueDate) && !claimedElsewhere;
+    const matched = singleUse && rawDates?.has(dueDate) && available(dueDate);
     if (matched) consumedSingleUseSlots.set(slot, claim);
-    if (ownerId && !matched && !claimedElsewhere) claimedSeriesSlots.add(`${ownerId}\0${dueDate}`);
+    if (ownerId) claimedSeriesSlots.add(`${ownerId}\0${dueDate}`);
     const id = peerId
       ? JSON.stringify([dueDate, "peer", peerId])
-      : claimedElsewhere || (owners.length > 0 && !ownerId && !matched)
-        ? JSON.stringify([dueDate, "schedule", target, order])
-        : ownerId && !matched
-          ? JSON.stringify([dueDate, "series", ownerId])
+      : ownerId
+        ? JSON.stringify([dueDate, "series", ownerId])
+        : !matched && (singleUse || owners.length > 0)
+          ? JSON.stringify([dueDate, "schedule", target, order])
           : key({ ...schedule, dueDate, seriesId: null });
     const previous = bills.get(id) ?? candidates.get(id);
     const bill: Bill = {
