@@ -7902,3 +7902,51 @@ test("[control:B20-LOAN-ORDER-DB] updating a same-day bill leaves balances and w
       { seriesId: second, projectedBalanceMinor: -15_000, mayNotBeCovered: true },
     ]);
   }));
+
+test.each([
+  { variable: true, count: 1, total: 65_000 },
+  { variable: false, count: 1, total: 100_000 },
+  { variable: false, count: 2, total: 100_000 },
+])(
+  "[control:B20-TIED-SCHEDULE-DB] two loans keep their amounts with $count schedules and a variable loan $variable",
+  ({ variable, count, total }) =>
+    withProjection(async (db, spaceId) => {
+      const { series, schedule } = await monthlyLoans(db, spaceId);
+      const [first, second] = orderedIds(uuid(), uuid());
+      await series(first, "10", undefined, total - 50_000);
+      await series(second, "10");
+      if (variable)
+        await db
+          .update(recurringSeries)
+          .set({ amountAgnostic: true })
+          .where(eq(recurringSeries.id, first));
+      const schedules = Array.from({ length: count }, () => ({
+        ...schedule,
+        dueDate: "2026-09-10",
+      }));
+      const result = await recurringProjection(db, spaceId, lateSeptember, schedules);
+      expect(result.committed).toEqual([{ currency: "EUR", amountMinor: total }]);
+      expect(result.rows.map((row) => row.seriesId)).toEqual([first, second]);
+    }),
+);
+
+test("[control:B20-SINGLE-LOAN-SKIP-DB] an unrelated October loan leaves the second September schedule due", () =>
+  withProjection(async (db, spaceId) => {
+    const { bill, schedule, dueInOctober } = await monthlyLoans(db, spaceId);
+    await dueInOctober("01");
+    await db.insert(billOccurrences).values({
+      ...bill,
+      expectedDate: "2026-09-16",
+      expectedMinor: 15_000,
+      status: "skipped",
+    });
+    const result = await recurringProjection(db, spaceId, lateSeptember, [
+      { ...schedule, dueDate: "2026-09-14", amountMinor: 15_000n },
+      { ...schedule, dueDate: "2026-09-18", amountMinor: 25_000n },
+    ]);
+    expect(result.committed).toEqual([{ currency: "EUR", amountMinor: 25_000 }]);
+    expect(result.rows).toMatchObject([
+      { dueDate: "2026-09-16", status: "skipped" },
+      { dueDate: "2026-09-18", committedMinor: 25_000 },
+    ]);
+  }));

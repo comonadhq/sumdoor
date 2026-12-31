@@ -2536,3 +2536,55 @@ test("[control:B20-LOAN-ORDER] same-day balances and warnings are independent of
   ]);
   expect(read([second, first], [b, a])).toEqual(result);
 });
+
+test.each([
+  { variable: true, count: 1, total: 65_000n },
+  { variable: false, count: 1, total: 100_000n },
+  { variable: false, count: 2, total: 100_000n },
+])(
+  "[control:B20-TIED-SCHEDULE] $count schedules share two loan dates with a variable loan $variable",
+  ({ variable, count, total }) => {
+    const peer = {
+      ...largeLoan,
+      id: "a",
+      amountAgnostic: variable,
+      expectedMinor: total - 50_000n,
+    };
+    const result = projectBills({
+      ...september,
+      accounts: [payer],
+      series: [peer, largeLoan],
+      occurrences: [],
+      schedules: Array.from({ length: count }, () => septemberSchedule),
+    });
+    expect(result.committed).toEqual([{ currency: "EUR", amountMinor: total }]);
+    expect(result.rows.map((row) => row.seriesId)).toEqual([peer.id, largeLoan.id]);
+  },
+);
+
+test("[control:B20-SINGLE-LOAN-SKIP] one unrelated October loan leaves the second September schedule due", () => {
+  const result = projectBills({
+    ...september,
+    accounts: [payer],
+    series: [{ ...largeLoan, day: 1, nextExpected: "2026-10-01" }],
+    occurrences: [
+      {
+        ...septemberBill,
+        source: "loan_payment",
+        seriesId: null,
+        expectedDate: "2026-09-16",
+        expectedMinor: 15_000n,
+        status: "skipped",
+      },
+    ],
+    schedules: [
+      { ...septemberSchedule, dueDate: "2026-09-14", amountMinor: 15_000n },
+      { ...septemberSchedule, dueDate: "2026-09-18", amountMinor: 25_000n },
+    ],
+  });
+  expect(result.committed).toEqual([{ currency: "EUR", amountMinor: 25_000n }]);
+  expect(result.rows).toMatchObject([
+    { dueDate: "2026-09-16", status: "skipped" },
+    { dueDate: "2026-09-18", committedMinor: 25_000n },
+  ]);
+});

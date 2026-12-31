@@ -292,7 +292,6 @@ export function orderedBills(
     return { amountMinor: row.expectedMinor ?? row.overrideAmountMinor, currency: row.currency };
   }
   function storedOwners(group: CalendarSeries[], row: Occurrence) {
-    if (group.length < 2) return group;
     return targetBillOwners(group, {
       transactionId: row.seriesId === null ? row.transactionId : null,
       ...storedAmount(row),
@@ -460,20 +459,21 @@ export function orderedBills(
         a.target.localeCompare(b.target) ||
         a.order.localeCompare(b.order),
     );
+  const claimedSeriesSlots = new Set<string>();
   for (const {
     schedule,
     target,
     peerId,
     series,
     owners,
-    ownerId,
+    ownerId: uniqueOwner,
     dayWindow,
     reserve,
     rawDates,
     closest,
     order,
   } of schedules) {
-    const claim = ownerId ?? order;
+    const claim = uniqueOwner ?? order;
     function available(date: string) {
       const taken = consumedSingleUseSlots.get(`${target}\0${date}`);
       return taken === undefined || taken === claim;
@@ -493,6 +493,20 @@ export function orderedBills(
     const claimedElsewhere = singleUse && !available(dueDate);
     const matched = singleUse && rawDates?.has(dueDate) && !claimedElsewhere;
     if (matched) consumedSingleUseSlots.set(slot, claim);
+    let ownerId = uniqueOwner;
+    if (series === null && owners.length > 1 && !matched) {
+      const exact = (owner: CalendarSeries) =>
+        !owner.amountAgnostic && owner.expectedMinor === schedule.amountMinor;
+      ownerId = owners
+        .sort((a, b) => Number(exact(b)) - Number(exact(a)) || a.id.localeCompare(b.id))
+        .find(
+          (owner) =>
+            !claimedSeriesSlots.has(`${owner.id}\0${dueDate}`) &&
+            (candidates.has(JSON.stringify([dueDate, "series", owner.id])) ||
+              slotsBySeries.get(owner.id)?.has(dueDate)),
+        )?.id;
+    }
+    if (ownerId && !matched && !claimedElsewhere) claimedSeriesSlots.add(`${ownerId}\0${dueDate}`);
     const id = peerId
       ? JSON.stringify([dueDate, "peer", peerId])
       : claimedElsewhere

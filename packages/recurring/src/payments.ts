@@ -207,7 +207,7 @@ export function targetBillOwners(
   );
   if (byAmount.length === 1) return byAmount;
   const pool = byAmount.length > 0 ? byAmount : siblings;
-  if (!dueDate || pool.length < 2) return pool;
+  if (!dueDate) return pool;
   const covered = pool.flatMap((series) => {
     const gap = nearestScheduledGap(series, dueDate);
     return gap !== null && gap <= slotMargin(series.cadence, series.dayWindow ?? 0)
