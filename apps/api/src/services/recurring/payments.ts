@@ -429,7 +429,8 @@ export async function reconcileSeriesPayments(
       transactionId && !canonical.has(transactionId) ? [transactionId] : [],
     ),
   );
-  const outstanding = new Map<string, Bill[]>();
+  type Outstanding = { bill: Bill; seriesIds: string[]; priorOwner: string | undefined };
+  const outstanding = new Map<string, Map<string, Outstanding>>();
   const storedDates = new Map<string, string[]>();
   const decisions = new Map<string, Map<string, "open" | "closed">>();
   for (const { previous, lastSeen } of changes) {
@@ -449,71 +450,87 @@ export async function reconcileSeriesPayments(
         )
     : [];
   const linked = new Set(owners.map((row) => row.transactionId));
-  for (const bill of rows) {
-    const change = bill.seriesId
-      ? bySeries.get(bill.seriesId)
-      : histories.find(
-          ({ previous }) =>
-            bill.targetAccountId &&
-            previous.targetAccountId === bill.targetAccountId &&
-            previous.cadence === bill.cadence &&
-            previous.currency === bill.currency &&
-            (!bill.transactionId || previous.memberTransactionIds.includes(bill.transactionId)),
-        );
-    const seriesId = change?.previous.id;
-    if (seriesId) {
-      const stored = storedDates.get(seriesId) ?? [];
-      stored.push(bill.expectedDate);
-      storedDates.set(seriesId, stored);
+  function matchingHistories(bill: Bill) {
+    if (bill.seriesId) {
+      const direct = bySeries.get(bill.seriesId);
+      return direct ? [direct] : [];
     }
-    const dates = seriesId ? decisions.get(seriesId) : undefined;
-    dates?.set(bill.expectedDate, "closed");
+    if (!bill.targetAccountId) return [];
+    return histories.filter(
+      ({ previous }) =>
+        previous.targetAccountId === bill.targetAccountId &&
+        previous.cadence === bill.cadence &&
+        previous.currency === bill.currency,
+    );
+  }
+  for (const bill of rows) {
+    const targets = matchingHistories(bill);
+    const original = bill.transactionId;
+    const owner = original
+      ? (targets.find(({ previous }) => previous.memberTransactionIds.includes(original)) ??
+        targets[0])
+      : undefined;
     let candidate = bill;
-    if (bill.transactionId) {
-      const current = canonical.get(bill.transactionId) ?? otherLinks.get(bill.transactionId);
+    if (original) {
+      const current = canonical.get(original) ?? otherLinks.get(original);
       let payment =
         current &&
         current.amountMinor !== null &&
-        (!change?.changed || change.memberTransactionIds.includes(current.id))
+        (!owner?.changed || owner.memberTransactionIds.includes(current.id))
           ? { ...current, amountMinor: current.amountMinor }
           : null;
       if (
         payment &&
-        payment.id !== bill.transactionId &&
+        payment.id !== original &&
         (linked.has(payment.id) || (await lockOtherOwners(db, bill, payment.id)).length)
       )
         payment = null;
       if (payment) {
         linked.add(payment.id);
-        if (seriesId && payment.effectiveDate === change?.lastSeen)
-          lastDue.set(seriesId, bill.expectedDate);
+        if (owner && payment.effectiveDate === owner.lastSeen)
+          lastDue.set(owner.previous.id, bill.expectedDate);
       }
       const transactionId = payment?.id ?? null;
       const status = payment
-        ? settlementStatus(bill, payment, change?.previous.expectedTolerancePct ?? 0)
+        ? settlementStatus(bill, payment, owner?.previous.expectedTolerancePct ?? 0)
         : openStatus(bill.expectedDate, asOf);
-      if (transactionId === bill.transactionId && status === bill.status) continue;
-      await db
-        .update(bills)
-        .set({ transactionId, status })
-        .where(
-          and(
-            eq(bills.spaceId, spaceId),
-            eq(bills.id, bill.id),
-            eq(bills.transactionId, bill.transactionId),
-          ),
-        );
-      if (transactionId || !seriesId) continue;
-      candidate = { ...bill, transactionId, status };
-    } else if (bill.status !== "expected" && bill.status !== "overdue" && bill.status !== "missed")
-      continue;
-    if (!seriesId) continue;
-    if (candidate.status !== "missed") dates?.set(candidate.expectedDate, "open");
-    const open = outstanding.get(seriesId) ?? [];
-    open.push(candidate);
-    outstanding.set(seriesId, open);
+      if (transactionId !== original || status !== bill.status) {
+        await db
+          .update(bills)
+          .set({ transactionId, status })
+          .where(
+            and(
+              eq(bills.spaceId, spaceId),
+              eq(bills.id, bill.id),
+              eq(bills.transactionId, original),
+            ),
+          );
+        candidate = { ...bill, transactionId, status };
+      }
+    }
+    const seriesIds =
+      candidate.transactionId && owner
+        ? [owner.previous.id]
+        : targets.map(({ previous }) => previous.id);
+    const open = isOpenBill(candidate);
+    const state = open && candidate.status !== "missed" ? "open" : "closed";
+    for (const id of seriesIds) {
+      const stored = storedDates.get(id) ?? [];
+      stored.push(candidate.expectedDate);
+      storedDates.set(id, stored);
+      decisions.get(id)?.set(candidate.expectedDate, state);
+      if (!open) continue;
+      const dates = outstanding.get(id) ?? new Map<string, Outstanding>();
+      dates.set(candidate.expectedDate, {
+        bill: candidate,
+        seriesIds,
+        priorOwner: owner?.previous.id,
+      });
+      outstanding.set(id, dates);
+    }
   }
   const byId = new Map(Array.from(canonical.values(), (payment) => [payment.id, payment]));
+  const candidates = [];
   for (const { previous, memberTransactionIds, lastSeen, eligible } of changes) {
     const open = outstanding.get(previous.id);
     if (!open) continue;
@@ -534,17 +551,46 @@ export async function reconcileSeriesPayments(
       "member",
     );
     for (const { dueDate, payment } of matches) {
-      const bill = open.find((b) => b.expectedDate === dueDate);
-      if (
-        !bill ||
-        (bill.status === "missed" && known.has(payment.id)) ||
-        !(await linkPayment(db, bill, payment, previous.expectedTolerancePct, asOf))
-      )
+      const entry = open.get(dueDate);
+      if (!entry) continue;
+      const { bill, seriesIds, priorOwner } = entry;
+      const backfill = known.has(payment.id);
+      if (backfill && (bill.status === "missed" || (priorOwner && priorOwner !== previous.id)))
         continue;
-      linked.add(payment.id);
-      decisions.get(previous.id)?.set(dueDate, "closed");
-      if (payment.effectiveDate === lastSeen) lastDue.set(previous.id, dueDate);
+      candidates.push({
+        bill,
+        payment,
+        previous,
+        lastSeen,
+        seriesIds,
+        backfill,
+        different:
+          settlementStatus(bill, payment, previous.expectedTolerancePct) === "paid_different",
+        distance: Math.abs(calendarDay(payment.effectiveDate) - calendarDay(dueDate)),
+      });
     }
+  }
+  candidates.sort(
+    (a, b) =>
+      Number(a.bill.seriesId === null) - Number(b.bill.seriesId === null) ||
+      Number(a.backfill) - Number(b.backfill) ||
+      Number(a.different) - Number(b.different) ||
+      a.distance - b.distance ||
+      a.previous.id.localeCompare(b.previous.id) ||
+      a.payment.id.localeCompare(b.payment.id),
+  );
+  const linkedBillIds = new Set<string>();
+  for (const { bill, payment, previous, lastSeen, seriesIds } of candidates) {
+    if (linked.has(payment.id) || linkedBillIds.has(bill.id)) continue;
+    if (!(await linkPayment(db, bill, payment, previous.expectedTolerancePct, asOf))) continue;
+    linked.add(payment.id);
+    linkedBillIds.add(bill.id);
+    for (const id of seriesIds) {
+      const dates = decisions.get(id);
+      if (id === previous.id) dates?.set(bill.expectedDate, "closed");
+      else dates?.delete(bill.expectedDate);
+    }
+    if (payment.effectiveDate === lastSeen) lastDue.set(previous.id, bill.expectedDate);
   }
   return { decisions, lastDue };
 }

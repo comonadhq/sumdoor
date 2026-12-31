@@ -5544,3 +5544,107 @@ test.each(["backward", "forward"])(
       }
     }),
 );
+
+test.each([
+  { scenario: "on time", day: "12", paid: "12", status: "paid" },
+  { scenario: "five days late", day: "10", paid: "15", status: "late" },
+  { scenario: "beside a backfill", day: "12", paid: "12", status: "paid" },
+  { scenario: "on a joint restore", day: "12", paid: "12", status: "paid" },
+] as const)(
+  "[control:B20-TARGET-RECLAIM-DB] a shared loan returns to the second series $scenario",
+  ({ scenario, day, paid, status }) =>
+    withProjection(async (db, spaceId) => {
+      const { schedule, pay } = await loan(db, spaceId);
+      const { targetAccountId, cadence, currency, payingAccountId, source } = schedule;
+      const [first, second] = orderedIds(uuid(), uuid());
+      const siblingDay = day === "12" ? "10" : "12";
+      const asOf = "2026-09-17";
+      async function series(id: string, anchor: string, septemberDay?: string) {
+        const expectedMinor = anchor === "10" ? 50_000 : 15_000;
+        const members: string[] = [];
+        for (const month of ["06", "07", "08"]) {
+          members.push(await pay("2026-" + month + "-" + anchor, undefined, expectedMinor));
+        }
+        const lastSeen = septemberDay ? "2026-09-" + septemberDay : "2026-08-" + anchor;
+        if (septemberDay) members.push(await pay(lastSeen, undefined, expectedMinor));
+        const [amountClusterId] = members;
+        if (!amountClusterId) throw new Error("Missing loan history");
+        await db.insert(recurringSeries).values({
+          id,
+          spaceId,
+          cadence,
+          currency,
+          expectedMinor,
+          amountClusterId,
+          direction: "outflow",
+          status: "mature",
+          importance: "essential",
+          expectedTolerancePct: 2,
+          lastSeen,
+          nextExpected: (septemberDay ? "2026-10-" : "2026-09-") + anchor,
+          matchRule: {
+            target_account_id: targetAccountId,
+            account_id: payingAccountId,
+            day_window: 4,
+            amount_min_minor: expectedMinor,
+            amount_max_minor: expectedMinor,
+          },
+          dayRule: { day: Number(anchor) },
+          primaryAccountId: payingAccountId,
+          evidenceIds: members,
+          memberTransactionIds: members,
+        });
+        return members.at(-1);
+      }
+      const joint = scenario === "on a joint restore";
+      const withSiblingPayment = joint || scenario === "beside a backfill";
+      const sibling = await series(first, siblingDay, withSiblingPayment ? siblingDay : undefined);
+      const transactionId = await series(second, day, paid);
+      if (!sibling || !transactionId) throw new Error("Missing loan payment");
+      const ids = joint ? [sibling, transactionId] : [transactionId];
+      const expectedDate = "2026-09-" + day;
+      const id = uuid();
+      await db.insert(billOccurrences).values({
+        id,
+        spaceId,
+        source,
+        targetAccountId,
+        cadence,
+        currency,
+        expectedDate,
+        status,
+        expectedMinor: day === "12" ? 15_000 : 50_000,
+        transactionId,
+      });
+      const stored = () => db.select().from(billOccurrences).where(eq(billOccurrences.id, id));
+      const importBatchId = uuid();
+      await withPinnedDay(asOf, async () => {
+        for (const txn of ids)
+          await db.update(transactions).set({ removedAt: asOf }).where(eq(transactions.id, txn));
+        await deliverHistory(db, spaceId, "import.undone", { importBatchId, softDeletedIds: ids });
+        expect(await stored()).toMatchObject([
+          { seriesId: null, transactionId: null, status: "overdue" },
+        ]);
+        for (const txn of ids)
+          await db.update(transactions).set({ removedAt: null }).where(eq(transactions.id, txn));
+        await deliverHistory(db, spaceId, "import.restored", { importBatchId, restoredIds: ids });
+        expect(await stored()).toMatchObject([{ seriesId: null, transactionId, status }]);
+        const projection = await recurringProjection(db, spaceId, { ...september, asOf });
+        expect(projection.rows.find((row) => row.occurrenceId === id)).toMatchObject({
+          dueDate: expectedDate,
+          status,
+          transactionId,
+          committedMinor: null,
+        });
+        const dates = await db
+          .select({ next: recurringSeries.nextExpected })
+          .from(recurringSeries)
+          .where(eq(recurringSeries.spaceId, spaceId))
+          .orderBy(recurringSeries.id);
+        expect(dates).toEqual([
+          { next: (withSiblingPayment ? "2026-10-" : "2026-09-") + siblingDay },
+          { next: "2026-10-" + day },
+        ]);
+      });
+    }),
+);

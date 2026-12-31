@@ -220,7 +220,8 @@
         "B20-SAME-DATE-CURRENCY-DB",
         "B20-SHARED-RESERVE",
         "B20-SHARED-RESERVE-MERCHANT",
-        "B20-SHARED-RESERVE-DB"
+        "B20-SHARED-RESERVE-DB",
+        "B20-TARGET-RECLAIM-DB"
       ]
     },
     {
