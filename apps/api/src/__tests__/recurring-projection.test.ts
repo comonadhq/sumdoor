@@ -8415,3 +8415,47 @@ test.each([false, true])(
       ]);
     }),
 );
+
+test("[control:B20-TIED-SKIP-DB] two equal loans each debit their payer once beside a third loan's skip", () =>
+  withProjection(async (db, spaceId) => {
+    const { series, bill, schedule } = await monthlyLoans(db, spaceId);
+    const first = uuid();
+    const second = uuid();
+    await series(first, "10");
+    await series(second, "10");
+    const other = uuid();
+    const third = uuid();
+    await db.insert(accounts).values(
+      [other, third].map((id) => ({
+        id,
+        spaceId,
+        kind: "checking" as const,
+        name: id,
+        classification: "asset" as const,
+        currency: "EUR",
+        historyCompleteFrom: "2025-01-01",
+      })),
+    );
+    await db
+      .update(recurringSeries)
+      .set({ primaryAccountId: other })
+      .where(eq(recurringSeries.id, second));
+    const dueDate = "2026-09-10";
+    await db
+      .insert(billOccurrences)
+      .values({ ...bill, expectedDate: dueDate, expectedMinor: 25_000, status: "skipped" });
+    const schedules = [
+      { ...schedule, dueDate },
+      { ...schedule, dueDate, payingAccountId: other },
+      { ...schedule, dueDate, amountMinor: 25_000n, payingAccountId: third },
+    ];
+    const result = await recurringProjection(db, spaceId, september, schedules);
+    expect(result.committed).toEqual([{ currency: "EUR", amountMinor: 100_000 }]);
+    expect(result.rows).toHaveLength(3);
+    expect(result.rows.find((row) => row.seriesId === first)?.payingAccountId).toBe(
+      schedule.payingAccountId,
+    );
+    expect(result.rows.find((row) => row.seriesId === second)?.payingAccountId).toBe(other);
+    expect(result.rows.find((row) => row.status === "skipped")?.amountMinor).toBe(25_000);
+    expect(await recurringProjection(db, spaceId, september, schedules.reverse())).toEqual(result);
+  }));

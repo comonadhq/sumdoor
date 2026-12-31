@@ -2814,3 +2814,35 @@ test.each([
     ]);
   },
 );
+
+test("[control:B20-TIED-SKIP] a third loan's skip leaves each equal loan with one debit", () => {
+  const series = [largeLoan, { ...largeLoan, id: "second", primaryAccountId: "second" }];
+  const accounts = ["payer", "second", "third"].map((accountId) => ({
+    ...payer,
+    accountId,
+    balanceMinor: 50_000n,
+  }));
+  const schedules = [
+    septemberSchedule,
+    { ...septemberSchedule, payingAccountId: "second" },
+    { ...septemberSchedule, payingAccountId: "third", amountMinor: 25_000n },
+  ];
+  const occurrences: Occurrence[] = [{ ...targetBill, status: "skipped", expectedMinor: 25_000n }];
+  const read = () => projectBills({ ...september, accounts, series, occurrences, schedules });
+  const result = read();
+  expect(result.committed).toEqual([{ currency: "EUR", amountMinor: 100_000n }]);
+  expect(result.rows).toHaveLength(3);
+  for (const loan of series) {
+    expect(result.rows.find((row) => row.seriesId === loan.id)).toMatchObject({
+      payingAccountId: loan.primaryAccountId,
+      projectedBalanceMinor: 0n,
+      mayNotBeCovered: false,
+    });
+  }
+  expect(result.rows.find((row) => row.occurrenceId === targetBill.id)?.status).toBe("skipped");
+  schedules.reverse();
+  expect(read()).toEqual(result);
+  series.reverse();
+  accounts.reverse();
+  expect(read()).toEqual(result);
+});

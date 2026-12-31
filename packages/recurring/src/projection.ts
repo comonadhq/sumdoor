@@ -548,6 +548,15 @@ export function orderedBills(
     function available(date: string) {
       const owner = uniqueOwner ?? series?.id;
       if (owner && ownSlotsBySeries.get(owner)?.has(date)) return true;
+      if (
+        series === null &&
+        owners.length > 1 &&
+        owners.some(
+          (o) =>
+            !claimedSeriesSlots.has(`${o.id}\0${date}`) && ownSlotsBySeries.get(o.id)?.has(date),
+        )
+      )
+        return true;
       const taken = consumedSingleUseSlots.get(`${target}\0${date}`);
       return taken === undefined || taken === claim;
     }
@@ -576,22 +585,28 @@ export function orderedBills(
       if (!claimedSeriesSlots.has(`${series.id}\0${dueDate}`)) ownerId = series.id;
       else if (!targetOnlyAmounts.has(slot)) continue;
     }
-    const singleUse = !ownerId && !peerId && singleUseSlots.has(slot);
-    const claimedElsewhere = singleUse && !available(dueDate);
-    const matched = singleUse && rawDates?.has(dueDate) && !claimedElsewhere;
-    if (matched) consumedSingleUseSlots.set(slot, claim);
-    if (series === null && owners.length > 1 && !matched) {
+    if (series === null && owners.length > 1) {
       const exact = (owner: CalendarSeries) =>
         !owner.amountAgnostic && owner.expectedMinor === schedule.amountMinor;
+      const payer = (owner: CalendarSeries) => owner.primaryAccountId === schedule.payingAccountId;
       ownerId = [...owners]
-        .sort((a, b) => Number(exact(b)) - Number(exact(a)) || a.id.localeCompare(b.id))
+        .sort(
+          (a, b) =>
+            Number(exact(b)) - Number(exact(a)) ||
+            Number(payer(b)) - Number(payer(a)) ||
+            a.id.localeCompare(b.id),
+        )
         .find(
           (owner) =>
             !claimedSeriesSlots.has(`${owner.id}\0${dueDate}`) &&
             (candidates.has(JSON.stringify([dueDate, "series", owner.id])) ||
-              slotsBySeries.get(owner.id)?.has(dueDate)),
+              ownSlotsBySeries.get(owner.id)?.has(dueDate)),
         )?.id;
     }
+    const singleUse = !ownerId && !peerId && singleUseSlots.has(slot);
+    const claimedElsewhere = singleUse && !available(dueDate);
+    const matched = singleUse && rawDates?.has(dueDate) && !claimedElsewhere;
+    if (matched) consumedSingleUseSlots.set(slot, claim);
     if (ownerId && !matched && !claimedElsewhere) claimedSeriesSlots.add(`${ownerId}\0${dueDate}`);
     const id = peerId
       ? JSON.stringify([dueDate, "peer", peerId])
