@@ -20,6 +20,8 @@
         "B20-SLOT-OWNERSHIP-DB",
         "B20-SIBLING-MIDPOINT",
         "B20-SIBLING-MIDPOINT-DB",
+        "B20-SIBLING-WINDOW",
+        "B20-SIBLING-WINDOW-DB",
         "B20-ORDER",
         "B20-SCHEDULE",
         "B20-SCHEDULE-COPIES",

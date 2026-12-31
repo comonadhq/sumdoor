@@ -3151,6 +3151,58 @@ test.each([
   },
 );
 
+test.each([
+  { cadence: "monthly", window: 14, otherWindow: 14, next: "2026-09-10", shifted: "2026-09-22" },
+  { cadence: "weekly", window: 4, otherWindow: 4, next: "2026-09-10", shifted: "2026-09-13" },
+  { cadence: "monthly", window: 14, otherWindow: 2, next: "2026-09-10", shifted: "2026-09-22" },
+  { cadence: "monthly", window: 14, otherWindow: 2, next: "2026-09-15", shifted: "2026-09-22" },
+  { cadence: "monthly", window: 14, otherWindow: 14, next: "2026-10-10", shifted: "2026-09-28" },
+] as const)(
+  "[control:B20-SIBLING-WINDOW] $cadence loans from $next use their own windows of $window and $otherWindow days",
+  ({ cadence, window, otherWindow, next, shifted }) => {
+    const day = Number(next.slice(-2));
+    const first = { ...largeLoan, cadence, day, nextExpected: next, dayWindow: window };
+    const series = [
+      first,
+      { ...first, id: "second", primaryAccountId: "second", dayWindow: otherWindow },
+    ];
+    const accounts = ["payer", "second"].map((accountId) => ({
+      ...payer,
+      accountId,
+      balanceMinor: 50_000n,
+    }));
+    const occurrences =
+      day === 15 ? series.map(({ id }) => ({ ...detachedBill, seriesId: id })) : [];
+    const schedule = { ...septemberSchedule, cadence, dueDate: shifted };
+    const schedules = [schedule, { ...schedule, payingAccountId: "second" }];
+    const to = cadence === "weekly" ? "2026-09-16" : september.to;
+    const end = next > to ? next : to;
+    const read = (feed: ScheduleRow[], cutoff = end) =>
+      projectBills({ ...september, to: cutoff, series, occurrences, schedules: feed, accounts });
+    const original = read([]);
+    expect(original.committed).toEqual([{ currency: "EUR", amountMinor: 100_000n }]);
+    expect(original.rows).toHaveLength(2);
+    for (const row of original.rows)
+      expect(row).toMatchObject({ projectedBalanceMinor: 0n, mayNotBeCovered: false });
+    expect(read([schedule])).toEqual(original);
+    const result = read(schedules);
+    if (otherWindow === window) expect(result).toEqual(original);
+    else {
+      expect(result.rows).toHaveLength(3);
+      expect(result.committed).toEqual([{ currency: "EUR", amountMinor: 150_000n }]);
+      expect(result.rows.find((row) => row.source === "loan_payment")).toMatchObject({
+        dueDate: shifted,
+        payingAccountId: "second",
+        mayNotBeCovered: true,
+      });
+    }
+    series.reverse();
+    schedules.reverse();
+    expect(read(schedules)).toEqual(result);
+    if (next > september.to) expect(read(schedules, september.to)).toEqual(read([], september.to));
+  },
+);
+
 test.each(["name", "amount"])(
   "[control:B20-SIBLING-MIDPOINT] schedules with a distinct %s use both dates of the same payer",
   (field) => {

@@ -9225,6 +9225,74 @@ test.each([
     }),
 );
 
+test.each([
+  { cadence: "monthly", window: 14, otherWindow: 14, next: "2026-09-10", shifted: "2026-09-22" },
+  { cadence: "weekly", window: 4, otherWindow: 4, next: "2026-09-10", shifted: "2026-09-13" },
+  { cadence: "monthly", window: 14, otherWindow: 2, next: "2026-09-10", shifted: "2026-09-22" },
+  { cadence: "monthly", window: 14, otherWindow: 2, next: "2026-09-15", shifted: "2026-09-22" },
+  { cadence: "monthly", window: 14, otherWindow: 14, next: "2026-10-10", shifted: "2026-09-28" },
+] as const)(
+  "[control:B20-SIBLING-WINDOW-DB] $cadence loans from $next use their own windows of $window and $otherWindow days",
+  ({ cadence, window, otherWindow, next, shifted }) =>
+    withProjection(async (db, spaceId) => {
+      const { first, second, other, schedule } = await siblingPayers(db, spaceId, true);
+      const day = Number(next.slice(-2));
+      for (const id of [first, second]) {
+        await db
+          .update(recurringSeries)
+          .set({
+            cadence,
+            nextExpected: next,
+            dayRule: { day },
+            matchRule: {
+              target_account_id: schedule.targetAccountId,
+              account_id: id === first ? schedule.payingAccountId : other,
+              day_window: id === first ? window : otherWindow,
+              amount_min_minor: 50_000,
+              amount_max_minor: 50_000,
+            },
+          })
+          .where(eq(recurringSeries.id, id));
+        if (day === 15)
+          await db.insert(billOccurrences).values({
+            spaceId,
+            seriesId: id,
+            source: "series",
+            expectedDate: "2026-09-10",
+            expectedMinor: 50_000,
+            status: "expected",
+            currency: "EUR",
+          });
+      }
+      const loan = { ...schedule, cadence, dueDate: shifted };
+      const schedules = [loan, { ...loan, payingAccountId: other }];
+      const to = cadence === "weekly" ? "2026-09-16" : september.to;
+      const end = next > to ? next : to;
+      const read = (feed: ScheduleRow[], cutoff = end) =>
+        recurringProjection(db, spaceId, { ...september, to: cutoff }, feed);
+      const original = await read([]);
+      expect(original.committed).toEqual([{ currency: "EUR", amountMinor: 100_000 }]);
+      expect(original.rows).toHaveLength(2);
+      for (const row of original.rows)
+        expect(row).toMatchObject({ projectedBalanceMinor: 0, mayNotBeCovered: false });
+      expect(await read([loan])).toEqual(original);
+      const result = await read(schedules);
+      if (otherWindow === window) expect(result).toEqual(original);
+      else {
+        expect(result.rows).toHaveLength(3);
+        expect(result.committed).toEqual([{ currency: "EUR", amountMinor: 150_000 }]);
+        expect(result.rows.find((row) => row.source === "loan_payment")).toMatchObject({
+          dueDate: shifted,
+          payingAccountId: other,
+          mayNotBeCovered: true,
+        });
+      }
+      expect(await read(schedules.reverse())).toEqual(result);
+      if (next > september.to)
+        expect(await read(schedules, september.to)).toEqual(await read([], september.to));
+    }),
+);
+
 test.each(["name", "amount"])(
   "[control:B20-SIBLING-MIDPOINT-DB] schedules with a distinct %s use both dates of the same payer",
   (field) =>

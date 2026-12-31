@@ -469,11 +469,18 @@ export function orderedBills(
     return !owner.amountAgnostic && owner.expectedMinor === amount;
   }
   const claimedSeriesSlots = new Set<string>();
-  function unclaimedDates(owners: readonly CalendarSeries[]) {
+  function canClaim(owner: CalendarSeries, date: string, scheduledDay: number) {
+    return (
+      ownSlotsBySeries.get(owner.id)?.has(date) &&
+      !claimedSeriesSlots.has(`${owner.id}\0${date}`) &&
+      Math.abs(calendarDay(date) - scheduledDay) <= slotMargin(owner.cadence, owner.dayWindow ?? 0)
+    );
+  }
+  function unclaimedDates(owners: readonly CalendarSeries[], scheduledDay: number) {
     const dates = new Set<string>();
     for (const owner of owners) {
       for (const date of ownSlotsBySeries.get(owner.id) ?? []) {
-        if (!claimedSeriesSlots.has(`${owner.id}\0${date}`)) dates.add(date);
+        if (canClaim(owner, date, scheduledDay)) dates.add(date);
       }
     }
     return dates;
@@ -487,13 +494,14 @@ export function orderedBills(
     const { payingAccountId, amountMinor, dueDate, cadence } = schedule;
     const payers = owners.filter((owner) => owner.primaryAccountId === payingAccountId);
     if (!payers.length) return;
+    const scheduledDay = calendarDay(dueDate);
     const exact = payers.filter((owner) => exactAmount(owner, amountMinor));
     if (exact.length) {
-      const dates = unclaimedDates(exact);
+      const dates = unclaimedDates(exact, scheduledDay);
       const date = nearestSlot(dates, dueDate, cadence, dayWindow);
       if (dates.has(date)) return { date, rank: 0 };
     }
-    const dates = unclaimedDates(payers);
+    const dates = unclaimedDates(payers, scheduledDay);
     const date = nearestSlot(dates, dueDate, cadence, dayWindow);
     return dates.has(date) ? { date, rank: 1 } : undefined;
   }
@@ -503,6 +511,7 @@ export function orderedBills(
       const target = targetKey(schedule.targetAccountId, schedule.cadence, schedule.currency);
       const series = peerId ? undefined : singleSeries(target);
       const group = byTarget.get(target) ?? [];
+      const scheduledDay = calendarDay(schedule.dueDate);
       const identity = {
         transactionId: null,
         amountMinor: schedule.amountMinor,
@@ -519,28 +528,18 @@ export function orderedBills(
             !matchesGroup([sibling], identity)
           )
             continue;
-          const dates = ownSlotsBySeries.get(sibling.id);
-          if (!dates) continue;
-          const date = nearestSlot(
-            dates,
-            schedule.dueDate,
-            sibling.cadence,
-            sibling.dayWindow ?? 0,
-          );
-          if (dates.has(date)) owners.push(sibling);
+          if (unclaimedDates([sibling], scheduledDay).size) owners.push(sibling);
         }
       }
       const ownerSeries = series ?? (owners.length === 1 ? owners[0] : undefined);
       const ownerId = series === null ? ownerSeries?.id : undefined;
-      const dayWindow = (peerId ? input.peerDayWindows?.get(peerId) : ownerSeries?.dayWindow) ?? 0;
+      const dayWindow = peerId
+        ? (input.peerDayWindows?.get(peerId) ?? 0)
+        : (ownerSeries?.dayWindow ?? Math.max(0, ...owners.map((owner) => owner.dayWindow ?? 0)));
       const reserveWindow =
         peerId || ownerSeries ? dayWindow : (reserveDayWindowByTarget.get(target) ?? 0);
       const reserve = reserveMargin(schedule.cadence, reserveWindow);
-      if (
-        calendarDay(schedule.dueDate) >
-        endDay + reserve + slotMargin(schedule.cadence, dayWindow)
-      )
-        return [];
+      if (scheduledDay > endDay + reserve + slotMargin(schedule.cadence, dayWindow)) return [];
       const payerSlot = matchingPayerSlot(owners, schedule, dayWindow);
       const rawDates = peerId
         ? peerSlotsByPeer.get(peerId)
@@ -554,7 +553,7 @@ export function orderedBills(
           : schedule.dueDate);
       const bestDist =
         payerSlot || rawDates?.has(closest)
-          ? Math.abs(calendarDay(closest) - calendarDay(schedule.dueDate))
+          ? Math.abs(calendarDay(closest) - scheduledDay)
           : Infinity;
       const slot = `${target}\0${closest}`;
       const storedMinor = peerId ? undefined : singleUseSlots.get(slot);
@@ -586,6 +585,7 @@ export function orderedBills(
       return [
         {
           schedule,
+          scheduledDay,
           target,
           peerId,
           series,
@@ -613,6 +613,7 @@ export function orderedBills(
     );
   for (const {
     schedule,
+    scheduledDay,
     target,
     peerId,
     series,
@@ -632,13 +633,7 @@ export function orderedBills(
         return !claimedSeriesSlots.has(`${uniqueOwner}\0${date}`);
       const slot = `${target}\0${date}`;
       if (multipleOwners) {
-        if (
-          owners.some(
-            (o) =>
-              ownSlotsBySeries.get(o.id)?.has(date) && !claimedSeriesSlots.has(`${o.id}\0${date}`),
-          )
-        )
-          return true;
+        if (owners.some((owner) => canClaim(owner, date, scheduledDay))) return true;
         if (!singleUseSlots.has(slot)) return false;
       }
       if (series === null && singleUseSlots.has(slot)) {
@@ -655,7 +650,7 @@ export function orderedBills(
       else {
         const dates = new Set(rawDates);
         if (multipleOwners) {
-          for (const date of unclaimedDates(owners)) dates.add(date);
+          for (const date of unclaimedDates(owners, scheduledDay)) dates.add(date);
         }
         dueDate = nearestSlot(
           [...dates].filter(available),
@@ -692,12 +687,7 @@ export function orderedBills(
             Number(payer(b)) - Number(payer(a)) ||
             a.id.localeCompare(b.id),
         )
-        .find(
-          (owner) =>
-            !claimedSeriesSlots.has(`${owner.id}\0${dueDate}`) &&
-            (candidates.has(JSON.stringify([dueDate, "series", owner.id])) ||
-              ownSlotsBySeries.get(owner.id)?.has(dueDate)),
-        )?.id;
+        .find((owner) => canClaim(owner, dueDate, scheduledDay))?.id;
     }
     const singleUse = !ownerId && !peerId && singleUseSlots.has(slot);
     const matched = singleUse && rawDates?.has(dueDate) && available(dueDate);
