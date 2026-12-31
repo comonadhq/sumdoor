@@ -17,6 +17,8 @@ export {
   reopensAsOf,
   openOccurrences,
   orderedBills,
+  paymentRank,
+  comparePaymentRanks,
   scheduleOrder,
   projectBills,
   projectResolvedBills,

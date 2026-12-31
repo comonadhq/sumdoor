@@ -6,6 +6,7 @@ import { matchingKey } from "@sumdoor/merchants";
 import {
   amountMargin,
   amountMatches,
+  comparePaymentRanks,
   type HistoryRow,
   isOpenBill,
   isScheduledDate,
@@ -15,6 +16,7 @@ import {
   nextAfterMembers,
   nextDueDate,
   paymentDates,
+  paymentRank,
   paymentStatus,
   previousDueDate,
   seriesSchedule,
@@ -788,18 +790,26 @@ export async function reconcileSeriesPayments(
         const backfill = known.has(payment.id);
         if (backfill && (bill.status === "missed" || (priorOwner && priorOwner !== previous.id)))
           continue;
+        const expected = expectedAmount(bill, previous.expectedTolerancePct);
         candidates.push({
           bill,
           payment,
           previous,
           lastSeen,
           backfill,
-          different: !amountMatches(expectedAmount(bill, previous.expectedTolerancePct), payment),
+          rank: paymentRank(expected, payment, series),
+          different: !amountMatches(expected, payment),
           distance: Math.abs(calendarDay(payment.effectiveDate) - calendarDay(dueDate)),
         });
       }
     }
-    candidates.sort(
+    const byPayment = new Map<string, (typeof candidates)[number]>();
+    for (const candidate of candidates) {
+      const prior = byPayment.get(candidate.payment.id);
+      if (!prior || comparePaymentRanks(candidate.rank, prior.rank) < 0)
+        byPayment.set(candidate.payment.id, candidate);
+    }
+    const preferred = [...byPayment.values()].sort(
       (a, b) =>
         Number(a.bill.seriesId === null) - Number(b.bill.seriesId === null) ||
         Number(a.backfill) - Number(b.backfill) ||
@@ -808,7 +818,7 @@ export async function reconcileSeriesPayments(
         a.previous.id.localeCompare(b.previous.id) ||
         a.payment.id.localeCompare(b.payment.id),
     );
-    for (const { bill, payment, previous, lastSeen, backfill } of candidates) {
+    for (const { bill, payment, previous, lastSeen, backfill } of preferred) {
       if (linked.has(payment.id) || linkedBillIds.has(bill.id)) continue;
       if (!(await linkPayment(db, bill, payment, previous.expectedTolerancePct, asOf))) continue;
       linked.add(payment.id);

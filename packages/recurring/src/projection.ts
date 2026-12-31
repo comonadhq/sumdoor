@@ -389,6 +389,44 @@ function paymentGapScore(day: number, scheduledDay: number) {
   return 2 * Math.abs(day - scheduledDay) + (day > scheduledDay ? 1 : 0);
 }
 
+export function paymentRank(
+  bill: Parameters<typeof paymentStatus>[0],
+  payment: Payment,
+  series: CalendarSeries,
+  payingAccountId?: string | null,
+) {
+  const amount = payment.amountMinor < 0n ? -payment.amountMinor : payment.amountMinor;
+  const gap = amount - (bill.expectedMinor ?? amount);
+  return {
+    score: paymentGapScore(calendarDay(payment.effectiveDate), calendarDay(bill.dueDate)),
+    status: paymentStatus(bill, payment),
+    payerMatched: series.primaryAccountId === payingAccountId,
+    amountGap: gap < 0n ? -gap : gap,
+    dueDate: bill.dueDate,
+    expectedMinor: bill.expectedMinor,
+    series,
+  } as const;
+}
+
+export function comparePaymentRanks(
+  a: ReturnType<typeof paymentRank>,
+  b: ReturnType<typeof paymentRank>,
+) {
+  return (
+    a.score - b.score ||
+    Number(b.status === "paid") - Number(a.status === "paid") ||
+    Number(b.payerMatched) - Number(a.payerMatched) ||
+    compareMinor(a.amountGap, b.amountGap) ||
+    a.dueDate.localeCompare(b.dueDate) ||
+    compareMinor(a.expectedMinor, b.expectedMinor) ||
+    compareMinor(a.series.expectedMinor, b.series.expectedMinor) ||
+    a.series.day - b.series.day ||
+    (a.series.nextExpected ?? "").localeCompare(b.series.nextExpected ?? "") ||
+    a.series.importance.localeCompare(b.series.importance) ||
+    (a.series.name ?? "").localeCompare(b.series.name ?? "")
+  );
+}
+
 function scheduleCost(
   schedule: ScheduleRow,
   scheduledDay: number,
@@ -1088,19 +1126,6 @@ export function orderedBills(
     transactionId: string;
     status: ReturnType<typeof paymentStatus>;
   };
-  function settlement(
-    bill: Bill,
-    payment: Payment,
-    seriesId: string,
-    tolerancePct: number,
-  ): Settlement {
-    const { amountMinor: expectedMinor, currency, dueDate } = bill;
-    return {
-      seriesId,
-      transactionId: payment.id,
-      status: paymentStatus({ expectedMinor, currency, dueDate, tolerancePct }, payment),
-    };
-  }
   function link(bill: Bill, match: Settlement) {
     Object.assign(bill, match);
     linked.add(match.transactionId);
@@ -1116,19 +1141,15 @@ export function orderedBills(
   }
   type Proposal = {
     bill: Bill;
-    score: number;
-    payerMatched: boolean;
-    amountGap: bigint;
+    rank: ReturnType<typeof paymentRank>;
     match: Settlement;
   };
   function compareProposals(a: Proposal, b: Proposal) {
     return (
-      a.score - b.score ||
-      Number(b.match.status === "paid") - Number(a.match.status === "paid") ||
-      Number(b.payerMatched) - Number(a.payerMatched) ||
-      compareMinor(a.amountGap, b.amountGap) ||
-      a.match.seriesId.localeCompare(b.match.seriesId) ||
-      a.match.transactionId.localeCompare(b.match.transactionId)
+      comparePaymentRanks(a.rank, b.rank) ||
+      a.bill.source.localeCompare(b.bill.source) ||
+      a.match.transactionId.localeCompare(b.match.transactionId) ||
+      a.match.seriesId.localeCompare(b.match.seriesId)
     );
   }
   const groups: {
@@ -1173,6 +1194,7 @@ export function orderedBills(
   for (;;) {
     const proposals: Proposal[] = [];
     const billCount = new Map<Bill, number>();
+    const paymentCount = new Map<string, number>();
     for (const { series, dayWindow, tolerancePct, payments, byDate } of groups) {
       for (const { payment, dueDate } of matchDates(
         matchingDates(series.id, byDate),
@@ -1182,22 +1204,30 @@ export function orderedBills(
       )) {
         const bill = byDate.get(dueDate);
         if (!bill || !isOpenBill(bill) || reserved.has(bill)) continue;
-        const match = settlement(bill, payment, series.id, tolerancePct);
-        const score = paymentGapScore(calendarDay(payment.effectiveDate), calendarDay(dueDate));
-        const payerMatched = series.primaryAccountId === bill.payingAccountId;
-        const amount = payment.amountMinor < 0n ? -payment.amountMinor : payment.amountMinor;
-        const gap = amount - (bill.amountMinor ?? amount);
-        proposals.push({ bill, score, payerMatched, amountGap: gap < 0n ? -gap : gap, match });
+        const rank = paymentRank(
+          { expectedMinor: bill.amountMinor, currency: bill.currency, dueDate, tolerancePct },
+          payment,
+          series,
+          bill.payingAccountId,
+        );
+        const match: Settlement = {
+          seriesId: series.id,
+          transactionId: payment.id,
+          status: rank.status,
+        };
+        proposals.push({ bill, rank, match });
+        paymentCount.set(payment.id, (paymentCount.get(payment.id) ?? 0) + 1);
         billCount.set(bill, (billCount.get(bill) ?? 0) + 1);
       }
     }
     const [winner] = proposals
-      .filter(({ bill }) => (billCount.get(bill) ?? 0) > 1)
+      .filter(
+        ({ bill, match }) =>
+          (billCount.get(bill) ?? 0) > 1 || (paymentCount.get(match.transactionId) ?? 0) > 1,
+      )
       .sort(compareProposals);
     if (!winner) {
-      for (const { bill, match } of proposals) {
-        if (!linked.has(match.transactionId)) link(bill, match);
-      }
+      for (const { bill, match } of proposals) link(bill, match);
       break;
     }
     link(winner.bill, winner.match);

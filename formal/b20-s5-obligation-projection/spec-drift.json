@@ -443,7 +443,9 @@
         "B20-HELD-DATE",
         "B20-HELD-DATE-DB",
         "B20-REMATCH",
-        "B20-REMATCH-DB"
+        "B20-REMATCH-DB",
+        "B20-MERGED-ID",
+        "B20-MERGED-ID-DB"
       ]
     },
     {

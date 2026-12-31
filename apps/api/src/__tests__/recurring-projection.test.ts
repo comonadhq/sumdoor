@@ -11605,3 +11605,63 @@ test.each(["monthly", "twice", "third"] as const)(
       expect(actual.committed).toEqual([]);
     }),
 );
+
+test.each([false, true].flatMap((reverse) => [true, false].map((stored) => ({ reverse, stored }))))(
+  "[control:B20-MERGED-ID-DB] one canonical payment settles the matching loan with reversed IDs $reverse and bills before merge $stored",
+  ({ reverse, stored }) =>
+    withProjection(async (db, spaceId, userId) =>
+      withPinnedDay("2026-09-20", async () => {
+        const { series, schedule } = await monthlyLoans(db, spaceId);
+        const [low, high] = orderedIds(uuid(), uuid());
+        const smaller = reverse ? high : low;
+        const exact = reverse ? low : high;
+        await series(smaller, "09", undefined, 40_000, 40_000, 25);
+        await series(exact, "10");
+        await octoberLoan(db, smaller, "09", 5);
+        await octoberLoan(db, exact, "10", 5);
+        const loser = await loanMember(
+          db,
+          spaceId,
+          smaller,
+          schedule.payingAccountId,
+          "2026-09-10",
+        );
+        const canonical = await loanMember(
+          db,
+          spaceId,
+          exact,
+          schedule.payingAccountId,
+          "2026-09-10",
+        );
+        await db
+          .update(recurringSeries)
+          .set({ evidenceIds: sql`member_transaction_ids`, lastSeen: "2026-09-10" })
+          .where(eq(recurringSeries.spaceId, spaceId));
+        const bill = { spaceId, source: "series", currency: "EUR", status: "expected" } as const;
+        const store = () =>
+          db.insert(billOccurrences).values([
+            { ...bill, seriesId: smaller, expectedDate: "2026-09-09", expectedMinor: 40_000 },
+            { ...bill, seriesId: exact, expectedDate: "2026-09-10", expectedMinor: 50_000 },
+          ]);
+        if (stored) await store();
+        await mergePayments(db, spaceId, userId, loser, canonical);
+        await recheckHistory(db, spaceId);
+        const histories = await db
+          .select({ members: recurringSeries.memberTransactionIds })
+          .from(recurringSeries)
+          .where(eq(recurringSeries.spaceId, spaceId));
+        expect(histories).toHaveLength(2);
+        for (const { members } of histories) {
+          expect(members).toContain(canonical);
+          expect(members).not.toContain(loser);
+        }
+        if (!stored) await store();
+        const result = await recurringProjection(db, spaceId, { ...september, asOf: "2026-09-20" });
+        expect(result.committed).toEqual([{ currency: "EUR", amountMinor: 40_000 }]);
+        expect(result.rows).toMatchObject([
+          { seriesId: smaller, status: "overdue", transactionId: null },
+          { seriesId: exact, status: "paid", transactionId: canonical },
+        ]);
+      }),
+    ),
+);

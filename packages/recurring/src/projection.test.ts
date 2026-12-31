@@ -5199,3 +5199,51 @@ test.each(["monthly", "twice", "third"] as const)(
     expect(actual.committed).toEqual([]);
   },
 );
+
+test.each([false, true])(
+  "[control:B20-MERGED-ID] one canonical payment settles the matching loan with reversed IDs %s",
+  (reverse) => {
+    const smaller = {
+      ...largeLoan,
+      id: reverse ? highLoanId : lowLoanId,
+      day: 9,
+      dayWindow: 5,
+      expectedMinor: 40_000n,
+      membershipTolerancePct: 25,
+      nextExpected: "2026-10-09",
+      memberTransactionIds: [payment.id],
+    };
+    const exact = {
+      ...largeLoan,
+      id: reverse ? lowLoanId : highLoanId,
+      dayWindow: 5,
+      nextExpected: "2026-10-10",
+      memberTransactionIds: [payment.id],
+    };
+    const result = projectBills({
+      ...september,
+      asOf: "2026-09-20",
+      accounts: [payer],
+      series: [smaller, exact],
+      occurrences: [
+        {
+          ...detachedBill,
+          id: "small",
+          seriesId: smaller.id,
+          expectedDate: "2026-09-09",
+          expectedMinor: 40_000n,
+        },
+        { ...detachedBill, seriesId: exact.id },
+      ],
+      memberPayments: [
+        { ...loanMember(smaller, payment.effectiveDate), tolerancePct: 25 },
+        loanMember(exact, payment.effectiveDate),
+      ],
+    });
+    expect(result.committed).toEqual([{ currency: "EUR", amountMinor: 40_000n }]);
+    expect(result.rows).toMatchObject([
+      { seriesId: smaller.id, status: "overdue", transactionId: null },
+      { seriesId: exact.id, status: "paid", transactionId: payment.id },
+    ]);
+  },
+);
