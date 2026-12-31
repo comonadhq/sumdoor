@@ -19,19 +19,25 @@ export async function reminderEvents(
   const dueDate = reminderDate(asOf);
   const slots = await nextBills(db, spaceId, mode, { dueDate });
   const due = [...slots.values()].filter((slot) => !slot.stored.size);
+  const claimedTargets = new Set<string>();
   if (due.length)
     await db
       .insert(billOccurrences)
       .values(
-        due.map(({ series: row, peerOnDueDate }) => ({
-          spaceId,
-          source: "series" as const,
-          seriesId: row.id,
-          expectedDate: dueDate,
-          expectedMinor: row.expectedMinor,
-          currency: row.currency,
-          ...seriesBillTarget(row, peerOnDueDate),
-        })),
+        due.map(({ series: row, targetOccupied }) => {
+          const key = `${row.targetAccountId}\0${row.cadence}\0${dueDate}`;
+          const occupied = targetOccupied || claimedTargets.has(key);
+          if (row.targetAccountId) claimedTargets.add(key);
+          return {
+            spaceId,
+            source: "series" as const,
+            seriesId: row.id,
+            expectedDate: dueDate,
+            expectedMinor: row.expectedMinor,
+            currency: row.currency,
+            ...seriesBillTarget(row, occupied),
+          };
+        }),
       )
       .onConflictDoNothing();
   const bills = await expectedBills(db, spaceId, { dueDate });

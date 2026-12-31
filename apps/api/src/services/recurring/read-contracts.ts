@@ -29,6 +29,7 @@ import {
   isNotNull,
   isNull,
   lte,
+  ne,
   notExists,
   notInArray,
   or,
@@ -280,9 +281,9 @@ export async function targetBillFilter(
 
 export function seriesBillTarget(
   { targetAccountId, cadence }: Pick<CalendarSeries, "targetAccountId" | "cadence">,
-  peerOnDueDate: boolean,
+  targetOccupied: boolean,
 ) {
-  return targetAccountId && !peerOnDueDate
+  return targetAccountId && !targetOccupied
     ? { targetAccountId, cadence }
     : { targetAccountId: null, cadence: null };
 }
@@ -321,7 +322,7 @@ const reminderFields = {
 };
 
 interface NextBill {
-  peerOnDueDate: boolean;
+  targetOccupied: boolean;
   series: Pick<typeof series.$inferSelect, keyof typeof reminderFields>;
   dayWindow: number;
   stored: Map<string, Pick<typeof bills.$inferSelect, "status" | "transactionId">>;
@@ -376,7 +377,7 @@ export async function nextBills(
       slot = {
         series: row,
         stored: new Map(),
-        peerOnDueDate: false,
+        targetOccupied: false,
         dayWindow: matchRule.parse(row.matchRule).day_window,
       };
       slots.set(row.id, slot);
@@ -384,7 +385,6 @@ export async function nextBills(
     if (!occurrence) continue;
     const exact = occurrence.expectedDate === row.nextExpected;
     const owner = ownership(row, occurrence, () => exact);
-    if (owner === "peer" && exact) slot.peerOnDueDate = true;
     if (
       owner === "own" &&
       isSlotOccupied(
@@ -395,6 +395,29 @@ export async function nextBills(
       )
     )
       slot.stored.set(occurrence.expectedDate, occurrence);
+  }
+  const targets = [...slots.values()].flatMap(({ series }) =>
+    series.targetAccountId ? [series.id] : [],
+  );
+  if (targets.length) {
+    const occupied = await db
+      .select({ id: series.id })
+      .from(series)
+      .innerJoin(
+        bills,
+        and(
+          eq(bills.spaceId, series.spaceId),
+          eq(bills.targetAccountId, series.targetAccountId),
+          eq(bills.cadence, series.cadence),
+          eq(bills.expectedDate, series.nextExpected),
+          or(isNull(bills.seriesId), ne(bills.seriesId, series.id)),
+        ),
+      )
+      .where(and(eq(series.spaceId, spaceId), inArray(series.id, targets)));
+    for (const { id } of occupied) {
+      const slot = slots.get(id);
+      if (slot) slot.targetOccupied = true;
+    }
   }
   return slots;
 }

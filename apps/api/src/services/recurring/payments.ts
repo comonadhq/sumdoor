@@ -286,26 +286,45 @@ export async function settleSeries(
       targetAccountId && rows.some((bill) => bill.seriesId === null) ? [targetAccountId] : [],
       mode,
     );
-    const peerDates = new Set<string>();
-    const stored = rows.filter((bill) => {
-      const owner = ownership(previous, bill, () => isScheduledDate(previous, bill.expectedDate));
-      if (owner === "peer") peerDates.add(bill.expectedDate);
-      return owner === "own";
-    });
+    const stored = rows.filter(
+      (bill) =>
+        ownership(previous, bill, () => isScheduledDate(previous, bill.expectedDate)) === "own",
+    );
     const byDate = new Map(stored.map((bill) => [bill.expectedDate, bill]));
+    const occupiedDates = new Set<string>();
+    if (targetAccountId) {
+      const occupied = await write
+        .select({ id: bills.id, expectedDate: bills.expectedDate })
+        .from(bills)
+        .where(
+          and(
+            eq(bills.spaceId, spaceId),
+            eq(bills.targetAccountId, targetAccountId),
+            eq(bills.cadence, previous.cadence),
+            or(isNull(bills.seriesId), ne(bills.seriesId, id)),
+          ),
+        );
+      for (const bill of occupied) {
+        if (byDate.get(bill.expectedDate)?.id !== bill.id) occupiedDates.add(bill.expectedDate);
+      }
+    }
     const storedDates = [...byDate.keys()];
     const matches = matchSeriesPayments(previous, storedDates, eligible, dayWindow, evidence);
     const events: DomainEvent[] = [];
     const settled = [];
-    const occurrence = (expectedDate: string) => ({
-      spaceId,
-      expectedDate,
-      source: "series" as const,
-      seriesId: id,
-      expectedMinor: minorUnitsFromDriver(previous.expectedMinor),
-      currency: previous.currency,
-      ...seriesBillTarget(previous, peerDates.has(expectedDate)),
-    });
+    const occurrence = (expectedDate: string) => {
+      const target = seriesBillTarget(previous, occupiedDates.has(expectedDate));
+      if (target.targetAccountId) occupiedDates.add(expectedDate);
+      return {
+        spaceId,
+        expectedDate,
+        source: "series" as const,
+        seriesId: id,
+        expectedMinor: minorUnitsFromDriver(previous.expectedMinor),
+        currency: previous.currency,
+        ...target,
+      };
+    };
     for (const { dueDate, payment } of matches) {
       let bill = byDate.get(dueDate);
       if (bill) {

@@ -7477,3 +7477,107 @@ test.each(["projected", "stored", "scheduled"])(
       expect(result.rows.map((row) => row.committedMinor).sort()).toEqual([15_000, 50_000]);
     }),
 );
+
+test.each([
+  { occupant: "muted series", action: "remind" },
+  { occupant: "muted series", action: "pay September" },
+  { occupant: "muted series", action: "pay October" },
+  { occupant: "active loan", action: "remind" },
+  { occupant: "active loan", action: "pay October" },
+  { occupant: "USD loan", action: "remind" },
+  { occupant: "USD loan", action: "pay September" },
+])(
+  "[control:B20-OCCUPIED-DATE-DB] $action when the $occupant holds the target date",
+  ({ occupant, action }) =>
+    withProjection(async (db, spaceId) => {
+      const { pay, bill, series } = await monthlyLoans(db, spaceId);
+      for (const month of ["06", "07", "08"]) await pay("2026-" + month + "-10");
+      await detectSeries(db, spaceId, "2026-09-01", "history");
+      const [active] = await db
+        .select()
+        .from(recurringSeries)
+        .where(eq(recurringSeries.spaceId, spaceId));
+      if (!active) throw new Error("Missing active loan");
+      const peer = uuid();
+      const muted = occupant === "muted series";
+      if (occupant !== "USD loan") await series(peer, muted ? "10" : "12", undefined, 15_000);
+      if (muted)
+        await db
+          .update(recurringSeries)
+          .set({ status: "muted" })
+          .where(eq(recurringSeries.id, peer));
+      const expectedDate = "2026-09-10";
+      await db.insert(billOccurrences).values({
+        ...bill,
+        ...(muted && { source: "series" as const, seriesId: peer }),
+        currency: occupant === "USD loan" ? "USD" : "EUR",
+        expectedDate,
+        expectedMinor: 15_000,
+        status: "skipped",
+      });
+      const stored = () =>
+        db
+          .select()
+          .from(billOccurrences)
+          .where(eq(billOccurrences.seriesId, active.id))
+          .orderBy(billOccurrences.expectedDate);
+      const septemberRow = {
+        expectedDate,
+        targetAccountId: null,
+        cadence: null,
+        expectedMinor: 50_000,
+      };
+      if (action === "remind") {
+        expect(await reminderEvents(db, spaceId, "2026-09-07")).toMatchObject([
+          {
+            event: "bill.due_soon",
+            payload: { dueDate: expectedDate, expected: { amountMinor: 50_000 } },
+          },
+        ]);
+        expect(await stored()).toMatchObject([{ ...septemberRow, status: "expected" }]);
+        return;
+      }
+      const october = action === "pay October";
+      const transactionId = await pay(october ? octoberPayment : expectedDate);
+      const events = await detectSeries(
+        db,
+        spaceId,
+        october ? afterOctober.asOf : lateSeptember.asOf,
+        { transactionId },
+      );
+      expect(events.filter((row) => row.event === "bill.paid")).toHaveLength(1);
+      if (october) {
+        expect(await stored()).toMatchObject([
+          { ...septemberRow, status: "overdue", transactionId: null },
+          { expectedDate: octoberPayment, status: "paid", transactionId },
+        ]);
+        const result = await recurringProjection(db, spaceId, {
+          ...september,
+          asOf: afterOctober.asOf,
+        });
+        expect(result.committed).toEqual(committedPayment);
+      } else {
+        expect(await stored()).toMatchObject([{ ...septemberRow, status: "paid", transactionId }]);
+      }
+    }),
+);
+
+test("[control:B20-OCCUPIED-BATCH-DB] two loans due together each get a reminder and a stored date", () =>
+  withProjection(async (db, spaceId) => {
+    const { series, bill } = await monthlyLoans(db, spaceId);
+    const [first, second] = orderedIds(uuid(), uuid());
+    await series(first, "10");
+    await series(second, "10", undefined, 15_000);
+    const notices = await reminderEvents(db, spaceId, "2026-09-07");
+    expect(notices).toHaveLength(2);
+    expect(
+      await db
+        .select()
+        .from(billOccurrences)
+        .where(eq(billOccurrences.spaceId, spaceId))
+        .orderBy(billOccurrences.seriesId),
+    ).toMatchObject([
+      { seriesId: first, targetAccountId: bill.targetAccountId, cadence: "monthly" },
+      { seriesId: second, targetAccountId: null, cadence: null },
+    ]);
+  }));

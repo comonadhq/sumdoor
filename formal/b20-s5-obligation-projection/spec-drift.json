@@ -109,6 +109,8 @@
         "B20-PEER-ID",
         "B20-PEER-DATE-DB",
         "B20-SHARED-DATE-DB",
+        "B20-OCCUPIED-DATE-DB",
+        "B20-OCCUPIED-BATCH-DB",
         "B20-OTHER-REMINDER-DB"
       ]
     },
