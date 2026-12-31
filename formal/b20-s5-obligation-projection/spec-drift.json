@@ -86,6 +86,9 @@
         "B20-MULTI-TIE-STORED-PAID",
         "B20-MULTI-TIE-AMOUNT",
         "B20-MULTI-TIE-STORED-DB",
+        "B20-TIE-UNKNOWN-AMOUNT",
+        "B20-TIE-DISTANCE-DB",
+        "B20-TIE-OUTSIDE-DB",
         "B20-EDIT-OWNER-DB",
         "B20-EDIT-REMINDER-DB",
         "B20-EQUAL-SKIP-DB",
@@ -260,6 +263,7 @@
         "B20-MANUAL-LATE-DB",
         "B20-SERIES-MANUAL-DB",
         "B20-SERIES-MANUAL-CHANGE-DB",
+        "B20-TIE-PAYMENT",
         "B20-SUGGEST-OWNER-DB"
       ]
     },

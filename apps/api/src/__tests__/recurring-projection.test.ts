@@ -6776,3 +6776,81 @@ test("[control:B20-SUGGEST-SKIP-DECISION-DB] confirming the second loan restores
 
 test("[control:B20-MUTED-SKIP-DECISION-DB] unmuting the only loan restores its October reminder after a September skip", () =>
   skippedLoanRollback("muted"));
+
+async function skippedMidmonthLoan(db: Db, spaceId: string) {
+  const { series, bill, schedule } = await monthlyLoans(db, spaceId);
+  await db.insert(billOccurrences).values({
+    ...bill,
+    expectedDate: midSeptember.asOf,
+    expectedMinor: 50_000,
+    status: "skipped",
+  });
+  async function dueInOctober(day: string) {
+    const id = uuid();
+    await series(id, day, undefined, 50_000);
+    await db
+      .update(recurringSeries)
+      .set({ nextExpected: "2026-10-" + day })
+      .where(eq(recurringSeries.id, id));
+  }
+  return { series, bill, schedule, dueInOctober };
+}
+
+test.each([
+  {
+    first: "11",
+    second: "19",
+    third: "25",
+    asOf: "2026-09-20",
+    dueDate: "2026-09-25",
+    paid: false,
+  },
+  { first: "10", second: "20", third: "26", asOf: "2026-09-20", dueDate: "2026-09-24", paid: true },
+])(
+  "[control:B20-TIE-DISTANCE-DB] a skip between two loans leaves the $dueDate shortfall",
+  ({ first, second, third, asOf, dueDate, paid }) =>
+    withProjection(async (db, spaceId) => {
+      const { series, bill, schedule, dueInOctober } = await skippedMidmonthLoan(db, spaceId);
+      await dueInOctober(first);
+      const transactionId = await series(uuid(), second, second, 50_000);
+      await db.insert(billOccurrences).values({
+        ...bill,
+        expectedDate: "2026-09-" + second,
+        expectedMinor: 50_000,
+        status: "paid",
+        transactionId,
+      });
+      if (paid) await series(uuid(), third, third, 50_000);
+      else await dueInOctober(third);
+      await db.insert(accountBalancesDaily).values({
+        spaceId,
+        accountId: schedule.payingAccountId,
+        date: asOf,
+        balanceMinor: 40_000,
+        currency: "EUR",
+        source: "derived",
+      });
+      const result = await recurringProjection(db, spaceId, { ...september, asOf }, [
+        { ...schedule, dueDate },
+      ]);
+      expect(result.committed).toEqual(committedPayment);
+      expect(result.rows.at(-1)).toMatchObject({ ...shortfall, dueDate, status: "expected" });
+    }),
+);
+
+test("[control:B20-TIE-OUTSIDE-DB] a skip outside both loan windows leaves both schedules due", () =>
+  withProjection(async (db, spaceId) => {
+    const { schedule, dueInOctober } = await skippedMidmonthLoan(db, spaceId);
+    await dueInOctober("03");
+    await dueInOctober("27");
+    const result = await recurringProjection(db, spaceId, midSeptember, [
+      { ...schedule, dueDate: "2026-09-05" },
+      { ...schedule, dueDate: "2026-09-25" },
+    ]);
+    expect(result.committed).toEqual([{ currency: "EUR", amountMinor: 100_000 }]);
+    expect(result.rows).toMatchObject([
+      { dueDate: "2026-09-05", committedMinor: 50_000 },
+      { dueDate: midSeptember.asOf, status: "skipped" },
+      { dueDate: "2026-09-25", committedMinor: 50_000 },
+    ]);
+  }));

@@ -2312,3 +2312,47 @@ test("[control:B20-MULTI-TIE-AMOUNT] a skip between equal loans leaves a smaller
   ]);
   expect(result.committed).toEqual([{ currency: "EUR", amountMinor: 15_000n }]);
 });
+
+test("[control:B20-TIE-UNKNOWN-AMOUNT] a skip without an amount leaves the more distant loan due", () => {
+  const loans = tiedLoans("skipped");
+  const result = projectBills({
+    ...loans,
+    series: [...loans.series, { ...smallLoan, id: "third", day: 25, nextExpected: "2026-10-25" }],
+    occurrences: loans.occurrences.map((row) =>
+      row.status === "skipped" ? { ...row, expectedMinor: null } : row,
+    ),
+    schedules: [{ ...septemberSchedule, dueDate: "2026-09-25", amountMinor: 15_000n }],
+  });
+  expect(result.committed).toEqual([{ currency: "EUR", amountMinor: 15_000n }]);
+  expect(result.rows.at(-1)).toMatchObject({ dueDate: "2026-09-25", committedMinor: 15_000n });
+});
+
+test("[control:B20-TIE-PAYMENT] a schedule between two loans leaves a third loan its late payment", () => {
+  const loans = tiedLoans("skipped");
+  const third = { ...smallLoan, id: "third", nextExpected: "2026-10-12" };
+  const result = projectBills({
+    ...loans,
+    series: [...loans.series, third],
+    occurrences: [],
+    schedules: [
+      { ...septemberSchedule, dueDate: "2026-09-15" },
+      { ...septemberSchedule, dueDate: "2026-09-12", amountMinor: 15_000n },
+    ],
+    memberPayments: [
+      {
+        seriesId: third.id,
+        targetAccountId: third.targetAccountId,
+        cadence: third.cadence,
+        dayWindow: third.dayWindow,
+        tolerancePct: 2,
+        payments: [{ ...payment, effectiveDate: "2026-09-15", amountMinor: -15_000n }],
+      },
+    ],
+  });
+  expect(result.committed).toEqual([{ currency: "EUR", amountMinor: 50_000n }]);
+  expect(result.rows[0]).toMatchObject({
+    dueDate: "2026-09-12",
+    status: "late",
+    transactionId: payment.id,
+  });
+});

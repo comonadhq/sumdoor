@@ -177,10 +177,21 @@ export function paymentStatus(
   return amountMatches(bill, payment) ? "paid" : "paid_different";
 }
 
-export function targetBillCandidates(
+interface TargetBill {
+  transactionId: string | null;
+  amountMinor: bigint | null;
+  currency: string | null;
+  dueDate?: string;
+}
+
+export function targetBillOwners(
   siblings: readonly CalendarSeries[],
-  { amountMinor, currency }: { amountMinor: bigint | null; currency: string | null },
+  { transactionId, amountMinor, currency, dueDate }: TargetBill,
 ) {
+  if (transactionId !== null) {
+    const member = siblings.find((s) => s.memberTransactionIds?.includes(transactionId));
+    if (member) return [member];
+  }
   const byAmount = siblings.filter(
     (s) =>
       s.amountAgnostic ||
@@ -194,39 +205,23 @@ export function targetBillCandidates(
         { amountMinor, currency },
       ),
   );
-  return byAmount.length > 0 ? byAmount : siblings;
-}
-
-export function targetBillOwner(
-  siblings: readonly CalendarSeries[],
-  {
-    transactionId,
-    amountMinor,
-    currency,
-    dueDate,
-  }: {
-    transactionId: string | null;
-    amountMinor: bigint | null;
-    currency: string | null;
-    dueDate?: string;
-  },
-) {
-  if (transactionId !== null) {
-    const member = siblings.find((s) => s.memberTransactionIds?.includes(transactionId));
-    if (member) return member.id;
-  }
-  const pool = targetBillCandidates(siblings, { amountMinor, currency });
-  if (pool.length === 1 && pool !== siblings) return pool[0]?.id;
-  if (pool.length < 2 || dueDate === undefined) return undefined;
+  if (byAmount.length === 1) return byAmount;
+  const pool = byAmount.length > 0 ? byAmount : siblings;
+  if (!dueDate || pool.length < 2) return pool;
   const covered = pool.flatMap((series) => {
     const gap = nearestScheduledGap(series, dueDate);
     return gap !== null && gap <= slotMargin(series.cadence, series.dayWindow ?? 0)
       ? [{ series, gap }]
       : [];
   });
+  if (covered.length === 0) return [];
   const minGap = Math.min(...covered.map(({ gap }) => gap));
-  const best = covered.filter(({ gap }) => gap === minGap);
-  return best.length === 1 ? best[0]?.series.id : undefined;
+  return covered.filter(({ gap }) => gap === minGap).map(({ series }) => series);
+}
+
+export function targetBillOwner(siblings: readonly CalendarSeries[], bill: TargetBill) {
+  const owners = targetBillOwners(siblings, bill);
+  return owners.length === 1 ? owners[0]?.id : undefined;
 }
 
 export function paymentDates(
