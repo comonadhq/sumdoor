@@ -5771,3 +5771,70 @@ test.each([
       });
     }),
 );
+
+async function excludeSecondLoan(
+  db: Db,
+  spaceId: string,
+  userId: string,
+  status: "overdue" | "skipped",
+  amount: number,
+) {
+  const { series, bill } = await monthlyLoans(db, spaceId);
+  await series(uuid(), "10");
+  const second = uuid();
+  const transactionId = await series(second, "12", "12", amount);
+  await db
+    .insert(billOccurrences)
+    .values({ ...bill, expectedDate: "2026-09-10", expectedMinor: 50_000, status });
+  await unlinkPayment(db, spaceId, userId, transactionId);
+  await withPinnedDay(lateSeptember.asOf, () => excludeLoan(db, spaceId, transactionId));
+  return second;
+}
+
+test.each([
+  { status: "overdue", amount: 15_000 },
+  { status: "skipped", amount: 15_000 },
+  { status: "skipped", amount: 50_000 },
+] as const)(
+  "[control:B20-TARGET-DECISION-DB] the $status bill leaves the second loan of $amount due on its own date",
+  ({ status, amount }) =>
+    withProjection(async (db, spaceId, userId) => {
+      const second = await excludeSecondLoan(db, spaceId, userId, status, amount);
+      const [row] = await db.select().from(recurringSeries).where(eq(recurringSeries.id, second));
+      expect(row?.nextExpected).toBe("2026-09-12");
+    }),
+);
+
+test("[control:B20-TARGET-UNDO-DB] undo reopens each loan on its own date", () =>
+  withProjection(async (db, spaceId) => {
+    const { series, bill } = await monthlyLoans(db, spaceId);
+    const [first, second] = orderedIds(uuid(), uuid());
+    const one = await series(first, "10", "10");
+    const two = await series(second, "12", "12");
+    await db.insert(billOccurrences).values([
+      {
+        ...bill,
+        expectedDate: "2026-09-10",
+        expectedMinor: 50_000,
+        transactionId: one,
+        status: "paid",
+      },
+      {
+        ...bill,
+        expectedDate: "2026-09-12",
+        expectedMinor: 15_000,
+        transactionId: two,
+        status: "paid",
+      },
+    ]);
+    await withPinnedDay(lateSeptember.asOf, async () => {
+      const restore = await undoLoans(db, spaceId, [one, two]);
+      const dates = await db
+        .select({ next: recurringSeries.nextExpected })
+        .from(recurringSeries)
+        .where(eq(recurringSeries.spaceId, spaceId))
+        .orderBy(recurringSeries.id);
+      expect(dates).toEqual([{ next: "2026-09-10" }, { next: "2026-09-12" }]);
+      await restore();
+    });
+  }));

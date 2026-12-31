@@ -437,7 +437,7 @@ export async function reconcileSeriesPayments(
       transactionId && !canonical.has(transactionId) ? [transactionId] : [],
     ),
   );
-  type Outstanding = { bill: Bill; seriesIds: string[]; priorOwner: string | undefined };
+  type Outstanding = { bill: Bill; priorOwner: string | undefined };
   const outstanding = new Map<string, Map<string, Outstanding>>();
   const storedDates = new Map<string, string[]>();
   const decisions = new Map<string, Map<string, "open" | "closed">>();
@@ -530,12 +530,11 @@ export async function reconcileSeriesPayments(
             currency: candidate.currency,
           })
         : undefined);
-    const seriesIds = candidate.transactionId && owner ? [owner.id] : targets.map((row) => row.id);
+    const seriesIds = ownerId ? [ownerId] : targets.map((row) => row.id);
     const open = isOpenBill(candidate);
     const state = open && candidate.status !== "missed" ? "open" : "closed";
     for (const id of seriesIds) {
-      decisions.get(id)?.set(candidate.expectedDate, state);
-      if (ownerId && ownerId !== id) continue;
+      if (seriesIds.length === 1) decisions.get(id)?.set(candidate.expectedDate, state);
       const stored = storedDates.get(id) ?? [];
       stored.push(candidate.expectedDate);
       storedDates.set(id, stored);
@@ -543,7 +542,6 @@ export async function reconcileSeriesPayments(
       const dates = outstanding.get(id) ?? new Map<string, Outstanding>();
       dates.set(candidate.expectedDate, {
         bill: candidate,
-        seriesIds,
         priorOwner: owner?.id,
       });
       outstanding.set(id, dates);
@@ -580,7 +578,7 @@ export async function reconcileSeriesPayments(
       for (const { dueDate, payment } of matches) {
         const entry = open.get(dueDate);
         if (!entry || linkedBillIds.has(entry.bill.id)) continue;
-        const { bill, seriesIds, priorOwner } = entry;
+        const { bill, priorOwner } = entry;
         const backfill = known.has(payment.id);
         if (backfill && (bill.status === "missed" || (priorOwner && priorOwner !== previous.id)))
           continue;
@@ -589,7 +587,6 @@ export async function reconcileSeriesPayments(
           payment,
           previous,
           lastSeen,
-          seriesIds,
           backfill,
           different: !amountMatches(expectedAmount(bill, previous.expectedTolerancePct), payment),
           distance: Math.abs(calendarDay(payment.effectiveDate) - calendarDay(dueDate)),
@@ -605,16 +602,12 @@ export async function reconcileSeriesPayments(
         a.previous.id.localeCompare(b.previous.id) ||
         a.payment.id.localeCompare(b.payment.id),
     );
-    for (const { bill, payment, previous, lastSeen, seriesIds } of candidates) {
+    for (const { bill, payment, previous, lastSeen } of candidates) {
       if (linked.has(payment.id) || linkedBillIds.has(bill.id)) continue;
       if (!(await linkPayment(db, bill, payment, previous.expectedTolerancePct, asOf))) continue;
       linked.add(payment.id);
       linkedBillIds.set(bill.id, previous.id);
-      for (const id of seriesIds) {
-        const dates = decisions.get(id);
-        if (id === previous.id) dates?.set(bill.expectedDate, "closed");
-        else dates?.delete(bill.expectedDate);
-      }
+      decisions.get(previous.id)?.set(bill.expectedDate, "closed");
       if (payment.effectiveDate === lastSeen) lastDue.set(previous.id, bill.expectedDate);
     }
     if (linkedBillIds.size === before) break;

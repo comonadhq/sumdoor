@@ -74,7 +74,9 @@
         "B20-SIBLING-LATE",
         "B20-SIBLING-SCHEDULE",
         "B20-SIBLING-SCHEDULE-DB",
-        "B20-RESTORE-CYCLE-DB"
+        "B20-RESTORE-CYCLE-DB",
+        "B20-TARGET-DECISION-DB",
+        "B20-TARGET-UNDO-DB"
       ]
     },
     {
