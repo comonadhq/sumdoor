@@ -10,6 +10,7 @@ import {
   reserveMargin,
   slotMargin,
   stepSeriesDate,
+  targetBillOwner,
 } from "./payments";
 import type { Cadence, HistoryRow, Series } from "./types";
 
@@ -34,6 +35,9 @@ export interface CalendarSeries extends Pick<
   targetAccountId: string | null;
   day: number;
   dayWindow?: number;
+  membershipTolerancePct?: number;
+  amountAgnostic?: boolean;
+  memberTransactionIds?: readonly string[];
   cadenceHint?: HistoryRow["cadenceHint"];
 }
 
@@ -195,7 +199,16 @@ export function orderedBills(
     const series = row.seriesId ? byId.get(row.seriesId) : undefined;
     return series?.currency === row.currency ? series : undefined;
   }
-  const byTarget = new Map<string, CalendarSeries | null>();
+  const byTarget = new Map<string, CalendarSeries[]>();
+  function singleSeries(target: string) {
+    const group = byTarget.get(target);
+    return group && group.length > 1 ? null : group?.[0];
+  }
+  function siblings(series: CalendarSeries) {
+    return series.targetAccountId
+      ? (byTarget.get(targetKey(series.targetAccountId, series.cadence, series.currency)) ?? [])
+      : [];
+  }
   const reserveDayWindowByTarget = new Map<string, number>();
   function includeWindow(target: string, days: number) {
     reserveDayWindowByTarget.set(target, Math.max(reserveDayWindowByTarget.get(target) ?? 0, days));
@@ -203,7 +216,9 @@ export function orderedBills(
   for (const series of byId.values()) {
     if (series.targetAccountId === null) continue;
     const target = targetKey(series.targetAccountId, series.cadence, series.currency);
-    byTarget.set(target, byTarget.has(target) ? null : series);
+    const group = byTarget.get(target);
+    if (group) group.push(series);
+    else byTarget.set(target, [series]);
     includeWindow(target, series.dayWindow ?? 0);
   }
   for (const member of input.memberPayments ?? []) {
@@ -245,7 +260,18 @@ export function orderedBills(
       currency,
       expectedMinor,
     } = series;
-    const storedDates = new Set(stored(series).map((row) => row.expectedDate));
+    const group = siblings(series);
+    const storedDates = new Set(
+      stored(series).flatMap((row) => {
+        if (row.seriesId === id || group.length < 2) return [row.expectedDate];
+        const owner = targetBillOwner(group, {
+          transactionId: row.transactionId,
+          amountMinor: row.overrideAmountMinor ?? row.expectedMinor,
+          currency: row.currency,
+        });
+        return owner === id ? [row.expectedDate] : [];
+      }),
+    );
     const storedDays = [...storedDates].map(calendarDay);
     const { nextExpected, dayWindow = 0 } = series;
     const scheduleTarget = input.schedules?.length ? targetAccountId : null;
@@ -294,7 +320,7 @@ export function orderedBills(
   for (const { spaceId: owner, ...schedule } of input.schedules ?? []) {
     if (owner !== spaceId) continue;
     const target = targetKey(schedule.targetAccountId, schedule.cadence, schedule.currency);
-    const series = byTarget.get(target);
+    const series = singleSeries(target);
     const dayWindow = series?.dayWindow ?? 0;
     const reserveWindow = reserveDayWindowByTarget.get(target) ?? 0;
     const reserve = reserveMargin(schedule.cadence, reserveWindow);
@@ -347,7 +373,7 @@ export function orderedBills(
     if (row.seriesId && !direct && !previous) continue;
     const series =
       !row.seriesId && !previous && row.targetAccountId && row.cadence && row.currency
-        ? byTarget.get(targetKey(row.targetAccountId, row.cadence, row.currency))
+        ? singleSeries(targetKey(row.targetAccountId, row.cadence, row.currency))
         : direct;
     const name = series?.name ?? previous?.name;
     const reopen =
@@ -377,7 +403,15 @@ export function orderedBills(
   for (const { seriesId, dayWindow, tolerancePct, payments } of input.memberPayments ?? []) {
     const series = byId.get(seriesId);
     if (!series || series.direction !== "outflow") continue;
-    const byDate = new Map(bySeries(series).map((bill) => [bill.dueDate, bill]));
+    const group = siblings(series);
+    const byDate = new Map<string, Bill>();
+    for (const bill of bySeries(series)) {
+      if (!bill.seriesId && group.length > 1) {
+        const owner = targetBillOwner(group, bill);
+        if (owner && owner !== seriesId) continue;
+      }
+      byDate.set(bill.dueDate, bill);
+    }
     const dates = new Set(byDate.keys());
     if (series.targetAccountId) {
       const target = targetKey(series.targetAccountId, series.cadence, series.currency);

@@ -5838,3 +5838,135 @@ test("[control:B20-TARGET-UNDO-DB] undo reopens each loan on its own date", () =
       await restore();
     });
   }));
+
+test.each([
+  { status: "overdue", total: 65_000 },
+  { status: "skipped", total: 15_000 },
+] as const)(
+  "[control:B20-TARGET-TOTAL-DB] the first $status loan leaves the second debit in the projection",
+  ({ status, total }) =>
+    withProjection(async (db, spaceId, userId) => {
+      const second = await excludeSecondLoan(db, spaceId, userId, status, 15_000);
+      const result = await recurringProjection(db, spaceId, lateSeptember);
+      expect(result.rows).toMatchObject([
+        { dueDate: "2026-09-10", status, amountMinor: 50_000 },
+        { seriesId: second, dueDate: "2026-09-12", status: "overdue", committedMinor: 15_000 },
+      ]);
+      expect(result.committed).toEqual([{ currency: "EUR", amountMinor: total }]);
+    }),
+);
+
+async function sharedLoanBill(db: Db, spaceId: string, status: "paid" | "expected") {
+  const { pay, schedule } = await loan(db, spaceId);
+  for (const month of ["06", "07", "08"]) {
+    await pay("2026-" + month + "-10");
+    await pay("2026-" + month + "-12", undefined, 15_000);
+  }
+  const transactionId = status === "paid" ? await pay("2026-09-12", undefined, 15_000) : null;
+  const series = await loanSeriesWithBalance(
+    db,
+    spaceId,
+    schedule.payingAccountId,
+    "2026-09-13",
+    40_000,
+  );
+  expect(series).toHaveLength(2);
+  const first = series.find((s) => s.nextExpected === "2026-09-10");
+  if (!first) throw new Error("Missing first loan");
+  const { targetAccountId, source, cadence, currency } = schedule;
+  const id = uuid();
+  await db.insert(billOccurrences).values({
+    id,
+    spaceId,
+    targetAccountId,
+    source,
+    cadence,
+    currency,
+    status,
+    transactionId,
+    expectedDate: "2026-09-12",
+    expectedMinor: 15_000,
+  });
+  return { id, first: first.id, pay, transactionId };
+}
+
+test("[control:B20-TARGET-PROJECTION-DB] the first loan remains due when the second is paid", () =>
+  withProjection(async (db, spaceId) => {
+    const { id, first, transactionId } = await sharedLoanBill(db, spaceId, "paid");
+    const result = await recurringProjection(db, spaceId, lateSeptember);
+    expect(result.rows).toMatchObject([
+      { seriesId: first, dueDate: "2026-09-10", status: "overdue", committedMinor: 50_000 },
+      { occurrenceId: id, dueDate: "2026-09-12", status: "paid", transactionId },
+    ]);
+    expect(result.committed).toEqual(committedPayment);
+  }));
+
+test("[control:B20-TARGET-REMINDER-DB] the first loan still gets a reminder when the second is paid", () =>
+  withProjection(async (db, spaceId) => {
+    const { first } = await sharedLoanBill(db, spaceId, "paid");
+    const events = await reminderEvents(db, spaceId, "2026-09-07");
+    expect(events).toMatchObject([
+      {
+        event: "bill.due_soon",
+        payload: { dueDate: "2026-09-10", expected: { amountMinor: 50_000 } },
+      },
+    ]);
+    const rows = await db.select().from(billOccurrences).where(eq(billOccurrences.seriesId, first));
+    expect(rows).toMatchObject([{ expectedDate: "2026-09-10", status: "expected" }]);
+  }));
+
+test.each(["paid", "expected"] as const)(
+  "[control:B20-TARGET-LIVE-DB] a live payment leaves the second %s loan alone",
+  (status) =>
+    withProjection(async (db, spaceId) => {
+      const { id, first, pay, transactionId } = await sharedLoanBill(db, spaceId, status);
+      const payment = await pay("2026-09-10");
+      const events = await detectSeries(db, spaceId, "2026-09-13", { transactionId: payment });
+      expect(events.filter((e) => e.event === "bill.paid")).toMatchObject([
+        { payload: { seriesId: first, transactionId: payment } },
+      ]);
+      const rows = await db
+        .select()
+        .from(billOccurrences)
+        .where(eq(billOccurrences.spaceId, spaceId))
+        .orderBy(billOccurrences.expectedDate);
+      expect(rows).toMatchObject([
+        { seriesId: first, expectedDate: "2026-09-10", status: "paid", transactionId: payment },
+        { id, seriesId: null, expectedDate: "2026-09-12", status, transactionId },
+      ]);
+    }),
+);
+
+test("[control:B20-TARGET-MEMBER-DB] the first loan's history cannot pay the second loan", () =>
+  withProjection(async (db, spaceId) => {
+    const { series, bill } = await monthlyLoans(db, spaceId);
+    await series(uuid(), "10", "10");
+    await series(uuid(), "12");
+    await db
+      .insert(billOccurrences)
+      .values({ ...bill, expectedDate: "2026-09-13", expectedMinor: 15_000 });
+    const result = await recurringProjection(db, spaceId, lateSeptember);
+    expect(result.rows).toMatchObject([
+      { dueDate: "2026-09-13", status: "overdue", transactionId: null, committedMinor: 15_000 },
+    ]);
+  }));
+
+test("[control:B20-TARGET-AMBIGUOUS-DB] equal loan amounts reserve only the exact skipped date", () =>
+  withProjection(async (db, spaceId) => {
+    const { series, bill } = await monthlyLoans(db, spaceId);
+    const first = uuid();
+    await series(first, "10");
+    await series(uuid(), "12", undefined, 50_000);
+    await db
+      .insert(billOccurrences)
+      .values({ ...bill, expectedDate: "2026-09-12", expectedMinor: 50_000, status: "skipped" });
+    const result = await recurringProjection(db, spaceId, lateSeptember);
+    expect(result.rows).toMatchObject([
+      { seriesId: first, dueDate: "2026-09-10", status: "overdue" },
+      { dueDate: "2026-09-12", status: "skipped" },
+    ]);
+    expect(await reminderEvents(db, spaceId, "2026-09-07")).toMatchObject([
+      { event: "bill.due_soon", payload: { dueDate: "2026-09-10" } },
+    ]);
+    expect(await reminderEvents(db, spaceId, "2026-09-09")).toEqual([]);
+  }));

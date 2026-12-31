@@ -8,6 +8,7 @@ import {
   amountMatches,
   type HistoryRow,
   isOpenBill,
+  isScheduledDate,
   isSlotOccupied,
   matchDates,
   nextAfterMembers,
@@ -22,7 +23,7 @@ import { and, eq, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 
 import type { DomainEvent } from "../emission";
 import { canonicalRecurringMembers, type postedPayment } from "../ledger/read-contracts";
-import { calendarSeries, paymentIdentity } from "./read-contracts";
+import { calendarSeries, paymentIdentity, targetBillFilter } from "./read-contracts";
 import { withRecurringWrite } from "./write";
 
 type Bill = typeof bills.$inferSelect;
@@ -262,7 +263,7 @@ export async function settleSeries(
   const eligible = eligibleAsOf === undefined ? payments.filter(newer) : payments;
   if (!eligible.length) return { events: [], matches: [] };
   return withRecurringWrite(db, spaceId, async (write) => {
-    const stored = await write
+    const rows = await write
       .select()
       .from(bills)
       .where(
@@ -270,6 +271,14 @@ export async function settleSeries(
       )
       .orderBy(bills.expectedDate, bills.id)
       .for("update");
+    const accepts = await targetBillFilter(
+      write,
+      spaceId,
+      targetAccountId && rows.some((bill) => bill.seriesId === null) ? [targetAccountId] : [],
+    );
+    const stored = rows.filter((bill) =>
+      accepts(previous, bill, () => isScheduledDate(previous, bill.expectedDate)),
+    );
     const byDate = new Map(stored.map((bill) => [bill.expectedDate, bill]));
     const storedDates = [...byDate.keys()];
     const matches = matchSeriesPayments(previous, storedDates, eligible, dayWindow, evidence);

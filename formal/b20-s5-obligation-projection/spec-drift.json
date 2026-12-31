@@ -76,7 +76,9 @@
         "B20-SIBLING-SCHEDULE-DB",
         "B20-RESTORE-CYCLE-DB",
         "B20-TARGET-DECISION-DB",
-        "B20-TARGET-UNDO-DB"
+        "B20-TARGET-UNDO-DB",
+        "B20-TARGET-AMBIGUOUS-DB",
+        "B20-TARGET-PROJECTION-DB"
       ]
     },
     {
@@ -130,7 +132,8 @@
         "B20-NEAREST-LOOKAHEAD-WINDOW",
         "B20-NEAREST-LOOKAHEAD-DB",
         "B20-MUTED-SLOT",
-        "B20-MUTED-SLOT-DB"
+        "B20-MUTED-SLOT-DB",
+        "B20-TARGET-TOTAL-DB"
       ]
     },
     {
@@ -225,7 +228,10 @@
         "B20-SHARED-RESERVE-DB",
         "B20-TARGET-RECLAIM-DB",
         "B20-TARGET-UNTOUCHED-DB",
-        "B20-TARGET-RESTORE-DB"
+        "B20-TARGET-RESTORE-DB",
+        "B20-TARGET-REMINDER-DB",
+        "B20-TARGET-LIVE-DB",
+        "B20-TARGET-MEMBER-DB"
       ]
     },
     {

@@ -16,6 +16,7 @@ import {
   reserveMargin,
   type ScheduleRow,
   slotMargin,
+  targetBillOwner,
   targetKey,
 } from "@sumdoor/recurring";
 import {
@@ -96,19 +97,10 @@ export async function confirmedMembership(db: Db, spaceId: string, transactionId
   return (await confirmedMemberships(db, spaceId, [transactionId])).get(transactionId) ?? null;
 }
 
-export function eligibleSeries(db: Db, spaceId: string, mode: DetectionMode) {
+function activeSeries(db: Db, spaceId: string) {
   return and(
     eq(series.spaceId, spaceId),
     inArray(series.status, ["early_detection", "mature"]),
-    or(
-      eq(series.userConfirmed, true),
-      mode === "auto"
-        ? and(
-            eq(series.status, "mature"),
-            sql`coalesce(array_length(${series.memberTransactionIds}, 1), 0) >= case when ${series.cadence} = 'annual' then 2 else 3 end`,
-          )
-        : undefined,
-    ),
     notExists(
       db
         .select({ id: recurringRejections.id })
@@ -127,6 +119,77 @@ export function eligibleSeries(db: Db, spaceId: string, mode: DetectionMode) {
         ),
     ),
   );
+}
+
+export function eligibleSeries(db: Db, spaceId: string, mode: DetectionMode) {
+  return and(
+    activeSeries(db, spaceId),
+    or(
+      eq(series.userConfirmed, true),
+      mode === "auto"
+        ? and(
+            eq(series.status, "mature"),
+            sql`coalesce(array_length(${series.memberTransactionIds}, 1), 0) >= case when ${series.cadence} = 'annual' then 2 else 3 end`,
+          )
+        : undefined,
+    ),
+  );
+}
+
+export async function targetBillFilter(
+  db: Db,
+  spaceId: string,
+  targetIds: string[],
+  mode?: DetectionMode,
+) {
+  const groups = new Map<string, Parameters<typeof targetBillOwner>[0]>();
+  if (targetIds.length) {
+    const siblings = await db
+      .select({
+        id: series.id,
+        targetAccountId: series.targetAccountId,
+        cadence: series.cadence,
+        currency: series.currency,
+        expectedMinor: series.expectedMinor,
+        membershipTolerancePct: series.membershipTolerancePct,
+        amountAgnostic: series.amountAgnostic,
+        memberTransactionIds: series.memberTransactionIds,
+      })
+      .from(series)
+      .where(
+        and(
+          mode === undefined ? activeSeries(db, spaceId) : eligibleSeries(db, spaceId, mode),
+          eq(series.direction, "outflow"),
+          inArray(series.targetAccountId, [...new Set(targetIds)]),
+        ),
+      );
+    for (const row of siblings) {
+      if (!row.targetAccountId) continue;
+      const key = targetKey(row.targetAccountId, row.cadence, row.currency);
+      const group = groups.get(key) ?? [];
+      groups.set(key, [...group, { ...row, expectedMinor: BigInt(row.expectedMinor) }]);
+    }
+  }
+  return (
+    row: Pick<typeof series.$inferSelect, "id" | "targetAccountId" | "cadence" | "currency">,
+    bill: Pick<
+      typeof bills.$inferSelect,
+      "seriesId" | "transactionId" | "expectedMinor" | "overrideAmountMinor" | "currency"
+    >,
+    exactDate: () => boolean,
+  ) => {
+    if (bill.seriesId !== null) return bill.seriesId === row.id;
+    if (!row.targetAccountId) return true;
+    const group = groups.get(targetKey(row.targetAccountId, row.cadence, row.currency));
+    if (!group || group.length < 2) return true;
+    const amount = bill.overrideAmountMinor ?? bill.expectedMinor;
+    const owner = targetBillOwner(group, {
+      transactionId: bill.transactionId,
+      amountMinor: amount === null ? null : BigInt(amount),
+      currency: bill.currency,
+    });
+    return owner ? owner === row.id : exactDate();
+  };
 }
 
 export function paymentIdentity({
@@ -181,6 +244,10 @@ export async function nextBills(
       series: reminderFields,
       occurrence: {
         expectedDate: bills.expectedDate,
+        seriesId: bills.seriesId,
+        expectedMinor: bills.expectedMinor,
+        overrideAmountMinor: bills.overrideAmountMinor,
+        currency: bills.currency,
         status: bills.status,
         transactionId: bills.transactionId,
       },
@@ -197,6 +264,14 @@ export async function nextBills(
       ),
     )
     .orderBy(series.id);
+  const accepts = await targetBillFilter(
+    db,
+    spaceId,
+    rows.flatMap(({ series: row, occurrence }) =>
+      row.targetAccountId && occurrence?.seriesId === null ? [row.targetAccountId] : [],
+    ),
+    mode,
+  );
   for (const { series: row, occurrence } of rows) {
     if (!row.nextExpected) continue;
     let slot = slots.get(row.id);
@@ -210,6 +285,7 @@ export async function nextBills(
     }
     if (
       occurrence &&
+      accepts(row, occurrence, () => occurrence.expectedDate === row.nextExpected) &&
       isSlotOccupied(
         [calendarDay(occurrence.expectedDate)],
         calendarDay(row.nextExpected),

@@ -67,6 +67,16 @@ export function stepSeriesDate(
     : next;
 }
 
+export function isScheduledDate(series: CalendarSeries, date: string) {
+  let due = series.nextExpected;
+  if (due && date < due) {
+    while (due && due > date) due = previousDueDate(series, due);
+  } else {
+    while (due && due < date) due = nextDueDate(series, due);
+  }
+  return due === date;
+}
+
 export function seriesSchedule(
   series: CalendarSeries & { dayWindow: number },
   storedDates: readonly string[],
@@ -157,14 +167,15 @@ export function paymentStatus(
 }
 
 export function targetBillOwner(
-  siblings: readonly {
-    id: string;
-    currency: string;
-    expectedMinor: bigint;
-    membershipTolerancePct?: number;
-    amountAgnostic?: boolean;
-    memberTransactionIds?: readonly string[];
-  }[],
+  siblings: readonly Pick<
+    CalendarSeries,
+    | "id"
+    | "currency"
+    | "expectedMinor"
+    | "membershipTolerancePct"
+    | "amountAgnostic"
+    | "memberTransactionIds"
+  >[],
   {
     transactionId,
     amountMinor,
