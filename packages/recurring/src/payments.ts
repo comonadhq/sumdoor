@@ -184,6 +184,32 @@ interface TargetBill {
   dueDate?: string;
 }
 
+export function matchesSeriesAmount(
+  series: CalendarSeries,
+  { amountMinor, currency }: Pick<TargetBill, "amountMinor" | "currency">,
+) {
+  return (
+    amountMinor === null ||
+    amountMatches(
+      {
+        expectedMinor: series.expectedMinor,
+        currency: series.currency,
+        tolerancePct: series.membershipTolerancePct ?? 0,
+      },
+      { amountMinor, currency },
+    )
+  );
+}
+
+export function matchesGroup(group: readonly CalendarSeries[], bill: TargetBill) {
+  const { transactionId } = bill;
+  return (
+    (transactionId !== null &&
+      group.some((s) => s.memberTransactionIds?.includes(transactionId))) ||
+    group.some((s) => s.amountAgnostic || matchesSeriesAmount(s, bill))
+  );
+}
+
 export function targetBillOwners(
   siblings: readonly CalendarSeries[],
   { transactionId, amountMinor, currency, dueDate }: TargetBill,
@@ -193,17 +219,7 @@ export function targetBillOwners(
     if (member) return [member];
   }
   const byAmount = siblings.filter(
-    (s) =>
-      s.amountAgnostic ||
-      amountMinor === null ||
-      amountMatches(
-        {
-          expectedMinor: s.expectedMinor,
-          currency: s.currency,
-          tolerancePct: s.membershipTolerancePct ?? 0,
-        },
-        { amountMinor, currency },
-      ),
+    (s) => s.amountAgnostic || matchesSeriesAmount(s, { amountMinor, currency }),
   );
   if (byAmount.length === 1) return byAmount;
   const pool = byAmount.length > 0 ? byAmount : siblings;

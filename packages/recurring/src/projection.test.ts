@@ -2846,3 +2846,85 @@ test("[control:B20-TIED-SKIP] a third loan's skip leaves each equal loan with on
   accounts.reverse();
   expect(read()).toEqual(result);
 });
+
+const midmonthLoan = { ...smallLoan, day: 15, nextExpected: "2026-09-15" };
+
+test.each(["2026-09-09", "2026-09-10"])(
+  "[control:B20-OTHER-AMOUNT] a skip on %s leaves both monthly loans due",
+  (expectedDate) => {
+    const schedules = [
+      septemberSchedule,
+      { ...septemberSchedule, dueDate: expectedDate, amountMinor: 25_000n },
+    ];
+    if (expectedDate === septemberBill.expectedDate)
+      schedules.push({
+        ...septemberSchedule,
+        dueDate: midmonthLoan.nextExpected,
+        amountMinor: 15_000n,
+      });
+    const result = projectBills({
+      ...septemberLoan,
+      series: [largeLoan, midmonthLoan],
+      occurrences: [{ ...targetBill, expectedDate, expectedMinor: 25_000n, status: "skipped" }],
+      schedules,
+    });
+    expect(result.committed).toEqual([{ currency: "EUR", amountMinor: 65_000n }]);
+    expect(result.rows).toHaveLength(3);
+    expect(result.rows.find((row) => row.occurrenceId === targetBill.id)).toMatchObject({
+      dueDate: expectedDate,
+      status: "skipped",
+      amountMinor: 25_000n,
+    });
+  },
+);
+
+test.each([25_000n, 50_000n])(
+  "[control:B20-SEPARATE-DECISIONS] a paid series bill and a target bill for %s keep both decisions in either ID order",
+  (expectedMinor) => {
+    const targetId = "00000000-0000-4000-8000-000000000002";
+    const status = expectedMinor === 25_000n ? "skipped" : "expected";
+    const read = (id: string) =>
+      projectBills({
+        ...septemberLoan,
+        asOf: "2026-09-10",
+        series: [largeLoan, midmonthLoan],
+        schedules: [],
+        occurrences: [
+          {
+            ...detachedBill,
+            id,
+            status: "paid",
+            transactionId: payment.id,
+            paymentDate: payment.effectiveDate,
+          },
+          { ...targetBill, id: targetId, status, expectedMinor },
+        ],
+      });
+    const result = read("00000000-0000-4000-8000-000000000001");
+    const reversed = read("00000000-0000-4000-8000-000000000003");
+    expect([result.rows.length, reversed.rows.length]).toEqual([3, 3]);
+    for (const { rows } of [result, reversed]) {
+      expect(rows.find((row) => row.seriesId === largeLoan.id)).toMatchObject({
+        status: "paid",
+        transactionId: payment.id,
+      });
+      expect(rows.find((row) => row.occurrenceId === targetId)).toMatchObject({
+        status,
+        amountMinor: expectedMinor,
+      });
+    }
+    expect(reversed.committed).toEqual(result.committed);
+  },
+);
+
+test("[control:B20-OTHER-MEMBER] a payment on a series leaves an unrelated target amount open", () => {
+  const result = projectBills({
+    ...backfilled("loan"),
+    series: [{ ...largeLoan, nextExpected: "2026-10-10" }, midmonthLoan],
+    occurrences: [{ ...targetBill, expectedMinor: 25_000n }],
+  });
+  expect(result.rows.find((row) => row.occurrenceId === targetBill.id)).toMatchObject({
+    transactionId: null,
+    committedMinor: 25_000n,
+  });
+});

@@ -28,6 +28,7 @@ export {
 } from "./projection";
 export {
   amountMatches,
+  matchesGroup,
   targetBillOwner,
   targetBillOwners,
   isScheduledDate,

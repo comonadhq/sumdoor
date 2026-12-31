@@ -2,10 +2,11 @@ import type { SeriesSignal } from "@sumdoor/categories";
 import { calendarDay } from "@sumdoor/ledger/candidates";
 
 import {
-  amountMatches,
   isScheduledDate,
   isSlotOccupied,
   matchDates,
+  matchesGroup,
+  matchesSeriesAmount,
   nearestSlot,
   type Payment,
   paymentStatus,
@@ -312,28 +313,14 @@ export function orderedBills(
   function storedAmount(row: Occurrence) {
     return { amountMinor: row.expectedMinor ?? row.overrideAmountMinor, currency: row.currency };
   }
-  function matchesSeriesAmount(
-    series: CalendarSeries,
-    { amountMinor, currency }: ReturnType<typeof storedAmount>,
-  ) {
-    return (
-      amountMinor === null ||
-      amountMatches(
-        {
-          expectedMinor: series.expectedMinor,
-          currency: series.currency,
-          tolerancePct: series.membershipTolerancePct ?? 0,
-        },
-        { amountMinor, currency },
-      )
-    );
-  }
   function storedOwners(group: CalendarSeries[], row: Occurrence) {
-    return targetBillOwners(group, {
+    const bill = {
       transactionId: row.seriesId === null ? row.transactionId : null,
       ...storedAmount(row),
       dueDate: row.expectedDate,
-    });
+    };
+    if (group.length >= 2 && !matchesGroup(group, bill)) return [];
+    return targetBillOwners(group, bill);
   }
   if (input.schedules?.length) {
     for (const row of eligibleOccurrences) {
@@ -346,9 +333,7 @@ export function orderedBills(
       if (row.seriesId && !direct && group.length > 0) continue;
       addDate(slots, key, row.expectedDate);
       const amount = storedAmount(row);
-      const matches =
-        group.length < 2 || group.some((s) => s.amountAgnostic || matchesSeriesAmount(s, amount));
-      const owners = direct ? [direct] : matches ? storedOwners(group, row) : [];
+      const owners = direct ? [direct] : storedOwners(group, row);
       if (owners.length === 1 && owners[0]) {
         addDate(ownSlotsBySeries, owners[0].id, row.expectedDate);
       } else {
@@ -659,10 +644,12 @@ export function orderedBills(
       targetAccountId && cadence && currency
         ? byTarget.get(targetKey(targetAccountId, cadence, currency))
         : undefined;
-    const owners =
-      !peer && group && group.length > 1 ? (direct ? [direct] : storedOwners(group, row)) : [];
-    const scopedDirect = direct && isSeriesScoped(direct.id, row.expectedDate);
-    const owner = owners.length === 1 ? owners[0] : scopedDirect ? direct : undefined;
+    let owner = direct && isSeriesScoped(direct.id, row.expectedDate) ? direct : undefined;
+    if (!peer && group && group.length > 1) {
+      const owners = direct ? [direct] : storedOwners(group, row);
+      const only = owners.length === 1 ? owners[0] : undefined;
+      if (only && (direct || !isSeriesScoped(only.id, row.expectedDate))) owner = only;
+    }
     const id = peerId
       ? JSON.stringify([row.expectedDate, "peer", peerId])
       : peer
@@ -718,12 +705,14 @@ export function orderedBills(
       if (peerBills.has(bill)) continue;
       if (!bill.seriesId && isSeriesScoped(seriesId, bill.dueDate)) continue;
       if (!bill.seriesId && group.length > 1) {
-        const owner = targetBillOwner(group, {
+        const identity = {
           transactionId: bill.transactionId,
           amountMinor: expectedByBill.get(bill) ?? bill.amountMinor,
           currency: bill.currency,
           dueDate: bill.dueDate,
-        });
+        };
+        if (!matchesGroup(group, identity)) continue;
+        const owner = targetBillOwner(group, identity);
         if (owner ? owner !== seriesId : !isScheduledDate(series, bill.dueDate)) continue;
       }
       byDate.set(bill.dueDate, bill);

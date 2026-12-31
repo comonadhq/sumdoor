@@ -8459,3 +8459,29 @@ test("[control:B20-TIED-SKIP-DB] two equal loans each debit their payer once bes
     expect(result.rows.find((row) => row.status === "skipped")?.amountMinor).toBe(25_000);
     expect(await recurringProjection(db, spaceId, september, schedules.reverse())).toEqual(result);
   }));
+
+test("[control:B20-OTHER-AMOUNT-DB] an unrelated skip leaves both loan debits and the first reminder", () =>
+  withProjection(async (db, spaceId) => {
+    const { series, schedule, bill } = await monthlyLoans(db, spaceId);
+    await series(uuid(), "10");
+    await series(uuid(), "15");
+    const dueDate = "2026-09-10";
+    await db
+      .insert(billOccurrences)
+      .values({ ...bill, expectedDate: dueDate, expectedMinor: 25_000, status: "skipped" });
+    const result = await recurringProjection(db, spaceId, september, [
+      { ...schedule, dueDate },
+      { ...schedule, dueDate: "2026-09-15", amountMinor: 15_000n },
+      { ...schedule, dueDate, amountMinor: 25_000n },
+    ]);
+    const reminders = await reminderEvents(db, spaceId, "2026-09-07");
+    expect({
+      committed: result.committed,
+      rows: result.rows.length,
+      reminders: reminders.length,
+    }).toEqual({
+      committed: [{ currency: "EUR", amountMinor: 65_000 }],
+      rows: 3,
+      reminders: 1,
+    });
+  }));

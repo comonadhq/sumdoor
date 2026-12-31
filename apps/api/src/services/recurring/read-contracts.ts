@@ -12,6 +12,7 @@ import {
   type CalendarSeries,
   isOpenBill,
   isSlotOccupied,
+  matchesGroup,
   openOccurrences,
   orderedBills,
   projectResolvedBills,
@@ -276,12 +277,14 @@ export async function targetBillFilter(
     if (!group) return "own";
     if (ownedByIneligiblePeer(group.eligible, group.peers, bill)?.length) return "peer";
     if (group.eligible.length < 2) return "own";
-    const owner = targetBillOwner(group.eligible, {
+    const identity = {
       transactionId: bill.transactionId,
       amountMinor: targetBillAmount(bill),
       currency: bill.currency,
       dueDate: bill.expectedDate,
-    });
+    };
+    if (!matchesGroup(group.eligible, identity)) return "other";
+    const owner = targetBillOwner(group.eligible, identity);
     return (owner ? owner === row.id : exactDate()) ? "own" : "other";
   };
 }

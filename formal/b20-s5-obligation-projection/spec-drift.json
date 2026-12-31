@@ -132,6 +132,9 @@
         "B20-TIED-SCHEDULE-DB",
         "B20-TIED-SKIP-DB",
         "B20-TIED-SKIP",
+        "B20-OTHER-AMOUNT-DB",
+        "B20-OTHER-AMOUNT",
+        "B20-SEPARATE-DECISIONS",
         "B20-SINGLE-LOAN-SKIP",
         "B20-SINGLE-LOAN-SKIP-DB"
       ]
@@ -246,6 +249,7 @@
         "B20-BACKFILL",
         "B20-MEMBER-LOAN",
         "B20-DETACHED-MEMBER",
+        "B20-OTHER-MEMBER",
         "B20-MEMBER-RENT",
         "B20-MEMBER-STATE",
         "B20-MEMBER-KEY",
