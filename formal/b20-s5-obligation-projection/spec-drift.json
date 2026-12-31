@@ -82,7 +82,8 @@
         "B20-SLOT-RESERVE",
         "B20-EDIT-OWNER-DB",
         "B20-EDIT-REMINDER-DB",
-        "B20-EQUAL-SKIP-DB"
+        "B20-EQUAL-SKIP-DB",
+        "B20-MANUAL-ROLLBACK-DB"
       ]
     },
     {
@@ -240,7 +241,8 @@
         "B20-TARGET-MEMBER-DB",
         "B20-EDIT-PAYMENT-DB",
         "B20-EQUAL-HISTORY-DB",
-        "B20-EQUAL-RESTORE-DB"
+        "B20-EQUAL-RESTORE-DB",
+        "B20-MANUAL-LATE-DB"
       ]
     },
     {

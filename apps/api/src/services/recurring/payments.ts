@@ -493,13 +493,12 @@ export async function reconcileSeriesPayments(
       : original
         ? targets.find((row) => row.memberTransactionIds.includes(original))
         : undefined;
+    const history = owner && bySeries.get(owner.id);
     let candidate = bill;
-    if (original) {
-      const history = owner && bySeries.get(owner.id);
-      if (!bill.seriesId && !history && affected && !affected.includes(original)) continue;
+    if (original && !bill.seriesId && !history && affected && !affected.includes(original)) {
+      linked.add(original);
+    } else if (original) {
       const current = canonical.get(original) ?? otherLinks.get(original);
-      if (!bill.seriesId && !owner && current?.id === original && current.amountMinor !== null)
-        continue;
       let payment =
         current &&
         current.amountMinor !== null &&
@@ -518,9 +517,17 @@ export async function reconcileSeriesPayments(
           lastDue.set(history.previous.id, bill.expectedDate);
       }
       const transactionId = payment?.id ?? null;
-      const status = payment
-        ? settlementStatus(bill, payment, owner?.expectedTolerancePct ?? 0)
-        : openStatus(bill.expectedDate, asOf);
+      const keepManualStatus =
+        !bill.seriesId &&
+        !owner &&
+        payment?.id === original &&
+        payment.effectiveDate <= bill.expectedDate &&
+        bill.status !== "late";
+      const status = keepManualStatus
+        ? bill.status
+        : payment
+          ? settlementStatus(bill, payment, owner?.expectedTolerancePct ?? 0)
+          : openStatus(bill.expectedDate, asOf);
       if (transactionId !== original || status !== bill.status) {
         await db
           .update(bills)

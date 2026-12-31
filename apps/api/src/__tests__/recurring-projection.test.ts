@@ -6197,3 +6197,57 @@ test("[control:B20-EQUAL-SKIP-DB] a shifted skip replaces the closest monthly de
     ]);
     expect(result.committed).toEqual(committedPayment);
   }));
+
+async function loanWithOctoberPayment(db: Db, spaceId: string) {
+  const loans = await monthlyLoans(db, spaceId);
+  const members = [];
+  for (const date of ["2026-06-10", "2026-07-10", "2026-08-10", octoberPayment])
+    members.push(await loans.pay(date));
+  const october = members.at(-1);
+  if (!october) throw new Error("Missing October payment");
+  await detectSeries(db, spaceId, afterOctober.asOf, "history");
+  const [active] = await db
+    .select()
+    .from(recurringSeries)
+    .where(eq(recurringSeries.spaceId, spaceId));
+  if (!active) throw new Error("Missing active loan");
+  expect(active.memberTransactionIds).toEqual(members);
+  const septemberBill = { ...loans.bill, expectedDate: "2026-09-10", expectedMinor: 50_000 };
+  return { ...loans, active, october, septemberBill };
+}
+
+test.each(["transaction.updated", "import.undone"])(
+  "[control:B20-MANUAL-ROLLBACK-DB] a manual payment keeps September closed after %s",
+  (event) =>
+    withProjection(async (db, spaceId, userId) => {
+      const { pay, active, october, septemberBill } = await loanWithOctoberPayment(db, spaceId);
+      const transactionId = await pay(septemberBill.expectedDate);
+      await db.insert(billOccurrences).values({ ...septemberBill, status: "paid", transactionId });
+      await withPinnedDay(afterOctober.asOf, async () => {
+        await unlinkPayment(db, spaceId, userId, october);
+        if (event === "transaction.updated") await excludeLoan(db, spaceId, october);
+        else await undoLoans(db, spaceId, [october]);
+      });
+      expect(
+        await db.select().from(recurringSeries).where(eq(recurringSeries.id, active.id)),
+      ).toMatchObject([{ lastSeen: "2026-08-10", nextExpected: octoberPayment }]);
+      expect(await reminderEvents(db, spaceId, "2026-10-07")).toMatchObject([
+        { event: "bill.due_soon", payload: { dueDate: octoberPayment } },
+      ]);
+    }),
+);
+
+test("[control:B20-MANUAL-LATE-DB] a manual payment keeps its link when its date moves past the bill", () =>
+  withProjection(async (db, spaceId) => {
+    const { pay, septemberBill } = await loanWithOctoberPayment(db, spaceId);
+    const transactionId = await pay(septemberBill.expectedDate);
+    await db.insert(billOccurrences).values({ ...septemberBill, status: "paid", transactionId });
+    await db
+      .update(transactions)
+      .set({ authorizedDate: midSeptember.asOf })
+      .where(eq(transactions.id, transactionId));
+    await withPinnedDay(afterOctober.asOf, () => recheckHistory(db, spaceId));
+    expect(
+      await db.select().from(billOccurrences).where(eq(billOccurrences.spaceId, spaceId)),
+    ).toMatchObject([{ ...septemberBill, status: "late", transactionId }]);
+  }));
