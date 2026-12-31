@@ -8185,8 +8185,8 @@ test.each([
     }),
 );
 
-test("[control:B20-DETACHED-PEER-PAYMENT-DB] muting a loan keeps its paid reminder with its schedule", () =>
-  withProjection(async (db, spaceId) => {
+function paidPeerReminder(status: "muted" | "tombstoned") {
+  return withProjection(async (db, spaceId) => {
     const { series, pay, schedule } = await monthlyLoans(db, spaceId);
     const [active, peer] = orderedIds(uuid(), uuid());
     await series(active, "10", undefined, 15_000);
@@ -8210,46 +8210,65 @@ test("[control:B20-DETACHED-PEER-PAYMENT-DB] muting a loan keeps its paid remind
       { seriesId: active, transactionId: null },
       { seriesId: peer, targetAccountId: null, transactionId, status: "paid" },
     ]);
-    await db.update(recurringSeries).set({ status: "muted" }).where(eq(recurringSeries.id, peer));
+    await db.update(recurringSeries).set({ status }).where(eq(recurringSeries.id, peer));
     const result = await recurringProjection(db, spaceId, range, [{ ...schedule, dueDate }]);
     expect(result.committed).toEqual([{ currency: "EUR", amountMinor: 15_000 }]);
     expect(result.rows).toHaveLength(2);
+    expect(result.rows.find((row) => row.seriesId === active)).toMatchObject({
+      status: "overdue",
+      committedMinor: 15_000,
+    });
     expect(result.rows.find((row) => row.transactionId === transactionId)).toMatchObject({
       targetAccountId: schedule.targetAccountId,
       cadence: "monthly",
       status: "paid",
     });
-  }));
+  });
+}
+
+test("[control:B20-DETACHED-PEER-PAYMENT-DB] muting a loan keeps its paid reminder with its schedule", () =>
+  paidPeerReminder("muted"));
+
+test("[control:B20-TOMBSTONED-SIBLING-DB] a paid reminder stays with its schedule beside an active loan", () =>
+  paidPeerReminder("tombstoned"));
+
+function singlePeerDecision(state: "muted" | "tombstoned", status: "paid" | "skipped") {
+  return withProjection(async (db, spaceId) => {
+    const { series, bill, schedule, pay } = await monthlyLoans(db, spaceId);
+    const peer = uuid();
+    await series(peer, "10", undefined, 15_000);
+    await db.update(recurringSeries).set({ status: state }).where(eq(recurringSeries.id, peer));
+    const expectedDate = "2026-09-10";
+    const id = uuid();
+    await db.insert(billOccurrences).values({
+      ...bill,
+      ...seriesBillTarget(bill, true),
+      id,
+      source: "series",
+      seriesId: peer,
+      expectedDate,
+      expectedMinor: 15_000,
+      transactionId: status === "paid" ? await pay(expectedDate, undefined, 15_000) : null,
+      status,
+    });
+    const supplied = { ...schedule, amountMinor: 15_000n, dueDate: expectedDate };
+    const result = await recurringProjection(db, spaceId, lateSeptember, [supplied]);
+    expect(result.committed).toEqual([]);
+    expect(result.rows).toMatchObject([
+      { occurrenceId: id, status, targetAccountId: bill.targetAccountId, cadence: bill.cadence },
+    ]);
+    expect((await recurringProjection(db, spaceId, lateSeptember)).rows).toEqual([]);
+  });
+}
 
 test.each(["paid", "skipped"] as const)(
   "[control:B20-DETACHED-PEER-SOLO-DB] the only muted loan keeps its %s bill with the supplied schedule",
-  (status) =>
-    withProjection(async (db, spaceId) => {
-      const { series, bill, schedule, pay } = await monthlyLoans(db, spaceId);
-      const peer = uuid();
-      await series(peer, "10", undefined, 15_000);
-      await db.update(recurringSeries).set({ status: "muted" }).where(eq(recurringSeries.id, peer));
-      const expectedDate = "2026-09-10";
-      const id = uuid();
-      await db.insert(billOccurrences).values({
-        ...bill,
-        ...seriesBillTarget(bill, true),
-        id,
-        source: "series",
-        seriesId: peer,
-        expectedDate,
-        expectedMinor: 15_000,
-        transactionId: status === "paid" ? await pay(expectedDate, undefined, 15_000) : null,
-        status,
-      });
-      const supplied = { ...schedule, amountMinor: 15_000n, dueDate: expectedDate };
-      const result = await recurringProjection(db, spaceId, lateSeptember, [supplied]);
-      expect(result.committed).toEqual([]);
-      expect(result.rows).toMatchObject([
-        { occurrenceId: id, status, targetAccountId: bill.targetAccountId, cadence: bill.cadence },
-      ]);
-      expect((await recurringProjection(db, spaceId, lateSeptember)).rows).toEqual([]);
-    }),
+  (status) => singlePeerDecision("muted", status),
+);
+
+test.each(["paid", "skipped"] as const)(
+  "[control:B20-TOMBSTONED-SOLO-DB] the only tombstoned loan keeps its %s bill with the supplied schedule",
+  (status) => singlePeerDecision("tombstoned", status),
 );
 
 test.each([

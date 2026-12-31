@@ -163,7 +163,13 @@ type TargetBill = Pick<
   | "expectedDate"
 >;
 
-async function targetGroups(db: Db, spaceId: string, active: CalendarSeries[], targets: string[]) {
+async function targetGroups(
+  db: Db,
+  spaceId: string,
+  active: CalendarSeries[],
+  targets: string[],
+  schedules: readonly ScheduleRow[] = [],
+) {
   const groups = new Map<string, { eligible: CalendarSeries[]; peers: CalendarSeries[] }>();
   const ids = new Set(active.map((row) => row.id));
   function add(row: CalendarSeries, kind: "eligible" | "peers") {
@@ -182,11 +188,20 @@ async function targetGroups(db: Db, spaceId: string, active: CalendarSeries[], t
       and(
         nonRejectedSeries(db, spaceId),
         eq(series.direction, "outflow"),
-        or(activeSeriesStatus, eq(series.status, "muted")),
+        or(activeSeriesStatus, inArray(series.status, ["muted", "tombstoned"])),
         inArray(series.targetAccountId, targets),
       ),
     );
+  const scheduled = new Set(
+    schedules.map((row) => targetKey(row.targetAccountId, row.cadence, row.currency)),
+  );
   for (const row of candidates) {
+    if (
+      row.status === "tombstoned" &&
+      (!row.targetAccountId ||
+        !scheduled.has(targetKey(row.targetAccountId, row.cadence, row.currency)))
+    )
+      continue;
     if (!ids.has(row.id)) add(calendarSeries(row), "peers");
   }
   return groups;
@@ -695,7 +710,7 @@ export async function recurringProjection(
     ...new Set([...active, ...rows].flatMap((s) => (s.targetAccountId ? [s.targetAccountId] : []))),
   ];
   const allTargetIds = targetsFor(ownedSchedules);
-  const groups = await targetGroups(db, spaceId, active, allTargetIds);
+  const groups = await targetGroups(db, spaceId, active, allTargetIds, ownedSchedules);
   const peerById = new Map<string, CalendarSeries>();
   for (const { peers } of groups.values()) {
     for (const peer of peers) peerById.set(peer.id, peer);
