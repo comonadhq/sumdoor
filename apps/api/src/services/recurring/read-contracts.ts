@@ -15,6 +15,7 @@ import {
   openOccurrences,
   orderedBills,
   projectResolvedBills,
+  reopensAsOf,
   reserveMargin,
   type ScheduleRow,
   slotMargin,
@@ -549,7 +550,13 @@ async function visibleTargetBills(
   active: CalendarSeries[],
   saved: (typeof bills.$inferSelect)[],
   schedules: readonly ScheduleRow[],
+  asOf: string,
+  payments: ReadonlyMap<string, { effectiveDate: string | null }>,
 ) {
+  function isOpenAsOf(bill: typeof bills.$inferSelect) {
+    const date = bill.transactionId ? payments.get(bill.transactionId)?.effectiveDate : null;
+    return isOpenBill(bill) || reopensAsOf(bill, date ?? null, asOf);
+  }
   const targets = [
     ...new Set(active.flatMap((s) => (s.targetAccountId ? [s.targetAccountId] : []))),
   ];
@@ -585,7 +592,7 @@ async function visibleTargetBills(
     }
     const peer = ownedByIneligiblePeer(group.eligible, group.peers, bill);
     if (!peer) return true;
-    if (!isOpenBill(bill) && !scheduledPeers.has(peer)) return false;
+    if (!isOpenAsOf(bill) && !scheduledPeers.has(peer)) return false;
     peerOwners.set(bill.id, peer);
     return true;
   });
@@ -667,20 +674,22 @@ export async function recurringProjection(
           ),
         )
     : [];
+  const linked = await projectionPayments(
+    db,
+    spaceId,
+    saved.flatMap((b) => (b.transactionId ? [b.transactionId] : [])),
+  );
+  const byId = new Map(linked.map((payment) => [payment.id, payment]));
   const { stored, peerOwners, peerScheduleOwners } = await visibleTargetBills(
     db,
     spaceId,
     active,
     saved,
     schedules,
+    asOf,
+    byId,
   );
   const inRange = stored.filter((b) => b.expectedDate <= to);
-  const linked = await projectionPayments(
-    db,
-    spaceId,
-    inRange.flatMap((b) => (b.transactionId ? [b.transactionId] : [])),
-  );
-  const byId = new Map(linked.map((payment) => [payment.id, payment]));
   const occurrences = stored.map((b) => {
     const payment = b.expectedDate <= to && b.transactionId ? byId.get(b.transactionId) : undefined;
     return {

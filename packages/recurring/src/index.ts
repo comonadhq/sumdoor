@@ -14,6 +14,7 @@ export type {
 } from "./types";
 export {
   isOpenBill,
+  reopensAsOf,
   openOccurrences,
   orderedBills,
   projectBills,

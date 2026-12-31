@@ -7815,3 +7815,35 @@ test.each(["equal distance", "same date with a variable amount"])(
       });
     }),
 );
+
+test.each(["paid", "paid_different", "late"] as const)(
+  "[control:B20-PEER-AS-OF-DB] a peer bill marked %s still counts before the payment date",
+  (status) =>
+    withProjection(async (db, spaceId) => {
+      const loans = await monthlyLoans(db, spaceId);
+      await smallerPeer(db, spaceId, loans, "auto");
+      const id = uuid();
+      const range = { ...september, asOf: "2026-09-01" };
+      await db.insert(billOccurrences).values({
+        ...loans.bill,
+        id,
+        expectedDate: "2026-09-10",
+        expectedMinor: 15_000,
+        status: "expected",
+      });
+      const open = await recurringProjection(db, spaceId, range);
+      expect(open.committed).toEqual([{ currency: "EUR", amountMinor: 65_000 }]);
+      expect(open.rows).toHaveLength(2);
+      const transactionId = await loans.pay("2026-09-12", undefined, 15_000);
+      await db
+        .update(billOccurrences)
+        .set({ status, transactionId })
+        .where(eq(billOccurrences.id, id));
+      const earlier = await recurringProjection(db, spaceId, range);
+      expect(earlier.committed).toEqual(open.committed);
+      expect(earlier.rows).toEqual(open.rows);
+      const posted = await recurringProjection(db, spaceId, { ...range, asOf: "2026-09-12" });
+      expect(posted.committed).toEqual(committedPayment);
+      expect(posted.rows).toHaveLength(1);
+    }),
+);

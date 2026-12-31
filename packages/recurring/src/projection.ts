@@ -130,6 +130,18 @@ export function isOpenBill({ status, transactionId }: Pick<Bill, "status" | "tra
   );
 }
 
+export function reopensAsOf(
+  { status, transactionId }: Pick<Bill, "status" | "transactionId">,
+  paymentDate: string | null,
+  asOf: string,
+) {
+  return (
+    transactionId !== null &&
+    (status === "paid" || status === "paid_different" || status === "late") &&
+    (paymentDate === null || paymentDate > asOf)
+  );
+}
+
 type SeriesOccurrence = Pick<
   Bill,
   "seriesId" | "targetAccountId" | "cadence" | "currency" | "status" | "transactionId"
@@ -546,10 +558,7 @@ export function orderedBills(
         ? singleSeries(targetKey(row.targetAccountId, row.cadence, row.currency))
         : direct;
     const name = series?.name ?? previous?.name;
-    const reopen =
-      row.transactionId !== null &&
-      (row.status === "paid" || row.status === "paid_different" || row.status === "late") &&
-      (row.paymentDate === null || row.paymentDate > input.asOf);
+    const reopen = reopensAsOf(row, row.paymentDate, input.asOf);
     const bill: Bill = {
       ...identity,
       ...(name !== undefined && { name }),
