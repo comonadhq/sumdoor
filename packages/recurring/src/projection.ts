@@ -270,6 +270,7 @@ export function orderedBills(
           transactionId: row.transactionId,
           amountMinor: row.expectedMinor ?? row.overrideAmountMinor,
           currency: row.currency,
+          dueDate: row.expectedDate,
         });
         return owner === id ? [row.expectedDate] : [];
       }),

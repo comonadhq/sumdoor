@@ -542,6 +542,7 @@ export async function reconcileSeriesPayments(
             transactionId: candidate.transactionId,
             amountMinor: targetBillAmount(candidate),
             currency: candidate.currency,
+            dueDate: candidate.expectedDate,
           })
         : undefined);
     const seriesIds = ownerId ? [ownerId] : targets.map((row) => row.id);

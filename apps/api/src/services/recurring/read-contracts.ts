@@ -172,7 +172,12 @@ export async function targetBillFilter(
     row: Pick<typeof series.$inferSelect, "id" | "targetAccountId" | "cadence" | "currency">,
     bill: Pick<
       typeof bills.$inferSelect,
-      "seriesId" | "transactionId" | "expectedMinor" | "overrideAmountMinor" | "currency"
+      | "seriesId"
+      | "transactionId"
+      | "expectedMinor"
+      | "overrideAmountMinor"
+      | "currency"
+      | "expectedDate"
     >,
     exactDate: () => boolean,
   ) => {
@@ -184,6 +189,7 @@ export async function targetBillFilter(
       transactionId: bill.transactionId,
       amountMinor: targetBillAmount(bill),
       currency: bill.currency,
+      dueDate: bill.expectedDate,
     });
     return owner ? owner === row.id : exactDate();
   };

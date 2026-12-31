@@ -6091,7 +6091,7 @@ test.each([
         transactionId: null,
         committedMinor: 50_000,
       });
-      if (status === "overdue") expect(result.committed).toEqual(committedPayment);
+      expect(result.committed).toEqual(committedPayment);
     }),
 );
 
@@ -6142,3 +6142,58 @@ test.each([15_000, 50_000])(
       expect(result.committed).toEqual([{ currency: "EUR", amountMinor }]);
     }),
 );
+
+test.each(["skipped", "overdue"] as const)(
+  "[control:B20-EQUAL-RESTORE-DB] a late payment returns to the first loan when the other bill is %s",
+  (status) =>
+    withProjection(async (db, spaceId) => {
+      const { series, bill } = await monthlyLoans(db, spaceId);
+      const transactionId = await series(uuid(), "10", "13");
+      await series(uuid(), "12", undefined, 50_000);
+      const first = { ...bill, expectedDate: "2026-09-10", expectedMinor: 50_000 };
+      const second = {
+        ...bill,
+        expectedDate: "2026-09-12",
+        expectedMinor: 50_000,
+        status,
+        transactionId: null,
+      };
+      await db
+        .insert(billOccurrences)
+        .values([{ ...first, transactionId, status: "late" }, second]);
+      const stored = () =>
+        db
+          .select()
+          .from(billOccurrences)
+          .where(eq(billOccurrences.spaceId, spaceId))
+          .orderBy(billOccurrences.expectedDate);
+      await withPinnedDay(midSeptember.asOf, async () => {
+        const restore = await undoLoans(db, spaceId, [transactionId]);
+        expect(await stored()).toMatchObject([
+          { ...first, transactionId: null, status: "overdue" },
+          second,
+        ]);
+        await restore();
+        expect(await stored()).toMatchObject([{ ...first, transactionId, status: "late" }, second]);
+      });
+    }),
+);
+
+test("[control:B20-EQUAL-SKIP-DB] a shifted skip replaces the closest monthly debit across a month end", () =>
+  withProjection(async (db, spaceId) => {
+    const { series, bill } = await monthlyLoans(db, spaceId);
+    await series(uuid(), "05", undefined, 50_000);
+    await series(uuid(), "25", undefined, 50_000);
+    await db.insert(billOccurrences).values({
+      ...bill,
+      expectedDate: "2026-09-26",
+      expectedMinor: 50_000,
+      status: "skipped",
+    });
+    const result = await recurringProjection(db, spaceId, { ...september, asOf: september.to });
+    expect(result.rows).toMatchObject([
+      { dueDate: "2026-09-05", status: "overdue", amountMinor: 50_000 },
+      { dueDate: "2026-09-26", status: "skipped", amountMinor: 50_000 },
+    ]);
+    expect(result.committed).toEqual(committedPayment);
+  }));
