@@ -8974,6 +8974,92 @@ test.each([
     }),
 );
 
+async function siblingPayers(
+  db: Db,
+  spaceId: string,
+  reverse: boolean,
+  options = { expectedMinor: 50_000, amountAgnostic: false, balance: 50_000, thirdBalance: 0 },
+) {
+  const { expectedMinor, amountAgnostic, balance, thirdBalance } = options;
+  const { series, schedule, bill } = await monthlyLoans(db, spaceId);
+  const [low, high] = orderedIds(uuid(), uuid());
+  const first = reverse ? high : low;
+  const second = reverse ? low : high;
+  const other = uuid();
+  const third = uuid();
+  await db.insert(accounts).values(
+    [other, third].map((id) => ({
+      id,
+      spaceId,
+      kind: "checking" as const,
+      name: id,
+      classification: "asset" as const,
+      currency: "EUR",
+      historyCompleteFrom: "2025-01-01",
+    })),
+  );
+  await series(first, "10");
+  await series(second, "10", undefined, expectedMinor);
+  await db
+    .update(recurringSeries)
+    .set({ primaryAccountId: other, amountAgnostic })
+    .where(eq(recurringSeries.id, second));
+  await db.insert(accountBalancesDaily).values(
+    [schedule.payingAccountId, other, third].map((accountId) => ({
+      spaceId,
+      accountId,
+      date: september.asOf,
+      balanceMinor: accountId === third ? thirdBalance : balance,
+      currency: "EUR",
+      source: "derived" as const,
+    })),
+  );
+  return { first, second, other, third, schedule, bill };
+}
+
+test.each([
+  { reverse: false, variable: true },
+  { reverse: true, variable: true },
+  { reverse: false, variable: false },
+  { reverse: true, variable: false },
+])(
+  "[control:B20-PAYER-PRIORITY-DB] both loan payers precede a closer third schedule with variable $variable and reversed IDs $reverse",
+  ({ reverse, variable }) =>
+    withProjection(async (db, spaceId) => {
+      const amount = variable ? 30_000 : 49_000;
+      const { first, second, other, third, schedule } = await siblingPayers(db, spaceId, reverse, {
+        expectedMinor: amount,
+        amountAgnostic: variable,
+        balance: 60_000,
+        thirdBalance: 60_000,
+      });
+      const shifted = { ...schedule, dueDate: "2026-09-11" };
+      const schedules = [
+        shifted,
+        { ...shifted, payingAccountId: other },
+        { ...schedule, payingAccountId: third, dueDate: "2026-09-10" },
+      ];
+      const result = await recurringProjection(db, spaceId, september, schedules);
+      expect(result.rows).toHaveLength(3);
+      expect(result.rows).toEqual(
+        expect.arrayContaining(
+          [
+            {
+              seriesId: first,
+              payingAccountId: schedule.payingAccountId,
+              projectedBalanceMinor: 10_000,
+            },
+            { seriesId: second, payingAccountId: other, projectedBalanceMinor: 60_000 - amount },
+            { seriesId: null, payingAccountId: third, projectedBalanceMinor: 10_000 },
+          ].map((row) => expect.objectContaining({ ...row, mayNotBeCovered: false })),
+        ),
+      );
+      expect(await recurringProjection(db, spaceId, september, schedules.reverse())).toEqual(
+        result,
+      );
+    }),
+);
+
 test.each([
   { reverse: true, stored: true },
   { reverse: false, stored: true },
@@ -8983,38 +9069,10 @@ test.each([
   "[control:B20-SIBLING-PAYERS-DB] shifted loan payers keep their balances with reversed IDs $reverse and a stored bill $stored",
   ({ reverse, stored }) =>
     withProjection(async (db, spaceId) => {
-      const { series, schedule, bill } = await monthlyLoans(db, spaceId);
-      const [low, high] = orderedIds(uuid(), uuid());
-      const first = reverse ? high : low;
-      const second = reverse ? low : high;
-      const other = uuid();
-      const third = uuid();
-      await db.insert(accounts).values(
-        [other, third].map((id) => ({
-          id,
-          spaceId,
-          kind: "checking" as const,
-          name: id,
-          classification: "asset" as const,
-          currency: "EUR",
-          historyCompleteFrom: "2025-01-01",
-        })),
-      );
-      await series(first, "10");
-      await series(second, "10");
-      await db
-        .update(recurringSeries)
-        .set({ primaryAccountId: other })
-        .where(eq(recurringSeries.id, second));
-      await db.insert(accountBalancesDaily).values(
-        [schedule.payingAccountId, other, third].map((accountId) => ({
-          spaceId,
-          accountId,
-          date: september.asOf,
-          balanceMinor: accountId === third ? 0 : 50_000,
-          currency: "EUR",
-          source: "derived" as const,
-        })),
+      const { first, second, other, third, schedule, bill } = await siblingPayers(
+        db,
+        spaceId,
+        reverse,
       );
       const id = uuid();
       if (stored)

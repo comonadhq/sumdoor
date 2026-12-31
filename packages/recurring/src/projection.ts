@@ -475,18 +475,15 @@ export function orderedBills(
   ) {
     if (owners.length < 2) return;
     const { payingAccountId, amountMinor, dueDate, cadence } = schedule;
-    const hasExactOwner = owners.some((owner) => exactAmount(owner, amountMinor));
+    const payers = owners.filter((owner) => owner.primaryAccountId === payingAccountId);
+    const hasExactPayer = payers.some((owner) => exactAmount(owner, amountMinor));
     const dates = new Set<string>();
-    for (const owner of owners) {
-      if (
-        owner.primaryAccountId !== payingAccountId ||
-        (hasExactOwner && !exactAmount(owner, amountMinor))
-      )
-        continue;
+    for (const owner of payers) {
+      if (hasExactPayer && !exactAmount(owner, amountMinor)) continue;
       for (const date of ownSlotsBySeries.get(owner.id) ?? []) dates.add(date);
     }
     const closest = nearestSlot(dates, dueDate, cadence, dayWindow);
-    return dates.has(closest) ? closest : undefined;
+    return dates.has(closest) ? { date: closest, rank: hasExactPayer ? 0 : 1 } : undefined;
   }
   const schedules = distinct
     .flatMap(({ schedule: row, peerId, order }) => {
@@ -520,7 +517,7 @@ export function orderedBills(
           ? sharedSlots(target, owners)
           : slots.get(target);
       const closest =
-        payerSlot ??
+        payerSlot?.date ??
         (rawDates
           ? nearestSlot(rawDates, schedule.dueDate, schedule.cadence, dayWindow)
           : schedule.dueDate);
@@ -545,13 +542,15 @@ export function orderedBills(
             ? 1
             : 2;
       const payerRank =
-        payerSlot ||
+        payerSlot?.rank ??
         (series &&
-          isSeriesScoped(series.id, closest) &&
-          schedule.payingAccountId === series.primaryAccountId &&
-          matchesScopedSeries(series, schedule, slot))
-          ? 0
-          : 1;
+        isSeriesScoped(series.id, closest) &&
+        schedule.payingAccountId === series.primaryAccountId &&
+        matchesScopedSeries(series, schedule, slot)
+          ? exactAmount(series, schedule.amountMinor)
+            ? 0
+            : 1
+          : 2);
       return [
         {
           schedule,

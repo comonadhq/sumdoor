@@ -3057,6 +3057,60 @@ test.each([
 );
 
 test.each([
+  { reverse: false, variable: true },
+  { reverse: true, variable: true },
+  { reverse: false, variable: false },
+  { reverse: true, variable: false },
+])(
+  "[control:B20-PAYER-PRIORITY] both loan payers precede a closer third schedule with variable $variable and reversed IDs $reverse",
+  ({ reverse, variable }) => {
+    const accounts = ["payer", "other", "third"].map((accountId) => ({
+      ...payer,
+      accountId,
+      balanceMinor: 60_000n,
+    }));
+    const low = "00000000-0000-4000-8000-000000000001";
+    const high = "00000000-0000-4000-8000-000000000002";
+    const amount = variable ? 30_000n : 49_000n;
+    const first = { ...largeLoan, id: reverse ? high : low };
+    const second = {
+      ...largeLoan,
+      id: reverse ? low : high,
+      primaryAccountId: "other",
+      expectedMinor: amount,
+      amountAgnostic: variable,
+      membershipTolerancePct: 25,
+    };
+    const series = [first, second];
+    const shifted = { ...septemberSchedule, dueDate: "2026-09-11" };
+    const schedules = [
+      shifted,
+      { ...shifted, payingAccountId: "other" },
+      { ...septemberSchedule, payingAccountId: "third" },
+    ];
+    const read = () => projectBills({ ...september, series, occurrences: [], schedules, accounts });
+    const result = read();
+    expect(result.rows).toHaveLength(3);
+    expect(result.rows).toEqual(
+      expect.arrayContaining(
+        [
+          { seriesId: first.id, payingAccountId: "payer", projectedBalanceMinor: 10_000n },
+          {
+            seriesId: second.id,
+            payingAccountId: "other",
+            projectedBalanceMinor: 60_000n - amount,
+          },
+          { seriesId: null, payingAccountId: "third", projectedBalanceMinor: 10_000n },
+        ].map((row) => expect.objectContaining({ ...row, mayNotBeCovered: false })),
+      ),
+    );
+    schedules.reverse();
+    series.reverse();
+    expect(read()).toEqual(result);
+  },
+);
+
+test.each([
   { secondDay: 10, stored: false },
   { secondDay: 10, stored: true },
   { secondDay: 12, stored: false },
