@@ -27,6 +27,7 @@ export {
 export {
   amountMatches,
   targetBillOwner,
+  targetBillOwners,
   isScheduledDate,
   isSlotOccupied,
   reserveMargin,

@@ -19,6 +19,7 @@ import {
   type ScheduleRow,
   slotMargin,
   targetBillOwner,
+  targetBillOwners,
   targetKey,
 } from "@sumdoor/recurring";
 import {
@@ -207,6 +208,11 @@ export function matchesEligibleAmount(eligible: readonly CalendarSeries[], bill:
   );
 }
 
+function peerIdentity(owners: readonly CalendarSeries[]) {
+  const ids = owners.map((s) => s.id).sort();
+  return ids.length > 1 ? JSON.stringify(ids) : ids[0];
+}
+
 function ownedByIneligiblePeer(
   eligible: CalendarSeries[],
   peers: CalendarSeries[],
@@ -221,21 +227,21 @@ function ownedByIneligiblePeer(
   const { transactionId, currency, expectedDate } = bill;
   if (transactionId !== null) {
     if (eligible.some((s) => s.memberTransactionIds?.includes(transactionId))) return;
-    const member = peers.find((s) => s.memberTransactionIds?.includes(transactionId));
-    if (member) return member.id;
+    const members = peers.filter((s) => s.memberTransactionIds?.includes(transactionId));
+    if (members.length) return peerIdentity(members);
   }
   const competing = matchesEligibleAmount(eligible, bill)
     ? peers.filter((s) => !s.amountAgnostic)
     : peers;
   if (!competing.length) return;
-  const candidates = [...eligible, ...competing];
-  const id = targetBillOwner(candidates, {
+  const competingIds = new Set(competing.map((s) => s.id));
+  const owners = targetBillOwners([...eligible, ...competing], {
     transactionId,
     amountMinor: targetBillAmount(bill),
     currency,
     dueDate: expectedDate,
   });
-  if (id && competing.some((s) => s.id === id)) return id;
+  if (owners.length && owners.every((s) => competingIds.has(s.id))) return peerIdentity(owners);
 }
 
 export async function targetBillFilter(
@@ -267,7 +273,7 @@ export async function targetBillFilter(
     if (!row.targetAccountId) return "own";
     const group = groups.get(targetKey(row.targetAccountId, row.cadence, row.currency));
     if (!group) return "own";
-    if (ownedByIneligiblePeer(group.eligible, group.peers, bill)) return "peer";
+    if (ownedByIneligiblePeer(group.eligible, group.peers, bill) !== undefined) return "peer";
     if (group.eligible.length < 2) return "own";
     const owner = targetBillOwner(group.eligible, {
       transactionId: bill.transactionId,

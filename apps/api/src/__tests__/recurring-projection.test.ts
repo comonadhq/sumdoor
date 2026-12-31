@@ -7762,3 +7762,56 @@ test.each(["alone", "with its schedule", "after a reminder", "after the active d
         });
     }),
 );
+
+test.each(["equal distance", "same date with a variable amount"])(
+  "[control:B20-TIED-PEERS-DB] a skip shared by muted loans at %s leaves the active loan due",
+  (scenario) =>
+    withProjection(async (db, spaceId) => {
+      const { series, bill, schedule, pay } = await monthlyLoans(db, spaceId);
+      const sameDay = scenario !== "equal distance";
+      for (const variable of [false, true]) {
+        const peer = uuid();
+        await series(
+          peer,
+          sameDay ? "10" : variable ? "12" : "08",
+          undefined,
+          sameDay && variable ? 25_000 : 15_000,
+        );
+        await db
+          .update(recurringSeries)
+          .set({ status: "muted", amountAgnostic: sameDay && variable })
+          .where(eq(recurringSeries.id, peer));
+      }
+      const active = uuid();
+      await series(active, "10");
+      const expectedDate = "2026-09-10";
+      await db
+        .insert(billOccurrences)
+        .values({ ...bill, expectedDate, expectedMinor: 15_000, status: "skipped" });
+      const result = await recurringProjection(db, spaceId, lateSeptember);
+      const supplied = await recurringProjection(db, spaceId, lateSeptember, [
+        { ...schedule, dueDate: expectedDate, amountMinor: 15_000n },
+      ]);
+      const notices = await reminderEvents(db, spaceId, "2026-09-07");
+      const events = sameDay
+        ? await detectSeries(db, spaceId, lateSeptember.asOf, {
+            transactionId: await pay(expectedDate),
+          })
+        : [];
+      expect({
+        committed: result.committed,
+        scheduled: supplied.committed,
+        reminders: notices.length,
+        paid: events.filter((row) => row.event === "bill.paid").length,
+      }).toEqual({
+        committed: committedPayment,
+        scheduled: committedPayment,
+        reminders: 1,
+        paid: sameDay ? 1 : 0,
+      });
+      expect(supplied.rows).toHaveLength(2);
+      expect(supplied.rows.find((row) => row.seriesId === active)).toMatchObject({
+        committedMinor: 50_000,
+      });
+    }),
+);

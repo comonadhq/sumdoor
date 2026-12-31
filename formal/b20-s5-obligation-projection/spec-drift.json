@@ -116,7 +116,8 @@
         "B20-SINGLE-USE-DB",
         "B20-OTHER-REMINDER-DB",
         "B20-MUTED-SERIES",
-        "B20-MUTED-SERIES-DB"
+        "B20-MUTED-SERIES-DB",
+        "B20-TIED-PEERS-DB"
       ]
     },
     {
