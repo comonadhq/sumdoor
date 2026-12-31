@@ -8,7 +8,6 @@ import {
   type Payment,
   paymentStatus,
   reserveMargin,
-  slotMargin,
   stepSeriesDate,
 } from "./payments";
 import type { Cadence, HistoryRow, Series } from "./types";
@@ -196,6 +195,26 @@ export function resolveBills(
     return series?.currency === row.currency ? series : undefined;
   }
   const byTarget = new Map<string, CalendarSeries | null>();
+  const reserveDayWindowByTarget = new Map<string, number>();
+  function includeWindow(target: string, days: number) {
+    reserveDayWindowByTarget.set(target, Math.max(reserveDayWindowByTarget.get(target) ?? 0, days));
+  }
+  for (const series of byId.values()) {
+    if (series.targetAccountId === null) continue;
+    const target = targetKey(series.targetAccountId, series.cadence, series.currency);
+    byTarget.set(target, byTarget.has(target) ? null : series);
+    includeWindow(target, series.dayWindow ?? 0);
+  }
+  for (const member of input.memberPayments ?? []) {
+    const series = byId.get(member.seriesId);
+    if (!series || member.targetAccountId === null) continue;
+    includeWindow(
+      targetKey(member.targetAccountId, member.cadence, series.currency),
+      member.dayWindow,
+    );
+  }
+  const candidates = new Map<string, Bill>();
+  const reserved = new Set<Bill>();
   const slots = new Map<string, Set<string>>();
   function addSlot(target: string, cadence: Cadence, currency: string, date: string) {
     const id = targetKey(target, cadence, currency);
@@ -225,10 +244,6 @@ export function resolveBills(
       currency,
       expectedMinor,
     } = series;
-    if (targetAccountId !== null) {
-      const target = targetKey(targetAccountId, cadence, currency);
-      byTarget.set(target, byTarget.has(target) ? null : series);
-    }
     const storedDates = new Set(
       stored(series)
         .filter((row) => row.seriesId === id || !row.seriesId)
@@ -237,18 +252,17 @@ export function resolveBills(
     const storedDays = [...storedDates].map(calendarDay);
     const { nextExpected, dayWindow = 0 } = series;
     const scheduleTarget = input.schedules?.length ? targetAccountId : null;
-    const through = endDay + (scheduleTarget ? slotMargin(cadence, dayWindow) : 0);
+    const reserveThrough = endDay + reserveMargin(cadence, dayWindow);
     for (
       let dueDate = nextExpected;
       dueDate;
       dueDate = stepSeriesDate(series, dueDate, storedDates)
     ) {
       const dueDay = calendarDay(dueDate);
-      if (dueDay > through) break;
+      if (dueDay > reserveThrough) break;
       if (!storedDates.has(dueDate) && isSlotOccupied(storedDays, dueDay, cadence, dayWindow))
         continue;
       if (scheduleTarget) addSlot(scheduleTarget, cadence, currency, dueDate);
-      if (dueDate > to) continue;
       const bill = {
         ...blank,
         ...(series.name !== undefined && { name: series.name }),
@@ -264,18 +278,19 @@ export function resolveBills(
         dueDate,
       };
       const idKey = key(bill);
-      if (bills.has(idKey)) continue;
-      bills.set(idKey, bill);
+      if (candidates.has(idKey)) continue;
+      candidates.set(idKey, bill);
+      reserved.add(bill);
+      if (dueDate <= to) bills.set(idKey, bill);
     }
   }
-  const candidates = new Map<string, Bill>();
-  const reserved = new Set<Bill>();
   for (const { spaceId: owner, ...schedule } of input.schedules ?? []) {
     if (owner !== spaceId) continue;
     const target = targetKey(schedule.targetAccountId, schedule.cadence, schedule.currency);
     const series = byTarget.get(target);
     const dayWindow = series?.dayWindow ?? 0;
-    if (calendarDay(schedule.dueDate) > endDay + reserveMargin(schedule.cadence, dayWindow))
+    const reserveWindow = reserveDayWindowByTarget.get(target) ?? 0;
+    if (calendarDay(schedule.dueDate) > endDay + reserveMargin(schedule.cadence, reserveWindow))
       continue;
     const dates = slots.get(target);
     const dueDate = dates
@@ -299,8 +314,10 @@ export function resolveBills(
       previous && (previous.source === "series" || scheduleOrder(previous) <= scheduleOrder(bill))
         ? previous
         : bill;
-    if (dueDate <= to) bills.set(id, selected);
-    else reserved.add(selected);
+    if (dueDate <= to) {
+      bills.set(id, selected);
+      reserved.delete(selected);
+    } else reserved.add(selected);
     candidates.set(id, selected);
   }
   for (const row of occurrences) {

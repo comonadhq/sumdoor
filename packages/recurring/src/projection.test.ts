@@ -1756,3 +1756,91 @@ test("[control:B20-RESTORE-CYCLE] a reverse step needs an earlier calendar date"
     ),
   ).toBe("2025-02-01");
 });
+
+test.each([
+  ["weekly", 2, "2026-09-30", "2026-10-01"],
+  ["biweekly", 3, "2026-10-01", "2026-10-04"],
+  ["semi_monthly", 3, "2026-10-01", "2026-10-04"],
+] as const)(
+  "[control:B20-SHARED-RESERVE] the nearest %s schedule keeps the payment when two series share a target",
+  (cadence, dayWindow, effectiveDate, dueDate) => {
+    const due = "2026-09-28";
+    const series = { ...nextPayment, nextExpected: null, cadence, dayWindow };
+    const other = { ...series, id: "second", expectedMinor: 15_000n, dayWindow: 1 };
+    const member = {
+      seriesId: series.id,
+      targetAccountId: series.targetAccountId,
+      cadence,
+      dayWindow,
+      tolerancePct: 2,
+      payments: [{ ...payment, effectiveDate }],
+    };
+    const overdue = {
+      ...septemberBill,
+      expectedDate: due,
+      cadence,
+      status: "overdue",
+    } satisfies Occurrence;
+    const muted = { ...overdue, id: "later", seriesId: "muted", expectedDate: "2026-10-03" };
+    const read = (to: string, occurrences: Occurrence[]) =>
+      projectBills({
+        ...september,
+        asOf: effectiveDate,
+        to,
+        accounts: [payer],
+        series: [series, other],
+        occurrences,
+        memberPayments: [member],
+        schedules: [{ ...septemberSchedule, cadence, dueDate }],
+      }).rows.find((row) => row.dueDate === due);
+    for (const to of [effectiveDate, due]) {
+      expect(read(to, dayWindow === 3 ? [overdue, muted] : [overdue])).toMatchObject({
+        status: "overdue",
+        transactionId: null,
+        committedMinor: 50_000n,
+      });
+      if (dayWindow === 3)
+        expect(read(to, [overdue])).toMatchObject({ status: "late", transactionId: payment.id });
+    }
+  },
+);
+
+test("[control:B20-SHARED-RESERVE] the next weekly Merchant bill keeps a nearer payment across cutoffs", () => {
+  const due = "2026-09-28";
+  const cadence = "weekly";
+  const series = {
+    ...nextPayment,
+    targetAccountId: null,
+    nextExpected: october.from,
+    cadence,
+    dayWindow: 2,
+  } satisfies CalendarSeries;
+  for (const to of [due, "2026-10-05"]) {
+    const result = projectBills({
+      ...september,
+      to,
+      asOf: september.to,
+      series: [series],
+      accounts: [payer],
+      occurrences: [
+        { ...septemberBill, targetAccountId: null, expectedDate: due, cadence, status: "overdue" },
+      ],
+      memberPayments: [
+        {
+          seriesId: series.id,
+          targetAccountId: null,
+          cadence,
+          dayWindow: 2,
+          tolerancePct: 2,
+          payments: [{ ...payment, effectiveDate: september.to }],
+        },
+      ],
+    });
+    expect(result.rows[0], to).toMatchObject({
+      dueDate: due,
+      status: "overdue",
+      transactionId: null,
+      committedMinor: 50_000n,
+    });
+  }
+});

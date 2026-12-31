@@ -343,7 +343,7 @@ async function loan(db: Db, spaceId: string) {
     currency: "EUR",
     importance: "essential",
   } as const;
-  async function pay(bookedDate: string, importBatchId?: string) {
+  async function pay(bookedDate: string, importBatchId?: string, amountMinor = 50_000) {
     const transferId = uuid();
     const outflowTxnId = uuid();
     const inflowTxnId = uuid();
@@ -361,9 +361,9 @@ async function loan(db: Db, spaceId: string) {
         importBatchId,
         id: outflowTxnId,
         accountId: payingAccountId,
-        amountMinor: -50_000,
+        amountMinor: -amountMinor,
       },
-      { ...payment, id: inflowTxnId, accountId: targetAccountId, amountMinor: 50_000 },
+      { ...payment, id: inflowTxnId, accountId: targetAccountId, amountMinor },
     ]);
     await db.insert(transfers).values({
       spaceId,
@@ -5233,3 +5233,54 @@ test.each(["checking", "credit_card"] as const)(
       });
     }),
 );
+
+test("[control:B20-SHARED-RESERVE] both weekly loan series keep September 28 overdue across cutoffs", () =>
+  withProjection(async (db, spaceId) => {
+    const { schedule, pay } = await loan(db, spaceId);
+    for (const date of ["2026-09-09", "2026-09-16", "2026-09-23"]) await pay(date);
+    const transactionId = await pay(september.to);
+    for (const date of ["2026-09-08", "2026-09-15", "2026-09-22"])
+      await pay(date, undefined, 15_000);
+    await detectSeries(db, spaceId, september.to, "history");
+    const series = await db
+      .update(recurringSeries)
+      .set({ importance: "essential" })
+      .where(eq(recurringSeries.spaceId, spaceId))
+      .returning();
+    const weekly = {
+      targetAccountId: schedule.targetAccountId,
+      cadence: "weekly",
+      status: "mature",
+    };
+    expect(series).toMatchObject([weekly, weekly]);
+    const primary = series.find((s) => s.memberTransactionIds.includes(transactionId));
+    if (!primary) throw new Error("Missing weekly payment");
+    const due = "2026-09-28";
+    await db.insert(billOccurrences).values({
+      spaceId,
+      seriesId: primary.id,
+      source: "series",
+      targetAccountId: schedule.targetAccountId,
+      cadence: "weekly",
+      expectedDate: due,
+      status: "overdue",
+      currency: "EUR",
+      expectedMinor: 50_000,
+    });
+    for (const to of [september.to, due]) {
+      const result = await recurringProjection(
+        db,
+        spaceId,
+        { ...september, asOf: september.to, to },
+        [{ ...schedule, cadence: "weekly", dueDate: "2026-10-01" }],
+      );
+      expect(
+        result.rows.find((row) => row.dueDate === due),
+        to,
+      ).toMatchObject({
+        status: "overdue",
+        transactionId: null,
+        committedMinor: 50_000,
+      });
+    }
+  }));
