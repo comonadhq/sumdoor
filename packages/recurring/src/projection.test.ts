@@ -2963,3 +2963,52 @@ test.each([
     expect(read()).toEqual(result);
   },
 );
+
+test.each([
+  { secondDay: 10, stored: false },
+  { secondDay: 10, stored: true },
+  { secondDay: 12, stored: false },
+  { secondDay: 13, stored: false },
+])(
+  "[control:B20-SIBLING-PAYERS] shifted schedules keep their payers with day $secondDay and a stored bill $stored",
+  ({ secondDay, stored }) => {
+    const accounts = ["payer", "second", "third"].map((accountId) => ({
+      ...payer,
+      accountId,
+      balanceMinor: accountId === "third" ? 0n : 50_000n,
+    }));
+    const series = [
+      largeLoan,
+      {
+        ...largeLoan,
+        id: "second",
+        primaryAccountId: "second",
+        day: secondDay,
+        nextExpected: "2026-09-" + secondDay,
+      },
+    ];
+    const occurrences = stored ? [{ ...targetBill, expectedMinor: 50_000n }] : [];
+    const shifted = { ...septemberSchedule, dueDate: "2026-09-11" };
+    const schedules = [shifted, { ...shifted, payingAccountId: "second" }];
+    if (secondDay === 10) schedules.push({ ...septemberSchedule, payingAccountId: "third" });
+    const read = () => projectBills({ ...september, series, occurrences, schedules, accounts });
+    const result = read();
+    expect(result.rows).toHaveLength(schedules.length);
+    for (const loan of series) {
+      expect(result.rows.find((row) => row.seriesId === loan.id)).toMatchObject({
+        payingAccountId: loan.primaryAccountId,
+        projectedBalanceMinor: 0n,
+        mayNotBeCovered: false,
+      });
+    }
+    if (secondDay === 10)
+      expect(result.rows.find((row) => row.payingAccountId === "third")).toMatchObject({
+        occurrenceId: stored ? targetBill.id : null,
+        projectedBalanceMinor: -50_000n,
+        mayNotBeCovered: true,
+      });
+    schedules.reverse();
+    series.reverse();
+    expect(read()).toEqual(result);
+  },
+);

@@ -152,6 +152,8 @@
         "B20-SCOPED-PAYER-DB",
         "B20-SHIFTED-PAYER-DB",
         "B20-SHIFTED-PAYER",
+        "B20-SIBLING-PAYERS",
+        "B20-SIBLING-PAYERS-DB",
         "B20-TARGET-PAYER",
         "B20-TARGET-KEY",
         "B20-TARGET-BALANCE",

@@ -8683,3 +8683,79 @@ test.each([
       }
     }),
 );
+
+test.each([
+  { reverse: true, stored: true },
+  { reverse: false, stored: true },
+  { reverse: true, stored: false },
+  { reverse: false, stored: false },
+])(
+  "[control:B20-SIBLING-PAYERS-DB] shifted loan payers keep their balances with reversed IDs $reverse and a stored bill $stored",
+  ({ reverse, stored }) =>
+    withProjection(async (db, spaceId) => {
+      const { series, schedule, bill } = await monthlyLoans(db, spaceId);
+      const [low, high] = orderedIds(uuid(), uuid());
+      const first = reverse ? high : low;
+      const second = reverse ? low : high;
+      const other = uuid();
+      const third = uuid();
+      await db.insert(accounts).values(
+        [other, third].map((id) => ({
+          id,
+          spaceId,
+          kind: "checking" as const,
+          name: id,
+          classification: "asset" as const,
+          currency: "EUR",
+          historyCompleteFrom: "2025-01-01",
+        })),
+      );
+      await series(first, "10");
+      await series(second, "10");
+      await db
+        .update(recurringSeries)
+        .set({ primaryAccountId: other })
+        .where(eq(recurringSeries.id, second));
+      await db.insert(accountBalancesDaily).values(
+        [schedule.payingAccountId, other, third].map((accountId) => ({
+          spaceId,
+          accountId,
+          date: september.asOf,
+          balanceMinor: accountId === third ? 0 : 50_000,
+          currency: "EUR",
+          source: "derived" as const,
+        })),
+      );
+      const id = uuid();
+      if (stored)
+        await db.insert(billOccurrences).values({
+          ...bill,
+          id,
+          expectedDate: "2026-09-10",
+          expectedMinor: 50_000,
+          status: "expected",
+        });
+      const shifted = { ...schedule, dueDate: "2026-09-11" };
+      const schedules = [
+        shifted,
+        { ...shifted, payingAccountId: other },
+        { ...schedule, payingAccountId: third, dueDate: "2026-09-10" },
+      ];
+      const result = await recurringProjection(db, spaceId, september, schedules);
+      expect(result.committed).toEqual([{ currency: "EUR", amountMinor: 150_000 }]);
+      expect(result.rows.find((row) => row.payingAccountId === third)).toMatchObject({
+        occurrenceId: stored ? id : null,
+        projectedBalanceMinor: -50_000,
+        mayNotBeCovered: true,
+      });
+      for (const seriesId of [first, second])
+        expect(result.rows.find((row) => row.seriesId === seriesId)).toMatchObject({
+          payingAccountId: seriesId === first ? schedule.payingAccountId : other,
+          projectedBalanceMinor: 0,
+          mayNotBeCovered: false,
+        });
+      expect(await recurringProjection(db, spaceId, september, schedules.reverse())).toEqual(
+        result,
+      );
+    }),
+);
