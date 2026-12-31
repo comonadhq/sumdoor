@@ -79,7 +79,9 @@
         "B20-TARGET-UNDO-DB",
         "B20-TARGET-AMBIGUOUS-DB",
         "B20-TARGET-PROJECTION-DB",
-        "B20-SLOT-RESERVE"
+        "B20-SLOT-RESERVE",
+        "B20-EDIT-OWNER-DB",
+        "B20-EDIT-REMINDER-DB"
       ]
     },
     {
@@ -233,7 +235,8 @@
         "B20-TARGET-RESTORE-DB",
         "B20-TARGET-REMINDER-DB",
         "B20-TARGET-LIVE-DB",
-        "B20-TARGET-MEMBER-DB"
+        "B20-TARGET-MEMBER-DB",
+        "B20-EDIT-PAYMENT-DB"
       ]
     },
     {

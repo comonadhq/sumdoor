@@ -230,6 +230,7 @@ export function orderedBills(
     );
   }
   const candidates = new Map<string, Bill>();
+  const expectedByBill = new WeakMap<Bill, bigint | null>();
   const reserved = new Set<Bill>();
   const slots = new Map<string, Set<string>>();
   const sharedScheduleDates = new Map<string, Set<string>>();
@@ -266,7 +267,7 @@ export function orderedBills(
         if (row.seriesId === id || group.length < 2) return [row.expectedDate];
         const owner = targetBillOwner(group, {
           transactionId: row.transactionId,
-          amountMinor: row.overrideAmountMinor ?? row.expectedMinor,
+          amountMinor: row.expectedMinor ?? row.overrideAmountMinor,
           currency: row.currency,
         });
         return owner === id ? [row.expectedDate] : [];
@@ -312,6 +313,7 @@ export function orderedBills(
       };
       const idKey = key(bill);
       if (candidates.has(idKey)) continue;
+      expectedByBill.set(bill, expectedMinor);
       candidates.set(idKey, bill);
       reserved.add(bill);
       if (dueDate <= to) bills.set(idKey, bill);
@@ -345,6 +347,7 @@ export function orderedBills(
         ...(series.name !== undefined && { name: series.name }),
       }),
     };
+    expectedByBill.set(bill, schedule.amountMinor);
     const selected =
       previous && (previous.source === "series" || scheduleOrder(previous) <= scheduleOrder(bill))
         ? previous
@@ -393,6 +396,7 @@ export function orderedBills(
       direction: series?.direction ?? previous?.direction ?? "outflow",
       amountMinor: row.overrideAmountMinor ?? row.expectedMinor,
     };
+    expectedByBill.set(bill, row.expectedMinor ?? row.overrideAmountMinor);
     candidates.set(id, bill);
     if (row.expectedDate <= to) bills.set(id, bill);
     if (reopen || row.expectedDate > to) reserved.add(bill);
@@ -406,7 +410,11 @@ export function orderedBills(
     const byDate = new Map<string, Bill>();
     for (const bill of bySeries(series)) {
       if (!bill.seriesId && group.length > 1) {
-        const owner = targetBillOwner(group, bill);
+        const owner = targetBillOwner(group, {
+          transactionId: bill.transactionId,
+          amountMinor: expectedByBill.get(bill) ?? bill.amountMinor,
+          currency: bill.currency,
+        });
         if (owner && owner !== seriesId) continue;
       }
       byDate.set(bill.dueDate, bill);

@@ -6006,3 +6006,61 @@ test("[control:B20-SHARED-CUTOFF-DB] a future payment leaves the earlier weekly 
     ]);
     expect(await read()).toEqual(before);
   }));
+
+const midSeptember = { ...september, asOf: "2026-09-15" };
+
+test.each([
+  { expectedDate: "2026-09-12", overrideAmountMinor: 50_000, total: 100_000 },
+  { expectedDate: "2026-09-13", overrideAmountMinor: 30_000, total: 80_000 },
+])(
+  "[control:B20-EDIT-OWNER-DB] the second loan keeps its edited bill on $expectedDate",
+  ({ expectedDate, overrideAmountMinor, total }) =>
+    withProjection(async (db, spaceId) => {
+      const { id, first } = await sharedLoanBill(db, spaceId, "expected");
+      await db
+        .update(billOccurrences)
+        .set({ expectedDate, overrideAmountMinor })
+        .where(eq(billOccurrences.id, id));
+      const result = await recurringProjection(db, spaceId, midSeptember);
+      expect(result.rows).toMatchObject([
+        { seriesId: first, dueDate: "2026-09-10", amountMinor: 50_000 },
+        { occurrenceId: id, dueDate: expectedDate, amountMinor: overrideAmountMinor },
+      ]);
+      expect(result.committed).toEqual([{ currency: "EUR", amountMinor: total }]);
+    }),
+);
+
+test("[control:B20-EDIT-REMINDER-DB] an edit to the second loan keeps the first reminder", () =>
+  withProjection(async (db, spaceId) => {
+    const { id, first } = await sharedLoanBill(db, spaceId, "expected");
+    await db
+      .update(billOccurrences)
+      .set({ overrideAmountMinor: 50_000 })
+      .where(eq(billOccurrences.id, id));
+    expect(await reminderEvents(db, spaceId, "2026-09-07")).toMatchObject([
+      { event: "bill.due_soon", payload: { dueDate: "2026-09-10" } },
+    ]);
+    expect(
+      await db.select().from(billOccurrences).where(eq(billOccurrences.seriesId, first)),
+    ).toMatchObject([{ expectedDate: "2026-09-10", status: "expected" }]);
+  }));
+
+test("[control:B20-EDIT-PAYMENT-DB] the first loan payment leaves the edited bill open", () =>
+  withProjection(async (db, spaceId) => {
+    const { id, first, pay } = await sharedLoanBill(db, spaceId, "expected");
+    await db
+      .update(billOccurrences)
+      .set({ overrideAmountMinor: 50_000 })
+      .where(eq(billOccurrences.id, id));
+    const transactionId = await pay("2026-09-10");
+    await detectSeries(db, spaceId, midSeptember.asOf, { transactionId });
+    const rows = await db
+      .select()
+      .from(billOccurrences)
+      .where(eq(billOccurrences.spaceId, spaceId))
+      .orderBy(billOccurrences.expectedDate);
+    expect(rows).toMatchObject([
+      { seriesId: first, expectedDate: "2026-09-10", status: "paid", transactionId },
+      { id, seriesId: null, expectedDate: "2026-09-12", status: "expected", transactionId: null },
+    ]);
+  }));

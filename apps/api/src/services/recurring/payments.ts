@@ -23,7 +23,12 @@ import { and, eq, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 
 import type { DomainEvent } from "../emission";
 import { canonicalRecurringMembers, type postedPayment } from "../ledger/read-contracts";
-import { calendarSeries, paymentIdentity, targetBillFilter } from "./read-contracts";
+import {
+  calendarSeries,
+  paymentIdentity,
+  targetBillAmount,
+  targetBillFilter,
+} from "./read-contracts";
 import { withRecurringWrite } from "./write";
 
 type Bill = typeof bills.$inferSelect;
@@ -535,7 +540,7 @@ export async function reconcileSeriesPayments(
       (targets.length > 1
         ? targetBillOwner(targets.map(calendarSeries), {
             transactionId: candidate.transactionId,
-            amountMinor: billExpected(candidate),
+            amountMinor: targetBillAmount(candidate),
             currency: candidate.currency,
           })
         : undefined);

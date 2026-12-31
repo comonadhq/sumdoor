@@ -136,6 +136,13 @@ export function eligibleSeries(db: Db, spaceId: string, mode: DetectionMode) {
   );
 }
 
+export function targetBillAmount(
+  bill: Pick<typeof bills.$inferSelect, "expectedMinor" | "overrideAmountMinor">,
+) {
+  const amount = bill.expectedMinor ?? bill.overrideAmountMinor;
+  return amount === null ? null : BigInt(amount);
+}
+
 export async function targetBillFilter(
   db: Db,
   spaceId: string,
@@ -182,10 +189,9 @@ export async function targetBillFilter(
     if (!row.targetAccountId) return true;
     const group = groups.get(targetKey(row.targetAccountId, row.cadence, row.currency));
     if (!group || group.length < 2) return true;
-    const amount = bill.overrideAmountMinor ?? bill.expectedMinor;
     const owner = targetBillOwner(group, {
       transactionId: bill.transactionId,
-      amountMinor: amount === null ? null : BigInt(amount),
+      amountMinor: targetBillAmount(bill),
       currency: bill.currency,
     });
     return owner ? owner === row.id : exactDate();
