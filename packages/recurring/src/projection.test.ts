@@ -3902,3 +3902,82 @@ test.each([false, true])(
     expect(result.committed).toEqual([{ currency: "EUR", amountMinor: 50_000n }]);
   },
 );
+
+test.each(["AB", "B", "A", "ABC"])(
+  "[control:B20-HISTORY-SLOT] September schedules for %s keep the historical payment with its payer",
+  (payers) => {
+    const schedules = [...payers].map((payingAccountId) => ({
+      ...septemberSchedule,
+      payingAccountId,
+    }));
+    for (const reverse of [false, true]) {
+      const first = {
+        ...largeLoan,
+        id: reverse ? highLoanId : lowLoanId,
+        primaryAccountId: "A",
+        nextExpected: "2026-10-10",
+        memberTransactionIds: [payment.id],
+      };
+      const second = {
+        ...largeLoan,
+        id: reverse ? lowLoanId : highLoanId,
+        primaryAccountId: "B",
+        day: 15,
+        nextExpected: "2026-09-15",
+      };
+      const read = () =>
+        projectBills({
+          ...september,
+          accounts: ["A", "B", "C"].map((accountId) => ({
+            ...payer,
+            accountId,
+            balanceMinor: accountId === "B" ? 50_000n : 0n,
+          })),
+          series: [first, second],
+          occurrences: [],
+          schedules,
+          memberPayments: [
+            {
+              seriesId: first.id,
+              targetAccountId: first.targetAccountId,
+              cadence: first.cadence,
+              dayWindow: first.dayWindow,
+              tolerancePct: 2,
+              payments: [payment],
+            },
+          ],
+        });
+      const result = read();
+      expect(result.rows).toHaveLength(payers === "B" ? 1 : payers === "ABC" ? 3 : 2);
+      expect(result.rows.find((row) => row.payingAccountId === "B")).toMatchObject({
+        dueDate: second.nextExpected,
+        seriesId: second.id,
+        status: "expected",
+        committedMinor: 50_000n,
+        mayNotBeCovered: false,
+      });
+      if (payers.includes("A"))
+        expect(result.rows.find((row) => row.payingAccountId === "A")).toMatchObject({
+          dueDate: septemberSchedule.dueDate,
+          seriesId: first.id,
+          status: "paid",
+          transactionId: payment.id,
+          mayNotBeCovered: false,
+        });
+      if (payers.includes("C"))
+        expect(result.rows.find((row) => row.payingAccountId === "C")).toMatchObject({
+          dueDate: septemberSchedule.dueDate,
+          seriesId: null,
+          transactionId: null,
+          status: "overdue",
+          committedMinor: 50_000n,
+          mayNotBeCovered: true,
+        });
+      expect(result.committed).toEqual([
+        { currency: "EUR", amountMinor: payers.includes("C") ? 100_000n : 50_000n },
+      ]);
+      schedules.reverse();
+      expect(read()).toEqual(result);
+    }
+  },
+);

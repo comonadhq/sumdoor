@@ -10278,3 +10278,80 @@ test.each([false, true])(
       expect(result.committed).toEqual(committedPayment);
     }),
 );
+
+test.each([
+  { payers: "AB", reverse: false },
+  { payers: "AB", reverse: true },
+  { payers: "B", reverse: false },
+  { payers: "A", reverse: false },
+  { payers: "ABC", reverse: false },
+  { payers: "ABC", reverse: true },
+])(
+  "[control:B20-HISTORY-SLOT-DB] September schedules for $payers keep the historical payment with its payer with reversed IDs $reverse",
+  ({ payers, reverse }) =>
+    withProjection(async (db, spaceId) => {
+      const { series, schedule } = await monthlyLoans(db, spaceId);
+      const [low, high] = orderedIds(uuid(), uuid());
+      const first = reverse ? high : low;
+      const second = reverse ? low : high;
+      const transactionId = await series(first, "10", "10");
+      await series(second, "15", undefined, 50_000);
+      const a = schedule.payingAccountId;
+      const b = await emptyPayer(db, spaceId);
+      const c = await emptyPayer(db, spaceId);
+      await db
+        .update(recurringSeries)
+        .set({ primaryAccountId: b })
+        .where(eq(recurringSeries.id, second));
+      await db
+        .update(accountBalancesDaily)
+        .set({ balanceMinor: 50_000 })
+        .where(eq(accountBalancesDaily.accountId, b));
+      await db.insert(accountBalancesDaily).values({
+        spaceId,
+        accountId: a,
+        date: september.asOf,
+        balanceMinor: 0,
+        currency: "EUR",
+        source: "derived",
+      });
+      const dueDate = "2026-09-10";
+      const schedules = [...payers].map((id) => ({
+        ...schedule,
+        dueDate,
+        payingAccountId: id === "A" ? a : id === "B" ? b : c,
+      }));
+      const read = () => recurringProjection(db, spaceId, september, schedules);
+      const result = await read();
+      expect(result.rows).toHaveLength(payers === "B" ? 1 : payers === "ABC" ? 3 : 2);
+      expect(result.rows.find((row) => row.payingAccountId === b)).toMatchObject({
+        dueDate: "2026-09-15",
+        seriesId: second,
+        status: "expected",
+        committedMinor: 50_000,
+        mayNotBeCovered: false,
+      });
+      if (payers.includes("A"))
+        expect(result.rows.find((row) => row.payingAccountId === a)).toMatchObject({
+          dueDate,
+          seriesId: first,
+          status: "paid",
+          transactionId,
+          mayNotBeCovered: false,
+        });
+      if (payers.includes("C"))
+        expect(result.rows.find((row) => row.payingAccountId === c)).toMatchObject({
+          dueDate,
+          seriesId: null,
+          transactionId: null,
+          status: "overdue",
+          committedMinor: 50_000,
+          mayNotBeCovered: true,
+        });
+      expect(result.committed).toEqual([
+        { currency: "EUR", amountMinor: payers.includes("C") ? 100_000 : 50_000 },
+      ]);
+      schedules.reverse();
+      expect(await read()).toEqual(result);
+    }),
+);

@@ -14,6 +14,8 @@
       "criterion": "B20-IDENTITY",
       "controls": [
         "B20-ONCE",
+        "B20-HISTORY-SLOT",
+        "B20-HISTORY-SLOT-DB",
         "B20-TARGET-EXACT",
         "B20-TARGET-EXACT-DB",
         "B20-TARGET-ASSIGNMENT",

@@ -1,6 +1,7 @@
 import type { SeriesSignal } from "@sumdoor/categories";
 import { calendarDay } from "@sumdoor/ledger/candidates";
 
+import { previousDueDate } from "./cadence";
 import {
   isScheduledDate,
   isSlotOccupied,
@@ -233,7 +234,13 @@ type SingleUseSlot = {
 
 type ScheduleSlot =
   | SingleUseSlot
-  | { kind: "series"; date: string; day: number; owner: CalendarSeries; margin: number };
+  | {
+      kind: "series" | "historical";
+      date: string;
+      day: number;
+      owner: CalendarSeries;
+      margin: number;
+    };
 
 type ScheduleEdge = { schedule: ScheduleRow; slot: ScheduleSlot; cost: bigint };
 
@@ -286,7 +293,7 @@ function scheduleCost(
   const distance = Math.abs(slot.day - scheduledDay);
   let payerTier: bigint;
   let amountRank: bigint;
-  if (slot.kind === "series") {
+  if (slot.kind !== "singleUse") {
     const { owner } = slot;
     if (distance > slot.margin || !matchingOwners.includes(owner)) return;
     payerTier = owner.primaryAccountId === schedule.payingAccountId ? 0n : 2n;
@@ -554,6 +561,7 @@ export function orderedBills(
     candidates.set(id, selected);
   }
 
+  const historicalOwners = new WeakMap<Bill, string>();
   const historicalOrder = new Map<string, string>();
   type FeedRow = { schedule: ScheduleRow; order: string };
   const shared = new Map<string, FeedRow[]>();
@@ -593,33 +601,48 @@ export function orderedBills(
       (a, b) =>
         a.schedule.dueDate.localeCompare(b.schedule.dueDate) || a.order.localeCompare(b.order),
     );
+    for (const owner of group) {
+      const { nextExpected, dayWindow = 0 } = owner;
+      if (!nextExpected) continue;
+      const days = feed.flatMap(({ schedule }) =>
+        schedule.dueDate < nextExpected &&
+        matchesGroup([owner], { ...schedule, transactionId: null })
+          ? [calendarDay(schedule.dueDate)]
+          : [],
+      );
+      const earliest = days[0];
+      if (earliest === undefined) continue;
+      const margin = slotMargin(cadence, dayWindow);
+      const occupied = available
+        .filter((slot) =>
+          slot.kind === "singleUse" ? slot.owners.includes(owner) : slot.owner === owner,
+        )
+        .map((slot) => slot.day);
+      for (
+        let date = previousDueDate(owner, nextExpected);
+        date;
+        date = previousDueDate(owner, date)
+      ) {
+        const day = calendarDay(date);
+        if (day < earliest - margin) break;
+        if (isSlotOccupied(occupied, day, cadence, dayWindow)) continue;
+        if (isSlotOccupied(days, day, cadence, dayWindow))
+          available.push({ kind: "historical", date, day, margin, owner });
+      }
+    }
     for (const { schedule, order } of feed) {
       const day = calendarDay(schedule.dueDate);
       if (day > cutoff) continue;
       const identity = { ...schedule, transactionId: null };
       const matching = group.filter((owner) => matchesGroup([owner], identity));
       const nearest = matching.length ? targetBillOwners(matching, identity) : [];
-      const historical =
-        nearest.length > 0 &&
-        nearest.every(
-          (owner) =>
-            owner.nextExpected &&
-            calendarDay(owner.nextExpected) - day > slotMargin(cadence, owner.dayWindow ?? 0),
-        ) &&
-        !available.some(
-          (slot) =>
-            slot.kind === "series" &&
-            nearest.includes(slot.owner) &&
-            Math.abs(slot.day - day) <= slot.margin,
-        );
-      const owners = historical ? nearest : matching;
       const margin = slotMargin(
         cadence,
-        Math.max(0, ...owners.map((owner) => owner.dayWindow ?? 0)),
+        Math.max(0, ...matching.map((owner) => owner.dayWindow ?? 0)),
       );
       const choices: ScheduleEdge[] = [];
       for (const slot of available) {
-        const cost = scheduleCost(schedule, day, owners, margin, slot);
+        const cost = scheduleCost(schedule, day, matching, margin, slot);
         if (cost !== undefined) choices.push({ schedule, slot, cost });
       }
       edges.set(schedule, choices);
@@ -629,20 +652,23 @@ export function orderedBills(
     for (const { schedule: row, order, nearest } of entries) {
       const { spaceId: _spaceId, ...schedule } = row;
       const slot = matches.get(row);
-      const dueDate = slot?.date ?? schedule.dueDate;
+      const dueDate = slot && slot.kind !== "historical" ? slot.date : schedule.dueDate;
       if (calendarDay(dueDate) > through) continue;
+      const bill = { ...blank, ...schedule, dueDate };
       let id: string;
       if (slot?.kind === "series") id = JSON.stringify([dueDate, "series", slot.owner.id]);
-      else if (slot) {
-        id = key({ ...schedule, dueDate, seriesId: null });
+      else if (slot?.kind === "singleUse") {
+        id = key(bill);
       } else {
         id = JSON.stringify([dueDate, "schedule", target, order]);
-        if (nearest.length === 1 && nearest[0] && !edges.get(row)?.length)
-          historicalOrder.set(id, JSON.stringify([dueDate, "series", nearest[0].id]));
+        if (slot) historicalOwners.set(bill, slot.owner.id);
+        const owner =
+          slot?.owner ?? (nearest.length === 1 && !edges.get(row)?.length ? nearest[0] : undefined);
+        if (owner) historicalOrder.set(id, JSON.stringify([dueDate, "series", owner.id]));
       }
-      const owners = slot?.kind === "series" ? [slot.owner] : (slot?.owners ?? nearest);
+      const owners = !slot ? nearest : slot.kind === "singleUse" ? slot.owners : [slot.owner];
       for (const owner of owners) addDate(sharedScheduleDates, owner.id, dueDate);
-      placeSchedule(id, { ...blank, ...schedule, dueDate });
+      placeSchedule(id, bill);
     }
   }
 
@@ -895,8 +921,15 @@ export function orderedBills(
           dueDate: bill.dueDate,
         };
         if (!matchesGroup(group, identity)) continue;
-        const owner = targetBillOwner(group, identity);
+        const owner = historicalOwners.get(bill) ?? targetBillOwner(group, identity);
         if (owner ? owner !== seriesId : !isScheduledDate(series, bill.dueDate)) continue;
+      }
+      const previous = byDate.get(bill.dueDate);
+      if (previous && !bill.seriesId) {
+        const previousPayer = previous.payingAccountId === series.primaryAccountId;
+        const currentPayer = bill.payingAccountId === series.primaryAccountId;
+        if (previousPayer !== currentPayer ? previousPayer : historicalOwners.has(previous))
+          continue;
       }
       byDate.set(bill.dueDate, bill);
     }
