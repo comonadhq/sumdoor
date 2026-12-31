@@ -86,6 +86,7 @@
         "B20-EDIT-REMINDER-DB",
         "B20-EQUAL-SKIP-DB",
         "B20-MANUAL-ROLLBACK-DB",
+        "B20-MANUAL-ANCHOR-DB",
         "B20-INACTIVE-ROLLBACK-DB"
       ]
     },

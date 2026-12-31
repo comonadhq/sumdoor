@@ -519,7 +519,11 @@ export async function reconcileSeriesPayments(
         payment = null;
       if (payment) {
         linked.add(payment.id);
-        if (history && payment.effectiveDate === history.lastSeen)
+        if (
+          history &&
+          history.memberTransactionIds.includes(payment.id) &&
+          payment.effectiveDate === history.lastSeen
+        )
           lastDue.set(history.previous.id, bill.expectedDate);
       }
       const transactionId = payment?.id ?? null;
