@@ -7581,3 +7581,38 @@ test("[control:B20-OCCUPIED-BATCH-DB] two loans due together each get a reminder
       { seriesId: second, targetAccountId: null, cadence: null },
     ]);
   }));
+
+test.each([
+  { smaller: "14", larger: "18" },
+  { smaller: "18", larger: "14" },
+  { smaller: "16", larger: "16" },
+])(
+  "[control:B20-SINGLE-USE-DB] the September skip covers the smaller schedule on $smaller and leaves $larger due",
+  ({ smaller, larger }) =>
+    withProjection(async (db, spaceId) => {
+      const { bill, schedule, dueInOctober } = await monthlyLoans(db, spaceId);
+      await dueInOctober("01");
+      await dueInOctober("30");
+      await db.insert(billOccurrences).values({
+        ...bill,
+        expectedDate: "2026-09-16",
+        expectedMinor: 15_000,
+        status: "skipped",
+      });
+      const large = { ...schedule, dueDate: "2026-09-" + larger, amountMinor: 25_000n };
+      const result = await recurringProjection(db, spaceId, lateSeptember, [
+        large,
+        { ...schedule, dueDate: "2026-09-" + smaller, amountMinor: 15_000n },
+      ]);
+      expect(result.committed).toEqual([{ currency: "EUR", amountMinor: 25_000 }]);
+      expect(result.rows).toHaveLength(2);
+      expect(result.rows.find((row) => row.status === "skipped")).toMatchObject({
+        dueDate: "2026-09-16",
+        amountMinor: 15_000,
+      });
+      expect(result.rows.find((row) => row.status === "overdue")).toMatchObject({
+        dueDate: large.dueDate,
+        committedMinor: 25_000,
+      });
+    }),
+);

@@ -2407,3 +2407,73 @@ test("[control:B20-PEER-ID] a separate occurrence on the loan date keeps its own
     payingAccountId: null,
   });
 });
+
+test.each([
+  { smaller: "14", larger: "18", siblings: true },
+  { smaller: "18", larger: "14", siblings: true },
+  { smaller: "14", larger: "18", siblings: false },
+  { smaller: "18", larger: "14", siblings: false },
+  { smaller: "16", larger: "16", siblings: false },
+  { smaller: "16", larger: "16", siblings: true },
+])(
+  "[control:B20-SINGLE-USE-AMOUNT] the skip covers only the matching amount on $smaller beside $larger with siblings $siblings",
+  ({ smaller, larger, siblings }) => {
+    const small = { ...septemberSchedule, dueDate: "2026-09-" + smaller, amountMinor: 15_000n };
+    const large = { ...septemberSchedule, dueDate: "2026-09-" + larger, amountMinor: 25_000n };
+    const read = (schedules: ScheduleRow[]) =>
+      projectBills({
+        ...september,
+        accounts: [payer],
+        series: siblings
+          ? [
+              { ...largeLoan, day: 1, nextExpected: "2026-10-01" },
+              { ...largeLoan, id: "second", day: 30, nextExpected: "2026-10-30" },
+            ]
+          : [],
+        occurrences: [
+          {
+            ...septemberBill,
+            source: "loan_payment",
+            seriesId: null,
+            expectedDate: "2026-09-16",
+            expectedMinor: 15_000n,
+            status: "skipped",
+          },
+        ],
+        schedules,
+      });
+    const result = read([small, large]);
+    expect(result.committed).toEqual([{ currency: "EUR", amountMinor: 25_000n }]);
+    expect(result.rows).toHaveLength(2);
+    expect(result.rows.find((row) => row.committedMinor !== null)).toMatchObject({
+      dueDate: large.dueDate,
+      committedMinor: 25_000n,
+    });
+    expect(read([large, small, large, small])).toEqual(result);
+  },
+);
+
+test.each([false, true])(
+  "[control:B20-SINGLE-USE-EXACT] the exact schedule keeps the shared skip in reverse order %s",
+  (reverse) => {
+    const loans = tiedLoans("skipped");
+    const schedules = ["2026-09-11", "2026-09-15"].map((dueDate) => ({
+      ...septemberSchedule,
+      dueDate,
+    }));
+    const result = projectBills({
+      ...loans,
+      series: [
+        { ...largeLoan, day: 11, nextExpected: "2026-10-11" },
+        { ...largeLoan, id: "second", day: 19, nextExpected: "2026-10-19" },
+      ],
+      occurrences: loans.occurrences.slice(0, 1),
+      schedules: reverse ? schedules.reverse() : schedules,
+    });
+    expect(result.committed).toEqual([{ currency: "EUR", amountMinor: 50_000n }]);
+    expect(result.rows).toMatchObject([
+      { dueDate: "2026-09-11", committedMinor: 50_000n },
+      { dueDate: "2026-09-15", status: "skipped" },
+    ]);
+  },
+);

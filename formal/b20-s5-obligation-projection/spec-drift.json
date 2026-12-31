@@ -111,6 +111,9 @@
         "B20-SHARED-DATE-DB",
         "B20-OCCUPIED-DATE-DB",
         "B20-OCCUPIED-BATCH-DB",
+        "B20-SINGLE-USE-AMOUNT",
+        "B20-SINGLE-USE-EXACT",
+        "B20-SINGLE-USE-DB",
         "B20-OTHER-REMINDER-DB"
       ]
     },
