@@ -278,7 +278,8 @@
         "B20-LOAN-MERGE-DUE-DB",
         "B20-SUGGEST-OWNER-DB",
         "B20-RELINK-SKIP-DB",
-        "B20-RELINK-RESTORE-DB"
+        "B20-RELINK-RESTORE-DB",
+        "B20-SAME-DAY-LOAN-DB"
       ]
     },
     {

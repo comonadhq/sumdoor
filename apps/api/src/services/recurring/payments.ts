@@ -468,10 +468,11 @@ export async function reconcileSeriesPayments(
   const outstanding = new Map<string, Map<string, Outstanding>>();
   const storedDates = new Map<string, string[]>();
   const decisions = new Map<string, Map<string, "open" | "closed">>();
-  for (const { previous, lastSeen } of changes) {
-    if (lastSeen && lastSeen !== previous.lastSeen) decisions.set(previous.id, new Map());
+  for (const { previous, changed, lastSeen } of changes) {
+    if (changed && lastSeen) decisions.set(previous.id, new Map());
   }
   const lastDue = new Map<string, string>();
+  const lastDueChanged = new Set<string>();
   const incoming = changes.flatMap(({ memberTransactionIds }) => memberTransactionIds);
   const owners = incoming.length
     ? await db
@@ -532,8 +533,10 @@ export async function reconcileSeriesPayments(
           history &&
           history.memberTransactionIds.includes(payment.id) &&
           payment.effectiveDate === history.lastSeen
-        )
+        ) {
           lastDue.set(history.previous.id, bill.expectedDate);
+          if (!wasMember || payment.id !== original) lastDueChanged.add(history.previous.id);
+        }
       }
       const transactionId = payment?.id ?? null;
       const keepManualStatus =
@@ -682,15 +685,18 @@ export async function reconcileSeriesPayments(
         a.previous.id.localeCompare(b.previous.id) ||
         a.payment.id.localeCompare(b.payment.id),
     );
-    for (const { bill, payment, previous, lastSeen } of candidates) {
+    for (const { bill, payment, previous, lastSeen, backfill } of candidates) {
       if (linked.has(payment.id) || linkedBillIds.has(bill.id)) continue;
       if (!(await linkPayment(db, bill, payment, previous.expectedTolerancePct, asOf))) continue;
       linked.add(payment.id);
       linkedBillIds.set(bill.id, previous.id);
       decisions.get(previous.id)?.set(bill.expectedDate, "closed");
-      if (payment.effectiveDate === lastSeen) lastDue.set(previous.id, bill.expectedDate);
+      if (payment.effectiveDate === lastSeen) {
+        lastDue.set(previous.id, bill.expectedDate);
+        if (!backfill) lastDueChanged.add(previous.id);
+      }
     }
     if (linkedBillIds.size === before) break;
   }
-  return { decisions, lastDue };
+  return { decisions, lastDue, lastDueChanged };
 }

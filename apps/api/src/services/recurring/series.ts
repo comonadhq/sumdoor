@@ -335,7 +335,7 @@ export async function recheckHistory(db: Db, spaceId: string, transactionId?: st
           .from(series)
           .where(and(eq(series.spaceId, spaceId), inArray(series.targetAccountId, targets)))
       : rows;
-  const { decisions, lastDue } = await reconcileSeriesPayments(
+  const { decisions, lastDue, lastDueChanged } = await reconcileSeriesPayments(
     db,
     spaceId,
     asOf,
@@ -348,7 +348,7 @@ export async function recheckHistory(db: Db, spaceId: string, transactionId?: st
   for (const { previous, memberTransactionIds, dates, lastSeen, changed } of histories) {
     if (!changed) continue;
     let nextExpected = previous.nextExpected;
-    if (lastSeen && lastSeen !== previous.lastSeen) {
+    if (lastSeen && (lastSeen !== previous.lastSeen || lastDueChanged.has(previous.id))) {
       const due = lastDue.get(previous.id);
       const rule = calendarSeries(previous);
       nextExpected =

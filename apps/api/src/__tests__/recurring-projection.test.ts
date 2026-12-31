@@ -7295,3 +7295,77 @@ test("[control:B20-RELINK-RESTORE-DB] restoring a confirmed loan payment leaves 
       await db.select().from(recurringSeries).where(eq(recurringSeries.id, confirmed)),
     ).toMatchObject([{ lastSeen: "2026-09-10", nextExpected: octoberPayment }]);
   }));
+
+test.each(["loan_payment", "series", "August skipped"])(
+  "[control:B20-SAME-DAY-LOAN-DB] a same-day merge keeps the July payment and the August decision for %s",
+  (scenario) =>
+    withProjection(async (db, spaceId, userId) => {
+      const { series, pay, bill } = await monthlyLoans(db, spaceId);
+      const id = uuid();
+      const loserId = await series(id, "10");
+      const history = () => db.select().from(recurringSeries).where(eq(recurringSeries.id, id));
+      const lastSeen = "2026-08-10";
+      const septemberDue = "2026-09-10";
+      const [before] = await history();
+      if (!before) throw new Error("Missing loan");
+      expect(before).toMatchObject({ lastSeen, nextExpected: septemberDue });
+      const canonicalId = await pay(lastSeen);
+      const july = {
+        ...bill,
+        id: uuid(),
+        expectedDate: "2026-07-10",
+        expectedMinor: 50_000,
+        status: "late",
+        transactionId: canonicalId,
+      } satisfies typeof billOccurrences.$inferInsert;
+      const linked = scenario === "series";
+      await db
+        .insert(billOccurrences)
+        .values(linked ? { ...july, source: "series", seriesId: id } : july);
+      const skipped = scenario === "August skipped";
+      if (skipped)
+        await db.insert(billOccurrences).values({
+          ...bill,
+          expectedDate: lastSeen,
+          expectedMinor: 50_000,
+          status: "skipped",
+        });
+      await unlinkPayment(db, spaceId, userId, loserId);
+      await db
+        .update(transactions)
+        .set({ mergedIntoId: canonicalId })
+        .where(eq(transactions.id, loserId));
+      const asOf = "2026-09-01";
+      await withPinnedDay(asOf, () =>
+        deliverHistory(db, spaceId, "duplicate.merged", { loserId, canonicalId }),
+      );
+      expect(await history()).toMatchObject([
+        {
+          lastSeen,
+          nextExpected: skipped ? septemberDue : lastSeen,
+          memberTransactionIds: [...before.memberTransactionIds.slice(0, 2), canonicalId],
+        },
+      ]);
+      expect(
+        await db.select().from(billOccurrences).where(eq(billOccurrences.id, july.id)),
+      ).toMatchObject([
+        {
+          seriesId: linked ? id : null,
+          expectedDate: july.expectedDate,
+          transactionId: canonicalId,
+          status: "late",
+        },
+      ]);
+      const august = await recurringProjection(db, spaceId, {
+        from: "2026-08-01",
+        to: "2026-08-31",
+        asOf,
+      });
+      expect(august.committed).toEqual(skipped ? [] : committedPayment);
+      expect(august.rows).toMatchObject([
+        skipped
+          ? { dueDate: lastSeen, status: "skipped" }
+          : { dueDate: lastSeen, status: "overdue", committedMinor: 50_000 },
+      ]);
+    }),
+);
