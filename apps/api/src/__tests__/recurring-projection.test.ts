@@ -5634,6 +5634,59 @@ async function monthlyLoans(db: Db, spaceId: string, months = ["06", "07", "08"]
   return { series, bill, pay, schedule, dueInOctober };
 }
 
+test("[control:B20-SCHEDULE-COPIES-DB] two October loans keep the same balance with zero to three copies of a schedule", () =>
+  withProjection(async (db, spaceId) => {
+    const { schedule, dueInOctober } = await monthlyLoans(db, spaceId);
+    await dueInOctober("10");
+    await dueInOctober("10");
+    await db.insert(accountBalancesDaily).values({
+      spaceId,
+      accountId: schedule.payingAccountId,
+      date: range.asOf,
+      balanceMinor: 80_000,
+      currency: "EUR",
+      source: "derived",
+    });
+    const read = (schedules: ScheduleRow[]) =>
+      recurringProjection(db, spaceId, { ...range, to: "2026-10-31" }, schedules);
+    const original = await read([]);
+    expect(original.committed).toEqual([{ currency: "EUR", amountMinor: 100_000 }]);
+    expect(original.rows.map((row) => row.projectedBalanceMinor)).toEqual([30_000, -20_000]);
+    const due = { ...schedule, dueDate: "2026-10-10" };
+    for (const count of [1, 2, 3]) {
+      const copies = Array.from({ length: count }, () => ({ ...due }));
+      expect(await read(copies)).toEqual(original);
+      const mixed = [...copies, { ...due, spaceId: uuid() }];
+      expect(await read(mixed)).toEqual(original);
+      expect(await read(mixed.reverse())).toEqual(original);
+    }
+  }));
+
+test.each([false, true])(
+  "[control:B20-SINGLE-USE-COPIES-DB] a stored skip covers one amount with an October series %s",
+  (active) =>
+    withProjection(async (db, spaceId) => {
+      const { schedule, bill, dueInOctober } = await monthlyLoans(db, spaceId);
+      if (active) await dueInOctober("01");
+      const dueDate = "2026-09-16";
+      await db.insert(billOccurrences).values({
+        ...bill,
+        expectedDate: dueDate,
+        expectedMinor: 15_000,
+        status: "skipped",
+      });
+      const small = { ...schedule, dueDate, amountMinor: 15_000n };
+      const large = { ...schedule, dueDate, amountMinor: 25_000n };
+      const read = (schedules: ScheduleRow[]) =>
+        recurringProjection(db, spaceId, september, schedules);
+      const original = await read([small, large]);
+      expect(original.rows).toHaveLength(2);
+      expect(original.committed).toEqual([{ currency: "EUR", amountMinor: 25_000 }]);
+      expect(await read([large, small, { ...small }, { ...large }])).toEqual(original);
+      expect(await read([small, { ...small }, large, { ...large }])).toEqual(original);
+    }),
+);
+
 test.each([
   { scenario: "on time", day: "12", paid: "12", status: "paid" },
   { scenario: "five days late", day: "10", paid: "15", status: "late" },
@@ -8192,6 +8245,36 @@ test.each([
     }),
 );
 
+test("[control:B20-PEER-COPIES-DB] a repeated schedule selects only the closest skip from a muted loan", () =>
+  withProjection(async (db, spaceId) => {
+    const { series, bill, schedule } = await monthlyLoans(db, spaceId);
+    await series(uuid(), "10");
+    const peer = uuid();
+    await series(peer, "12");
+    await db.update(recurringSeries).set({ status: "muted" }).where(eq(recurringSeries.id, peer));
+    const first = { ...schedule, amountMinor: 15_000n, dueDate: "2026-09-12" };
+    const next = { ...first, dueDate: "2026-09-16" };
+    for (const { dueDate } of [first, next])
+      await db.insert(billOccurrences).values({
+        ...bill,
+        expectedDate: dueDate,
+        expectedMinor: 15_000,
+        status: "skipped",
+      });
+    const read = (schedules: ScheduleRow[]) =>
+      recurringProjection(db, spaceId, september, schedules);
+    const original = await read([first]);
+    expect(original.rows.map((row) => row.dueDate)).toEqual(["2026-09-10", first.dueDate]);
+    expect(await read([first, { ...first }])).toEqual(original);
+    const both = await read([first, next]);
+    expect(both.rows.map((row) => row.dueDate)).toEqual([
+      "2026-09-10",
+      first.dueDate,
+      next.dueDate,
+    ]);
+    expect(await read([next, first, { ...next }, { ...first }])).toEqual(both);
+  }));
+
 function paidPeerReminder(status: "muted" | "tombstoned") {
   return withProjection(async (db, spaceId) => {
     const { series, pay, schedule } = await monthlyLoans(db, spaceId);
@@ -8218,7 +8301,9 @@ function paidPeerReminder(status: "muted" | "tombstoned") {
       { seriesId: peer, targetAccountId: null, transactionId, status: "paid" },
     ]);
     await db.update(recurringSeries).set({ status }).where(eq(recurringSeries.id, peer));
-    const result = await recurringProjection(db, spaceId, range, [{ ...schedule, dueDate }]);
+    const due = { ...schedule, dueDate };
+    const read = (schedules: ScheduleRow[]) => recurringProjection(db, spaceId, range, schedules);
+    const result = await read([due]);
     expect(result.committed).toEqual([{ currency: "EUR", amountMinor: 15_000 }]);
     expect(result.rows).toHaveLength(2);
     expect(result.rows.find((row) => row.seriesId === active)).toMatchObject({
@@ -8230,6 +8315,11 @@ function paidPeerReminder(status: "muted" | "tombstoned") {
       cadence: "monthly",
       status: "paid",
     });
+    expect(await read([due, { ...due }])).toEqual(result);
+    expect(await read([due, { ...due }, { ...due }])).toEqual(result);
+    const activeDue = { ...due, amountMinor: 15_000n };
+    expect(await read([due, activeDue, { ...due }])).toEqual(result);
+    expect(await read([activeDue, due, { ...due }])).toEqual(result);
   });
 }
 

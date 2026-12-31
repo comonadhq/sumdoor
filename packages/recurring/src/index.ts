@@ -21,6 +21,7 @@ export {
   projectBills,
   projectResolvedBills,
   targetKey,
+  uniqueSchedules,
   type CalendarSeries,
   type Occurrence,
   type ScheduleRow,

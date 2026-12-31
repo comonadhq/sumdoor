@@ -196,6 +196,32 @@ export function targetKey(targetAccountId: string, cadence: Cadence, currency: s
   return JSON.stringify([targetAccountId, cadence, currency]);
 }
 
+export function uniqueSchedules({
+  spaceId,
+  schedules = [],
+  peerScheduleOwners,
+}: Pick<ProjectionInput, "spaceId" | "schedules" | "peerScheduleOwners">) {
+  const unique = new Map<
+    string,
+    { schedule: ScheduleRow; order: string; peerId: string | undefined }
+  >();
+  for (const [index, schedule] of schedules.entries()) {
+    if (schedule.spaceId !== spaceId) continue;
+    const { targetAccountId, cadence, dueDate } = schedule;
+    const order = scheduleOrder(schedule);
+    const key = JSON.stringify([targetAccountId, cadence, dueDate, order]);
+    const peerId = peerScheduleOwners?.get(index);
+    const previous = unique.get(key);
+    if (
+      !previous ||
+      (peerId !== undefined &&
+        (previous.peerId === undefined || peerId.localeCompare(previous.peerId) < 0))
+    )
+      unique.set(key, { schedule, order, peerId });
+  }
+  return [...unique.values()];
+}
+
 const blank = {
   occurrenceId: null,
   seriesId: null,
@@ -222,6 +248,7 @@ export function orderedBills(
   >,
 ) {
   const { spaceId, to } = input;
+  const distinct = uniqueSchedules(input);
   const endDay = calendarDay(to);
   const bills = new Map<string, Bill>();
   const seriesInSpace = input.series
@@ -322,7 +349,7 @@ export function orderedBills(
     if (group.length >= 2 && !matchesGroup(group, bill)) return [];
     return targetBillOwners(group, bill);
   }
-  if (input.schedules?.length) {
+  if (distinct.length) {
     for (const row of eligibleOccurrences) {
       const direct = directSeries(row);
       const target = row.targetAccountId ?? direct?.targetAccountId;
@@ -364,7 +391,7 @@ export function orderedBills(
     );
     const storedDays = [...storedDates].map(calendarDay);
     const { nextExpected, dayWindow = 0 } = series;
-    const scheduleTarget = input.schedules?.length ? targetAccountId : null;
+    const scheduleTarget = distinct.length ? targetAccountId : null;
     const reserveThrough = endDay + reserveMargin(cadence, dayWindow);
     let through = reserveThrough;
     if (scheduleTarget !== null) {
@@ -461,11 +488,10 @@ export function orderedBills(
     const closest = nearestSlot(dates, dueDate, cadence, dayWindow);
     return dates.has(closest) ? closest : undefined;
   }
-  const schedules = (input.schedules ?? [])
-    .flatMap(({ spaceId: owner, ...schedule }, index) => {
-      if (owner !== spaceId) return [];
+  const schedules = distinct
+    .flatMap(({ schedule: row, peerId, order }) => {
+      const { spaceId: _spaceId, ...schedule } = row;
       const target = targetKey(schedule.targetAccountId, schedule.cadence, schedule.currency);
-      const peerId = input.peerScheduleOwners?.get(index);
       const series = peerId ? undefined : singleSeries(target);
       const group = byTarget.get(target) ?? [];
       const identity = {
@@ -541,7 +567,7 @@ export function orderedBills(
           bestDist,
           amountRank,
           payerRank,
-          order: scheduleOrder(schedule),
+          order,
         },
       ];
     })

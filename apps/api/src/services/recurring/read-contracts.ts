@@ -24,6 +24,7 @@ import {
   targetBillOwner,
   targetBillOwners,
   targetKey,
+  uniqueSchedules,
 } from "@sumdoor/recurring";
 import {
   and,
@@ -694,7 +695,9 @@ export async function recurringProjection(
 ) {
   const { from, to, asOf = today(await timeZone(db, spaceId)) } = projectionRange.parse(range);
   const mode = await recurringDetection(db, spaceId);
-  const ownedSchedules = mode ? schedule.filter((s) => s.spaceId === spaceId) : [];
+  const ownedSchedules = mode
+    ? uniqueSchedules({ spaceId, schedules: schedule }).map((row) => row.schedule)
+    : [];
   const inRangeSchedules = ownedSchedules.filter((s) => s.dueDate <= to);
   const eligible = mode
     ? await db

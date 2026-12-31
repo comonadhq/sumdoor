@@ -871,6 +871,21 @@ const october = {
   ],
 };
 
+test("[control:B20-SCHEDULE-COPIES] two October loans keep the same balance with zero to three copies of a schedule", () => {
+  const due = { ...septemberSchedule, dueDate: "2026-10-10" };
+  const series = [...october.series, { ...nextPayment, id: "second", nextExpected: due.dueDate }];
+  const original = projectBills({ ...october, series, schedules: [] });
+  expect(original.committed).toEqual([{ currency: "EUR", amountMinor: 100_000n }]);
+  expect(original.rows.map((row) => row.projectedBalanceMinor)).toEqual([30_000n, -20_000n]);
+  for (const count of [1, 2, 3]) {
+    const schedules = Array.from({ length: count }, () => ({ ...due }));
+    expect(projectBills({ ...october, series, schedules })).toEqual(original);
+    expect(
+      projectBills({ ...october, series: [...series].reverse(), schedules: schedules.reverse() }),
+    ).toEqual(original);
+  }
+});
+
 test.each([
   { source: "loan_payment", importance: "essential" },
   { source: "card_due", importance: "essential" },
@@ -2528,6 +2543,83 @@ test("[control:B20-PEER-ID] a separate occurrence on the loan date keeps its own
     payingAccountId: null,
   });
 });
+
+test("[control:B20-PEER-COPIES] a repeated schedule keeps its peer bill in either order", () => {
+  const due = { ...septemberSchedule, amountMinor: 15_000n };
+  const read = (owners: (string | undefined)[]) =>
+    projectBills({
+      ...september,
+      accounts: [payer],
+      series: [largeLoan],
+      occurrences: [{ ...targetBill, status: "skipped" }],
+      peerOwners: new Map([[targetBill.id, "pair:a"]]),
+      schedules: owners.map(() => ({ ...due })),
+      peerScheduleOwners: new Map(
+        owners.flatMap((id, index) => (id === undefined ? [] : [[index, id] as const])),
+      ),
+    });
+  const original = read(["pair:a"]);
+  expect(original.rows).toHaveLength(2);
+  expect(original.committed).toEqual([{ currency: "EUR", amountMinor: 50_000n }]);
+  for (const owners of [
+    ["pair:a", undefined],
+    ["pair:a", "pair:b"],
+    ["pair:b", undefined, "pair:a"],
+  ]) {
+    expect(read(owners)).toEqual(original);
+    expect(read(owners.reverse())).toEqual(original);
+  }
+});
+
+test("[control:B20-SCHEDULE-FIELDS] a change in any schedule field keeps the separate peer debit", () => {
+  const variants: ScheduleRow[] = [
+    { ...schedule, targetAccountId: "other" },
+    { ...schedule, cadence: "weekly" },
+    { ...schedule, dueDate: "2026-04-11" },
+    { ...schedule, source: "card_due" },
+    { ...schedule, payingAccountId: "other" },
+    { ...schedule, currency: "USD" },
+    { ...schedule, amountMinor: 501n },
+    { ...schedule, importance: "transfer" },
+    { ...schedule, name: "Other" },
+  ];
+  const schedules = [schedule, ...variants];
+  const result = projectBills({
+    ...range,
+    accounts: [payer],
+    occurrences: [],
+    series: [],
+    schedules,
+    peerScheduleOwners: new Map(schedules.map((_, index) => [index, String(index)])),
+  });
+  expect(result.rows).toHaveLength(10);
+  expect(result.committed).toEqual([
+    { currency: "EUR", amountMinor: 4_001n },
+    { currency: "USD", amountMinor: 500n },
+  ]);
+});
+
+test.each([false, true])(
+  "[control:B20-SINGLE-USE-COPIES] a stored skip covers one amount with an October series %s",
+  (active) => {
+    const dueDate = "2026-09-16";
+    const small = { ...septemberSchedule, dueDate, amountMinor: 15_000n };
+    const large = { ...small, amountMinor: 25_000n };
+    const read = (schedules: ScheduleRow[]) =>
+      projectBills({
+        ...september,
+        accounts: [payer],
+        series: active ? [{ ...largeLoan, day: 1, nextExpected: "2026-10-01" }] : [],
+        occurrences: [{ ...targetBill, expectedDate: dueDate, status: "skipped" }],
+        schedules,
+      });
+    const original = read([small, large]);
+    expect(original.rows).toHaveLength(2);
+    expect(original.committed).toEqual([{ currency: "EUR", amountMinor: 25_000n }]);
+    expect(read([large, small, { ...small }, { ...large }])).toEqual(original);
+    expect(read([small, { ...small }, large, { ...large }])).toEqual(original);
+  },
+);
 
 test.each([
   { smaller: "14", larger: "18", siblings: true },
