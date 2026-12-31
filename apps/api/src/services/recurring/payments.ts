@@ -704,6 +704,8 @@ export async function reconcileSeriesPayments(
     const peerTargets = bill.seriesId
       ? targets
       : targets.filter((row) => {
+          if (row.status === "tombstoned")
+            return row.id === owner?.id || (!specific && eligibility.nonRejected.has(row.id));
           if (variableSuggestion(row)) return false;
           if (competingIds.has(row.id)) return true;
           return (

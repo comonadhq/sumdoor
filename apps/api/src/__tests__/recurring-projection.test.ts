@@ -9296,6 +9296,74 @@ test.each([
     }),
 );
 
+test.each([
+  { status: "skipped", amount: 15_000 },
+  { status: "expected", amount: 15_000 },
+  { status: "skipped", amount: 50_000 },
+] as const)(
+  "[control:B20-TOMBSTONED-RECHECK-DB] history keeps the $status target bill for $amount with the matching loan",
+  ({ status, amount }) =>
+    withProjection(async (db, spaceId, userId) => {
+      const { series, bill } = await monthlyLoans(db, spaceId);
+      const active = uuid();
+      const peer = uuid();
+      const id = uuid();
+      const expectedDate = "2026-09-10";
+      await series(peer, "10", undefined, amount);
+      await db
+        .update(recurringSeries)
+        .set({ status: "tombstoned" })
+        .where(eq(recurringSeries.id, peer));
+      const transactionId = await series(active, "10", "10");
+      await db
+        .insert(billOccurrences)
+        .values({ ...bill, id, expectedDate, expectedMinor: amount, status });
+      const read = async () => {
+        const [row] = await db.select().from(recurringSeries).where(eq(recurringSeries.id, active));
+        return row;
+      };
+      expect(await read()).toMatchObject({ lastSeen: expectedDate, nextExpected: octoberPayment });
+      await withPinnedDay(september.asOf, async () => {
+        if (status === "skipped") await unlinkPayment(db, spaceId, userId, transactionId);
+        await db
+          .update(transactions)
+          .set({ status: "excluded" })
+          .where(eq(transactions.id, transactionId));
+        await recheckHistory(db, spaceId);
+        const reverted = await read();
+        expect(reverted?.memberTransactionIds).not.toContain(transactionId);
+        if (status === "expected") {
+          await db
+            .update(transactions)
+            .set({ status: "posted" })
+            .where(eq(transactions.id, transactionId));
+          await recheckHistory(db, spaceId);
+          expect((await read())?.memberTransactionIds).toContain(transactionId);
+        } else {
+          const projection = await recurringProjection(db, spaceId, september);
+          const reminders = await reminderEvents(db, spaceId, "2026-09-07");
+          const sameAmount = amount === 50_000;
+          expect({
+            next: reverted?.nextExpected,
+            committed: projection.committed,
+            events: reminders.map((row) => row.event),
+          }).toEqual({
+            next: sameAmount ? octoberPayment : expectedDate,
+            committed: sameAmount ? [] : committedPayment,
+            events: sameAmount ? [] : ["bill.due_soon"],
+          });
+        }
+        const [stored] = await db.select().from(billOccurrences).where(eq(billOccurrences.id, id));
+        expect(stored).toMatchObject({
+          status,
+          expectedMinor: amount,
+          transactionId: null,
+          seriesId: null,
+        });
+      });
+    }),
+);
+
 test.each(["paid", "skipped"] as const)(
   "[control:B20-TOMBSTONED-TARGET-DB] a smaller loan's %s bill leaves the active loan due with or without schedules",
   (status) =>
