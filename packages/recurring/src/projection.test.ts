@@ -2928,3 +2928,38 @@ test("[control:B20-OTHER-MEMBER] a payment on a series leaves an unrelated targe
     committedMinor: 25_000n,
   });
 });
+
+test.each([
+  { primary: "11", other: "09", variable: false },
+  { primary: "09", other: "10", variable: false },
+  { primary: "11", other: "09", variable: true },
+])(
+  "[control:B20-SHIFTED-PAYER] the series payer keeps the bill on shifts $primary and $other with a variable amount $variable",
+  ({ primary, other, variable }) => {
+    const otherAmount = variable ? 15_000n : 50_000n;
+    const accounts = [
+      { ...payer, balanceMinor: 50_000n },
+      { ...payer, accountId: "other", balanceMinor: otherAmount },
+    ];
+    const series = [{ ...largeLoan, nextExpected: "2026-10-10", amountAgnostic: variable }];
+    const occurrences: Occurrence[] = [
+      { ...detachedBill, status: "overdue" },
+      { ...targetBill, expectedMinor: otherAmount },
+    ];
+    const due = { ...septemberSchedule, amountMinor: variable ? 12_000n : 50_000n };
+    const schedules = [
+      { ...due, dueDate: "2026-09-" + primary },
+      { ...due, dueDate: "2026-09-" + other, payingAccountId: "other" },
+    ];
+    const read = () => projectBills({ ...september, series, occurrences, schedules, accounts });
+    const result = read();
+    const covered = { projectedBalanceMinor: 0n, mayNotBeCovered: false };
+    expect(result.rows).toMatchObject([
+      { ...covered, occurrenceId: detachedBill.id, payingAccountId: payer.accountId },
+      { ...covered, occurrenceId: targetBill.id, payingAccountId: "other" },
+    ]);
+    schedules.reverse();
+    occurrences.reverse();
+    expect(read()).toEqual(result);
+  },
+);

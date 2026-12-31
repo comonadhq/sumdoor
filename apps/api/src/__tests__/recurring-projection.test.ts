@@ -8485,3 +8485,69 @@ test("[control:B20-OTHER-AMOUNT-DB] an unrelated skip leaves both loan debits an
       reminders: 1,
     });
   }));
+
+test.each([
+  { primary: "11", other: "09", variable: false },
+  { primary: "09", other: "10", variable: false },
+  { primary: "11", other: "09", variable: true },
+])(
+  "[control:B20-SHIFTED-PAYER-DB] each payer covers one bill with shifts $primary and $other and a variable amount $variable",
+  ({ primary, other, variable }) =>
+    withProjection(async (db, spaceId) => {
+      const { series, schedule, bill } = await monthlyLoans(db, spaceId);
+      const active = uuid();
+      await series(active, "10");
+      await db
+        .update(recurringSeries)
+        .set({ nextExpected: "2026-10-10", amountAgnostic: variable })
+        .where(eq(recurringSeries.id, active));
+      const secondary = uuid();
+      await db.insert(accounts).values({
+        id: secondary,
+        spaceId,
+        kind: "checking",
+        name: "Checking 2",
+        classification: "asset",
+        currency: "EUR",
+        historyCompleteFrom: "2025-01-01",
+      });
+      const otherAmount = variable ? 15_000 : 50_000;
+      const balance = {
+        spaceId,
+        date: september.asOf,
+        currency: "EUR",
+        source: "derived",
+      } as const;
+      await db.insert(accountBalancesDaily).values([
+        { ...balance, accountId: schedule.payingAccountId, balanceMinor: 50_000 },
+        { ...balance, accountId: secondary, balanceMinor: otherAmount },
+      ]);
+      const stored = { ...bill, expectedDate: "2026-09-10" };
+      const id = uuid();
+      await db.insert(billOccurrences).values([
+        {
+          ...stored,
+          ...seriesBillTarget(bill, true),
+          seriesId: active,
+          source: "series",
+          status: "overdue",
+          expectedMinor: 50_000,
+        },
+        { ...stored, id, status: "expected", expectedMinor: otherAmount },
+      ]);
+      const due = { ...schedule, amountMinor: variable ? 12_000n : 50_000n };
+      const schedules = [
+        { ...due, dueDate: "2026-09-" + primary },
+        { ...due, dueDate: "2026-09-" + other, payingAccountId: secondary },
+      ];
+      const result = await recurringProjection(db, spaceId, september, schedules);
+      const covered = { projectedBalanceMinor: 0, mayNotBeCovered: false };
+      expect(result.rows).toMatchObject([
+        { ...covered, seriesId: active, payingAccountId: schedule.payingAccountId },
+        { ...covered, occurrenceId: id, payingAccountId: secondary },
+      ]);
+      expect(await recurringProjection(db, spaceId, september, schedules.reverse())).toEqual(
+        result,
+      );
+    }),
+);

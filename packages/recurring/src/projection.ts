@@ -508,11 +508,11 @@ export function orderedBills(
     })
     .sort(
       (a, b) =>
+        a.payerRank - b.payerRank ||
         a.bestDist - b.bestDist ||
         a.amountRank - b.amountRank ||
         a.schedule.dueDate.localeCompare(b.schedule.dueDate) ||
         a.target.localeCompare(b.target) ||
-        a.payerRank - b.payerRank ||
         a.order.localeCompare(b.order),
     );
   const claimedSeriesSlots = new Set<string>();
