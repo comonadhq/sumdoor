@@ -10148,3 +10148,61 @@ test.each([
       expect(result.coverage).toEqual({ state: "ready", reasons: [] });
     }),
 );
+
+test("[control:B20-SHIFTED-MEMBER-DB] the second loan keeps its early payment when the first schedule moves closer", () =>
+  withProjection(async (db, spaceId) => {
+    const { second, schedule, other, bill } = await siblingPayers(
+      db,
+      spaceId,
+      false,
+      undefined,
+      "14",
+    );
+    const transactionId = uuid();
+    const dueDate = "2026-09-14";
+    await db.insert(transactions).values({
+      spaceId,
+      id: transactionId,
+      accountId: other,
+      bookedDate: september.asOf,
+      currency: "EUR",
+      amountMinor: -50_000,
+      status: "posted",
+      manual: true,
+    });
+    await db
+      .update(recurringSeries)
+      .set({
+        memberTransactionIds: sql`array_append(member_transaction_ids, ${transactionId}::uuid)`,
+      })
+      .where(eq(recurringSeries.id, second));
+    await db.insert(billOccurrences).values({
+      ...bill,
+      source: "series",
+      seriesId: second,
+      expectedDate: dueDate,
+      expectedMinor: 50_000,
+      status: "expected",
+    });
+    await db
+      .update(accountBalancesDaily)
+      .set({
+        date: midSeptember.asOf,
+        balanceMinor: sql`case when account_id = ${other} then 0 else balance_minor end`,
+      })
+      .where(eq(accountBalancesDaily.spaceId, spaceId));
+    const result = await recurringProjection(db, spaceId, midSeptember, [
+      { ...schedule, dueDate: "2026-09-13" },
+      { ...schedule, payingAccountId: other, dueDate },
+    ]);
+    expect(result.rows[1]).toMatchObject({
+      seriesId: second,
+      dueDate,
+      payingAccountId: other,
+      transactionId,
+      status: "paid",
+      mayNotBeCovered: false,
+    });
+    expect(result.committed).toEqual(committedPayment);
+    expect(result).toEqual(await recurringProjection(db, spaceId, midSeptember, []));
+  }));

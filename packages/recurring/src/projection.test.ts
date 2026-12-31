@@ -3783,3 +3783,50 @@ test.each([
     expect(result.coverage.state).toBe("ready");
   },
 );
+
+test("[control:B20-SHIFTED-MEMBER] the second loan keeps its early payment when the first schedule moves closer", () => {
+  const dueDate = "2026-09-14";
+  const second = {
+    ...largeLoan,
+    id: "second",
+    primaryAccountId: "B",
+    day: 14,
+    nextExpected: dueDate,
+  };
+  const read = (schedules: ScheduleRow[]) =>
+    projectBills({
+      ...september,
+      asOf: "2026-09-15",
+      accounts: [
+        { ...payer, balanceMinor: 50_000n },
+        { ...payer, accountId: "B", balanceMinor: 0n },
+      ],
+      series: [largeLoan, second],
+      occurrences: [{ ...septemberBill, seriesId: second.id, expectedDate: dueDate }],
+      memberPayments: [
+        {
+          seriesId: second.id,
+          targetAccountId: second.targetAccountId,
+          cadence: second.cadence,
+          dayWindow: second.dayWindow,
+          tolerancePct: 2,
+          payments: [{ ...payment, effectiveDate: september.asOf }],
+        },
+      ],
+      schedules,
+    });
+  const result = read([
+    { ...septemberSchedule, dueDate: "2026-09-13" },
+    { ...septemberSchedule, payingAccountId: "B", dueDate },
+  ]);
+  expect(result.rows[1]).toMatchObject({
+    seriesId: second.id,
+    dueDate,
+    payingAccountId: "B",
+    transactionId: payment.id,
+    status: "paid",
+    mayNotBeCovered: false,
+  });
+  expect(result.committed).toEqual([{ currency: "EUR", amountMinor: 50_000n }]);
+  expect(result).toEqual(read([]));
+});

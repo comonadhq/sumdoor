@@ -636,7 +636,8 @@ export function orderedBills(
         if (nearest.length === 1 && nearest[0] && !edges.get(row)?.length)
           historicalOrder.set(id, JSON.stringify([dueDate, "series", nearest[0].id]));
       }
-      for (const owner of nearest) addDate(sharedScheduleDates, owner.id, dueDate);
+      const owners = slot?.kind === "series" ? [slot.owner] : (slot?.owners ?? nearest);
+      for (const owner of owners) addDate(sharedScheduleDates, owner.id, dueDate);
       placeSchedule(id, { ...blank, ...schedule, dueDate });
     }
   }
