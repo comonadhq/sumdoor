@@ -139,6 +139,8 @@
       "controls": [
         "B20-CASH",
         "B20-PAYER",
+        "B20-SCOPED-PAYER",
+        "B20-SCOPED-PAYER-DB",
         "B20-TARGET-PAYER",
         "B20-TARGET-KEY",
         "B20-TARGET-BALANCE",

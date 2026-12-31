@@ -8334,3 +8334,84 @@ test.each(["2026-09-10", "2026-09-09"])(
       ]);
     }),
 );
+
+test.each([false, true])(
+  "[control:B20-SCOPED-PAYER-DB] each payer keeps its balance on a shared loan date with a variable amount %s",
+  (variable) =>
+    withProjection(async (db, spaceId) => {
+      const { series, schedule, bill } = await monthlyLoans(db, spaceId);
+      const active = uuid();
+      await series(active, "10");
+      const other = uuid();
+      await db.insert(accounts).values({
+        id: other,
+        spaceId,
+        kind: "checking",
+        name: "Checking 2",
+        classification: "asset",
+        currency: "EUR",
+        historyCompleteFrom: "2025-01-01",
+      });
+      const [low, high] = orderedIds(schedule.payingAccountId, other);
+      const primary = variable ? low : high;
+      const secondary = variable ? high : low;
+      await db
+        .update(recurringSeries)
+        .set({ primaryAccountId: primary, nextExpected: "2026-10-10", amountAgnostic: variable })
+        .where(eq(recurringSeries.id, active));
+      const balance = {
+        spaceId,
+        date: september.asOf,
+        currency: "EUR",
+        source: "derived",
+      } as const;
+      await db.insert(accountBalancesDaily).values([
+        { ...balance, accountId: primary, balanceMinor: 100_000 },
+        { ...balance, accountId: secondary, balanceMinor: 10_000 },
+      ]);
+      const id = uuid();
+      const stored = { ...bill, expectedDate: "2026-09-10" };
+      await db.insert(billOccurrences).values([
+        {
+          ...stored,
+          ...seriesBillTarget(bill, true),
+          seriesId: active,
+          source: "series",
+          status: "overdue",
+          expectedMinor: 50_000,
+        },
+        { ...stored, id, status: "expected", expectedMinor: variable ? 15_000 : 50_000 },
+      ]);
+      const due = { ...schedule, dueDate: stored.expectedDate };
+      const first = {
+        ...due,
+        payingAccountId: primary,
+        name: variable ? "Variable loan 1" : "Loan 1",
+        amountMinor: variable ? 12_000n : 50_000n,
+      };
+      const second = {
+        ...due,
+        payingAccountId: secondary,
+        name: variable ? "Other loan 2" : "Loan 2",
+        amountMinor: variable ? 15_000n : 50_000n,
+      };
+      const result = await recurringProjection(db, spaceId, september, [first, second]);
+      expect(await recurringProjection(db, spaceId, september, [second, first])).toEqual(result);
+      expect(result.coverage).toEqual({ state: "ready", reasons: [] });
+      expect(result.rows).toMatchObject([
+        {
+          seriesId: active,
+          payingAccountId: primary,
+          projectedBalanceMinor: 50_000,
+          mayNotBeCovered: false,
+        },
+        {
+          occurrenceId: id,
+          payingAccountId: secondary,
+          name: second.name,
+          projectedBalanceMinor: variable ? -5_000 : -40_000,
+          mayNotBeCovered: true,
+        },
+      ]);
+    }),
+);

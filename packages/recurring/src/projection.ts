@@ -291,18 +291,18 @@ export function orderedBills(
     if (peerId) addDate(peerSlotsByPeer, peerId, row.expectedDate);
     return !isPeer(row.id);
   });
-  const targetOnlyDates = new Set<string>();
+  const targetOnlyAmounts = new Map<string, bigint | null>();
   for (const row of eligibleOccurrences) {
     if (row.seriesId !== null || !row.targetAccountId || !row.cadence || !row.currency) continue;
     const target = targetKey(row.targetAccountId, row.cadence, row.currency);
-    targetOnlyDates.add(`${target}\0${row.expectedDate}`);
+    targetOnlyAmounts.set(`${target}\0${row.expectedDate}`, storedAmount(row).amountMinor);
   }
   const seriesScopedDates = new Set<string>();
   for (const row of eligibleOccurrences) {
     const direct = directSeries(row);
     if (!direct || direct.targetAccountId === null) continue;
     const target = targetKey(direct.targetAccountId, direct.cadence, direct.currency);
-    if (row.targetAccountId === null || targetOnlyDates.has(`${target}\0${row.expectedDate}`))
+    if (row.targetAccountId === null || targetOnlyAmounts.has(`${target}\0${row.expectedDate}`))
       seriesScopedDates.add(`${direct.id}\0${row.expectedDate}`);
   }
   function isSeriesScoped(seriesId: string, date: string) {
@@ -440,6 +440,19 @@ export function orderedBills(
       [...dates].filter((date) => others.every((s) => slotsBySeries.get(s.id)?.has(date))),
     );
   }
+  function matchesScopedSeries(
+    series: CalendarSeries,
+    schedule: Omit<ScheduleRow, "spaceId">,
+    slot: string,
+  ) {
+    if (!targetOnlyAmounts.has(slot)) return true;
+    if (series.amountAgnostic)
+      return (
+        schedule.amountMinor !== targetOnlyAmounts.get(slot) ||
+        schedule.payingAccountId === series.primaryAccountId
+      );
+    return matchesSeriesAmount(series, schedule);
+  }
   const schedules = (input.schedules ?? [])
     .flatMap(({ spaceId: owner, ...schedule }, index) => {
       if (owner !== spaceId) return [];
@@ -480,8 +493,15 @@ export function orderedBills(
       const bestDist = rawDates?.has(closest)
         ? Math.abs(calendarDay(closest) - calendarDay(schedule.dueDate))
         : Infinity;
-      const amountRank =
-        !peerId && singleUseSlots.get(`${target}\0${closest}`) === schedule.amountMinor ? 0 : 1;
+      const slot = `${target}\0${closest}`;
+      const amountRank = !peerId && singleUseSlots.get(slot) === schedule.amountMinor ? 0 : 1;
+      const payerRank =
+        series &&
+        isSeriesScoped(series.id, closest) &&
+        schedule.payingAccountId === series.primaryAccountId &&
+        matchesScopedSeries(series, schedule, slot)
+          ? 0
+          : 1;
       return [
         {
           schedule,
@@ -496,6 +516,7 @@ export function orderedBills(
           closest,
           bestDist,
           amountRank,
+          payerRank,
           order: scheduleOrder(schedule),
         },
       ];
@@ -506,6 +527,7 @@ export function orderedBills(
         a.amountRank - b.amountRank ||
         a.schedule.dueDate.localeCompare(b.schedule.dueDate) ||
         a.target.localeCompare(b.target) ||
+        a.payerRank - b.payerRank ||
         a.order.localeCompare(b.order),
     );
   const claimedSeriesSlots = new Set<string>();
@@ -550,8 +572,10 @@ export function orderedBills(
         !rawDates?.has(dueDate))
     )
       ownerId = uniqueOwner;
-    if (scoped && (!targetOnlyDates.has(slot) || matchesSeriesAmount(series, schedule)))
-      ownerId = series.id;
+    if (scoped && matchesScopedSeries(series, schedule, slot)) {
+      if (!claimedSeriesSlots.has(`${series.id}\0${dueDate}`)) ownerId = series.id;
+      else if (!targetOnlyAmounts.has(slot)) continue;
+    }
     const singleUse = !ownerId && !peerId && singleUseSlots.has(slot);
     const claimedElsewhere = singleUse && !available(dueDate);
     const matched = singleUse && rawDates?.has(dueDate) && !claimedElsewhere;

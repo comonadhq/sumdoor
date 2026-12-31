@@ -2767,3 +2767,50 @@ test.each(["2026-09-10", "2026-09-09"])(
     ]);
   },
 );
+
+test.each([
+  { variable: false, ownAmount: 50_000n, otherAmount: 50_000n },
+  { variable: true, ownAmount: 12_000n, otherAmount: 15_000n },
+  { variable: true, ownAmount: 15_000n, otherAmount: 15_000n },
+])(
+  "[control:B20-SCOPED-PAYER] a shared date keeps the second payer for $ownAmount and $otherAmount",
+  ({ variable, ownAmount, otherAmount }) => {
+    const other = variable ? "second" : "another";
+    const accounts = [
+      { ...payer, balanceMinor: 100_000n },
+      { ...payer, accountId: other, balanceMinor: 10_000n },
+    ];
+    const series = [{ ...largeLoan, nextExpected: "2026-10-10", amountAgnostic: variable }];
+    const occurrences: Occurrence[] = [
+      { ...detachedBill, status: "overdue" },
+      { ...targetBill, expectedMinor: otherAmount },
+    ];
+    const own = { ...septemberSchedule, amountMinor: ownAmount, name: "Loan 1" };
+    const second = {
+      ...septemberSchedule,
+      amountMinor: otherAmount,
+      payingAccountId: other,
+      name: "Loan 2",
+    };
+    const read = (schedules: ScheduleRow[]) =>
+      projectBills({ ...september, series, occurrences, schedules, accounts });
+    const result = read([own, second]);
+    expect(read([second, own])).toEqual(result);
+    expect(result.coverage).toEqual({ state: "ready", reasons: [] });
+    expect(result.rows).toMatchObject([
+      {
+        occurrenceId: detachedBill.id,
+        payingAccountId: payer.accountId,
+        projectedBalanceMinor: 50_000n,
+        mayNotBeCovered: false,
+      },
+      {
+        occurrenceId: targetBill.id,
+        payingAccountId: other,
+        name: second.name,
+        projectedBalanceMinor: variable ? -5_000n : -40_000n,
+        mayNotBeCovered: true,
+      },
+    ]);
+  },
+);
