@@ -273,13 +273,12 @@ type Cost = readonly [
   distance: bigint,
   slotKind: bigint,
   missingPayment: bigint,
-  historyDistance: bigint,
   minPaymentGap: bigint,
   sharedPayer: bigint,
   amountGap: bigint,
 ];
 
-const zeroCost: Cost = [0n, 0n, 0n, 0n, 0n, 0n, 0n, 0n, 0n];
+const zeroCost: Cost = [0n, 0n, 0n, 0n, 0n, 0n, 0n, 0n];
 
 function addCost(a: Cost, b: Cost): Cost {
   return [
@@ -291,16 +290,15 @@ function addCost(a: Cost, b: Cost): Cost {
     a[5] + b[5],
     a[6] + b[6],
     a[7] + b[7],
-    a[8] + b[8],
   ];
 }
 
 function negateCost(cost: Cost): Cost {
-  return [-cost[0], -cost[1], -cost[2], -cost[3], -cost[4], -cost[5], -cost[6], -cost[7], -cost[8]];
+  return [-cost[0], -cost[1], -cost[2], -cost[3], -cost[4], -cost[5], -cost[6], -cost[7]];
 }
 
 function compareCost(a: Cost, b: Cost) {
-  for (const i of [0, 1, 2, 3, 4, 5, 6, 7, 8] as const) {
+  for (const i of [0, 1, 2, 3, 4, 5, 6, 7] as const) {
     if (a[i] !== b[i]) return a[i] < b[i] ? -1 : 1;
   }
   return 0;
@@ -308,28 +306,7 @@ function compareCost(a: Cost, b: Cost) {
 
 type ScheduleEdge = { schedule: ScheduleRow; slot: ScheduleSlot; cost: Cost };
 
-function rankHistoricalSlots(choices: readonly ScheduleEdge[]) {
-  const nearestPaid = new Map<string, bigint>();
-  for (const { slot, cost } of choices) {
-    const [payer, amount, distance, , missing] = cost;
-    if (slot.kind !== "historical" || missing !== 0n) continue;
-    const key = `${payer}:${amount}`;
-    const best = nearestPaid.get(key);
-    if (best === undefined || distance < best) nearestPaid.set(key, distance);
-  }
-  for (const edge of choices) {
-    if (edge.slot.kind !== "historical") continue;
-    const [payer, amount, distance, kind, missing, original, gap, shared, amountGap] = edge.cost;
-    if (missing !== 1n) continue;
-    const paid = nearestPaid.get(`${payer}:${amount}`);
-    if (paid !== undefined && distance < paid) {
-      edge.cost = [payer, amount, paid, kind, missing, original, gap, shared, amountGap];
-    }
-  }
-}
-
 function matchSchedules(edges: ReadonlyMap<ScheduleRow, ScheduleEdge[]>) {
-  for (const choices of edges.values()) rankHistoricalSlots(choices);
   const matches = minimumCostMatching(edges);
   const historical = new Map<ScheduleRow, ScheduleEdge[]>();
   for (const [schedule, choices] of edges) {
@@ -337,16 +314,31 @@ function matchSchedules(edges: ReadonlyMap<ScheduleRow, ScheduleEdge[]>) {
     const alternatives: ScheduleEdge[] = [];
     for (const { slot, cost } of choices) {
       if (slot.kind !== "historical") continue;
-      const [payer, amount, , kind, missing, distance, gap, shared, amountGap] = cost;
+      const [payer, amount, distance, kind, missing, gap, shared, amountGap] = cost;
       alternatives.push({
         schedule,
         slot,
-        cost: [payer, amount, missing, distance, kind, gap, shared, amountGap, 0n],
+        cost: [payer, amount, missing, distance, kind, gap, shared, amountGap],
       });
     }
     historical.set(schedule, alternatives);
   }
-  for (const [schedule, slot] of minimumCostMatching(historical)) matches.set(schedule, slot);
+  const occupied = new Set(matches.values());
+  const nearer = new Map<ScheduleRow, ScheduleEdge[]>();
+  for (const [schedule, slot] of minimumCostMatching(historical)) {
+    matches.set(schedule, slot);
+    const choices = edges.get(schedule) ?? [];
+    const assigned = choices.find((edge) => edge.slot === slot);
+    if (!assigned) continue;
+    const open = choices.filter(
+      (edge) =>
+        edge.slot.kind !== "historical" &&
+        !occupied.has(edge.slot) &&
+        compareCost(edge.cost, assigned.cost) < 0,
+    );
+    if (open.length) nearer.set(schedule, [assigned, ...open]);
+  }
+  for (const [schedule, slot] of minimumCostMatching(nearer)) matches.set(schedule, slot);
   return matches;
 }
 
@@ -451,7 +443,6 @@ function scheduleCost(
     BigInt(distance),
     slot.kind === "series" ? 0n : slot.kind === "singleUse" ? 1n : 2n,
     missingPayment,
-    slot.kind === "historical" ? BigInt(distance) : 0n,
     BigInt(minPaymentGap ?? 0),
     slot.kind === "singleUse" && payerMatched ? 1n : 0n,
     amountGap,

@@ -4998,3 +4998,28 @@ test("[control:B20-PAID-PATH] an unpaid loan leaves both payments available acro
   expect(paid.committed).toEqual([]);
   expect(read([first, second, extra])).toEqual(paid);
 });
+
+test("[control:B20-PAID-CYCLE] a payment on its own date leaves three September debits due", () => {
+  const paid = { ...largeLoan, id: "paid", day: 1, dayWindow: 10, nextExpected: "2026-10-01" };
+  const result = projectBills({
+    ...september,
+    asOf: "2026-09-20",
+    accounts: [payer],
+    series: [
+      { ...largeLoan, id: "middle", day: 15, nextExpected: "2026-09-15" },
+      { ...largeLoan, id: "past", nextExpected: "2026-10-10" },
+      { ...largeLoan, day: 19, nextExpected: "2026-09-19" },
+      paid,
+    ],
+    occurrences: [],
+    schedules: [septemberSchedule, { ...septemberSchedule, dueDate: september.from }],
+    memberPayments: [loanMember(paid, september.from)],
+  });
+  expect(result.committed).toEqual([{ currency: "EUR", amountMinor: 150_000n }]);
+  expect(result.rows).toMatchObject([
+    { dueDate: september.from, status: "paid", transactionId: payment.id },
+    { dueDate: "2026-09-10", status: "overdue" },
+    { dueDate: "2026-09-15", status: "overdue" },
+    { dueDate: "2026-09-19", status: "overdue" },
+  ]);
+});

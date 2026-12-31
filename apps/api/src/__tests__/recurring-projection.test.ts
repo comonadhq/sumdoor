@@ -11404,3 +11404,25 @@ test("[control:B20-PAID-PATH-DB] an unpaid loan leaves both payments available a
     await octoberLoan(db, extra, "12", 0);
     expect(await read()).toEqual(paid);
   }));
+
+test("[control:B20-PAID-CYCLE-DB] a payment on its own date leaves three September debits due", () =>
+  withProjection(async (db, spaceId) => {
+    const { series, schedule, dueInOctober } = await monthlyLoans(db, spaceId);
+    await series(uuid(), "15", undefined, 50_000);
+    await dueInOctober("10");
+    await series(uuid(), "19", undefined, 50_000);
+    const paid = uuid();
+    const transactionId = await series(paid, "01", "01", 50_000);
+    await octoberLoan(db, paid, "01", 10);
+    const result = await recurringProjection(db, spaceId, { ...september, asOf: "2026-09-20" }, [
+      { ...schedule, dueDate: "2026-09-10" },
+      { ...schedule, dueDate: september.from },
+    ]);
+    expect(result.committed).toEqual([{ currency: "EUR", amountMinor: 150_000 }]);
+    expect(result.rows).toMatchObject([
+      { dueDate: september.from, status: "paid", transactionId },
+      { dueDate: "2026-09-10", status: "overdue" },
+      { dueDate: "2026-09-15", status: "overdue" },
+      { dueDate: "2026-09-19", status: "overdue" },
+    ]);
+  }));

@@ -230,7 +230,9 @@
         "B20-PAID-PAYER",
         "B20-PAID-PAYER-DB",
         "B20-PAID-PATH",
-        "B20-PAID-PATH-DB"
+        "B20-PAID-PATH-DB",
+        "B20-PAID-CYCLE",
+        "B20-PAID-CYCLE-DB"
       ]
     },
     {
