@@ -509,8 +509,27 @@ export function orderedBills(
         currency: schedule.currency,
         dueDate: schedule.dueDate,
       };
-      const owners =
+      const nearest =
         series === null && matchesGroup(group, identity) ? targetBillOwners(group, identity) : [];
+      const owners = [...nearest];
+      if (nearest.length === 1 && nearest[0]?.primaryAccountId !== schedule.payingAccountId) {
+        for (const sibling of group) {
+          if (
+            sibling.primaryAccountId !== schedule.payingAccountId ||
+            !matchesGroup([sibling], identity)
+          )
+            continue;
+          const dates = ownSlotsBySeries.get(sibling.id);
+          if (!dates) continue;
+          const date = nearestSlot(
+            dates,
+            schedule.dueDate,
+            sibling.cadence,
+            sibling.dayWindow ?? 0,
+          );
+          if (dates.has(date)) owners.push(sibling);
+        }
+      }
       const ownerSeries = series ?? (owners.length === 1 ? owners[0] : undefined);
       const ownerId = series === null ? ownerSeries?.id : undefined;
       const dayWindow = (peerId ? input.peerDayWindows?.get(peerId) : ownerSeries?.dayWindow) ?? 0;
@@ -555,11 +574,12 @@ export function orderedBills(
             : 2;
       const payerRank =
         payerSlot?.rank ??
-        (series &&
-        isSeriesScoped(series.id, closest) &&
-        schedule.payingAccountId === series.primaryAccountId &&
-        matchesScopedSeries(series, schedule, slot)
-          ? exactAmount(series, schedule.amountMinor)
+        (ownerSeries &&
+        schedule.payingAccountId === ownerSeries.primaryAccountId &&
+        (series
+          ? isSeriesScoped(series.id, closest) && matchesScopedSeries(series, schedule, slot)
+          : ownSlotsBySeries.get(ownerSeries.id)?.has(closest))
+          ? exactAmount(ownerSeries, schedule.amountMinor)
             ? 0
             : 1
           : 2);
@@ -607,8 +627,9 @@ export function orderedBills(
     const claim = uniqueOwner ?? order;
     const multipleOwners = series === null && owners.length > 1;
     function available(date: string) {
-      const owner = uniqueOwner ?? series?.id;
-      if (owner && ownSlotsBySeries.get(owner)?.has(date)) return true;
+      if (series && ownSlotsBySeries.get(series.id)?.has(date)) return true;
+      if (uniqueOwner && ownSlotsBySeries.get(uniqueOwner)?.has(date))
+        return !claimedSeriesSlots.has(`${uniqueOwner}\0${date}`);
       const slot = `${target}\0${date}`;
       if (multipleOwners) {
         if (
@@ -646,6 +667,7 @@ export function orderedBills(
     let ownerId: string | undefined;
     if (
       uniqueOwner &&
+      !claimedSeriesSlots.has(`${uniqueOwner}\0${dueDate}`) &&
       (ownSlotsBySeries.get(uniqueOwner)?.has(dueDate) ||
         candidates.has(JSON.stringify([dueDate, "series", uniqueOwner])) ||
         !singleUseSlots.has(slot) ||
@@ -680,7 +702,7 @@ export function orderedBills(
     if (ownerId && !matched && !claimedElsewhere) claimedSeriesSlots.add(`${ownerId}\0${dueDate}`);
     const id = peerId
       ? JSON.stringify([dueDate, "peer", peerId])
-      : claimedElsewhere
+      : claimedElsewhere || (owners.length > 0 && !ownerId && !matched)
         ? JSON.stringify([dueDate, "schedule", target, order])
         : ownerId && !matched
           ? JSON.stringify([dueDate, "series", ownerId])

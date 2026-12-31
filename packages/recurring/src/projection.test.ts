@@ -3206,7 +3206,7 @@ test.each([
     const occurrences = stored ? [{ ...targetBill, expectedMinor: 50_000n }] : [];
     const shifted = { ...septemberSchedule, dueDate: "2026-09-11" };
     const schedules = [shifted, { ...shifted, payingAccountId: "second" }];
-    if (secondDay === 10) schedules.push({ ...septemberSchedule, payingAccountId: "third" });
+    schedules.push({ ...septemberSchedule, payingAccountId: "third" });
     const read = () => projectBills({ ...september, series, occurrences, schedules, accounts });
     const result = read();
     expect(result.rows).toHaveLength(schedules.length);
@@ -3217,15 +3217,57 @@ test.each([
         mayNotBeCovered: false,
       });
     }
-    if (secondDay === 10)
-      expect(result.rows.find((row) => row.payingAccountId === "third")).toMatchObject({
-        occurrenceId: stored ? targetBill.id : null,
-        projectedBalanceMinor: -50_000n,
-        mayNotBeCovered: true,
-      });
+    expect(result.committed).toEqual([{ currency: "EUR", amountMinor: 150_000n }]);
+    expect(result.rows.find((row) => row.payingAccountId === "third")).toMatchObject({
+      occurrenceId: stored ? targetBill.id : null,
+      projectedBalanceMinor: -50_000n,
+      mayNotBeCovered: true,
+    });
     schedules.reverse();
     series.reverse();
     expect(read()).toEqual(result);
+  },
+);
+
+test.each([12, 13])(
+  "[control:B20-CLAIMED-DATE] a skip on the 10th leaves both extra payers due beside day %i",
+  (day) => {
+    const series = [
+      largeLoan,
+      {
+        ...largeLoan,
+        id: "second",
+        primaryAccountId: "second",
+        day,
+        nextExpected: "2026-09-" + day,
+      },
+    ];
+    const accounts = ["payer", "second", "third", "fourth"].map((accountId) => ({
+      ...payer,
+      accountId,
+      balanceMinor: accountId === "payer" || accountId === "second" ? 50_000n : 0n,
+    }));
+    const occurrences: Occurrence[] = [{ ...septemberBill, status: "skipped" }];
+    const shifted = { ...septemberSchedule, dueDate: september.asOf };
+    const schedules = [shifted, { ...shifted, payingAccountId: "second" }];
+    const read = () => projectBills({ ...september, series, occurrences, schedules, accounts });
+    for (const payingAccountId of ["third", "fourth"]) {
+      schedules.push({ ...septemberSchedule, payingAccountId });
+      const result = read();
+      expect(result.committed).toEqual([
+        { currency: "EUR", amountMinor: payingAccountId === "third" ? 100_000n : 150_000n },
+      ]);
+      expect(result.rows).toHaveLength(schedules.length);
+      expect(result.rows.find((row) => row.seriesId === largeLoan.id)?.status).toBe("skipped");
+      expect(result.rows.find((row) => row.payingAccountId === payingAccountId)).toMatchObject({
+        seriesId: null,
+        amountMinor: 50_000n,
+        mayNotBeCovered: true,
+      });
+      schedules.reverse();
+      series.reverse();
+      expect(read()).toEqual(result);
+    }
   },
 );
 

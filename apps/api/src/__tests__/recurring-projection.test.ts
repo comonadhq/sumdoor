@@ -9088,6 +9088,7 @@ async function siblingPayers(
   spaceId: string,
   reverse: boolean,
   options = { expectedMinor: 50_000, amountAgnostic: false, balance: 50_000, thirdBalance: 0 },
+  secondDay = "10",
 ) {
   const { expectedMinor, amountAgnostic, balance, thirdBalance } = options;
   const { series, schedule, bill, pay } = await monthlyLoans(db, spaceId);
@@ -9108,7 +9109,7 @@ async function siblingPayers(
     })),
   );
   await series(first, "10");
-  await series(second, "10", undefined, expectedMinor);
+  await series(second, secondDay, undefined, expectedMinor);
   await db
     .update(recurringSeries)
     .set({ primaryAccountId: other, amountAgnostic })
@@ -9292,6 +9293,82 @@ test.each([
       expect(await recurringProjection(db, spaceId, september, schedules.reverse())).toEqual(
         result,
       );
+    }),
+);
+
+test.each([
+  { day: "12", reverse: false },
+  { day: "12", reverse: true },
+  { day: "13", reverse: false },
+  { day: "13", reverse: true },
+])(
+  "[control:B20-CLAIMED-DATE-DB] extra payers keep their debits beside day $day with reversed IDs $reverse",
+  ({ day, reverse }) =>
+    withProjection(async (db, spaceId) => {
+      const { first, second, other, third, schedule, bill } = await siblingPayers(
+        db,
+        spaceId,
+        reverse,
+        undefined,
+        day,
+      );
+      const fourth = uuid();
+      await db.insert(accounts).values({
+        id: fourth,
+        spaceId,
+        name: fourth,
+        kind: "checking",
+        classification: "asset",
+        currency: "EUR",
+        historyCompleteFrom: "2025-01-01",
+      });
+      await db.insert(accountBalancesDaily).values({
+        spaceId,
+        accountId: fourth,
+        date: september.asOf,
+        balanceMinor: 0,
+        currency: "EUR",
+        source: "derived",
+      });
+      const dueDate = "2026-09-10";
+      const shifted = { ...schedule, dueDate: september.asOf };
+      for (const skipped of [false, true]) {
+        if (skipped)
+          await db.insert(billOccurrences).values({
+            ...bill,
+            source: "series",
+            seriesId: first,
+            expectedDate: dueDate,
+            expectedMinor: 50_000,
+            status: "skipped",
+          });
+        const schedules = [shifted, { ...shifted, payingAccountId: other }];
+        for (const payingAccountId of [third, fourth]) {
+          schedules.push({ ...schedule, dueDate, payingAccountId });
+          const result = await recurringProjection(db, spaceId, september, schedules);
+          expect(result.committed).toEqual([
+            { currency: "EUR", amountMinor: (schedules.length - Number(skipped)) * 50_000 },
+          ]);
+          expect(result.rows).toHaveLength(schedules.length);
+          expect(result.rows.find((row) => row.seriesId === second)).toMatchObject({
+            payingAccountId: other,
+            projectedBalanceMinor: 0,
+            mayNotBeCovered: false,
+          });
+          for (const extra of schedules.filter((row) => row.dueDate === dueDate))
+            expect(
+              result.rows.find((row) => row.payingAccountId === extra.payingAccountId),
+            ).toMatchObject({
+              seriesId: null,
+              amountMinor: 50_000,
+              projectedBalanceMinor: -50_000,
+              mayNotBeCovered: true,
+            });
+          expect(await recurringProjection(db, spaceId, september, schedules.reverse())).toEqual(
+            result,
+          );
+        }
+      }
     }),
 );
 
