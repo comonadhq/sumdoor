@@ -2694,3 +2694,76 @@ test("[control:B20-SINGLE-LOAN-SKIP] one unrelated October loan leaves the secon
     { dueDate: "2026-09-18", committedMinor: 25_000n },
   ]);
 });
+
+test.each([
+  { state: "open", amountMinor: 65_000n },
+  { state: "paid", amountMinor: 15_000n },
+  { state: "next month", amountMinor: 50_000n },
+  { state: "shifted", amountMinor: 65_000n },
+])(
+  "[control:B20-INDEPENDENT-SLOT] a third loan's skip leaves the series schedule separate when $state",
+  ({ state, amountMinor }) => {
+    const next = state === "next month";
+    const nextExpected = next ? "2026-10-10" : septemberBill.expectedDate;
+    const series = [
+      { ...largeLoan, nextExpected },
+      { ...smallLoan, day: 10, nextExpected },
+    ];
+    const occurrences: Occurrence[] = [
+      { ...targetBill, status: "skipped", expectedMinor: 25_000n },
+    ];
+    if (state === "paid")
+      occurrences.push({
+        ...detachedBill,
+        status: "paid",
+        transactionId: payment.id,
+        paymentDate: payment.effectiveDate,
+      });
+    const schedules = [septemberSchedule];
+    if (!next)
+      schedules.push({
+        ...septemberSchedule,
+        amountMinor: 25_000n,
+        dueDate: state === "shifted" ? "2026-09-09" : nextExpected,
+      });
+    const result = projectBills({ ...septemberLoan, series, occurrences, schedules });
+    expect(result.committed).toEqual([{ currency: "EUR", amountMinor }]);
+    expect(result.rows).toHaveLength(next ? 2 : 3);
+    expect(result.rows.find((row) => row.occurrenceId === targetBill.id)).toMatchObject({
+      status: "skipped",
+      amountMinor: 25_000n,
+    });
+    expect(
+      projectBills({
+        ...septemberLoan,
+        series: series.reverse(),
+        occurrences: occurrences.reverse(),
+        schedules: schedules.reverse(),
+      }),
+    ).toEqual(result);
+  },
+);
+
+test.each(["2026-09-10", "2026-09-09"])(
+  "[control:B20-INDEPENDENT-SLOT-OVERDUE] a skip beside the overdue loan leaves the schedule on %s with its series",
+  (dueDate) => {
+    const result = projectBills({
+      ...septemberLoan,
+      series: [{ ...largeLoan, day: 25, nextExpected: "2026-09-25" }],
+      occurrences: [
+        { ...detachedBill, status: "overdue" },
+        { ...targetBill, status: "skipped" },
+      ],
+      schedules: [
+        { ...septemberSchedule, dueDate },
+        { ...septemberSchedule, amountMinor: 15_000n },
+      ],
+    });
+    expect(result.committed).toEqual([{ currency: "EUR", amountMinor: 100_000n }]);
+    expect(result.rows).toMatchObject([
+      { occurrenceId: detachedBill.id, status: "overdue" },
+      { occurrenceId: targetBill.id, status: "skipped" },
+      { seriesId: largeLoan.id, dueDate: "2026-09-25" },
+    ]);
+  },
+);

@@ -269,6 +269,7 @@ export function orderedBills(
   const reserved = new Set<Bill>();
   const slots = new Map<string, Set<string>>();
   const slotsBySeries = new Map<string, Set<string>>();
+  const ownSlotsBySeries = new Map<string, Set<string>>();
   const unownedTargetSlots = new Map<string, Set<string>>();
   const singleUseSlots = new Map<string, bigint | null>();
   const sharedScheduleDates = new Map<string, Set<string>>();
@@ -311,6 +312,22 @@ export function orderedBills(
   function storedAmount(row: Occurrence) {
     return { amountMinor: row.expectedMinor ?? row.overrideAmountMinor, currency: row.currency };
   }
+  function matchesSeriesAmount(
+    series: CalendarSeries,
+    { amountMinor, currency }: ReturnType<typeof storedAmount>,
+  ) {
+    return (
+      amountMinor === null ||
+      amountMatches(
+        {
+          expectedMinor: series.expectedMinor,
+          currency: series.currency,
+          tolerancePct: series.membershipTolerancePct ?? 0,
+        },
+        { amountMinor, currency },
+      )
+    );
+  }
   function storedOwners(group: CalendarSeries[], row: Occurrence) {
     return targetBillOwners(group, {
       transactionId: row.seriesId === null ? row.transactionId : null,
@@ -328,10 +345,15 @@ export function orderedBills(
       const group = byTarget.get(key) ?? [];
       if (row.seriesId && !direct && group.length > 0) continue;
       addDate(slots, key, row.expectedDate);
-      const owners = direct ? [direct] : storedOwners(group, row);
-      if (!direct && owners.length !== 1) {
+      const amount = storedAmount(row);
+      const matches =
+        group.length < 2 || group.some((s) => s.amountAgnostic || matchesSeriesAmount(s, amount));
+      const owners = direct ? [direct] : matches ? storedOwners(group, row) : [];
+      if (owners.length === 1 && owners[0]) {
+        addDate(ownSlotsBySeries, owners[0].id, row.expectedDate);
+      } else {
         if (!owners.length) addDate(unownedTargetSlots, key, row.expectedDate);
-        singleUseSlots.set(`${key}\0${row.expectedDate}`, storedAmount(row).amountMinor);
+        singleUseSlots.set(`${key}\0${row.expectedDate}`, amount.amountMinor);
       }
       for (const owner of owners) addDate(slotsBySeries, owner.id, row.expectedDate);
     }
@@ -380,6 +402,7 @@ export function orderedBills(
       if (scheduleTarget) {
         addDate(slots, targetKey(scheduleTarget, cadence, currency), dueDate);
         addDate(slotsBySeries, id, dueDate);
+        addDate(ownSlotsBySeries, id, dueDate);
       }
       if (dueDay > reserveThrough) continue;
       const bill = {
@@ -424,7 +447,7 @@ export function orderedBills(
       const peerId = input.peerScheduleOwners?.get(index);
       const series = peerId ? undefined : singleSeries(target);
       const group = byTarget.get(target) ?? [];
-      const owners =
+      const possible =
         series === null
           ? targetBillOwners(group, {
               transactionId: null,
@@ -433,6 +456,9 @@ export function orderedBills(
               dueDate: schedule.dueDate,
             })
           : [];
+      const owners = possible.some((s) => s.amountAgnostic || matchesSeriesAmount(s, schedule))
+        ? possible
+        : [];
       const ownerSeries = series ?? (owners.length === 1 ? owners[0] : undefined);
       const ownerId = series === null ? ownerSeries?.id : undefined;
       const dayWindow = (peerId ? input.peerDayWindows?.get(peerId) : ownerSeries?.dayWindow) ?? 0;
@@ -498,6 +524,8 @@ export function orderedBills(
   } of schedules) {
     const claim = uniqueOwner ?? order;
     function available(date: string) {
+      const owner = uniqueOwner ?? series?.id;
+      if (owner && ownSlotsBySeries.get(owner)?.has(date)) return true;
       const taken = consumedSingleUseSlots.get(`${target}\0${date}`);
       return taken === undefined || taken === claim;
     }
@@ -512,27 +540,22 @@ export function orderedBills(
         : closest;
     if (calendarDay(dueDate) > endDay + reserve) continue;
     const slot = `${target}\0${dueDate}`;
-    const singleUse = !peerId && singleUseSlots.has(slot);
+    const scoped = series && isSeriesScoped(series.id, dueDate);
+    let ownerId: string | undefined;
+    if (
+      uniqueOwner &&
+      (ownSlotsBySeries.get(uniqueOwner)?.has(dueDate) ||
+        candidates.has(JSON.stringify([dueDate, "series", uniqueOwner])) ||
+        !singleUseSlots.has(slot) ||
+        !rawDates?.has(dueDate))
+    )
+      ownerId = uniqueOwner;
+    if (scoped && (!targetOnlyDates.has(slot) || matchesSeriesAmount(series, schedule)))
+      ownerId = series.id;
+    const singleUse = !ownerId && !peerId && singleUseSlots.has(slot);
     const claimedElsewhere = singleUse && !available(dueDate);
     const matched = singleUse && rawDates?.has(dueDate) && !claimedElsewhere;
     if (matched) consumedSingleUseSlots.set(slot, claim);
-    let ownerId = uniqueOwner;
-    const scoped = series && isSeriesScoped(series.id, dueDate);
-    if (
-      scoped &&
-      !matched &&
-      !claimedElsewhere &&
-      (!targetOnlyDates.has(slot) ||
-        amountMatches(
-          {
-            expectedMinor: series.expectedMinor,
-            currency: series.currency,
-            tolerancePct: series.membershipTolerancePct ?? 0,
-          },
-          schedule,
-        ))
-    )
-      ownerId = series.id;
     if (series === null && owners.length > 1 && !matched) {
       const exact = (owner: CalendarSeries) =>
         !owner.amountAgnostic && owner.expectedMinor === schedule.amountMinor;

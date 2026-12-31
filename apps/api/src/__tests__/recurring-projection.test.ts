@@ -17,6 +17,7 @@ import {
   transfers,
 } from "@sumdoor/db/schema";
 import { orderedIds } from "@sumdoor/ledger/candidates";
+import type { ScheduleRow } from "@sumdoor/recurring";
 import { eq, sql } from "drizzle-orm";
 
 import { asService, rlsContextStatement, serviceContextStatement } from "../api/roles";
@@ -8248,5 +8249,88 @@ test.each(["paid", "skipped"] as const)(
         { occurrenceId: id, status, targetAccountId: bill.targetAccountId, cadence: bill.cadence },
       ]);
       expect((await recurringProjection(db, spaceId, lateSeptember)).rows).toEqual([]);
+    }),
+);
+
+test.each([
+  { state: "open", amountMinor: 65_000 },
+  { state: "paid", amountMinor: 15_000 },
+  { state: "next month", amountMinor: 50_000 },
+  { state: "shifted", amountMinor: 65_000 },
+])(
+  "[control:B20-INDEPENDENT-SLOT-DB] a third loan's skip leaves the series schedule separate when $state",
+  ({ state, amountMinor }) =>
+    withProjection(async (db, spaceId) => {
+      const { series, bill, pay, schedule } = await monthlyLoans(db, spaceId);
+      const first = uuid();
+      await series(first, "10");
+      await series(uuid(), "10", undefined, 15_000);
+      const next = state === "next month";
+      if (next)
+        await db
+          .update(recurringSeries)
+          .set({ nextExpected: "2026-10-10" })
+          .where(eq(recurringSeries.spaceId, spaceId));
+      const expectedDate = "2026-09-10";
+      await db
+        .insert(billOccurrences)
+        .values({ ...bill, expectedDate, status: "skipped", expectedMinor: 25_000 });
+      if (state === "paid")
+        await db.insert(billOccurrences).values({
+          ...bill,
+          ...seriesBillTarget(bill, true),
+          source: "series",
+          seriesId: first,
+          expectedDate,
+          status: "paid",
+          expectedMinor: 50_000,
+          transactionId: await pay(expectedDate),
+        });
+      const schedules: ScheduleRow[] = [{ ...schedule, dueDate: expectedDate }];
+      if (!next)
+        schedules.push({
+          ...schedule,
+          dueDate: state === "shifted" ? "2026-09-09" : expectedDate,
+          amountMinor: 25_000n,
+        });
+      const result = await recurringProjection(db, spaceId, september, schedules);
+      expect(result.committed).toEqual([{ currency: "EUR", amountMinor }]);
+      expect(result.rows).toHaveLength(next ? 2 : 3);
+      expect(result.rows.find((row) => row.status === "skipped")).toMatchObject({
+        dueDate: expectedDate,
+        amountMinor: 25_000,
+      });
+    }),
+);
+
+test.each(["2026-09-10", "2026-09-09"])(
+  "[control:B20-INDEPENDENT-SLOT-OVERDUE-DB] the loan due on the 25th keeps its overdue schedule on %s",
+  (dueDate) =>
+    withProjection(async (db, spaceId) => {
+      const { series, bill, schedule } = await monthlyLoans(db, spaceId);
+      const active = uuid();
+      await series(active, "25", undefined, 50_000);
+      const stored = { ...bill, expectedDate: "2026-09-10" };
+      await db.insert(billOccurrences).values([
+        {
+          ...stored,
+          ...seriesBillTarget(bill, true),
+          source: "series",
+          seriesId: active,
+          expectedMinor: 50_000,
+          status: "overdue",
+        },
+        { ...stored, expectedMinor: 15_000, status: "skipped" },
+      ]);
+      const result = await recurringProjection(db, spaceId, september, [
+        { ...schedule, dueDate },
+        { ...schedule, dueDate: stored.expectedDate, amountMinor: 15_000n },
+      ]);
+      expect(result.committed).toEqual([{ currency: "EUR", amountMinor: 100_000 }]);
+      expect(result.rows).toMatchObject([
+        { seriesId: active, status: "overdue" },
+        { seriesId: null, status: "skipped" },
+        { seriesId: active, dueDate: "2026-09-25" },
+      ]);
     }),
 );
