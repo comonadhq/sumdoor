@@ -107,6 +107,7 @@ export interface ProjectionInput {
   asOf: string;
   series: readonly CalendarSeries[];
   occurrences: readonly Occurrence[];
+  peerOwnedOccurrenceIds?: ReadonlySet<string>;
   schedules?: readonly ScheduleRow[];
   memberPayments?: readonly {
     seriesId: string;
@@ -190,7 +191,14 @@ const blank = {
 export function orderedBills(
   input: Pick<
     ProjectionInput,
-    "spaceId" | "to" | "asOf" | "series" | "occurrences" | "schedules" | "memberPayments"
+    | "spaceId"
+    | "to"
+    | "asOf"
+    | "series"
+    | "occurrences"
+    | "schedules"
+    | "memberPayments"
+    | "peerOwnedOccurrenceIds"
   >,
 ) {
   const { spaceId, to } = input;
@@ -245,7 +253,10 @@ export function orderedBills(
     else index.set(id, new Set([date]));
   }
   const occurrences = input.occurrences.filter((row) => row.spaceId === spaceId);
-  const stored = occurrencesBySeries(occurrences);
+  const eligibleOccurrences = occurrences.filter(
+    (row) => !input.peerOwnedOccurrenceIds?.has(row.id),
+  );
+  const stored = occurrencesBySeries(eligibleOccurrences);
   function storedAmount(row: Occurrence) {
     return { amountMinor: row.expectedMinor ?? row.overrideAmountMinor, currency: row.currency };
   }
@@ -258,7 +269,7 @@ export function orderedBills(
     });
   }
   if (input.schedules?.length) {
-    for (const row of occurrences) {
+    for (const row of eligibleOccurrences) {
       const direct = directSeries(row);
       const target = row.targetAccountId ?? direct?.targetAccountId;
       const cadence = row.cadence ?? direct?.cadence;
@@ -472,6 +483,7 @@ export function orderedBills(
     const group = siblings(series);
     const byDate = new Map<string, Bill>();
     for (const bill of bySeries(series)) {
+      if (bill.occurrenceId && input.peerOwnedOccurrenceIds?.has(bill.occurrenceId)) continue;
       if (!bill.seriesId && group.length > 1) {
         const owner = targetBillOwner(group, {
           transactionId: bill.transactionId,

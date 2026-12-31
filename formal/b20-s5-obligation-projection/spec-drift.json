@@ -102,7 +102,11 @@
         "B20-TIE-SMALLER-DB",
         "B20-OUTSIDE-PAID-DB",
         "B20-TIE-ONE-SKIP-DB",
-        "B20-TIE-ONE-PAYMENT"
+        "B20-TIE-ONE-PAYMENT",
+        "B20-OTHER-CYCLES-DB",
+        "B20-OTHER-SCHEDULE-DB",
+        "B20-OTHER-OPEN-DB",
+        "B20-OTHER-REMINDER-DB"
       ]
     },
     {

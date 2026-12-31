@@ -3,7 +3,7 @@ import { billOccurrences } from "@sumdoor/db/schema";
 
 import { recurringDetection } from "../access/read-contracts";
 import type { DomainEvent } from "../emission";
-import { expectedBills, nextBills } from "./read-contracts";
+import { expectedBills, nextBills, seriesBillTarget } from "./read-contracts";
 
 export function reminderDate(asOf: string) {
   return Temporal.PlainDate.from(asOf).add({ days: 3 }).toString();
@@ -18,20 +18,19 @@ export async function reminderEvents(
   if (!mode) return [];
   const dueDate = reminderDate(asOf);
   const slots = await nextBills(db, spaceId, mode, { dueDate });
-  const due = [...slots.values()].filter((slot) => !slot.stored.size).map((slot) => slot.series);
+  const due = [...slots.values()].filter((slot) => !slot.stored.size);
   if (due.length)
     await db
       .insert(billOccurrences)
       .values(
-        due.map((row) => ({
+        due.map(({ series: row, peerOnDueDate }) => ({
           spaceId,
           source: "series" as const,
           seriesId: row.id,
           expectedDate: dueDate,
           expectedMinor: row.expectedMinor,
           currency: row.currency,
-          targetAccountId: row.targetAccountId,
-          cadence: row.targetAccountId ? row.cadence : null,
+          ...seriesBillTarget(row, peerOnDueDate),
         })),
       )
       .onConflictDoNothing();

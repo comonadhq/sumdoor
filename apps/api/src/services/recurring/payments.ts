@@ -27,6 +27,7 @@ import { canonicalRecurringMembers, type postedPayment } from "../ledger/read-co
 import {
   calendarSeries,
   paymentIdentity,
+  seriesBillTarget,
   targetBillAmount,
   targetBillFilter,
 } from "./read-contracts";
@@ -245,7 +246,7 @@ export async function settleSeries(
   eligibleAsOf: string | undefined,
   evidence: "member" | "candidate" = "member",
 ) {
-  const { spaceId, id, targetAccountId, cadence, lastSeen } = previous;
+  const { spaceId, id, targetAccountId, lastSeen } = previous;
   const known = new Set(previous.memberTransactionIds);
   const payments = memberIds.flatMap((member) => {
     const row = history.get(member);
@@ -278,29 +279,32 @@ export async function settleSeries(
       )
       .orderBy(bills.expectedDate, bills.id)
       .for("update");
-    const accepts = await targetBillFilter(
+    const ownership = await targetBillFilter(
       write,
       spaceId,
       targetAccountId && rows.some((bill) => bill.seriesId === null) ? [targetAccountId] : [],
       mode,
     );
-    const stored = rows.filter((bill) =>
-      accepts(previous, bill, () => isScheduledDate(previous, bill.expectedDate)),
-    );
+    const peerDates = new Set<string>();
+    const stored = rows.filter((bill) => {
+      const owner = ownership(previous, bill, () => isScheduledDate(previous, bill.expectedDate));
+      if (owner === "peer") peerDates.add(bill.expectedDate);
+      return owner === "own";
+    });
     const byDate = new Map(stored.map((bill) => [bill.expectedDate, bill]));
     const storedDates = [...byDate.keys()];
     const matches = matchSeriesPayments(previous, storedDates, eligible, dayWindow, evidence);
     const events: DomainEvent[] = [];
     const settled = [];
-    const occurrence = {
+    const occurrence = (expectedDate: string) => ({
       spaceId,
+      expectedDate,
       source: "series" as const,
       seriesId: id,
       expectedMinor: minorUnitsFromDriver(previous.expectedMinor),
       currency: previous.currency,
-      targetAccountId,
-      cadence: targetAccountId ? cadence : null,
-    };
+      ...seriesBillTarget(previous, peerDates.has(expectedDate)),
+    });
     for (const { dueDate, payment } of matches) {
       let bill = byDate.get(dueDate);
       if (bill) {
@@ -309,7 +313,7 @@ export async function settleSeries(
         if (!newer(payment) || !previous.nextExpected || dueDate < previous.nextExpected) continue;
         [bill] = await write
           .insert(bills)
-          .values({ ...occurrence, expectedDate: dueDate })
+          .values(occurrence(dueDate))
           .onConflictDoNothing()
           .returning();
         if (!bill) continue;
@@ -324,8 +328,7 @@ export async function settleSeries(
     if (eligibleAsOf && last && previous.nextExpected && previous.nextExpected < last.dueDate) {
       const unpaid = materializeUnpaid(previous, storedDates, matches, last.dueDate).map(
         (expectedDate) => ({
-          ...occurrence,
-          expectedDate,
+          ...occurrence(expectedDate),
           status: openStatus(expectedDate, eligibleAsOf),
         }),
       );
