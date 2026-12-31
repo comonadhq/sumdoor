@@ -3057,6 +3057,76 @@ test.each([
 );
 
 test.each([
+  { status: "skipped", day: "10" },
+  { status: "skipped", day: "11" },
+  { status: "paid", day: "10" },
+  { status: "paid", day: "11" },
+] as const)(
+  "[control:B20-SIBLING-FALLBACK] the third schedule uses the $status bill after both payers claim day $day",
+  ({ status, day }) => {
+    const accounts = ["payer", "second", "third"].map((accountId) => ({
+      ...payer,
+      accountId,
+      balanceMinor: 50_000n,
+    }));
+    const series = [largeLoan, { ...largeLoan, id: "second", primaryAccountId: "second" }];
+    const stored = { ...targetBill, status, expectedDate: september.asOf, expectedMinor: 50_000n };
+    const occurrences = [
+      status === "paid"
+        ? { ...stored, transactionId: payment.id, paymentDate: september.asOf }
+        : stored,
+    ];
+    const first = { ...septemberSchedule, dueDate: "2026-09-" + day };
+    const second = { ...first, payingAccountId: "second" };
+    const third = { ...septemberSchedule, payingAccountId: "third" };
+    const read = (schedules: ScheduleRow[]) =>
+      projectBills({ ...september, series, occurrences, schedules, accounts });
+    const result = read([first, second, third]);
+    expect(result.committed).toEqual([{ currency: "EUR", amountMinor: 100_000n }]);
+    expect(result.rows).toHaveLength(3);
+    expect(result.rows[2]).toMatchObject({ occurrenceId: stored.id, status, cashMinor: null });
+    for (const schedules of [
+      [first, second, third],
+      [second, third, first],
+      [third, first, second],
+    ]) {
+      expect(read(schedules)).toEqual(result);
+      series.reverse();
+      expect(read(schedules.reverse())).toEqual(result);
+    }
+  },
+);
+
+test.each(["name", "amount"])(
+  "[control:B20-SIBLING-MIDPOINT] schedules with a distinct %s use both dates of the same payer",
+  (field) => {
+    const firstLoan = { ...largeLoan, membershipTolerancePct: 25 };
+    const series = [firstLoan, { ...firstLoan, id: "second", day: 12, nextExpected: "2026-09-12" }];
+    const first = { ...septemberSchedule, dueDate: september.asOf, name: "Car loan" };
+    const schedules = [
+      first,
+      field === "name" ? { ...first, name: "Home loan" } : { ...first, amountMinor: 50_100n },
+    ];
+    const accounts = [{ ...payer, balanceMinor: 100_000n }];
+    const read = () => projectBills({ ...september, series, schedules, occurrences: [], accounts });
+    const result = read();
+    expect(result.committed).toEqual([{ currency: "EUR", amountMinor: 100_000n }]);
+    expect(result.rows).toMatchObject([
+      { seriesId: largeLoan.id, dueDate: "2026-09-10", projectedBalanceMinor: 50_000n },
+      {
+        seriesId: "second",
+        dueDate: "2026-09-12",
+        projectedBalanceMinor: 0n,
+        mayNotBeCovered: false,
+      },
+    ]);
+    schedules.reverse();
+    series.reverse();
+    expect(read()).toEqual(result);
+  },
+);
+
+test.each([
   { reverse: false, variable: true },
   { reverse: true, variable: true },
   { reverse: false, variable: false },

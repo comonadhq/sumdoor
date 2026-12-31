@@ -8981,7 +8981,7 @@ async function siblingPayers(
   options = { expectedMinor: 50_000, amountAgnostic: false, balance: 50_000, thirdBalance: 0 },
 ) {
   const { expectedMinor, amountAgnostic, balance, thirdBalance } = options;
-  const { series, schedule, bill } = await monthlyLoans(db, spaceId);
+  const { series, schedule, bill, pay } = await monthlyLoans(db, spaceId);
   const [low, high] = orderedIds(uuid(), uuid());
   const first = reverse ? high : low;
   const second = reverse ? low : high;
@@ -9014,8 +9014,86 @@ async function siblingPayers(
       source: "derived" as const,
     })),
   );
-  return { first, second, other, third, schedule, bill };
+  return { first, second, other, third, schedule, bill, pay };
 }
+
+test.each([
+  { status: "skipped", day: "10" },
+  { status: "skipped", day: "11" },
+  { status: "paid", day: "10" },
+  { status: "paid", day: "11" },
+] as const)(
+  "[control:B20-SIBLING-FALLBACK-DB] the third schedule uses the $status bill after both payers claim day $day",
+  ({ status, day }) =>
+    withProjection(async (db, spaceId) => {
+      const { schedule, other, third, pay, bill } = await siblingPayers(db, spaceId, false);
+      const id = uuid();
+      await db.insert(billOccurrences).values({
+        ...bill,
+        id,
+        expectedDate: september.asOf,
+        expectedMinor: 50_000,
+        status,
+        transactionId: status === "paid" ? await pay(september.asOf) : null,
+      });
+      const first = { ...schedule, dueDate: "2026-09-" + day };
+      const second = { ...first, payingAccountId: other };
+      const last = { ...schedule, payingAccountId: third, dueDate: "2026-09-10" };
+      const read = (schedules: ScheduleRow[]) =>
+        recurringProjection(db, spaceId, september, schedules);
+      const result = await read([first, second, last]);
+      expect(result.committed).toEqual([{ currency: "EUR", amountMinor: 100_000 }]);
+      expect(result.rows).toHaveLength(3);
+      expect(result.rows[2]).toMatchObject({ occurrenceId: id, status, cashMinor: null });
+      for (const schedules of [
+        [first, second, last],
+        [second, last, first],
+        [last, first, second],
+      ]) {
+        expect(await read(schedules)).toEqual(result);
+        expect(await read(schedules.reverse())).toEqual(result);
+      }
+    }),
+);
+
+test.each(["name", "amount"])(
+  "[control:B20-SIBLING-MIDPOINT-DB] schedules with a distinct %s use both dates of the same payer",
+  (field) =>
+    withProjection(async (db, spaceId) => {
+      const { series, schedule } = await monthlyLoans(db, spaceId);
+      const firstId = uuid();
+      const secondId = uuid();
+      await series(firstId, "10");
+      await series(secondId, "12", undefined, 50_000);
+      await db.insert(accountBalancesDaily).values({
+        spaceId,
+        accountId: schedule.payingAccountId,
+        date: september.asOf,
+        balanceMinor: 100_000,
+        currency: "EUR",
+        source: "derived",
+      });
+      const first = { ...schedule, dueDate: september.asOf, name: "Car loan" };
+      const schedules = [
+        first,
+        field === "name" ? { ...first, name: "Home loan" } : { ...first, amountMinor: 50_100n },
+      ];
+      const result = await recurringProjection(db, spaceId, september, schedules);
+      expect(result.committed).toEqual([{ currency: "EUR", amountMinor: 100_000 }]);
+      expect(result.rows).toMatchObject([
+        { seriesId: firstId, dueDate: "2026-09-10", projectedBalanceMinor: 50_000 },
+        {
+          seriesId: secondId,
+          dueDate: "2026-09-12",
+          projectedBalanceMinor: 0,
+          mayNotBeCovered: false,
+        },
+      ]);
+      expect(await recurringProjection(db, spaceId, september, schedules.reverse())).toEqual(
+        result,
+      );
+    }),
+);
 
 test.each([
   { reverse: false, variable: true },

@@ -468,6 +468,16 @@ export function orderedBills(
   function exactAmount(owner: CalendarSeries, amount: bigint) {
     return !owner.amountAgnostic && owner.expectedMinor === amount;
   }
+  const claimedSeriesSlots = new Set<string>();
+  function unclaimedDates(owners: readonly CalendarSeries[]) {
+    const dates = new Set<string>();
+    for (const owner of owners) {
+      for (const date of ownSlotsBySeries.get(owner.id) ?? []) {
+        if (!claimedSeriesSlots.has(`${owner.id}\0${date}`)) dates.add(date);
+      }
+    }
+    return dates;
+  }
   function matchingPayerSlot(
     owners: readonly CalendarSeries[],
     schedule: Omit<ScheduleRow, "spaceId">,
@@ -476,14 +486,16 @@ export function orderedBills(
     if (owners.length < 2) return;
     const { payingAccountId, amountMinor, dueDate, cadence } = schedule;
     const payers = owners.filter((owner) => owner.primaryAccountId === payingAccountId);
-    const hasExactPayer = payers.some((owner) => exactAmount(owner, amountMinor));
-    const dates = new Set<string>();
-    for (const owner of payers) {
-      if (hasExactPayer && !exactAmount(owner, amountMinor)) continue;
-      for (const date of ownSlotsBySeries.get(owner.id) ?? []) dates.add(date);
+    if (!payers.length) return;
+    const exact = payers.filter((owner) => exactAmount(owner, amountMinor));
+    if (exact.length) {
+      const dates = unclaimedDates(exact);
+      const date = nearestSlot(dates, dueDate, cadence, dayWindow);
+      if (dates.has(date)) return { date, rank: 0 };
     }
-    const closest = nearestSlot(dates, dueDate, cadence, dayWindow);
-    return dates.has(closest) ? { date: closest, rank: hasExactPayer ? 0 : 1 } : undefined;
+    const dates = unclaimedDates(payers);
+    const date = nearestSlot(dates, dueDate, cadence, dayWindow);
+    return dates.has(date) ? { date, rank: 1 } : undefined;
   }
   const schedules = distinct
     .flatMap(({ schedule: row, peerId, order }) => {
@@ -579,7 +591,6 @@ export function orderedBills(
         a.target.localeCompare(b.target) ||
         a.order.localeCompare(b.order),
     );
-  const claimedSeriesSlots = new Set<string>();
   for (const {
     schedule,
     target,
@@ -594,30 +605,41 @@ export function orderedBills(
     order,
   } of schedules) {
     const claim = uniqueOwner ?? order;
+    const multipleOwners = series === null && owners.length > 1;
     function available(date: string) {
       const owner = uniqueOwner ?? series?.id;
       if (owner && ownSlotsBySeries.get(owner)?.has(date)) return true;
-      if (
-        series === null &&
-        owners.length > 1 &&
-        owners.some(
-          (o) =>
-            !claimedSeriesSlots.has(`${o.id}\0${date}`) && ownSlotsBySeries.get(o.id)?.has(date),
+      const slot = `${target}\0${date}`;
+      if (multipleOwners) {
+        if (
+          owners.some(
+            (o) =>
+              ownSlotsBySeries.get(o.id)?.has(date) && !claimedSeriesSlots.has(`${o.id}\0${date}`),
+          )
         )
-      )
-        return true;
-      const taken = consumedSingleUseSlots.get(`${target}\0${date}`);
+          return true;
+        if (!singleUseSlots.has(slot)) return false;
+      }
+      const taken = consumedSingleUseSlots.get(slot);
       return taken === undefined || taken === claim;
     }
-    const dueDate =
-      !peerId && rawDates && !available(closest)
-        ? nearestSlot(
-            [...rawDates].filter(available),
-            schedule.dueDate,
-            schedule.cadence,
-            dayWindow,
-          )
-        : closest;
+    let dueDate = closest;
+    if (!peerId && !available(closest)) {
+      const payer = matchingPayerSlot(owners, schedule, dayWindow);
+      if (payer) dueDate = payer.date;
+      else {
+        const dates = new Set(rawDates);
+        if (multipleOwners) {
+          for (const date of unclaimedDates(owners)) dates.add(date);
+        }
+        dueDate = nearestSlot(
+          [...dates].filter(available),
+          schedule.dueDate,
+          schedule.cadence,
+          dayWindow,
+        );
+      }
+    }
     if (calendarDay(dueDate) > endDay + reserve) continue;
     const slot = `${target}\0${dueDate}`;
     const scoped = series && isSeriesScoped(series.id, dueDate);
@@ -634,7 +656,7 @@ export function orderedBills(
       if (!claimedSeriesSlots.has(`${series.id}\0${dueDate}`)) ownerId = series.id;
       else if (!targetOnlyAmounts.has(slot)) continue;
     }
-    if (series === null && owners.length > 1) {
+    if (multipleOwners) {
       const exact = (owner: CalendarSeries) => exactAmount(owner, schedule.amountMinor);
       const payer = (owner: CalendarSeries) => owner.primaryAccountId === schedule.payingAccountId;
       ownerId = [...owners]
