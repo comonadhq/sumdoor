@@ -937,6 +937,7 @@ export function orderedBills(
       }
       const previous = byDate.get(bill.dueDate);
       if (previous && !bill.seriesId) {
+        if (previous.seriesId !== null) continue;
         const previousPayer = previous.payingAccountId === series.primaryAccountId;
         const currentPayer = bill.payingAccountId === series.primaryAccountId;
         if (previousPayer !== currentPayer ? previousPayer : historicalOwners.has(previous))

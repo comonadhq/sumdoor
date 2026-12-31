@@ -10511,3 +10511,85 @@ test.each(["2026-09-12", "2026-09-13"])(
       expect(await read()).toEqual(result);
     }),
 );
+
+test.each([
+  { status: "expected", extra: 45_000, tied: false },
+  { status: "skipped", extra: 45_000, tied: false },
+  { status: "expected", extra: 10_000, tied: false },
+  { status: "skipped", extra: 10_000, tied: false },
+  { status: "expected", extra: 10_000, tied: true },
+  { status: "skipped", extra: 10_000, tied: true },
+] as const)(
+  "[control:B20-SERIES-PRIORITY-DB] the $status bill keeps its date beside $extra with tied loans $tied",
+  ({ status, extra, tied }) =>
+    withProjection(async (db, spaceId) => {
+      const { first, schedule, other, third, bill, series } = await siblingPayers(
+        db,
+        spaceId,
+        false,
+        undefined,
+        "15",
+      );
+      const dueDate = "2026-09-10";
+      const later = "2026-09-15";
+      const transactionId = await loanMember(db, spaceId, first, schedule.payingAccountId, dueDate);
+      const id = uuid();
+      await db.insert(billOccurrences).values({
+        ...bill,
+        id,
+        source: "series",
+        seriesId: first,
+        expectedDate: dueDate,
+        expectedMinor: 50_000,
+        status,
+      });
+      const schedules: ScheduleRow[] = [
+        { ...schedule, dueDate },
+        { ...schedule, dueDate, amountMinor: BigInt(extra) },
+        { ...schedule, dueDate: later, payingAccountId: other },
+      ];
+      if (tied) {
+        for (const payingAccountId of [third, await emptyPayer(db, spaceId)]) {
+          const sibling = uuid();
+          await series(sibling, "15", undefined, extra);
+          await db
+            .update(recurringSeries)
+            .set({ primaryAccountId: payingAccountId })
+            .where(eq(recurringSeries.id, sibling));
+          schedules.push({
+            ...schedule,
+            payingAccountId,
+            dueDate: later,
+            amountMinor: BigInt(extra),
+          });
+        }
+      }
+      const read = () => recurringProjection(db, spaceId, september, schedules);
+      const result = await read();
+      const skipped = status === "skipped";
+      expect(result.rows.find((row) => row.occurrenceId === id)).toMatchObject({
+        seriesId: first,
+        dueDate,
+        status: skipped ? "skipped" : "paid",
+        transactionId: skipped ? null : transactionId,
+        amountMinor: 50_000,
+      });
+      expect(
+        result.rows.find(
+          (row) => row.amountMinor === extra && row.payingAccountId === schedule.payingAccountId,
+        ),
+      ).toMatchObject({
+        seriesId: null,
+        payingAccountId: schedule.payingAccountId,
+        dueDate,
+        amountMinor: extra,
+        status: "overdue",
+        transactionId: null,
+      });
+      expect(result.committed).toEqual([
+        { currency: "EUR", amountMinor: 50_000 + (tied ? 3 : 1) * extra },
+      ]);
+      schedules.reverse();
+      expect(await read()).toEqual(result);
+    }),
+);

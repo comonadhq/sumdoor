@@ -18,6 +18,8 @@
         "B20-SHARED-SKIP-DB",
         "B20-EXTRA-DATE",
         "B20-EXTRA-DATE-DB",
+        "B20-SERIES-PRIORITY",
+        "B20-SERIES-PRIORITY-DB",
         "B20-HISTORY-SLOT",
         "B20-HISTORY-SLOT-DB",
         "B20-TARGET-EXACT",

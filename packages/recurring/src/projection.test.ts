@@ -4126,3 +4126,93 @@ test.each(["2026-09-12", "2026-09-13"])(
     expect(read()).toEqual(result);
   },
 );
+
+test.each([
+  { status: "expected", extra: 45_000n, tied: false },
+  { status: "skipped", extra: 45_000n, tied: false },
+  { status: "expected", extra: 10_000n, tied: false },
+  { status: "skipped", extra: 10_000n, tied: false },
+  { status: "expected", extra: 10_000n, tied: true },
+  { status: "skipped", extra: 10_000n, tied: true },
+  { status: "paid", extra: 10_000n, tied: true },
+] as const)(
+  "[control:B20-SERIES-PRIORITY] the $status bill keeps its date beside $extra with tied loans $tied",
+  ({ status, extra, tied }) => {
+    const first = { ...largeLoan, membershipTolerancePct: 25 };
+    const second = {
+      ...first,
+      id: "second",
+      primaryAccountId: "B",
+      day: 15,
+      nextExpected: "2026-09-15",
+    };
+    const series = [first, second];
+    const schedules = [
+      septemberSchedule,
+      { ...septemberSchedule, amountMinor: extra },
+      { ...septemberSchedule, payingAccountId: "B", dueDate: second.nextExpected },
+    ];
+    if (tied) {
+      for (const id of ["C", "D"]) {
+        series.push({ ...second, id, primaryAccountId: id, expectedMinor: extra });
+        schedules.push({
+          ...septemberSchedule,
+          payingAccountId: id,
+          dueDate: second.nextExpected,
+          amountMinor: extra,
+        });
+      }
+    }
+    const reopened = status === "paid";
+    const read = () =>
+      projectBills({
+        ...september,
+        accounts: series.map(({ primaryAccountId }) => ({
+          ...payer,
+          accountId: primaryAccountId,
+          balanceMinor: 50_000n,
+        })),
+        series,
+        schedules,
+        occurrences: [
+          {
+            ...septemberBill,
+            status,
+            ...(reopened && {
+              paymentAccountId: "B",
+              paymentDate: "2026-09-12",
+              transactionId: "later",
+            }),
+          },
+        ],
+        memberPayments: [loanMember(first, payment.effectiveDate)],
+      });
+    const result = read();
+    const skipped = status === "skipped";
+    expect(result.rows.find((row) => row.occurrenceId === septemberBill.id)).toMatchObject({
+      seriesId: first.id,
+      dueDate: first.nextExpected,
+      status: reopened ? "overdue" : skipped ? "skipped" : "paid",
+      payingAccountId: reopened ? "B" : first.primaryAccountId,
+      transactionId: status === "expected" ? payment.id : null,
+      amountMinor: 50_000n,
+    });
+    expect(
+      result.rows.find(
+        (row) => row.amountMinor === extra && row.payingAccountId === first.primaryAccountId,
+      ),
+    ).toMatchObject({
+      seriesId: null,
+      payingAccountId: first.primaryAccountId,
+      dueDate: first.nextExpected,
+      amountMinor: extra,
+      status: "overdue",
+      transactionId: null,
+    });
+    expect(result.committed).toEqual([
+      { currency: "EUR", amountMinor: (reopened ? 100_000n : 50_000n) + (tied ? 3n : 1n) * extra },
+    ]);
+    schedules.reverse();
+    expect(read()).toEqual(result);
+  },
+);
