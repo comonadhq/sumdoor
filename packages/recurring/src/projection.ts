@@ -497,7 +497,7 @@ export function orderedBills(
     if (series === null && owners.length > 1 && !matched) {
       const exact = (owner: CalendarSeries) =>
         !owner.amountAgnostic && owner.expectedMinor === schedule.amountMinor;
-      ownerId = owners
+      ownerId = [...owners]
         .sort((a, b) => Number(exact(b)) - Number(exact(a)) || a.id.localeCompare(b.id))
         .find(
           (owner) =>

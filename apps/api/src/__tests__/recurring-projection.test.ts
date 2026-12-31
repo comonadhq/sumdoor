@@ -5319,7 +5319,14 @@ test("[control:B20-SIBLING-SCHEDULE-DB] the matching schedule preserves the next
       { ...september, asOf: september.to, to: "2026-10-31" },
       [{ ...schedule, cadence: "weekly", dueDate: range.from }],
     );
-    expect(result.rows[0]).toMatchObject({
+    const sameDay = result.rows.filter((row) => row.dueDate === range.from);
+    expect(sameDay.map((row) => row.seriesId)).toEqual(series.map((row) => row.id).sort());
+    expect(sameDay.find((row) => row.seriesId !== second.id)).toMatchObject({
+      status: "paid",
+      amountMinor: 50_000,
+      committedMinor: null,
+    });
+    expect(sameDay.find((row) => row.seriesId === second.id)).toMatchObject({
       seriesId: second.id,
       dueDate: range.from,
       status: "expected",
@@ -7950,3 +7957,83 @@ test("[control:B20-SINGLE-LOAN-SKIP-DB] an unrelated October loan leaves the sec
       { dueDate: "2026-09-18", committedMinor: 25_000 },
     ]);
   }));
+
+test.each(["monthly late", "weekly late", "second merge", "prior bill", "changed amount"])(
+  "[control:B20-MERGE-CYCLE-DB] the payment stays with its own cycle for %s",
+  (scenario) =>
+    withProjection(async (db, spaceId, userId) => {
+      const weekly = scenario === "weekly late";
+      const asOf = weekly ? "2026-08-14" : "2026-09-01";
+      const dates = weekly ? ["2026-07-27", "2026-08-03", "2026-08-10"] : monthlyHistory;
+      const { series, post, stored } = await unpaidRent(db, spaceId, "auto", dates, asOf);
+      const original = series.memberTransactionIds.at(-1);
+      if (!original) throw new Error("Missing August payment");
+      expect(series.nextExpected).toBe(weekly ? "2026-08-17" : "2026-09-10");
+      const due = "2026-08-10";
+      const posted = weekly ? "2026-08-13" : scenario === "monthly late" ? "2026-08-25" : due;
+      if (posted !== due) {
+        await db
+          .update(transactions)
+          .set({ bookedDate: posted })
+          .where(eq(transactions.id, original));
+        await db
+          .update(recurringSeries)
+          .set({ lastSeen: posted })
+          .where(eq(recurringSeries.id, series.id));
+      }
+      const { transactionId: survivor } = await post("Rent", posted, -50_000);
+      const prior = scenario === "prior bill";
+      const expectedDate = prior ? "2026-08-01" : due;
+      const status = expectedDate < posted ? "late" : "paid";
+      await db.insert(billOccurrences).values({
+        spaceId,
+        seriesId: series.id,
+        source: "series",
+        expectedDate,
+        status,
+        transactionId: prior ? survivor : original,
+        expectedMinor: 50_000,
+        currency: "EUR",
+      });
+      await withPinnedDay(asOf, async () => {
+        const undo = await mergePayments(db, spaceId, userId, original, survivor);
+        expect(await stored()).toMatchObject([{ expectedDate, status, transactionId: survivor }]);
+        if (scenario === "changed amount") {
+          await db
+            .update(transactions)
+            .set({ amountMinor: -60_000 })
+            .where(eq(transactions.id, survivor));
+          await recheckHistory(db, spaceId, survivor);
+          expect(await stored()).toMatchObject([
+            { expectedDate, transactionId: survivor, status: "paid_different" },
+          ]);
+          return;
+        }
+        if (scenario === "second merge") {
+          const { transactionId: next } = await post("Rent", posted, -50_000);
+          const undoSecond = await mergePayments(db, spaceId, userId, survivor, next);
+          expect(await stored()).toMatchObject([{ expectedDate, status, transactionId: next }]);
+          await undoSecond();
+          expect(await stored()).toMatchObject([{ expectedDate, status, transactionId: survivor }]);
+          return;
+        }
+        await undo();
+        const restored = await stored();
+        if (!prior) {
+          await db
+            .update(transactions)
+            .set({ removedAt: asOf })
+            .where(eq(transactions.id, survivor));
+          await deliverHistory(db, spaceId, "transaction.updated", {
+            transactionId: survivor,
+            diff: [{ field: "removed_at" }],
+          });
+        }
+        const settled = [{ expectedDate, status, transactionId: prior ? survivor : original }];
+        expect({ restored, current: await stored() }).toMatchObject({
+          restored: settled,
+          current: settled,
+        });
+      });
+    }),
+);

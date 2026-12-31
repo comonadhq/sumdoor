@@ -15,6 +15,7 @@ import {
   nextDueDate,
   paymentDates,
   paymentStatus,
+  previousDueDate,
   seriesSchedule,
   stepSeriesDate,
   targetBillOwner,
@@ -433,6 +434,51 @@ export async function settleConfirmed(
   });
 }
 
+function ruleBeforePayment(
+  rule: ReturnType<typeof calendarSeries>,
+  survivorDate: string,
+  restoredDate: string,
+  evidence: readonly { effectiveDate: string }[],
+) {
+  if (rule.cadence !== "monthly" || survivorDate >= restoredDate || rule.lastSeen !== survivorDate)
+    return rule;
+  const previous = evidence
+    .map((row) => row.effectiveDate)
+    .filter((date) => date < survivorDate)
+    .sort()
+    .at(-1);
+  if (!previous) return rule;
+  const prior = { ...rule, day: Number(previous.slice(-2)) };
+  return nextDueDate(prior, previous) === survivorDate ? prior : rule;
+}
+
+function matchesRestoredCycle(
+  rule: ReturnType<typeof calendarSeries>,
+  expectedDate: string,
+  payment: Payment,
+) {
+  const dates = new Set([expectedDate]);
+  if (rule.nextExpected) {
+    const first = expectedDate < payment.effectiveDate ? expectedDate : payment.effectiveDate;
+    const through =
+      Math.max(calendarDay(expectedDate), calendarDay(payment.effectiveDate)) + rule.dayWindow;
+    let start = rule.nextExpected;
+    while (start >= first) {
+      const earlier = previousDueDate(rule, start);
+      if (!earlier) break;
+      start = earlier;
+    }
+    for (
+      let date: string | null = start;
+      date && calendarDay(date) <= through;
+      date = nextDueDate(rule, date)
+    )
+      dates.add(date);
+  }
+  const [match] = matchDates([...dates].sort(), [payment], rule.dayWindow, "member");
+  return match?.dueDate === expectedDate;
+}
+
 export async function reconcileSeriesPayments(
   db: Db,
   spaceId: string,
@@ -556,24 +602,24 @@ export async function reconcileSeriesPayments(
         history?.changed &&
         canonical.get(undo.loserId)?.id === original &&
         !history.memberTransactionIds.includes(original) &&
-        history.previous.evidenceIds.includes(undo.canonicalId) &&
         history.memberTransactionIds.includes(undo.canonicalId)
       ) {
-        const restored = canonical.get(undo.canonicalId);
-        const rule = calendarSeries(history.previous);
-        if (
-          restored &&
-          restored.amountMinor !== null &&
-          isSlotOccupied(
-            [calendarDay(restored.effectiveDate)],
-            calendarDay(bill.expectedDate),
-            rule.cadence,
-            rule.dayWindow,
-          ) &&
-          !linked.has(restored.id) &&
-          !(await lockOtherOwners(db, bill, restored.id)).length
-        )
-          payment = { ...restored, amountMinor: restored.amountMinor };
+        const evidence = history.previous.evidenceIds.flatMap((id) => canonical.get(id) ?? []);
+        const restored = evidence.find((member) => member.id === undo.canonicalId);
+        if (restored && restored.amountMinor !== null && !linked.has(restored.id)) {
+          const rule = ruleBeforePayment(
+            calendarSeries(history.previous),
+            payment.effectiveDate,
+            restored.effectiveDate,
+            evidence,
+          );
+          const restoredPayment = { ...restored, amountMinor: restored.amountMinor };
+          if (
+            matchesRestoredCycle(rule, bill.expectedDate, restoredPayment) &&
+            !(await lockOtherOwners(db, bill, restored.id)).length
+          )
+            payment = restoredPayment;
+        }
       }
       if (payment) {
         linked.add(payment.id);
@@ -587,8 +633,12 @@ export async function reconcileSeriesPayments(
         }
       }
       const transactionId = payment?.id ?? null;
+      const activeMember = Boolean(
+        wasMember && payment && history?.memberTransactionIds.includes(payment.id),
+      );
       const keepManualStatus =
         !wasEvidence &&
+        !activeMember &&
         payment?.id === original &&
         payment.effectiveDate <= bill.expectedDate &&
         bill.status !== "late";
