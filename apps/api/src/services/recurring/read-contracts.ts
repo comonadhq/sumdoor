@@ -97,10 +97,11 @@ export async function confirmedMembership(db: Db, spaceId: string, transactionId
   return (await confirmedMemberships(db, spaceId, [transactionId])).get(transactionId) ?? null;
 }
 
-export function activeSeries(db: Db, spaceId: string) {
+export const activeSeriesStatus = inArray(series.status, ["early_detection", "mature"]);
+
+export function nonRejectedSeries(db: Db, spaceId: string) {
   return and(
     eq(series.spaceId, spaceId),
-    inArray(series.status, ["early_detection", "mature"]),
     notExists(
       db
         .select({ id: recurringRejections.id })
@@ -123,7 +124,8 @@ export function activeSeries(db: Db, spaceId: string) {
 
 export function eligibleSeries(db: Db, spaceId: string, mode: DetectionMode) {
   return and(
-    activeSeries(db, spaceId),
+    nonRejectedSeries(db, spaceId),
+    activeSeriesStatus,
     or(
       eq(series.userConfirmed, true),
       mode === "auto"
@@ -416,6 +418,59 @@ function currencyTotal({ currency, amountMinor }: Projection["income"][number]) 
   return { currency, amountMinor: minorUnitsFromDriver(amountMinor) };
 }
 
+async function visibleLoanDecisions(
+  db: Db,
+  spaceId: string,
+  active: ReturnType<typeof calendarSeries>[],
+  stored: (typeof bills.$inferSelect)[],
+) {
+  const conflicts = stored.flatMap((bill) => {
+    if (
+      bill.source !== "loan_payment" ||
+      bill.seriesId !== null ||
+      bill.status !== "skipped" ||
+      !bill.targetAccountId
+    )
+      return [];
+    const matches = (row: ReturnType<typeof calendarSeries>) =>
+      row.targetAccountId === bill.targetAccountId &&
+      row.cadence === bill.cadence &&
+      row.currency === bill.currency;
+    const group = active.filter(matches);
+    return group.some((row) => row.nextExpected === bill.expectedDate)
+      ? [{ bill, target: bill.targetAccountId, group, matches }]
+      : [];
+  });
+  if (!conflicts.length) return stored;
+  const muted = await db
+    .select()
+    .from(series)
+    .where(
+      and(
+        nonRejectedSeries(db, spaceId),
+        eq(series.status, "muted"),
+        eq(series.direction, "outflow"),
+        inArray(
+          series.targetAccountId,
+          conflicts.map(({ target }) => target),
+        ),
+      ),
+    );
+  if (!muted.length) return stored;
+  const peers = muted.map(calendarSeries);
+  const hidden = new Set<string>();
+  for (const { bill, group, matches } of conflicts) {
+    const owner = targetBillOwner([...group, ...peers.filter(matches)], {
+      transactionId: bill.transactionId,
+      amountMinor: targetBillAmount(bill),
+      currency: bill.currency,
+      dueDate: bill.expectedDate,
+    });
+    if (peers.some((row) => row.id === owner)) hidden.add(bill.id);
+  }
+  return stored.filter((row) => !hidden.has(row.id));
+}
+
 export async function recurringProjection(
   db: Db,
   spaceId: string,
@@ -453,7 +508,7 @@ export async function recurringProjection(
   const scheduleLookaheadTo = end.add({ days: scheduleLookahead }).toString();
   const slotLookaheadTo = end.add({ days: slotLookahead }).toString();
   const schedules = ownedSchedules.filter((s) => s.dueDate <= scheduleLookaheadTo);
-  const stored = mode
+  const saved = mode
     ? await db
         .select()
         .from(bills)
@@ -491,6 +546,7 @@ export async function recurringProjection(
           ),
         )
     : [];
+  const stored = await visibleLoanDecisions(db, spaceId, active, saved);
   const inRange = stored.filter((b) => b.expectedDate <= to);
   const linked = await projectionPayments(
     db,

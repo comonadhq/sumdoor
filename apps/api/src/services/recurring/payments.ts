@@ -422,7 +422,11 @@ export async function reconcileSeriesPayments(
     lastSeen: string | null;
   }[],
   targetSeries: readonly (typeof recurringSeries.$inferSelect)[],
-  eligibility: { eligible: ReadonlySet<string>; active: ReadonlySet<string> },
+  eligibility: {
+    eligible: ReadonlySet<string>;
+    active: ReadonlySet<string>;
+    nonRejected: ReadonlySet<string>;
+  },
   canonical: Awaited<ReturnType<typeof canonicalRecurringMembers>>,
   affected: string[] | undefined,
 ) {
@@ -558,9 +562,28 @@ export async function reconcileSeriesPayments(
         ? eligibleTargets
         : targets.filter((row) => eligibility.active.has(row.id));
     const competingIds = new Set(competingTargets.map((row) => row.id));
-    const relinkTargets = bill.seriesId
-      ? targets
-      : targets.filter((row) => competingIds.has(row.id) || bySeries.get(row.id)?.changed);
+    const changedNonCompeting = bill.seriesId
+      ? []
+      : targets.filter((row) => !competingIds.has(row.id) && bySeries.get(row.id)?.changed);
+    const active = (row: typeof recurringSeries.$inferSelect) => eligibility.active.has(row.id);
+    const activeOrMuted = (row: typeof recurringSeries.$inferSelect) =>
+      active(row) || (row.status === "muted" && eligibility.nonRejected.has(row.id));
+    let relinkTargets = competingTargets;
+    if (changedNonCompeting.length) {
+      if (changedNonCompeting.every(active)) {
+        relinkTargets = targets.filter((row) => competingIds.has(row.id) || active(row));
+      } else if (changedNonCompeting.every(activeOrMuted)) {
+        relinkTargets = targets.filter((row) => competingIds.has(row.id) || activeOrMuted(row));
+      } else {
+        relinkTargets = targets.filter(
+          (row) =>
+            competingIds.has(row.id) ||
+            active(row) ||
+            eligibility.nonRejected.has(row.id) ||
+            bySeries.get(row.id)?.changed,
+        );
+      }
+    }
     function ownerIdFor(group: typeof targets) {
       if (owner || group.length < 2) return owner?.id;
       return targetBillOwner(group.map(calendarSeries), {

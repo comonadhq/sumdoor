@@ -6854,3 +6854,99 @@ test("[control:B20-TIE-OUTSIDE-DB] a skip outside both loan windows leaves both 
       { dueDate: "2026-09-25", committedMinor: 50_000 },
     ]);
   }));
+
+test("[control:B20-PEER-MUTED-DB] unmuting a loan keeps September due when a smaller muted loan skipped it", () =>
+  withProjection(async (db, spaceId, userId) => {
+    const { active, series, septemberBill, october } = await loanWithOctoberPayment(db, spaceId);
+    const smaller = uuid();
+    await series(smaller, "10", undefined, 15_000);
+    await db
+      .update(recurringSeries)
+      .set({ status: "muted" })
+      .where(eq(recurringSeries.spaceId, spaceId));
+    await db
+      .insert(billOccurrences)
+      .values({ ...septemberBill, expectedMinor: 15_000, status: "skipped" });
+    await rollBackOctober(db, spaceId, userId, "loan", october, afterOctober.asOf);
+    const [resumed] = await db
+      .update(recurringSeries)
+      .set({ status: "mature" })
+      .where(eq(recurringSeries.id, active.id))
+      .returning();
+    expect(resumed?.nextExpected).toBe("2026-09-10");
+    const period = { ...september, asOf: afterOctober.asOf, to: "2026-10-31" };
+    const result = await recurringProjection(db, spaceId, period);
+    expect(result.committed).toEqual([{ currency: "EUR", amountMinor: 100_000 }]);
+    expect(result.rows).toMatchObject([
+      { dueDate: "2026-09-10", status: "overdue", committedMinor: 50_000 },
+      { dueDate: octoberPayment, committedMinor: 50_000 },
+    ]);
+    await db
+      .update(recurringSeries)
+      .set({ status: "muted" })
+      .where(eq(recurringSeries.id, active.id));
+    await db
+      .update(recurringSeries)
+      .set({ status: "mature" })
+      .where(eq(recurringSeries.id, smaller));
+    expect((await recurringProjection(db, spaceId, period)).rows).toMatchObject([
+      { dueDate: "2026-09-10", status: "skipped", amountMinor: 15_000 },
+      { dueDate: octoberPayment, committedMinor: 15_000 },
+    ]);
+  }));
+
+async function suggestedLoanPeers(
+  db: Db,
+  spaceId: string,
+  series: Awaited<ReturnType<typeof monthlyLoans>>["series"],
+  amount: number,
+) {
+  await setRecurringDetection(db, spaceId, "suggest");
+  const confirmed = uuid();
+  await series(confirmed, "25", undefined, 25_000);
+  await db
+    .update(recurringSeries)
+    .set({ userConfirmed: true })
+    .where(eq(recurringSeries.id, confirmed));
+  await series(uuid(), "12", undefined, amount);
+}
+
+test.each([50_000, 15_000])(
+  "[control:B20-PEER-SKIP-DB] a suggested loan keeps September due when another skips %i on the 12th",
+  (expectedMinor) =>
+    withProjection(async (db, spaceId, userId) => {
+      const { active, series, bill, october } = await loanWithOctoberPayment(db, spaceId);
+      await suggestedLoanPeers(db, spaceId, series, expectedMinor);
+      await db
+        .insert(billOccurrences)
+        .values({ ...bill, expectedDate: "2026-09-12", expectedMinor, status: "skipped" });
+      await rollBackOctober(db, spaceId, userId, "loan", october, afterOctober.asOf);
+      expect(
+        await db.select().from(recurringSeries).where(eq(recurringSeries.id, active.id)),
+      ).toMatchObject([
+        { lastSeen: "2026-08-10", nextExpected: "2026-09-10", userConfirmed: false },
+      ]);
+    }),
+);
+
+test("[control:B20-PEER-OPEN-DB] restoring a suggested loan payment leaves the smaller loan overdue", () =>
+  withProjection(async (db, spaceId) => {
+    const { series, bill } = await monthlyLoans(db, spaceId);
+    const transactionId = await series(uuid(), "10", "10");
+    await suggestedLoanPeers(db, spaceId, series, 15_000);
+    const id = uuid();
+    await db.insert(billOccurrences).values({
+      ...bill,
+      id,
+      expectedDate: "2026-09-12",
+      expectedMinor: 15_000,
+      status: "overdue",
+    });
+    await withPinnedDay(lateSeptember.asOf, async () => {
+      const restore = await undoLoans(db, spaceId, [transactionId]);
+      await restore();
+    });
+    expect(await db.select().from(billOccurrences).where(eq(billOccurrences.id, id))).toMatchObject(
+      [{ seriesId: null, status: "overdue", transactionId: null }],
+    );
+  }));

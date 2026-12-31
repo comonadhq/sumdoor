@@ -96,7 +96,9 @@
         "B20-MANUAL-ANCHOR-DB",
         "B20-INACTIVE-ROLLBACK-DB",
         "B20-SUGGEST-SKIP-DECISION-DB",
-        "B20-MUTED-SKIP-DECISION-DB"
+        "B20-MUTED-SKIP-DECISION-DB",
+        "B20-PEER-MUTED-DB",
+        "B20-PEER-SKIP-DB"
       ]
     },
     {
@@ -264,6 +266,7 @@
         "B20-SERIES-MANUAL-DB",
         "B20-SERIES-MANUAL-CHANGE-DB",
         "B20-TIE-PAYMENT",
+        "B20-PEER-OPEN-DB",
         "B20-SUGGEST-OWNER-DB"
       ]
     },

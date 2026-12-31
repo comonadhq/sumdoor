@@ -25,7 +25,12 @@ import {
   type RecurringMember,
 } from "../ledger/read-contracts";
 import { reconcileSeriesPayments } from "./payments";
-import { activeSeries, calendarSeries, eligibleSeries } from "./read-contracts";
+import {
+  activeSeriesStatus,
+  calendarSeries,
+  eligibleSeries,
+  nonRejectedSeries,
+} from "./read-contracts";
 import { withRecurringWrite } from "./write";
 
 function evidence(spaceId: string, proposal: Series) {
@@ -309,22 +314,20 @@ export async function recheckHistory(db: Db, spaceId: string, transactionId?: st
   });
   const asOf = today(await timeZone(db, spaceId));
   const targets = rows.flatMap((row) => (row.targetAccountId ? [row.targetAccountId] : []));
-  const active = new Set(
-    targets.length
-      ? (
-          await db
-            .select({ id: series.id })
-            .from(series)
-            .where(
-              and(
-                activeSeries(db, spaceId),
-                eq(series.direction, "outflow"),
-                inArray(series.targetAccountId, targets),
-              ),
-            )
-        ).map((row) => row.id)
-      : [],
-  );
+  const peers = targets.length
+    ? await db
+        .select({ id: series.id, active: activeSeriesStatus })
+        .from(series)
+        .where(
+          and(
+            nonRejectedSeries(db, spaceId),
+            eq(series.direction, "outflow"),
+            inArray(series.targetAccountId, targets),
+          ),
+        )
+    : [];
+  const nonRejected = new Set(peers.map((row) => row.id));
+  const active = new Set(peers.filter((row) => row.active === true).map((row) => row.id));
   const targetSeries =
     affected && targets.length
       ? await db
@@ -338,7 +341,7 @@ export async function recheckHistory(db: Db, spaceId: string, transactionId?: st
     asOf,
     histories,
     targetSeries,
-    { eligible, active },
+    { eligible, active, nonRejected },
     canonical,
     affected,
   );
