@@ -25,6 +25,7 @@ import { setRecurringDetection } from "../services/access/write-contracts";
 import { dispatchConsumers, type DomainEvent, emit } from "../services/emission";
 import { createJobDispatcher } from "../services/jobs/dispatch";
 import { confirmMerge, previewMerge } from "../services/ledger/duplicates";
+import { replayPending } from "../services/ledger/pending";
 import { postedPayment } from "../services/ledger/read-contracts";
 import { defaultActivityRegistry } from "../services/notifications/registry";
 import { undoActivity } from "../services/notifications/undo";
@@ -910,13 +911,19 @@ async function checking(db: Db, spaceId: string) {
     currency: "EUR",
     historyCompleteFrom: "2026-01-01",
   });
-  return async (displayName: string, bookedDate: string, amountMinor: number) => {
+  return async (
+    displayName: string,
+    bookedDate: string,
+    amountMinor: number,
+    providerTxnId?: string,
+  ) => {
     const transactionId = uuid();
     await db.insert(transactions).values({
       id: transactionId,
       spaceId,
       accountId: id,
-      manual: true,
+      manual: providerTxnId === undefined,
+      providerTxnId,
       displayName,
       bookedDate,
       amountMinor,
@@ -2536,6 +2543,123 @@ const onTime = { date: rentDates.posted, amount: -50_000, status: "paid" };
 const late = { ...onTime, date: september.asOf, status: "late" };
 const different = { ...onTime, amount: -55_000, status: "paid_different" };
 
+async function settledSeptember(db: Db, spaceId: string, source: "series" | "invoice") {
+  const post = await checking(db, spaceId);
+  if (source === "series") {
+    for (const date of monthlyHistory) await post("Rent", date, -50_000);
+    await detectSeries(db, spaceId, rentDates.reminder);
+    await reminderEvents(db, spaceId, rentDates.reminder);
+  }
+  const providerTxnId = uuid();
+  const { transactionId, accountId } = await post(
+    "Rent",
+    onTime.date,
+    onTime.amount,
+    providerTxnId,
+  );
+  const envelope = {
+    spaceId,
+    actorKind: "system" as const,
+    door: null,
+    correlationId: uuid(),
+  };
+  if (source === "invoice") await confirmInvoice(db, spaceId, transactionId);
+  else await emit(db, envelope, await detectSeries(db, spaceId, september.asOf, { transactionId }));
+  const stored = () =>
+    db.select().from(billOccurrences).where(eq(billOccurrences.spaceId, spaceId));
+  const [bill] = await stored();
+  if (!bill) throw new Error("Missing settled bill");
+  const check = async (status: "paid" | "paid_different" | "late") => {
+    const link = { source, transactionId, status };
+    expect(await stored()).toMatchObject([{ ...link, id: bill.id }]);
+    expect((await recurringProjection(db, spaceId, september)).rows).toMatchObject([
+      { ...link, occurrenceId: bill.id, cashMinor: null },
+    ]);
+    const audit = await db.select().from(activities).where(eq(activities.spaceId, spaceId));
+    expect(audit.filter((a) => a.type === "bill_paid")).toMatchObject([
+      { payload: { occurrenceId: bill.id, transactionId } },
+    ]);
+  };
+  await check("paid");
+  return { providerTxnId, transactionId, accountId, envelope, check };
+}
+
+test.each(["series", "invoice"] as const)(
+  "[control:B20-PAYMENT-UPDATE-DB] the %s payment keeps its link and audit after a Provider amount correction",
+  (source) =>
+    withProjection(async (db, spaceId) =>
+      withPinnedDay(september.asOf, async () => {
+        const { providerTxnId, transactionId, accountId, envelope, check } = await settledSeptember(
+          db,
+          spaceId,
+          source,
+        );
+        async function correct(amountMinor: number) {
+          const { events } = await replayPending(db, {
+            kind: "modify",
+            spaceId,
+            accountId,
+            provider: "plaid",
+            providerTxnId,
+            source: { origin: "live" },
+            amountMinor,
+          });
+          const failures = await dispatchConsumers(envelope, events, {
+            transact: (work) => work(db),
+            log: { info() {}, error() {} },
+            triggerChildrenAndWait: async (children) => ({
+              outcomes: children.map(({ entityId }) => ({
+                entityId,
+                ok: true,
+                output: null,
+                runId: uuid(),
+              })),
+              failedEntityIds: [],
+            }),
+          });
+          expect(failures).toEqual([]);
+          expect(events.find((e) => e.event === "transaction.updated")?.payload).toMatchObject({
+            transactionId,
+            diff: expect.arrayContaining([expect.objectContaining({ field: "amount_minor" })]),
+          });
+        }
+        await correct(-45_000);
+        await check("paid_different");
+        await correct(source === "series" ? -49_000 : -50_000);
+        await check("paid");
+      }),
+    ),
+);
+
+test.each(["series", "invoice"] as const)(
+  "[control:B20-DATE-UPDATE-DB] the %s payment follows its effective date and ignores notes",
+  (source) =>
+    withProjection(async (db, spaceId) =>
+      withPinnedDay(september.asOf, async () => {
+        const { transactionId, check } = await settledSeptember(db, spaceId, source);
+        const update = (field: string) =>
+          deliverHistory(db, spaceId, "transaction.updated", {
+            transactionId,
+            diff: [{ field }],
+          });
+        await db
+          .update(transactions)
+          .set({ bookedDate: late.date })
+          .where(eq(transactions.id, transactionId));
+        await update("notes");
+        await check("paid");
+        await update("booked_date");
+        await check("late");
+        await db
+          .update(transactions)
+          .set({ authorizedDate: onTime.date })
+          .where(eq(transactions.id, transactionId));
+        await update("authorized_date");
+        await check("paid");
+      }),
+    ),
+);
+
 test.each([
   { source: "series", before: onTime, after: late },
   { source: "series", before: late, after: onTime },
@@ -3045,6 +3169,75 @@ test("[control:B20-ROLLBACK-GAP] a live payment between the last and next dates 
     const events = await detectSeries(db, spaceId, september.asOf, { transactionId });
     expect(events).toMatchObject([{ event: "bill.paid", payload: { transactionId } }]);
     expect(await stored()).toMatchObject([{ status: "paid", transactionId }]);
+  }));
+
+test.each(["series", "target", "manual"])(
+  "[control:B20-LINK-UPDATE-DB] only a direct amount edit reclassifies the linked payment (%s)",
+  (kind) =>
+    withProjection(async (db, spaceId) =>
+      withPinnedDay(september.asOf, async () => {
+        const { post, series, stored } = await unpaidRent(db, spaceId, "off");
+        const { transactionId } = await post("Rent", onTime.date, onTime.amount);
+        const [other] = series.memberTransactionIds;
+        if (!other) throw new Error("Missing rent payment");
+        await db
+          .update(recurringSeries)
+          .set({ expectedTolerancePct: 4 })
+          .where(eq(recurringSeries.id, series.id));
+        const link =
+          kind === "series"
+            ? { source: "series" as const, seriesId: series.id }
+            : kind === "target"
+              ? (await monthlyLoans(db, spaceId)).bill
+              : { source: "manual" as const };
+        await db
+          .insert(billOccurrences)
+          .values({ ...paidManualBill, spaceId, ...link, transactionId });
+        const change = (field: string, id: string = transactionId) =>
+          deliverHistory(db, spaceId, "transaction.updated", {
+            transactionId: id,
+            diff: [{ field }],
+          });
+        const amount = (amountMinor: number) =>
+          db.update(transactions).set({ amountMinor }).where(eq(transactions.id, transactionId));
+        await amount(-45_000);
+        await change("notes");
+        await deliverHistory(db, spaceId, "duplicate.unmerged", {
+          loserId: other,
+          canonicalId: transactionId,
+        });
+        await change("status");
+        await change("amount_minor", other);
+        expect(await stored()).toMatchObject([{ transactionId, status: "paid" }]);
+        await change("amount_minor");
+        expect(await stored()).toMatchObject([{ transactionId, status: "paid_different" }]);
+        await amount(-48_000);
+        await change("amount_minor");
+        expect(await stored()).toMatchObject([
+          { transactionId, status: kind === "series" ? "paid" : "paid_different" },
+        ]);
+      }),
+    ),
+);
+
+test("[control:B20-HISTORY-UPDATE-DB] a date correction moves the last member and the next due month", () =>
+  withProjection(async (db, spaceId) => {
+    const { series } = await unpaidRent(db, spaceId, "auto");
+    const transactionId = series.memberTransactionIds.at(-1);
+    if (!transactionId) throw new Error("Missing August payment");
+    await db
+      .update(transactions)
+      .set({ bookedDate: onTime.date })
+      .where(eq(transactions.id, transactionId));
+    await withPinnedDay(september.asOf, () =>
+      deliverHistory(db, spaceId, "transaction.updated", {
+        transactionId,
+        diff: [{ field: "booked_date" }],
+      }),
+    );
+    expect(
+      await db.select().from(recurringSeries).where(eq(recurringSeries.id, series.id)),
+    ).toMatchObject([{ lastSeen: onTime.date, nextExpected: octoberPayment }]);
   }));
 
 test("[control:B20-CANONICAL-AMOUNT] an unchanged member keeps the series tolerance on a payment edit", () =>

@@ -110,9 +110,19 @@ for (const schema of change.options) {
     event: schema.shape.event.value,
     async run({ envelope: { spaceId }, event }, runtime) {
       const input = change.parse(event);
+      const amountChanged =
+        input.event === "transaction.updated" &&
+        input.payload.diff.some(({ field }) => field === "amount_minor");
       if (
         input.event === "transaction.updated" &&
-        !input.payload.diff.some(({ field }) => field === "status" || field === "removed_at")
+        !amountChanged &&
+        !input.payload.diff.some(
+          ({ field }) =>
+            field === "status" ||
+            field === "removed_at" ||
+            field === "booked_date" ||
+            field === "authorized_date",
+        )
       )
         return;
       const payments = await runtime.transact((db) =>
@@ -123,7 +133,7 @@ for (const schema of change.options) {
               input.event === "transaction.canonical_moved" && input.payload.direction === "undo"
                 ? input.payload
                 : undefined;
-            await recheckHistory(write, spaceId, transactionId, undo);
+            await recheckHistory(write, spaceId, transactionId, undo, amountChanged);
             return linked;
           }
           switch (input.event) {

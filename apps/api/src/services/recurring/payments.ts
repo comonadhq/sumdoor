@@ -500,6 +500,7 @@ export async function reconcileSeriesPayments(
   canonical: Awaited<ReturnType<typeof canonicalRecurringMembers>>,
   affected: string[] | undefined,
   undo?: { loserId: string; canonicalId: string },
+  update?: { transactionId: string; amountChanged: boolean },
 ) {
   const changes = histories.filter(({ changed, eligible }) => changed || eligible);
   const bySeries = new Map(histories.map((history) => [history.previous.id, history]));
@@ -524,6 +525,21 @@ export async function reconcileSeriesPayments(
     )
     .orderBy(bills.expectedDate, bills.id)
     .for("update");
+  const missingSeriesIds = new Set(
+    rows.flatMap(({ seriesId }) => (seriesId && !bySeries.has(seriesId) ? [seriesId] : [])),
+  );
+  const missingSeries = missingSeriesIds.size
+    ? await db
+        .select({ id: recurringSeries.id, tolerance: recurringSeries.expectedTolerancePct })
+        .from(recurringSeries)
+        .where(
+          and(
+            eq(recurringSeries.spaceId, spaceId),
+            inArray(recurringSeries.id, [...missingSeriesIds]),
+          ),
+        )
+    : [];
+  const linkedTolerances = new Map(missingSeries.map(({ id, tolerance }) => [id, tolerance]));
   const otherLinks = await canonicalRecurringMembers(
     db,
     spaceId,
@@ -638,15 +654,18 @@ export async function reconcileSeriesPayments(
         wasMember && payment && history?.memberTransactionIds.includes(payment.id),
       );
       const keepManualStatus =
+        !(update?.amountChanged && update.transactionId === original) &&
         !wasEvidence &&
         !activeMember &&
         payment?.id === original &&
         payment.effectiveDate <= bill.expectedDate &&
         bill.status !== "late";
+      const tolerance =
+        bill.seriesId && !owner ? linkedTolerances.get(bill.seriesId) : owner?.expectedTolerancePct;
       const status = keepManualStatus
         ? bill.status
         : payment
-          ? settlementStatus(bill, payment, owner?.expectedTolerancePct ?? 0)
+          ? settlementStatus(bill, payment, tolerance ?? 0)
           : openStatus(bill.expectedDate, asOf);
       if (transactionId !== original || status !== bill.status) {
         await db

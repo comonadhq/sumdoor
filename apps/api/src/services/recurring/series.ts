@@ -281,6 +281,7 @@ export async function recheckHistory(
   spaceId: string,
   transactionId?: string,
   undo?: { loserId: string; canonicalId: string },
+  amountChanged = false,
 ) {
   const affected = transactionId
     ? await recurringEvidenceIds(db, spaceId, transactionId)
@@ -348,6 +349,7 @@ export async function recheckHistory(
     canonical,
     affected,
     undo,
+    transactionId ? { transactionId, amountChanged } : undefined,
   );
   const memberDates = new Map(Array.from(canonical.values(), (row) => [row.id, row.effectiveDate]));
   for (const { previous, memberTransactionIds, dates, lastSeen, changed } of histories) {
