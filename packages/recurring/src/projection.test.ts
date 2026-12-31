@@ -4273,3 +4273,110 @@ test.each([
     expect(read()).toEqual(result);
   },
 );
+
+test.each(
+  [false, true].flatMap((reverse) => [
+    { reverse, scenario: "late", dueDate: "2026-09-11", earlyDate: "2026-09-06" },
+    { reverse, scenario: "paired", dueDate: "2026-09-06", earlyDate: "2026-09-06" },
+    { reverse, scenario: "nearest", dueDate: "2026-09-10", earlyDate: "2026-09-09" },
+  ]),
+)(
+  "[control:B20-HISTORY-DUE] $scenario payment against the schedule date with reversed IDs $reverse",
+  ({ reverse, scenario, dueDate, earlyDate }) => {
+    const loan = { ...largeLoan, nextExpected: "2026-10-10", primaryAccountId: "A" };
+    const first = { ...loan, id: reverse ? highLoanId : lowLoanId };
+    const paired = scenario === "paired";
+    const second = {
+      ...loan,
+      id: reverse ? lowLoanId : highLoanId,
+      primaryAccountId: paired ? "B" : "A",
+    };
+    const lateDate = "2026-09-14";
+    const schedules = [{ ...septemberSchedule, payingAccountId: "C", dueDate }];
+    if (paired) schedules.push({ ...septemberSchedule, payingAccountId: "D", dueDate: lateDate });
+    const read = () =>
+      projectBills({
+        ...september,
+        asOf: "2026-09-15",
+        accounts: ["C", "D"].map((accountId) => ({ ...payer, accountId, balanceMinor: 0n })),
+        series: [first, second],
+        occurrences: [],
+        schedules,
+        memberPayments: [
+          loanMember(first, lateDate, "later"),
+          loanMember(second, earlyDate, "earlier"),
+        ],
+      });
+    const result = read();
+    const later = { seriesId: first.id, transactionId: "later", mayNotBeCovered: false };
+    const earlier = { seriesId: second.id, transactionId: "earlier", mayNotBeCovered: false };
+    expect(result.rows).toMatchObject(
+      scenario === "late"
+        ? [{ ...later, dueDate, status: "late" }]
+        : [
+            { ...earlier, dueDate, status: "paid" },
+            ...(paired ? [{ ...later, dueDate: lateDate, status: "paid" }] : []),
+          ],
+    );
+    expect(result.committed).toEqual([]);
+    schedules.reverse();
+    expect(read()).toEqual(result);
+  },
+);
+
+test.each([
+  { tie: "amount", paid: { expectedMinor: 52_000n }, unpaid: { expectedMinor: 48_000n } },
+  { tie: "day", paid: { day: 11 }, unpaid: { day: 9 } },
+  { tie: "margin", paid: { dayWindow: 12 }, unpaid: { dayWindow: 10 } },
+  { tie: "distance", paid: { day: 12 }, unpaid: { day: 10 } },
+])("[control:B20-HISTORY-RANK] payment evidence precedes $tie", ({ paid, unpaid }) => {
+  const loan = { ...largeLoan, nextExpected: "2026-10-10", primaryAccountId: "A" };
+  const first = { ...loan, ...paid, id: highLoanId };
+  const second = { ...loan, ...unpaid, id: lowLoanId };
+  const result = projectBills({
+    ...september,
+    accounts: [{ ...payer, accountId: "C" }],
+    series: [first, second],
+    occurrences: [],
+    schedules: [{ ...septemberSchedule, payingAccountId: "C" }],
+    memberPayments: [loanMember(first, payment.effectiveDate)],
+  });
+  expect(result.rows).toMatchObject([
+    { seriesId: first.id, transactionId: payment.id, status: "paid" },
+  ]);
+  expect(result.committed).toEqual([]);
+});
+
+test.each(["expected", "paid"] as const)(
+  "[control:B20-HISTORY-RESERVED] the stored bill marked %s keeps its payment",
+  (status) => {
+    const loan = { ...largeLoan, nextExpected: "2026-10-10", primaryAccountId: "A", dayWindow: 10 };
+    const first = { ...loan, id: lowLoanId };
+    const second = { ...loan, id: highLoanId };
+    const result = projectBills({
+      ...september,
+      asOf: "2026-09-22",
+      accounts: ["A", "C"].map((accountId) => ({ ...payer, accountId })),
+      series: [first, second],
+      occurrences: [
+        {
+          ...septemberBill,
+          seriesId: first.id,
+          expectedDate: "2026-09-21",
+          status,
+          ...(status === "paid" && { transactionId: "stored", paymentDate: "2026-09-16" }),
+        },
+      ],
+      schedules: [{ ...septemberSchedule, payingAccountId: "C" }],
+      memberPayments: [
+        loanMember(first, "2026-09-16", "stored"),
+        loanMember(second, "2026-09-02", "early"),
+      ],
+    });
+    expect(result.rows).toMatchObject([
+      { seriesId: second.id, transactionId: "early", status: "paid" },
+      { seriesId: first.id, transactionId: "stored", status: "paid" },
+    ]);
+    expect(result.committed).toEqual([]);
+  },
+);

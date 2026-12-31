@@ -237,7 +237,9 @@ type OwnedSlot = {
   day: number;
   owner: CalendarSeries;
   margin: number;
-} & ({ kind: "series" } | { kind: "historical"; hasPayment: boolean });
+} & (
+  { kind: "series" } | { kind: "historical"; paymentDays: readonly number[]; dayWindow: number }
+);
 
 type ScheduleSlot = SingleUseSlot | OwnedSlot;
 
@@ -246,36 +248,80 @@ function compareOwnedSlots(a: OwnedSlot, b: OwnedSlot) {
     a.day - b.day ||
     a.margin - b.margin ||
     String(a.owner.expectedMinor).localeCompare(String(b.owner.expectedMinor)) ||
-    Number(b.kind === "historical" && b.hasPayment) -
-      Number(a.kind === "historical" && a.hasPayment) ||
     a.owner.primaryAccountId.localeCompare(b.owner.primaryAccountId) ||
     a.owner.id.localeCompare(b.owner.id)
   );
 }
 
-type ScheduleEdge = { schedule: ScheduleRow; slot: ScheduleSlot; cost: bigint };
+type Cost = readonly [
+  payerTier: bigint,
+  amountRank: bigint,
+  missingPayment: bigint,
+  distance: bigint,
+  minPaymentGap: bigint,
+  amountGap: bigint,
+];
+
+const zeroCost: Cost = [0n, 0n, 0n, 0n, 0n, 0n];
+
+function addCost(a: Cost, b: Cost): Cost {
+  return [a[0] + b[0], a[1] + b[1], a[2] + b[2], a[3] + b[3], a[4] + b[4], a[5] + b[5]];
+}
+
+function negateCost(cost: Cost): Cost {
+  return [-cost[0], -cost[1], -cost[2], -cost[3], -cost[4], -cost[5]];
+}
+
+function compareCost(a: Cost, b: Cost) {
+  for (const i of [0, 1, 2, 3, 4, 5] as const) {
+    if (a[i] !== b[i]) return a[i] < b[i] ? -1 : 1;
+  }
+  return 0;
+}
+
+type ScheduleEdge = { schedule: ScheduleRow; slot: ScheduleSlot; cost: Cost };
+
+function preferCloserHistory(
+  choices: ScheduleEdge[],
+  historicalContenders: ReadonlyMap<ScheduleSlot, number>,
+) {
+  const unshared = choices.filter(({ slot }) => historicalContenders.get(slot) === 1);
+  if (!unshared.length) return choices;
+  return choices.filter(
+    ({ slot, cost: [payer, amount, , distance] }) =>
+      slot.kind !== "series" ||
+      !unshared.some(
+        ({ cost: [otherPayer, otherAmount, , gap] }) =>
+          otherPayer === payer && otherAmount === amount && gap < distance,
+      ),
+  );
+}
 
 function minimumCostMatching(edges: ReadonlyMap<ScheduleRow, ScheduleEdge[]>) {
   const assigned = new Map<ScheduleRow, ScheduleSlot>();
   const occupied = new Map<ScheduleSlot, ScheduleEdge>();
-  type Step = { edge: ScheduleEdge; distance: bigint };
+  type Step = { edge: ScheduleEdge; distance: Cost };
   while (assigned.size < edges.size) {
     const reached = new Map<ScheduleSlot, Step>();
     const queue = [...edges.keys()]
       .filter((s) => !assigned.has(s))
-      .map((schedule) => ({ schedule, distance: 0n }));
+      .map((schedule) => ({ schedule, distance: zeroCost }));
     let best: Step | undefined;
     for (const { schedule, distance } of queue) {
       for (const edge of edges.get(schedule) ?? []) {
         const { slot, cost } = edge;
-        const next = distance + cost;
+        const next = addCost(distance, cost);
         const previous = reached.get(slot);
-        if (previous && previous.distance <= next) continue;
+        if (previous && compareCost(previous.distance, next) <= 0) continue;
         const step = { edge, distance: next };
         reached.set(slot, step);
         const reverse = occupied.get(slot);
-        if (reverse) queue.push({ schedule: reverse.schedule, distance: next - reverse.cost });
-        else if (!best || next < best.distance) best = step;
+        if (reverse)
+          queue.push({
+            schedule: reverse.schedule,
+            distance: addCost(next, negateCost(reverse.cost)),
+          });
+        else if (!best || compareCost(next, best.distance) < 0) best = step;
       }
     }
     if (!best) break;
@@ -300,7 +346,7 @@ function scheduleCost(
   matchingOwners: readonly CalendarSeries[],
   margin: number,
   slot: ScheduleSlot,
-) {
+): Cost | undefined {
   const distance = Math.abs(slot.day - scheduledDay);
   let payerTier: bigint;
   let amountRank: bigint;
@@ -330,7 +376,16 @@ function scheduleCost(
           ? 1n
           : 2n;
   }
-  return payerTier * 1_000_000_000n + amountRank * 1_000_000n + BigInt(distance);
+  let minPaymentGap: number | undefined;
+  if (slot.kind === "historical") {
+    for (const day of slot.paymentDays) {
+      const gap = Math.abs(day - scheduledDay);
+      if (gap <= slot.dayWindow && (minPaymentGap === undefined || gap < minPaymentGap))
+        minPaymentGap = gap;
+    }
+  }
+  const missingPayment = slot.kind === "historical" && minPaymentGap === undefined ? 1n : 0n;
+  return [payerTier, amountRank, missingPayment, BigInt(distance), BigInt(minPaymentGap ?? 0), 0n];
 }
 
 const blank = {
@@ -606,6 +661,7 @@ export function orderedBills(
       if (stored) available.push(stored);
     }
     const edges = new Map<ScheduleRow, ScheduleEdge[]>();
+    const historicalContenders = new Map<ScheduleSlot, number>();
     const entries: (FeedRow & { nearest: readonly CalendarSeries[] })[] = [];
     feed.sort(
       (a, b) =>
@@ -641,15 +697,19 @@ export function orderedBills(
         if (isSlotOccupied(days, day, cadence, dayWindow)) dates.push(date);
       }
       if (!dates.length) continue;
-      dates.reverse();
       const member = membersBySeries.get(owner.id);
       const payments =
         member?.payments.filter((p) => p.currency === owner.currency && availablePayment(p)) ?? [];
-      const paid = new Set(
-        matchDates(dates, payments, member?.dayWindow ?? dayWindow, "candidate").map(
-          (match) => match.dueDate,
+      const paymentWindow = member?.dayWindow ?? dayWindow;
+      const existingDates = [...(ownSlotsBySeries.get(owner.id) ?? [])].sort();
+      const consumed = new Set(
+        matchDates(existingDates, payments, paymentWindow, "candidate").map(
+          ({ payment }) => payment.id,
         ),
       );
+      const paymentDays = payments
+        .filter((payment) => !consumed.has(payment.id))
+        .map((payment) => calendarDay(payment.effectiveDate));
       for (const date of dates) {
         historical.push({
           kind: "historical",
@@ -657,7 +717,8 @@ export function orderedBills(
           day: calendarDay(date),
           margin,
           owner,
-          hasPayment: paid.has(date),
+          paymentDays,
+          dayWindow: paymentWindow,
         });
       }
     }
@@ -675,11 +736,16 @@ export function orderedBills(
       const choices: ScheduleEdge[] = [];
       for (const slot of available) {
         const cost = scheduleCost(schedule, day, matching, margin, slot);
-        if (cost !== undefined) choices.push({ schedule, slot, cost });
+        if (cost === undefined) continue;
+        choices.push({ schedule, slot, cost });
+        if (slot.kind === "historical")
+          historicalContenders.set(slot, (historicalContenders.get(slot) ?? 0) + 1);
       }
       edges.set(schedule, choices);
       entries.push({ schedule, order, nearest });
     }
+    for (const [schedule, choices] of edges)
+      edges.set(schedule, preferCloserHistory(choices, historicalContenders));
     const matches = minimumCostMatching(edges);
     for (const { schedule: row, order, nearest } of entries) {
       const { spaceId: _spaceId, ...schedule } = row;

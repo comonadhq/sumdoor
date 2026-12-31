@@ -10643,3 +10643,87 @@ test.each([
       expect(result.committed).toEqual(paid ? [] : committedPayment);
     }),
 );
+
+test.each(
+  [false, true].flatMap((reverse) => [
+    { reverse, scenario: "late", dueDate: "2026-09-11", earlyDate: "2026-09-06" },
+    { reverse, scenario: "paired", dueDate: "2026-09-06", earlyDate: "2026-09-06" },
+    { reverse, scenario: "nearest", dueDate: "2026-09-10", earlyDate: "2026-09-09" },
+  ]),
+)(
+  "[control:B20-HISTORY-DUE-DB] $scenario payment against the schedule date with reversed IDs $reverse",
+  ({ reverse, scenario, dueDate, earlyDate }) =>
+    withProjection(async (db, spaceId) => {
+      const { first, second, schedule, other, third } = await siblingPayers(db, spaceId, reverse);
+      const paired = scenario === "paired";
+      const [a, b] = orderedIds(schedule.payingAccountId, other);
+      const lateDate = "2026-09-14";
+      const laterId = await loanMember(db, spaceId, first, a, lateDate);
+      const earlierId = await loanMember(db, spaceId, second, paired ? b : a, earlyDate);
+      for (const id of [first, second]) {
+        await db
+          .update(recurringSeries)
+          .set({ primaryAccountId: paired && id === second ? b : a, nextExpected: "2026-10-10" })
+          .where(eq(recurringSeries.id, id));
+      }
+      const schedules: ScheduleRow[] = [{ ...schedule, payingAccountId: third, dueDate }];
+      if (paired)
+        schedules.push({
+          ...schedule,
+          payingAccountId: await emptyPayer(db, spaceId),
+          dueDate: lateDate,
+        });
+      await db
+        .update(accountBalancesDaily)
+        .set({ date: midSeptember.asOf, balanceMinor: 0 })
+        .where(eq(accountBalancesDaily.spaceId, spaceId));
+      const read = () => recurringProjection(db, spaceId, midSeptember, schedules);
+      const result = await read();
+      const later = { seriesId: first, transactionId: laterId, mayNotBeCovered: false };
+      const earlier = { seriesId: second, transactionId: earlierId, mayNotBeCovered: false };
+      expect(result.rows).toMatchObject(
+        scenario === "late"
+          ? [{ ...later, dueDate, status: "late" }]
+          : [
+              { ...earlier, dueDate, status: "paid" },
+              ...(paired ? [{ ...later, dueDate: lateDate, status: "paid" }] : []),
+            ],
+      );
+      expect(result.committed).toEqual([]);
+      schedules.reverse();
+      expect(await read()).toEqual(result);
+    }),
+);
+
+test.each([
+  { tie: "amount", paid: { amount: 52_000 }, unpaid: { amount: 48_000 } },
+  { tie: "day", paid: { day: 11 }, unpaid: { day: 9 } },
+  { tie: "margin", paid: { window: 12 }, unpaid: { window: 10 } },
+  { tie: "distance", paid: { day: 12 }, unpaid: { day: 10 } },
+])("[control:B20-HISTORY-RANK-DB] payment evidence precedes $tie", ({ paid, unpaid }) =>
+  withProjection(async (db, spaceId) => {
+    const { first, second, schedule, third } = await siblingPayers(db, spaceId, true);
+    const dueDate = "2026-09-10";
+    const transactionId = await loanMember(db, spaceId, first, schedule.payingAccountId, dueDate);
+    for (const [id, rule] of [
+      [first, paid],
+      [second, unpaid],
+    ] as const) {
+      await db
+        .update(recurringSeries)
+        .set({
+          primaryAccountId: schedule.payingAccountId,
+          nextExpected: "2026-10-10",
+          dayRule: { day: rule.day ?? 10 },
+          expectedMinor: rule.amount ?? 50_000,
+          matchRule: sql`jsonb_set(match_rule, '{day_window}', to_jsonb(${rule.window ?? 4}::int))`,
+        })
+        .where(eq(recurringSeries.id, id));
+    }
+    const result = await recurringProjection(db, spaceId, september, [
+      { ...schedule, payingAccountId: third, dueDate },
+    ]);
+    expect(result.rows).toMatchObject([{ seriesId: first, transactionId, status: "paid" }]);
+    expect(result.committed).toEqual([]);
+  }),
+);
