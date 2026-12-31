@@ -2383,3 +2383,27 @@ test.each([false, true])(
     expect(schedules[0]?.dueDate).toBe(reverse ? "2026-09-19" : "2026-09-11");
   },
 );
+
+test("[control:B20-PEER-ID] a separate occurrence on the loan date keeps its own amount and payer", () => {
+  const result = projectBills({
+    ...september,
+    accounts: [payer],
+    series: [largeLoan],
+    peerOwnedOccurrenceIds: new Set([septemberBill.id]),
+    occurrences: [
+      {
+        ...septemberBill,
+        source: "loan_payment",
+        seriesId: null,
+        expectedMinor: 15_000n,
+        status: "overdue",
+      },
+    ],
+  });
+  expect(result.committed).toEqual([{ currency: "EUR", amountMinor: 65_000n }]);
+  expect(result.rows.find((row) => row.occurrenceId === septemberBill.id)).toMatchObject({
+    seriesId: null,
+    source: "loan_payment",
+    payingAccountId: null,
+  });
+});

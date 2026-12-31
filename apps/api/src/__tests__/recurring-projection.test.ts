@@ -34,6 +34,7 @@ import {
   expectedBills,
   outstandingEssential,
   recurringProjection,
+  seriesBillTarget,
 } from "../services/recurring/read-contracts";
 import { reminderEvents } from "../services/recurring/reminders";
 import { recheckHistory } from "../services/recurring/series";
@@ -7367,5 +7368,112 @@ test.each(["loan_payment", "series", "August skipped"])(
           ? { dueDate: lastSeen, status: "skipped" }
           : { dueDate: lastSeen, status: "overdue", committedMinor: 50_000 },
       ]);
+    }),
+);
+
+test.each([
+  { scenario: "overdue", day: "10", scheduleDay: null },
+  { scenario: "overdue beside a stored series", day: "10", scheduleDay: null },
+  { scenario: "skipped on the active date", day: "10", scheduleDay: "10" },
+  { scenario: "skipped later", day: "25", scheduleDay: "25" },
+  { scenario: "skipped with a shifted schedule", day: "25", scheduleDay: "24" },
+])(
+  "[control:B20-PEER-DATE-DB] the active loan stays due when a muted loan is $scenario",
+  ({ scenario, day, scheduleDay }) =>
+    withProjection(async (db, spaceId) => {
+      const { series, bill, schedule } = await monthlyLoans(db, spaceId);
+      const active = uuid();
+      const peer = uuid();
+      await series(active, "10");
+      await series(peer, day, undefined, 15_000);
+      await db.update(recurringSeries).set({ status: "muted" }).where(eq(recurringSeries.id, peer));
+      const expectedDate = "2026-09-" + day;
+      await db.insert(billOccurrences).values({
+        ...bill,
+        expectedDate,
+        expectedMinor: 15_000,
+        status: scheduleDay ? "skipped" : "overdue",
+      });
+      if (scenario === "overdue beside a stored series") {
+        await db.insert(billOccurrences).values({
+          ...bill,
+          ...seriesBillTarget(bill, true),
+          source: "series",
+          seriesId: active,
+          expectedDate,
+          expectedMinor: 50_000,
+          status: "expected",
+        });
+      }
+      const result = await recurringProjection(
+        db,
+        spaceId,
+        lateSeptember,
+        scheduleDay
+          ? [{ ...schedule, dueDate: "2026-09-" + scheduleDay, amountMinor: 15_000n }]
+          : [],
+      );
+      expect(result.committed).toEqual([
+        { currency: "EUR", amountMinor: scheduleDay ? 50_000 : 65_000 },
+      ]);
+      expect(result.rows).toHaveLength(2);
+      expect(result.rows.find((row) => row.seriesId === active)).toMatchObject({
+        dueDate: "2026-09-10",
+        committedMinor: 50_000,
+      });
+      expect(result.rows.find((row) => row.seriesId === null)).toMatchObject({
+        dueDate: expectedDate,
+        amountMinor: 15_000,
+        status: scheduleDay ? "skipped" : "overdue",
+        payingAccountId: scheduleDay ? schedule.payingAccountId : null,
+      });
+    }),
+);
+
+test.each(["projected", "stored", "scheduled"])(
+  "[control:B20-SHARED-DATE-DB] two active loans keep both amounts on one date when %s",
+  (state) =>
+    withProjection(async (db, spaceId) => {
+      const { series, bill, schedule } = await monthlyLoans(db, spaceId);
+      const first = uuid();
+      const second = uuid();
+      await series(first, "10");
+      await series(second, "10", undefined, 15_000);
+      const expectedDate = "2026-09-10";
+      if (state !== "projected") {
+        await db.insert(billOccurrences).values([
+          {
+            ...bill,
+            expectedDate,
+            expectedMinor: 50_000,
+            status: "expected",
+            ...(state === "stored" && { source: "series" as const, seriesId: first }),
+          },
+          {
+            ...bill,
+            ...seriesBillTarget(bill, true),
+            source: "series",
+            seriesId: second,
+            expectedDate,
+            expectedMinor: 15_000,
+            status: "expected",
+          },
+        ]);
+      }
+      const result = await recurringProjection(
+        db,
+        spaceId,
+        lateSeptember,
+        state === "scheduled"
+          ? [50_000n, 15_000n].map((amountMinor) => ({
+              ...schedule,
+              amountMinor,
+              dueDate: expectedDate,
+            }))
+          : [],
+      );
+      expect(result.committed).toEqual([{ currency: "EUR", amountMinor: 65_000 }]);
+      expect(result.rows).toHaveLength(2);
+      expect(result.rows.map((row) => row.committedMinor).sort()).toEqual([15_000, 50_000]);
     }),
 );

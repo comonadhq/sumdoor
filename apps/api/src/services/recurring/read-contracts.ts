@@ -221,7 +221,7 @@ function ownedByIneligiblePeer(
   if (transactionId !== null) {
     if (eligible.some((s) => s.memberTransactionIds?.includes(transactionId))) return;
     const member = peers.find((s) => s.memberTransactionIds?.includes(transactionId));
-    if (member) return { id: member.id, candidates: [...eligible, ...peers] };
+    if (member) return member.id;
   }
   const competing = matchesEligibleAmount(eligible, bill)
     ? peers.filter((s) => !s.amountAgnostic)
@@ -234,7 +234,7 @@ function ownedByIneligiblePeer(
     currency,
     dueDate: expectedDate,
   });
-  if (id && competing.some((s) => s.id === id)) return { id, candidates };
+  if (id && competing.some((s) => s.id === id)) return id;
 }
 
 export async function targetBillFilter(
@@ -525,28 +525,35 @@ async function visibleTargetBills(
     ...new Set(active.flatMap((s) => (s.targetAccountId ? [s.targetAccountId] : []))),
   ];
   const groups = await targetGroups(db, spaceId, active, targets);
-  const peerOwnedOccurrenceIds = new Set<string>();
+  const peerOwners = new Map<string, string>();
+  const peerScheduleOwners = new Map<number, string>();
+  for (const [index, schedule] of schedules.entries()) {
+    const { targetAccountId, cadence, currency } = schedule;
+    const group = groups.get(targetKey(targetAccountId, cadence, currency));
+    if (!group?.eligible.length || !group.peers.length) continue;
+    const peer = ownedByIneligiblePeer(group.eligible, group.peers, {
+      source: schedule.source,
+      seriesId: null,
+      transactionId: null,
+      expectedDate: schedule.dueDate,
+      expectedMinor: minorUnitsFromDriver(schedule.amountMinor),
+      overrideAmountMinor: null,
+      currency,
+    });
+    if (peer) peerScheduleOwners.set(index, peer);
+  }
+  const scheduledPeers = new Set(peerScheduleOwners.values());
   const stored = saved.filter((bill) => {
     if (bill.seriesId || !bill.targetAccountId || !bill.cadence || !bill.currency) return true;
     const group = groups.get(targetKey(bill.targetAccountId, bill.cadence, bill.currency));
     if (!group?.eligible.length) return true;
     const peer = ownedByIneligiblePeer(group.eligible, group.peers, bill);
     if (!peer) return true;
-    if (
-      !isOpenBill(bill) &&
-      !schedules.some(
-        (s) =>
-          s.targetAccountId === bill.targetAccountId &&
-          s.cadence === bill.cadence &&
-          s.currency === bill.currency &&
-          targetBillOwner(peer.candidates, { ...s, transactionId: null }) === peer.id,
-      )
-    )
-      return false;
-    peerOwnedOccurrenceIds.add(bill.id);
+    if (!isOpenBill(bill) && !scheduledPeers.has(peer)) return false;
+    peerOwners.set(bill.id, peer);
     return true;
   });
-  return { stored, peerOwnedOccurrenceIds };
+  return { stored, peerOwners, peerScheduleOwners };
 }
 
 export async function recurringProjection(
@@ -624,7 +631,7 @@ export async function recurringProjection(
           ),
         )
     : [];
-  const { stored, peerOwnedOccurrenceIds } = await visibleTargetBills(
+  const { stored, peerOwners, peerScheduleOwners } = await visibleTargetBills(
     db,
     spaceId,
     active,
@@ -653,7 +660,7 @@ export async function recurringProjection(
   const targets = new Set(
     schedules.map((s) => targetKey(s.targetAccountId, s.cadence, s.currency)),
   );
-  const open = openOccurrences(inRange.filter((bill) => !peerOwnedOccurrenceIds.has(bill.id)));
+  const open = openOccurrences(inRange.filter((bill) => !peerOwners.has(bill.id)));
   const matching = active.filter(
     (s) =>
       s.direction === "outflow" &&
@@ -696,7 +703,8 @@ export async function recurringProjection(
         series: active,
         occurrences,
         schedules,
-        peerOwnedOccurrenceIds,
+        peerOwners,
+        peerScheduleOwners,
       })
     : [];
   const activeBills = resolved.filter(

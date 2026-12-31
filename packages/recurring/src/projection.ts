@@ -107,6 +107,8 @@ export interface ProjectionInput {
   asOf: string;
   series: readonly CalendarSeries[];
   occurrences: readonly Occurrence[];
+  peerOwners?: ReadonlyMap<string, string>;
+  peerScheduleOwners?: ReadonlyMap<number, string>;
   peerOwnedOccurrenceIds?: ReadonlySet<string>;
   schedules?: readonly ScheduleRow[];
   memberPayments?: readonly {
@@ -198,6 +200,8 @@ export function orderedBills(
     | "occurrences"
     | "schedules"
     | "memberPayments"
+    | "peerOwners"
+    | "peerScheduleOwners"
     | "peerOwnedOccurrenceIds"
   >,
 ) {
@@ -253,9 +257,16 @@ export function orderedBills(
     else index.set(id, new Set([date]));
   }
   const occurrences = input.occurrences.filter((row) => row.spaceId === spaceId);
-  const eligibleOccurrences = occurrences.filter(
-    (row) => !input.peerOwnedOccurrenceIds?.has(row.id),
-  );
+  const peerSlotsByPeer = new Map<string, Set<string>>();
+  const peerBills = new Set<Bill>();
+  function isPeer(id: string) {
+    return input.peerOwners?.has(id) || input.peerOwnedOccurrenceIds?.has(id);
+  }
+  const eligibleOccurrences = occurrences.filter((row) => {
+    const peerId = input.peerOwners?.get(row.id);
+    if (peerId) addDate(peerSlotsByPeer, peerId, row.expectedDate);
+    return !isPeer(row.id);
+  });
   const stored = occurrencesBySeries(eligibleOccurrences);
   function storedAmount(row: Occurrence) {
     return { amountMinor: row.expectedMinor ?? row.overrideAmountMinor, currency: row.currency };
@@ -345,7 +356,7 @@ export function orderedBills(
         amountMinor: expectedMinor,
         dueDate,
       };
-      const idKey = key(bill);
+      const idKey = group.length > 1 ? JSON.stringify([dueDate, "series", id]) : key(bill);
       if (candidates.has(idKey)) continue;
       expectedByBill.set(bill, expectedMinor);
       candidates.set(idKey, bill);
@@ -362,10 +373,10 @@ export function orderedBills(
     return [...dates].filter((date) => others.every((s) => slotsBySeries.get(s.id)?.has(date)));
   }
   const schedules = (input.schedules ?? [])
-    .flatMap(({ spaceId: owner, ...schedule }) => {
+    .flatMap(({ spaceId: owner, ...schedule }, index) => {
       if (owner !== spaceId) return [];
       const target = targetKey(schedule.targetAccountId, schedule.cadence, schedule.currency);
-      return [{ schedule, target }];
+      return [{ schedule, target, peerId: input.peerScheduleOwners?.get(index) }];
     })
     .sort(
       (a, b) =>
@@ -373,8 +384,8 @@ export function orderedBills(
         a.target.localeCompare(b.target) ||
         scheduleOrder(a.schedule).localeCompare(scheduleOrder(b.schedule)),
     );
-  for (const { schedule, target } of schedules) {
-    const series = singleSeries(target);
+  for (const { schedule, target, peerId } of schedules) {
+    const series = peerId ? undefined : singleSeries(target);
     const group = byTarget.get(target) ?? [];
     const owners =
       series === null
@@ -392,8 +403,12 @@ export function orderedBills(
     const reserve = reserveMargin(schedule.cadence, reserveWindow);
     if (calendarDay(schedule.dueDate) > endDay + reserve + slotMargin(schedule.cadence, dayWindow))
       continue;
-    const rawDates = series === null ? sharedSlots(target, owners) : slots.get(target);
-    const tied = tiedStoredSlots.get(target);
+    const rawDates = peerId
+      ? peerSlotsByPeer.get(peerId)
+      : series === null
+        ? sharedSlots(target, owners)
+        : slots.get(target);
+    const tied = peerId ? undefined : tiedStoredSlots.get(target);
     const dates =
       tied && rawDates
         ? [...rawDates].filter((date) => {
@@ -407,7 +422,11 @@ export function orderedBills(
       : schedule.dueDate;
     if (calendarDay(dueDate) > endDay + reserve) continue;
     if (tied?.has(dueDate)) consumedTiedSlots.set(`${target}\0${dueDate}`, ownerId ?? null);
-    const id = key({ ...schedule, dueDate, seriesId: null });
+    const id = peerId
+      ? JSON.stringify([dueDate, "peer", peerId])
+      : ownerId && !tied?.has(dueDate)
+        ? JSON.stringify([dueDate, "series", ownerId])
+        : key({ ...schedule, dueDate, seriesId: null });
     const previous = bills.get(id) ?? candidates.get(id);
     const bill: Bill = {
       ...blank,
@@ -421,6 +440,7 @@ export function orderedBills(
         ...(series.name !== undefined && { name: series.name }),
       }),
     };
+    if (peerId) peerBills.add(bill);
     expectedByBill.set(bill, schedule.amountMinor);
     const selected =
       previous && (previous.source === "series" || scheduleOrder(previous) <= scheduleOrder(bill))
@@ -434,7 +454,9 @@ export function orderedBills(
     candidates.set(id, selected);
   }
   for (const row of occurrences) {
-    const direct = directSeries(row);
+    const peerId = input.peerOwners?.get(row.id);
+    const peer = isPeer(row.id);
+    const direct = peer ? undefined : directSeries(row);
     const identity = {
       occurrenceId: row.id,
       seriesId: row.seriesId,
@@ -443,12 +465,26 @@ export function orderedBills(
       targetAccountId: row.targetAccountId ?? direct?.targetAccountId ?? null,
       cadence: row.cadence ?? direct?.cadence ?? null,
     };
-    const id = key(identity);
+    const { targetAccountId, cadence, currency } = identity;
+    const group =
+      targetAccountId && cadence && currency
+        ? byTarget.get(targetKey(targetAccountId, cadence, currency))
+        : undefined;
+    const owners =
+      !peer && group && group.length > 1 ? (direct ? [direct] : storedOwners(group, row)) : [];
+    const owner = owners.length === 1 ? owners[0] : undefined;
+    const id = peerId
+      ? JSON.stringify([row.expectedDate, "peer", peerId])
+      : peer
+        ? JSON.stringify([row.expectedDate, "occurrence", row.id])
+        : owner
+          ? JSON.stringify([row.expectedDate, "series", owner.id])
+          : key(identity);
     const existing = direct ? undefined : (bills.get(id) ?? candidates.get(id));
     const previous = existing?.currency === row.currency ? existing : undefined;
     if (row.seriesId && !direct && !previous) continue;
     const series =
-      !row.seriesId && !previous && row.targetAccountId && row.cadence && row.currency
+      !peer && !row.seriesId && !previous && row.targetAccountId && row.cadence && row.currency
         ? singleSeries(targetKey(row.targetAccountId, row.cadence, row.currency))
         : direct;
     const name = series?.name ?? previous?.name;
@@ -470,6 +506,7 @@ export function orderedBills(
       direction: series?.direction ?? previous?.direction ?? "outflow",
       amountMinor: row.overrideAmountMinor ?? row.expectedMinor,
     };
+    if (peer) peerBills.add(bill);
     expectedByBill.set(bill, row.expectedMinor ?? row.overrideAmountMinor);
     candidates.set(id, bill);
     if (row.expectedDate <= to) bills.set(id, bill);
@@ -483,7 +520,7 @@ export function orderedBills(
     const group = siblings(series);
     const byDate = new Map<string, Bill>();
     for (const bill of bySeries(series)) {
-      if (bill.occurrenceId && input.peerOwnedOccurrenceIds?.has(bill.occurrenceId)) continue;
+      if (peerBills.has(bill)) continue;
       if (!bill.seriesId && group.length > 1) {
         const owner = targetBillOwner(group, {
           transactionId: bill.transactionId,

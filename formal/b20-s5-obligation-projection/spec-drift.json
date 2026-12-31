@@ -106,6 +106,9 @@
         "B20-OTHER-CYCLES-DB",
         "B20-OTHER-SCHEDULE-DB",
         "B20-OTHER-OPEN-DB",
+        "B20-PEER-ID",
+        "B20-PEER-DATE-DB",
+        "B20-SHARED-DATE-DB",
         "B20-OTHER-REMINDER-DB"
       ]
     },
