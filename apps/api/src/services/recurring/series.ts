@@ -8,6 +8,7 @@ import {
 import { minorUnitsFromDriver as minor } from "@sumdoor/db/types";
 import { calendarDay } from "@sumdoor/ledger/candidates";
 import {
+  type HistoryRow,
   isSlotOccupied,
   nextAfterMembers,
   nextDueDate,
@@ -24,7 +25,7 @@ import {
   recurringEvidenceIds,
   type RecurringMember,
 } from "../ledger/read-contracts";
-import { reconcileSeriesPayments } from "./payments";
+import { followsDirection, reconcileSeriesPayments } from "./payments";
 import {
   activeSeriesStatus,
   calendarSeries,
@@ -54,11 +55,16 @@ function evidence(spaceId: string, proposal: Series) {
   };
 }
 
-export function members(ids: readonly string[], canonical: ReadonlyMap<string, RecurringMember>) {
+export function members(
+  ids: readonly string[],
+  canonical: ReadonlyMap<string, RecurringMember & Pick<HistoryRow, "amountMinor">>,
+  direction: Series["direction"],
+) {
   const active = new Map<string, string>();
   for (const id of ids) {
     const member = canonical.get(id);
-    if (member) active.set(member.id, member.effectiveDate);
+    if (member && member.amountMinor !== null && followsDirection(direction, member.amountMinor))
+      active.set(member.id, member.effectiveDate);
   }
   const dates = [...active.values()].sort();
   return { memberTransactionIds: [...active.keys()], dates, lastSeen: dates.at(-1) ?? null };
@@ -68,7 +74,7 @@ export async function dismissSeries(db: Db, spaceId: string, proposal: Series) {
   const row = evidence(spaceId, proposal);
   await withRecurringWrite(db, spaceId, async (write) => {
     const current = await canonicalRecurringMembers(write, spaceId, row.evidenceIds);
-    const { memberTransactionIds } = members(row.evidenceIds, current);
+    const { memberTransactionIds } = members(row.evidenceIds, current, row.direction);
     await write
       .insert(refusals)
       .values({ ...row, memberTransactionIds })
@@ -161,7 +167,7 @@ export async function saveSeries(db: Db, spaceId: string, proposal: Series, hint
     for (const [original, member] of canonical) {
       if (member.id !== original) return null;
     }
-    const { memberTransactionIds, lastSeen } = members(row.evidenceIds, canonical);
+    const { memberTransactionIds, lastSeen } = members(row.evidenceIds, canonical, row.direction);
     const [first] = row.evidenceIds;
     if (!first || lastSeen === null || memberTransactionIds.length < 2) return null;
     const [previous] = await write
@@ -310,7 +316,7 @@ export async function recheckHistory(
       : [],
   );
   const histories = rows.map((previous) => {
-    const current = members(previous.evidenceIds, canonical);
+    const current = members(previous.evidenceIds, canonical, previous.direction);
     const changed =
       current.lastSeen !== previous.lastSeen ||
       !sameIds(previous.memberTransactionIds, current.memberTransactionIds);
@@ -406,7 +412,7 @@ export async function recheckHistory(
     rejected.flatMap((row) => row.evidenceIds),
   );
   for (const row of rejected) {
-    const { memberTransactionIds } = members(row.evidenceIds, survivors);
+    const { memberTransactionIds } = members(row.evidenceIds, survivors, row.direction);
     if (sameIds(row.memberTransactionIds, memberTransactionIds)) continue;
     await db
       .update(refusals)

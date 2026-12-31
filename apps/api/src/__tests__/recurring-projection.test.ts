@@ -2543,6 +2543,46 @@ const onTime = { date: rentDates.posted, amount: -50_000, status: "paid" };
 const late = { ...onTime, date: september.asOf, status: "late" };
 const different = { ...onTime, amount: -55_000, status: "paid_different" };
 
+async function correctProviderAmount(
+  db: Db,
+  spaceId: string,
+  {
+    accountId,
+    providerTxnId,
+    transactionId,
+  }: { accountId: string; providerTxnId: string; transactionId: string },
+  amountMinor: number,
+) {
+  const envelope = { spaceId, actorKind: "system" as const, door: null, correlationId: uuid() };
+  const { events } = await replayPending(db, {
+    kind: "modify",
+    spaceId,
+    accountId,
+    provider: "plaid",
+    providerTxnId,
+    source: { origin: "live" },
+    amountMinor,
+  });
+  const failures = await dispatchConsumers(envelope, events, {
+    transact: (work) => work(db),
+    log: { info() {}, error() {} },
+    triggerChildrenAndWait: async (children) => ({
+      outcomes: children.map(({ entityId }) => ({
+        entityId,
+        ok: true,
+        output: null,
+        runId: uuid(),
+      })),
+      failedEntityIds: [],
+    }),
+  });
+  expect(failures).toEqual([]);
+  expect(events.find((e) => e.event === "transaction.updated")?.payload).toMatchObject({
+    transactionId,
+    diff: expect.arrayContaining([expect.objectContaining({ field: "amount_minor" })]),
+  });
+}
+
 async function settledSeptember(db: Db, spaceId: string, source: "series" | "invoice") {
   const post = await checking(db, spaceId);
   if (source === "series") {
@@ -2581,48 +2621,117 @@ async function settledSeptember(db: Db, spaceId: string, source: "series" | "inv
     ]);
   };
   await check("paid");
-  return { providerTxnId, transactionId, accountId, envelope, check };
+  return { providerTxnId, transactionId, accountId, stored, check };
 }
+
+test.each(["series", "invoice"] as const)(
+  "[control:B20-PAYMENT-DIRECTION-DB] a Provider credit reopens the %s until the debit returns",
+  (source) =>
+    withProjection(async (db, spaceId) =>
+      withPinnedDay(september.asOf, async () => {
+        const payment = await settledSeptember(db, spaceId, source);
+        const { transactionId, check, stored } = payment;
+        const readSeries = () =>
+          db.select().from(recurringSeries).where(eq(recurringSeries.spaceId, spaceId));
+        const [before] = await readSeries();
+        if (source === "series") {
+          expect(before?.memberTransactionIds).toContain(transactionId);
+          expect(before).toMatchObject({ lastSeen: onTime.date, nextExpected: octoberPayment });
+        }
+        await correctProviderAmount(db, spaceId, payment, 50_000);
+        expect(await stored()).toMatchObject([{ source, transactionId: null, status: "overdue" }]);
+        const projection = await recurringProjection(db, spaceId, september);
+        expect(projection.committed).toEqual(committedPayment);
+        expect(projection.rows).toMatchObject([
+          { source, transactionId: null, status: "overdue", committedMinor: 50_000 },
+        ]);
+        if (source === "series") {
+          const [reverted] = await readSeries();
+          expect(reverted?.memberTransactionIds).not.toContain(transactionId);
+          expect(reverted).toMatchObject({ lastSeen: "2026-08-10", nextExpected: onTime.date });
+        }
+        await correctProviderAmount(db, spaceId, payment, -50_000);
+        await check("paid");
+        expect((await recurringProjection(db, spaceId, september)).committed).toEqual([]);
+        if (source === "series")
+          expect(await readSeries()).toMatchObject([
+            {
+              memberTransactionIds: before?.memberTransactionIds,
+              lastSeen: onTime.date,
+              nextExpected: octoberPayment,
+            },
+          ]);
+      }),
+    ),
+);
+
+test.each(["manual", "target"])(
+  "[control:B20-LINK-DIRECTION-DB] a Provider credit reopens a %s bill outside series history",
+  (kind) =>
+    withProjection(async (db, spaceId) =>
+      withPinnedDay(september.asOf, async () => {
+        const post = await checking(db, spaceId);
+        const providerTxnId = uuid();
+        const payment = await post("Rent", onTime.date, onTime.amount, providerTxnId);
+        const bill =
+          kind === "target"
+            ? (await monthlyLoans(db, spaceId)).bill
+            : { source: "manual" as const };
+        await db
+          .insert(billOccurrences)
+          .values({ ...paidManualBill, spaceId, ...bill, transactionId: payment.transactionId });
+        await correctProviderAmount(db, spaceId, { ...payment, providerTxnId }, 50_000);
+        expect(
+          await db.select().from(billOccurrences).where(eq(billOccurrences.spaceId, spaceId)),
+        ).toMatchObject([{ status: "overdue", transactionId: null }]);
+        expect((await recurringProjection(db, spaceId, september)).committed).toEqual(
+          committedPayment,
+        );
+      }),
+    ),
+);
+
+test("[control:B20-INCOME-DIRECTION-DB] a Provider debit leaves the income series until the credit returns", () =>
+  withProjection(async (db, spaceId) =>
+    withPinnedDay(september.asOf, async () => {
+      const post = await checking(db, spaceId);
+      for (const date of monthlyHistory) await post("Salary", date, 300_000);
+      const providerTxnId = uuid();
+      const payment = await post("Salary", onTime.date, 300_000, providerTxnId);
+      await detectSeries(db, spaceId, september.asOf, "history");
+      const read = () =>
+        db.select().from(recurringSeries).where(eq(recurringSeries.spaceId, spaceId));
+      const [before] = await read();
+      expect(before).toMatchObject({
+        direction: "inflow",
+        lastSeen: onTime.date,
+        nextExpected: octoberPayment,
+      });
+      expect(before?.memberTransactionIds).toContain(payment.transactionId);
+      await correctProviderAmount(db, spaceId, { ...payment, providerTxnId }, -300_000);
+      const [reverted] = await read();
+      expect(reverted?.memberTransactionIds).not.toContain(payment.transactionId);
+      expect(reverted).toMatchObject({ lastSeen: "2026-08-10", nextExpected: onTime.date });
+      await correctProviderAmount(db, spaceId, { ...payment, providerTxnId }, 300_000);
+      expect(await read()).toMatchObject([
+        {
+          memberTransactionIds: before?.memberTransactionIds,
+          lastSeen: onTime.date,
+          nextExpected: octoberPayment,
+        },
+      ]);
+    }),
+  ));
 
 test.each(["series", "invoice"] as const)(
   "[control:B20-PAYMENT-UPDATE-DB] the %s payment keeps its link and audit after a Provider amount correction",
   (source) =>
     withProjection(async (db, spaceId) =>
       withPinnedDay(september.asOf, async () => {
-        const { providerTxnId, transactionId, accountId, envelope, check } = await settledSeptember(
-          db,
-          spaceId,
-          source,
-        );
-        async function correct(amountMinor: number) {
-          const { events } = await replayPending(db, {
-            kind: "modify",
-            spaceId,
-            accountId,
-            provider: "plaid",
-            providerTxnId,
-            source: { origin: "live" },
-            amountMinor,
-          });
-          const failures = await dispatchConsumers(envelope, events, {
-            transact: (work) => work(db),
-            log: { info() {}, error() {} },
-            triggerChildrenAndWait: async (children) => ({
-              outcomes: children.map(({ entityId }) => ({
-                entityId,
-                ok: true,
-                output: null,
-                runId: uuid(),
-              })),
-              failedEntityIds: [],
-            }),
-          });
-          expect(failures).toEqual([]);
-          expect(events.find((e) => e.event === "transaction.updated")?.payload).toMatchObject({
-            transactionId,
-            diff: expect.arrayContaining([expect.objectContaining({ field: "amount_minor" })]),
-          });
-        }
+        const payment = await settledSeptember(db, spaceId, source);
+        const { check } = payment;
+        const correct = (amountMinor: number) =>
+          correctProviderAmount(db, spaceId, payment, amountMinor);
         await correct(-45_000);
         await check("paid_different");
         await correct(source === "series" ? -49_000 : -50_000);

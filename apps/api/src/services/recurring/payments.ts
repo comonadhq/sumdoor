@@ -193,7 +193,7 @@ export function initialSchedule(
   };
 }
 
-function followsDirection(
+export function followsDirection(
   direction: (typeof recurringSeries.$inferSelect)["direction"],
   amount: bigint,
 ) {
@@ -602,6 +602,7 @@ export async function reconcileSeriesPayments(
       let payment =
         current &&
         current.amountMinor !== null &&
+        current.amountMinor < 0n &&
         (!history?.changed || !wasEvidence || history.memberTransactionIds.includes(current.id))
           ? { ...current, amountMinor: current.amountMinor }
           : null;

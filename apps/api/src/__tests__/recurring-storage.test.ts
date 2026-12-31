@@ -902,21 +902,28 @@ test("[control:B20-REGISTRY] the invoice payment and new series have audit regis
 
 test("[control:B20-MEMBERS] projection removes hidden and repeated IDs without changing history", () => {
   const original = ["old", "winner", "removed", "next", "old"];
-  const winner = { id: "winner", effectiveDate: "2026-02-01" };
+  const winner = { id: "winner", effectiveDate: "2026-02-01", amountMinor: -50_000n };
   const canonical = new Map([
     ["old", winner],
     ["winner", winner],
-    ["next", { id: "next", effectiveDate: "2026-01-01" }],
+    ["next", { id: "next", effectiveDate: "2026-01-01", amountMinor: -50_000n }],
+    ["zero", { id: "zero", effectiveDate: "2026-03-01", amountMinor: 0n }],
   ]);
-  const active = members(original, canonical);
+  const active = members(original, canonical, "outflow");
   expect(active).toEqual({
     memberTransactionIds: ["winner", "next"],
     dates: ["2026-01-01", "2026-02-01"],
     lastSeen: "2026-02-01",
   });
-  expect(members(active.memberTransactionIds, canonical)).toEqual(active);
+  expect(members(active.memberTransactionIds, canonical, "outflow")).toEqual(active);
+  expect(members([...original, "zero"], canonical, "outflow")).toEqual(active);
+  expect(members([...original, "zero"], canonical, "inflow")).toEqual({
+    memberTransactionIds: [],
+    dates: [],
+    lastSeen: null,
+  });
   expect(original).toEqual(["old", "winner", "removed", "next", "old"]);
-  expect(members(original, new Map())).toEqual({
+  expect(members(original, new Map(), "outflow")).toEqual({
     memberTransactionIds: [],
     dates: [],
     lastSeen: null,

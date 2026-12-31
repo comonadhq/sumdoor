@@ -36,14 +36,18 @@ export async function syncInvoice(
     .for("update");
   if (!bill) return [];
   const link = await inboxLink(db, spaceId, inboxItemId);
-  const payment = link ? await postedPayment(db, spaceId, link.transactionId) : null;
+  async function debit(transactionId: string) {
+    const posted = await postedPayment(db, spaceId, transactionId);
+    return posted && posted.amountMinor < 0n ? posted : null;
+  }
+  const payment = link ? await debit(link.transactionId) : null;
   if (!payment && !bill.transactionId) return [];
   if (
     !link &&
     unmatchedId &&
     bill.transactionId &&
     unmatchedId !== bill.transactionId &&
-    (await postedPayment(db, spaceId, bill.transactionId))
+    (await debit(bill.transactionId))
   )
     return [];
   const asOf = today(await timeZone(db, spaceId));
