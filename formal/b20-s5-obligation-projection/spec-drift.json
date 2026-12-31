@@ -300,7 +300,8 @@
         "B20-SPECIFIC-SKIP-DB",
         "B20-UNMERGE-LIVE-DB",
         "B20-SAME-DAY-LOAN-DB",
-        "B20-MERGE-CYCLE-DB"
+        "B20-MERGE-CYCLE-DB",
+        "B20-ACTIVE-SUGGESTION-DB"
       ]
     },
     {

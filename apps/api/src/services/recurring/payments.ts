@@ -662,28 +662,30 @@ export async function reconcileSeriesPayments(
       }
     }
     const eligibleTargets = targets.filter((row) => eligibility.eligible.has(row.id));
+    const specific = matchesEligibleAmount(
+      targets
+        .filter((row) => eligibility.eligible.has(row.id) || eligibility.active.has(row.id))
+        .map(calendarSeries),
+      candidate,
+    );
+    const variableSuggestion = (row: typeof recurringSeries.$inferSelect) =>
+      specific && row.amountAgnostic && !eligibility.eligible.has(row.id) && row.id !== owner?.id;
     const competingTargets = bill.seriesId
       ? targets
       : eligibleTargets.length
         ? eligibleTargets
-        : targets.filter((row) => eligibility.active.has(row.id));
+        : targets.filter((row) => eligibility.active.has(row.id) && !variableSuggestion(row));
     const competingIds = new Set(competingTargets.map((row) => row.id));
     const changed = (row: typeof recurringSeries.$inferSelect) => bySeries.get(row.id)?.changed;
     const activeOrMuted = (row: typeof recurringSeries.$inferSelect) =>
       eligibility.active.has(row.id) ||
       (row.status === "muted" && eligibility.nonRejected.has(row.id));
     const includeInactive = targets.some((row) => changed(row) && !activeOrMuted(row));
-    const specific = matchesEligibleAmount(
-      targets
-        .filter((row) => competingIds.has(row.id) || eligibility.active.has(row.id))
-        .map(calendarSeries),
-      candidate,
-    );
     const peerTargets = bill.seriesId
       ? targets
       : targets.filter((row) => {
+          if (variableSuggestion(row)) return false;
           if (competingIds.has(row.id)) return true;
-          if (specific && row.amountAgnostic && row.id !== owner?.id) return false;
           return (
             activeOrMuted(row) ||
             (includeInactive && (eligibility.nonRejected.has(row.id) || changed(row)))

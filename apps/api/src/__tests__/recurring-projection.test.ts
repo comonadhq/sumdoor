@@ -8037,3 +8037,43 @@ test.each(["monthly late", "weekly late", "second merge", "prior bill", "changed
       });
     }),
 );
+
+test.each([
+  { confirmed: false, expectedMinor: 50_000, nextExpected: "2026-10-10" },
+  { confirmed: true, expectedMinor: 50_000, nextExpected: "2026-10-10" },
+  { confirmed: false, expectedMinor: 15_000, nextExpected: "2026-09-10" },
+  { confirmed: true, expectedMinor: 15_000, nextExpected: "2026-09-10" },
+])(
+  "[control:B20-ACTIVE-SUGGESTION-DB] a skip of $expectedMinor keeps its owner with another confirmed loan $confirmed",
+  ({ confirmed, expectedMinor, nextExpected }) =>
+    withProjection(async (db, spaceId, userId) => {
+      const { active, series, bill, october } = await loanWithOctoberPayment(db, spaceId);
+      await setRecurringDetection(db, spaceId, "suggest");
+      const peer = uuid();
+      await series(peer, "12", undefined, 15_000);
+      await db
+        .update(recurringSeries)
+        .set({ amountAgnostic: true })
+        .where(eq(recurringSeries.id, peer));
+      if (confirmed) {
+        const other = uuid();
+        await series(other, "25", undefined, 25_000);
+        await db
+          .update(recurringSeries)
+          .set({ userConfirmed: true })
+          .where(eq(recurringSeries.id, other));
+      }
+      await db.insert(billOccurrences).values({
+        ...bill,
+        expectedDate: "2026-09-12",
+        expectedMinor,
+        status: "skipped",
+      });
+      await rollBackOctober(db, spaceId, userId, "loan", october, afterOctober.asOf);
+      expect(
+        await db.select().from(recurringSeries).where(eq(recurringSeries.id, active.id)),
+      ).toMatchObject([
+        { lastSeen: "2026-08-10", nextExpected, userConfirmed: false, amountAgnostic: false },
+      ]);
+    }),
+);
