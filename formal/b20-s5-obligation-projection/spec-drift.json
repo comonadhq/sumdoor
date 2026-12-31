@@ -78,7 +78,8 @@
         "B20-TARGET-DECISION-DB",
         "B20-TARGET-UNDO-DB",
         "B20-TARGET-AMBIGUOUS-DB",
-        "B20-TARGET-PROJECTION-DB"
+        "B20-TARGET-PROJECTION-DB",
+        "B20-SLOT-RESERVE"
       ]
     },
     {

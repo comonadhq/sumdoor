@@ -5,6 +5,7 @@ import { dateAt, dueDates, nextDueDate, previousDueDate, stepDays } from "./cade
 import type { CalendarSeries } from "./projection";
 import type { Cadence } from "./types";
 
+// Source: docs/product/blocks/B20.md (DS-333).
 const slotMargins = {
   weekly: 2,
   biweekly: 5,

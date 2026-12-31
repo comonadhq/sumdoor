@@ -15,6 +15,7 @@ import {
   paymentStatus,
   projectBills,
   type ProjectionInput,
+  reserveMargin,
   type ScheduleRow,
   seriesSchedule,
   slotMargin,
@@ -1124,6 +1125,13 @@ test.each([
   expect(isSlotOccupied([0], margin, cadence, 2)).toBe(true);
   expect(isSlotOccupied([0], -margin - 1, cadence, 2)).toBe(false);
   expect(seriesSchedule(series, [first, first], next)).toEqual([first, next]);
+});
+
+test("[control:B20-SLOT-RESERVE] a cutoff reserves the wider of the slot and two payment windows", () => {
+  expect(reserveMargin("monthly", 4)).toBe(10);
+  expect(reserveMargin("monthly", 5)).toBe(10);
+  expect(reserveMargin("monthly", 6)).toBe(12);
+  expect(reserveMargin("weekly", 3)).toBe(6);
 });
 
 test.each([15, 18])(
