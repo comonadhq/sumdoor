@@ -11378,3 +11378,29 @@ test("[control:B20-PAID-PAYER-DB] both payments count when one schedule has a di
       { status: "paid", transactionId: shared },
     ]);
   }));
+
+test("[control:B20-PAID-PATH-DB] an unpaid loan leaves both payments available across schedules", () =>
+  withProjection(async (db, spaceId) => {
+    const { series, schedule } = await monthlyLoans(db, spaceId);
+    const first = uuid();
+    const second = uuid();
+    const eleventh = await series(first, "11", "11", 50_000);
+    const early = await series(second, "01", "01", 50_000);
+    await octoberLoan(db, first, "11", 9);
+    await octoberLoan(db, second, "01", 9);
+    const read = () =>
+      recurringProjection(db, spaceId, { ...september, asOf: "2026-09-20" }, [
+        { ...schedule, dueDate: "2026-09-10" },
+        { ...schedule, dueDate: "2026-09-12" },
+      ]);
+    const paid = await read();
+    expect(paid.rows).toMatchObject([
+      { dueDate: "2026-09-10", status: "paid", transactionId: early },
+      { dueDate: "2026-09-12", status: "paid", transactionId: eleventh },
+    ]);
+    expect(paid.committed).toEqual([]);
+    const extra = uuid();
+    await series(extra, "12", undefined, 50_000);
+    await octoberLoan(db, extra, "12", 0);
+    expect(await read()).toEqual(paid);
+  }));

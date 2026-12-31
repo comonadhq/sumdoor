@@ -4972,3 +4972,29 @@ test("[control:B20-PAID-PAYER] both payments count when one schedule has a diffe
     { status: "paid", transactionId: "shared" },
   ]);
 });
+
+test("[control:B20-PAID-PATH] an unpaid loan leaves both payments available across schedules", () => {
+  const first = { ...eleventhLoan, dayWindow: 9 };
+  const second = { ...first, id: "second", day: 1, nextExpected: "2026-10-01" };
+  const extra = { ...first, id: "extra", day: 12, dayWindow: 0, nextExpected: "2026-10-12" };
+  const read = (series: CalendarSeries[]) =>
+    projectBills({
+      ...september,
+      asOf: "2026-09-20",
+      accounts: [payer],
+      series,
+      occurrences: [],
+      schedules: [septemberSchedule, { ...septemberSchedule, dueDate: "2026-09-12" }],
+      memberPayments: [
+        loanMember(first, "2026-09-11", "eleventh"),
+        loanMember(second, september.from, "first"),
+      ],
+    });
+  const paid = read([first, second]);
+  expect(paid.rows).toMatchObject([
+    { dueDate: "2026-09-10", status: "paid", transactionId: "first" },
+    { dueDate: "2026-09-12", status: "paid", transactionId: "eleventh" },
+  ]);
+  expect(paid.committed).toEqual([]);
+  expect(read([first, second, extra])).toEqual(paid);
+});

@@ -228,7 +228,9 @@
         "B20-SINGLE-LOAN-SKIP",
         "B20-SINGLE-LOAN-SKIP-DB",
         "B20-PAID-PAYER",
-        "B20-PAID-PAYER-DB"
+        "B20-PAID-PAYER-DB",
+        "B20-PAID-PATH",
+        "B20-PAID-PATH-DB"
       ]
     },
     {

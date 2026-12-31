@@ -317,7 +317,6 @@ function rankHistoricalSlots(choices: readonly ScheduleEdge[]) {
     const best = nearestPaid.get(key);
     if (best === undefined || distance < best) nearestPaid.set(key, distance);
   }
-  let raised = false;
   for (const edge of choices) {
     if (edge.slot.kind !== "historical") continue;
     const [payer, amount, distance, kind, missing, original, gap, shared, amountGap] = edge.cost;
@@ -325,28 +324,30 @@ function rankHistoricalSlots(choices: readonly ScheduleEdge[]) {
     const paid = nearestPaid.get(`${payer}:${amount}`);
     if (paid !== undefined && distance < paid) {
       edge.cost = [payer, amount, paid, kind, missing, original, gap, shared, amountGap];
-      raised = true;
     }
   }
-  return raised;
 }
 
 function matchSchedules(edges: ReadonlyMap<ScheduleRow, ScheduleEdge[]>) {
   for (const choices of edges.values()) rankHistoricalSlots(choices);
-  for (;;) {
-    const matches = minimumCostMatching(edges);
-    const occupied = new Set(matches.values());
-    let raised = false;
-    for (const [schedule, slot] of matches) {
+  const matches = minimumCostMatching(edges);
+  const historical = new Map<ScheduleRow, ScheduleEdge[]>();
+  for (const [schedule, choices] of edges) {
+    if (matches.get(schedule)?.kind !== "historical") continue;
+    const alternatives: ScheduleEdge[] = [];
+    for (const { slot, cost } of choices) {
       if (slot.kind !== "historical") continue;
-      const choices = edges.get(schedule) ?? [];
-      const assigned = choices.find((edge) => edge.slot === slot);
-      if (assigned?.cost[4] !== 1n) continue;
-      const available = choices.filter((edge) => edge === assigned || !occupied.has(edge.slot));
-      if (rankHistoricalSlots(available)) raised = true;
+      const [payer, amount, , kind, missing, distance, gap, shared, amountGap] = cost;
+      alternatives.push({
+        schedule,
+        slot,
+        cost: [payer, amount, missing, distance, kind, gap, shared, amountGap, 0n],
+      });
     }
-    if (!raised) return matches;
+    historical.set(schedule, alternatives);
   }
+  for (const [schedule, slot] of minimumCostMatching(historical)) matches.set(schedule, slot);
+  return matches;
 }
 
 function minimumCostMatching(edges: ReadonlyMap<ScheduleRow, ScheduleEdge[]>) {
