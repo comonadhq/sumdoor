@@ -1114,15 +1114,25 @@ export function orderedBills(
     }
     return [...dates].sort();
   }
-  const sharedPayments: {
+  type Proposal = {
     bill: Bill;
     score: number;
     payerMatched: boolean;
     amountGap: bigint;
     match: Settlement;
-  }[] = [];
-  const remaining: {
-    seriesId: string;
+  };
+  function compareProposals(a: Proposal, b: Proposal) {
+    return (
+      a.score - b.score ||
+      Number(b.match.status === "paid") - Number(a.match.status === "paid") ||
+      Number(b.payerMatched) - Number(a.payerMatched) ||
+      compareMinor(a.amountGap, b.amountGap) ||
+      a.match.seriesId.localeCompare(b.match.seriesId) ||
+      a.match.transactionId.localeCompare(b.match.transactionId)
+    );
+  }
+  const groups: {
+    series: CalendarSeries;
     dayWindow: number;
     tolerancePct: number;
     payments: Payment[];
@@ -1133,7 +1143,6 @@ export function orderedBills(
     if (!series || series.direction !== "outflow") continue;
     const group = siblings(series);
     const byDate = new Map<string, Bill>();
-    const sharedBills = new Set<Bill>();
     for (const bill of bySeries(series)) {
       if (peerBills.has(bill) || rejectedOwners.get(bill)?.has(seriesId)) continue;
       if (!bill.seriesId && isSeriesScoped(seriesId, bill.dueDate)) continue;
@@ -1147,7 +1156,6 @@ export function orderedBills(
         if (!matchesGroup(group, identity)) continue;
         const owner = historicalOwners.get(bill) ?? targetBillOwner(group, identity);
         if (owner ? owner !== seriesId : !isScheduledDate(series, bill.dueDate)) continue;
-        if (!owner) sharedBills.add(bill);
       }
       const previous = byDate.get(bill.dueDate);
       if (previous && !bill.seriesId) {
@@ -1159,53 +1167,41 @@ export function orderedBills(
       }
       byDate.set(bill.dueDate, bill);
     }
-    const proposed: Payment[] = [];
-    for (const { payment, dueDate } of matchDates(
-      matchingDates(seriesId, byDate),
-      payments.filter(availablePayment),
-      dayWindow,
-      "candidate",
-    )) {
-      const bill = byDate.get(dueDate);
-      if (!bill || !isOpenBill(bill) || reserved.has(bill) || linked.has(payment.id)) continue;
-      const match = settlement(bill, payment, seriesId, tolerancePct);
-      if (sharedBills.has(bill)) {
+    if (byDate.size && payments.length)
+      groups.push({ series, dayWindow, tolerancePct, payments, byDate });
+  }
+  for (;;) {
+    const proposals: Proposal[] = [];
+    const billCount = new Map<Bill, number>();
+    for (const { series, dayWindow, tolerancePct, payments, byDate } of groups) {
+      for (const { payment, dueDate } of matchDates(
+        matchingDates(series.id, byDate),
+        payments.filter(availablePayment),
+        dayWindow,
+        "candidate",
+      )) {
+        const bill = byDate.get(dueDate);
+        if (!bill || !isOpenBill(bill) || reserved.has(bill)) continue;
+        const match = settlement(bill, payment, series.id, tolerancePct);
         const score = paymentGapScore(calendarDay(payment.effectiveDate), calendarDay(dueDate));
         const payerMatched = series.primaryAccountId === bill.payingAccountId;
         const amount = payment.amountMinor < 0n ? -payment.amountMinor : payment.amountMinor;
         const gap = amount - (bill.amountMinor ?? amount);
-        sharedPayments.push({ bill, score, payerMatched, amountGap: gap < 0n ? -gap : gap, match });
-        proposed.push(payment);
-      } else link(bill, match);
+        proposals.push({ bill, score, payerMatched, amountGap: gap < 0n ? -gap : gap, match });
+        billCount.set(bill, (billCount.get(bill) ?? 0) + 1);
+      }
     }
-    if (proposed.length)
-      remaining.push({ seriesId, dayWindow, tolerancePct, payments: proposed, byDate });
-  }
-  sharedPayments.sort(
-    (a, b) =>
-      a.score - b.score ||
-      Number(b.match.status === "paid") - Number(a.match.status === "paid") ||
-      Number(b.payerMatched) - Number(a.payerMatched) ||
-      compareMinor(a.amountGap, b.amountGap) ||
-      a.match.seriesId.localeCompare(b.match.seriesId) ||
-      a.match.transactionId.localeCompare(b.match.transactionId),
-  );
-  for (const { bill, match } of sharedPayments) {
-    if (!isOpenBill(bill) || linked.has(match.transactionId)) continue;
-    link(bill, match);
-    wonBy.set(bill, match.seriesId);
-  }
-  for (const { seriesId, dayWindow, tolerancePct, payments, byDate } of remaining) {
-    for (const { payment, dueDate } of matchDates(
-      matchingDates(seriesId, byDate),
-      payments.filter(availablePayment),
-      dayWindow,
-      "candidate",
-    )) {
-      const bill = byDate.get(dueDate);
-      if (bill && isOpenBill(bill) && !reserved.has(bill) && !linked.has(payment.id))
-        link(bill, settlement(bill, payment, seriesId, tolerancePct));
+    const [winner] = proposals
+      .filter(({ bill }) => (billCount.get(bill) ?? 0) > 1)
+      .sort(compareProposals);
+    if (!winner) {
+      for (const { bill, match } of proposals) {
+        if (!linked.has(match.transactionId)) link(bill, match);
+      }
+      break;
     }
+    link(winner.bill, winner.match);
+    wonBy.set(winner.bill, winner.match.seriesId);
   }
   return [...bills.entries()]
     .sort(

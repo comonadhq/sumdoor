@@ -441,7 +441,9 @@
         "B20-MERGE-CYCLE-DB",
         "B20-ACTIVE-SUGGESTION-DB",
         "B20-HELD-DATE",
-        "B20-HELD-DATE-DB"
+        "B20-HELD-DATE-DB",
+        "B20-REMATCH",
+        "B20-REMATCH-DB"
       ]
     },
     {

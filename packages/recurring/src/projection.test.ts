@@ -5144,3 +5144,58 @@ test.each(["skipped", "paid", "reopened"] as const)(
     }
   },
 );
+
+test.each(["monthly", "twice", "third"] as const)(
+  "[control:B20-REMATCH] payments follow due dates after a shared bill settles with %s",
+  (scenario) => {
+    const monthly = scenario === "monthly";
+    const rule = monthly ? {} : { cadence: "semi_monthly" as const, days: [11, 13] as const };
+    const first = { ...eleventhLoan, ...rule, memberTransactionIds: ["first"] };
+    const second = { ...otherEleventhLoan, ...rule };
+    const third = { ...second, id: "third" };
+    const shared = {
+      ...sharedSeptemberBill,
+      ...(monthly ? {} : { cadence: "semi_monthly" as const }),
+    };
+    const own = { ...detachedBill, seriesId: second.id };
+    const firstDate = monthly ? sharedDate : "2026-09-10";
+    const early = loanMember(second, "2026-09-12", "early");
+    const read = (linked: boolean) =>
+      projectBills({
+        ...september,
+        asOf: "2026-09-20",
+        accounts: siblingAccounts,
+        series: scenario === "third" ? [first, second, third] : [first, second],
+        occurrences: [
+          linked
+            ? { ...shared, status: "paid", transactionId: "first", paymentDate: firstDate }
+            : shared,
+          { ...(monthly ? own : shared), id: "next", expectedDate: "2026-09-13" },
+          ...(monthly ? [{ ...own, id: "later", expectedDate: "2026-09-18" }] : []),
+        ],
+        memberPayments: [
+          loanMember(first, firstDate, "first"),
+          monthly
+            ? {
+                ...early,
+                payments: [
+                  ...early.payments,
+                  { ...payment, id: "later", effectiveDate: "2026-09-14" },
+                ],
+              }
+            : early,
+          ...(scenario === "third" ? [loanMember(third, "2026-09-15", "third")] : []),
+        ],
+      });
+    const expected = read(true);
+    expect(expected.rows.map((row) => row.transactionId)).toEqual(
+      monthly ? ["first", "early", "later"] : ["first", "early"],
+    );
+    const actual = read(false);
+    expect(actual.rows.slice(1)).toEqual(expected.rows.slice(1));
+    expect(actual.rows.map((row) => row.status)).toEqual(
+      monthly ? ["paid", "paid", "paid"] : ["paid", "paid"],
+    );
+    expect(actual.committed).toEqual([]);
+  },
+);

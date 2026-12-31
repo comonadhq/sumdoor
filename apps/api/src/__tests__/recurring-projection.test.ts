@@ -11534,3 +11534,74 @@ test.each(["skipped", "paid", "reopened"] as const)(
       }
     }),
 );
+
+test.each(["monthly", "twice", "third"] as const)(
+  "[control:B20-REMATCH-DB] payments follow due dates after a shared bill settles with %s",
+  (scenario) =>
+    withProjection(async (db, spaceId) => {
+      const monthly = scenario === "monthly";
+      const { series, schedule, bill } = await monthlyLoans(db, spaceId);
+      const first = uuid(),
+        second = uuid(),
+        third = uuid();
+      const other = await emptyPayer(db, spaceId);
+      for (const id of scenario === "third" ? [first, second, third] : [first, second]) {
+        await series(id, "11", undefined, 50_000);
+        await octoberLoan(db, id, "11", 5);
+        await db
+          .update(recurringSeries)
+          .set({
+            primaryAccountId: id === first ? schedule.payingAccountId : other,
+            ...(monthly ? {} : { cadence: "semi_monthly", dayRule: { day: 11, days: [11, 13] } }),
+          })
+          .where(eq(recurringSeries.id, id));
+      }
+      const id = uuid();
+      const shared = {
+        ...bill,
+        cadence: monthly ? "monthly" : "semi_monthly",
+        expectedMinor: 50_000,
+        status: "expected",
+      } as const;
+      await db.insert(billOccurrences).values({ ...shared, id, expectedDate: "2026-09-11" });
+      if (monthly) {
+        const own = {
+          spaceId,
+          source: "series",
+          seriesId: second,
+          currency: "EUR",
+          expectedMinor: 50_000,
+          status: "expected",
+        } as const;
+        await db.insert(billOccurrences).values([
+          { ...own, expectedDate: "2026-09-13" },
+          { ...own, expectedDate: "2026-09-18" },
+        ]);
+      } else await db.insert(billOccurrences).values({ ...shared, expectedDate: "2026-09-13" });
+      const firstId = await loanMember(
+        db,
+        spaceId,
+        first,
+        schedule.payingAccountId,
+        monthly ? "2026-09-11" : "2026-09-10",
+      );
+      const early = await loanMember(db, spaceId, second, other, "2026-09-12");
+      const later = monthly ? await loanMember(db, spaceId, second, other, "2026-09-14") : null;
+      if (scenario === "third") await loanMember(db, spaceId, third, other, "2026-09-15");
+      const read = () => recurringProjection(db, spaceId, { ...september, asOf: "2026-09-20" });
+      const actual = await read();
+      await db
+        .update(billOccurrences)
+        .set({ status: "paid", transactionId: firstId })
+        .where(eq(billOccurrences.id, id));
+      const expected = await read();
+      expect(expected.rows.map((row) => row.transactionId)).toEqual(
+        monthly ? [firstId, early, later] : [firstId, early],
+      );
+      expect(actual.rows.slice(1)).toEqual(expected.rows.slice(1));
+      expect(actual.rows.map((row) => row.status)).toEqual(
+        monthly ? ["paid", "paid", "paid"] : ["paid", "paid"],
+      );
+      expect(actual.committed).toEqual([]);
+    }),
+);
