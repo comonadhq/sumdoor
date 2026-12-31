@@ -181,7 +181,12 @@ const blank = {
   direction: "outflow",
 } as const;
 
-function orderedBills(input: ProjectionInput) {
+export function resolveBills(
+  input: Pick<
+    ProjectionInput,
+    "spaceId" | "to" | "asOf" | "series" | "occurrences" | "schedules" | "memberPayments"
+  >,
+) {
   const { spaceId, to } = input;
   const endDay = calendarDay(to);
   const bills = new Map<string, Bill>();
@@ -404,6 +409,13 @@ function movement(bill: Bill) {
 }
 
 export function projectBills(input: ProjectionInput) {
+  return projectResolvedBills(input, resolveBills(input));
+}
+
+export function projectResolvedBills(
+  input: Pick<ProjectionInput, "asOf" | "from" | "accounts" | "missingRates" | "unavailable">,
+  resolved: readonly Bill[],
+) {
   const { asOf, from } = input;
   const accounts = new Map(input.accounts.map((a) => [a.accountId, { ...a }]));
   const committed = new Map<string, bigint>();
@@ -418,7 +430,7 @@ export function projectBills(input: ProjectionInput) {
     )
   )
     reasons.add("history_shallow");
-  const projected = orderedBills(input).map((bill) => {
+  const projected = resolved.map((bill) => {
     const { payingAccountId, currency, amountMinor, dueDate, direction, importance } = bill;
     const status =
       bill.status === "expected" && dueDate < asOf ? ("overdue" as const) : bill.status;

@@ -5086,3 +5086,150 @@ test.each([
       });
     }),
 );
+
+const lateSeptember = { ...september, asOf: "2026-09-25" };
+
+async function cardPayers(db: Db, spaceId: string) {
+  const { pay, schedule } = await loan(db, spaceId);
+  const deep = schedule.payingAccountId;
+  const shallow = uuid();
+  const card = { kind: "credit_card", classification: "liability" } as const;
+  await db.update(accounts).set(card).where(eq(accounts.id, deep));
+  await db
+    .insert(accounts)
+    .values({ ...card, id: shallow, spaceId, currency: "EUR", name: "Card B" });
+  return { deep, shallow, pay, schedule: { ...schedule, payingAccountId: shallow } };
+}
+
+test.each(["2026-09-28", "2026-10-02"])(
+  "[control:B20-RESOLVED-PAYER] the loan series supplies the payer for the %s schedule",
+  (dueDate) =>
+    withProjection(async (db, spaceId) => {
+      const { deep, pay, schedule } = await cardPayers(db, spaceId);
+      for (const date of ["2026-06-28", "2026-07-28", "2026-08-28"]) await pay(date);
+      await detectSeries(db, spaceId, lateSeptember.asOf);
+      await db.insert(billOccurrences).values({
+        spaceId,
+        source: schedule.source,
+        targetAccountId: schedule.targetAccountId,
+        cadence: schedule.cadence,
+        expectedDate: "2026-09-28",
+        currency: "EUR",
+        expectedMinor: 50_000,
+      });
+      const result = await recurringProjection(db, spaceId, lateSeptember, [
+        { ...schedule, dueDate },
+      ]);
+      expect(result).toMatchObject({
+        rows: [{ payingAccountId: deep, dueDate: "2026-09-28" }],
+        coverage: { state: "ready", reasons: [] },
+        accounts: [{ accountId: deep }],
+      });
+    }),
+);
+
+test.each(["active", "empty", "past"] as const)(
+  "[control:B20-RESOLVED-PAYER] the %s range ignores a payer for a skip outside the range",
+  (scenario) =>
+    withProjection(async (db, spaceId) => {
+      const { deep, schedule } = await cardPayers(db, spaceId);
+      if (scenario !== "empty") {
+        await db.insert(transactions).values(
+          ["2026-06-20", "2026-07-20", "2026-08-20"].map((bookedDate) => ({
+            spaceId,
+            bookedDate,
+            accountId: deep,
+            manual: true,
+            status: "posted" as const,
+            displayName: "Streaming",
+            currency: "EUR",
+            amountMinor: -1200,
+          })),
+        );
+        await detectSeries(db, spaceId, lateSeptember.asOf);
+      }
+      const past = scenario === "past";
+      const dueDate = past ? "2026-09-05" : "2026-10-02";
+      const period = past ? { ...lateSeptember, from: "2026-09-15" } : lateSeptember;
+      await db.insert(billOccurrences).values(
+        (past ? [dueDate] : [lateSeptember.asOf, dueDate]).map((expectedDate) => ({
+          spaceId,
+          expectedDate,
+          source: schedule.source,
+          targetAccountId: schedule.targetAccountId,
+          cadence: schedule.cadence,
+          currency: "EUR",
+          expectedMinor: 50_000,
+          status: "skipped" as const,
+        })),
+      );
+      const result = await recurringProjection(db, spaceId, period, [
+        {
+          ...schedule,
+          dueDate,
+          payingAccountId: scenario === "empty" ? deep : schedule.payingAccountId,
+        },
+      ]);
+      expect({
+        coverage: result.coverage,
+        payers: result.accounts.map((a) => a.accountId),
+      }).toEqual(
+        scenario === "empty"
+          ? { coverage: { state: "partial", reasons: ["history_shallow"] }, payers: [] }
+          : { coverage: { state: "ready", reasons: [] }, payers: [deep] },
+      );
+    }),
+);
+
+test.each(["checking", "credit_card"] as const)(
+  "[control:B20-RESOLVED-PAYER] the %s payer funds an intervening bill and a bill in the range",
+  (kind) =>
+    withProjection(async (db, spaceId) => {
+      const { schedule } =
+        kind === "checking" ? await loan(db, spaceId) : await cardPayers(db, spaceId);
+      const { payingAccountId, targetAccountId, currency, cadence, source } = schedule;
+      if (kind === "checking")
+        await db.insert(accountBalancesDaily).values({
+          spaceId,
+          accountId: payingAccountId,
+          date: lateSeptember.asOf,
+          balanceMinor: 40_000,
+          currency,
+          source: "derived",
+        });
+      await db.insert(billOccurrences).values({
+        spaceId,
+        source,
+        targetAccountId,
+        cadence,
+        expectedDate: "2026-09-28",
+        currency,
+        expectedMinor: 50_000,
+      });
+      const read = (from: string) =>
+        recurringProjection(db, spaceId, { ...lateSeptember, from }, [
+          { ...schedule, dueDate: "2026-10-02" },
+        ]);
+      const coverage =
+        kind === "checking"
+          ? { state: "ready", reasons: [] }
+          : { state: "partial", reasons: ["history_shallow"] };
+      expect(await read(september.from)).toMatchObject({
+        coverage,
+        accounts: [{ accountId: payingAccountId }],
+        rows: [
+          {
+            dueDate: "2026-09-28",
+            payingAccountId,
+            projectedBalanceMinor: kind === "checking" ? -10_000 : null,
+            mayNotBeCovered: kind === "checking" ? true : null,
+          },
+        ],
+      });
+      expect(await read(september.to)).toMatchObject({
+        rows: [],
+        accounts: [{ accountId: payingAccountId }],
+        coverage: kind === "checking" ? { state: "empty", reasons: [] } : coverage,
+      });
+    }),
+);

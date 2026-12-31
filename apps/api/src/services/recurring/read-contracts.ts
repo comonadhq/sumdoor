@@ -11,10 +11,10 @@ import {
   isOpenBill,
   isSlotOccupied,
   openOccurrences,
-  projectBills,
+  projectResolvedBills,
   reserveMargin,
+  resolveBills,
   type ScheduleRow,
-  slotMargin,
   targetKey,
 } from "@sumdoor/recurring";
 import {
@@ -321,7 +321,7 @@ export function calendarSeries(row: typeof series.$inferSelect) {
   };
 }
 
-type Projection = ReturnType<typeof projectBills>;
+type Projection = ReturnType<typeof projectResolvedBills>;
 const minor = (value: bigint | null) => (value === null ? null : minorUnitsFromDriver(value));
 function projectedRow(row: Projection["rows"][number]) {
   return {
@@ -423,34 +423,6 @@ export async function recurringProjection(
       overrideAmountMinor: b.overrideAmountMinor === null ? null : BigInt(b.overrideAmountMinor),
     };
   });
-  const payers = new Set([
-    ...active.map((s) => s.primaryAccountId),
-    ...inRangeSchedules.map((s) => s.payingAccountId),
-    ...occurrences.flatMap((b) => (b.paymentAccountId ? [b.paymentAccountId] : [])),
-  ]);
-  const balancePayers = new Set(payers);
-  for (const s of schedules) {
-    if (s.dueDate <= to || balancePayers.has(s.payingAccountId)) continue;
-    const sameTarget = (
-      row: Pick<typeof bills.$inferSelect, "targetAccountId" | "cadence" | "currency">,
-    ) =>
-      row.targetAccountId === s.targetAccountId &&
-      row.cadence === s.cadence &&
-      row.currency === s.currency;
-    const [match, other] = active.filter(sameTarget);
-    const margin = slotMargin(s.cadence, other ? 0 : (match?.dayWindow ?? 0));
-    const firstDay = calendarDay(s.dueDate) - margin;
-    if (inRange.some((row) => sameTarget(row) && calendarDay(row.expectedDate) >= firstDay))
-      balancePayers.add(s.payingAccountId);
-  }
-  const accounts = mode ? await projectionAccounts(db, spaceId, asOf, balancePayers) : [];
-  const currencies = new Set(
-    [...active, ...inRangeSchedules, ...inRange].flatMap((row) =>
-      row.currency ? [row.currency] : [],
-    ),
-  );
-  const rates = mode ? await projectionRates(db, spaceId, asOf, currencies) : [];
-  const missingRates = new Set(rates.filter((r) => !r.rate).map((r) => r.currency));
   const targets = new Set(
     schedules.map((s) => targetKey(s.targetAccountId, s.cadence, s.currency)),
   );
@@ -488,22 +460,26 @@ export async function recurringProjection(
         : [];
     }),
   }));
-  const projection = projectBills({
-    memberPayments,
-    spaceId,
-    asOf,
-    from,
-    to,
-    series: active,
-    occurrences,
-    schedules,
-    accounts,
-    missingRates,
-    unavailable: !mode,
-  });
-  for (const row of [...projection.rows, ...projection.overdue]) {
-    if (row.payingAccountId) payers.add(row.payingAccountId);
-  }
+  const resolved = mode
+    ? resolveBills({ memberPayments, spaceId, asOf, to, series: active, occurrences, schedules })
+    : [];
+  const activeBills = resolved.filter(
+    (b) => b.dueDate >= from || (isOpenBill(b) && (b.direction === "outflow" || b.dueDate >= asOf)),
+  );
+  const payers = new Set([
+    ...active.map((s) => s.primaryAccountId),
+    ...activeBills.flatMap((b) => (b.payingAccountId ? [b.payingAccountId] : [])),
+  ]);
+  const accounts = mode ? await projectionAccounts(db, spaceId, asOf, payers) : [];
+  const currencies = new Set(
+    [...active, ...activeBills].flatMap((row) => (row.currency ? [row.currency] : [])),
+  );
+  const rates = mode ? await projectionRates(db, spaceId, asOf, currencies) : [];
+  const missingRates = new Set(rates.filter((r) => !r.rate).map((r) => r.currency));
+  const projection = projectResolvedBills(
+    { asOf, from, accounts, missingRates, unavailable: !mode },
+    resolved,
+  );
   return {
     asOf,
     from,
