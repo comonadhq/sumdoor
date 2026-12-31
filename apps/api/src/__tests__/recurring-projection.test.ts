@@ -9960,3 +9960,131 @@ test.each(["same payer", "three payers", "new payer"])(
     }
   },
 );
+
+async function checkLoanAssignment(
+  db: Db,
+  spaceId: string,
+  schedules: ScheduleRow[],
+  accountId: string,
+  balanceMinor: number,
+  committed: number,
+) {
+  await db.insert(accountBalancesDaily).values({
+    spaceId,
+    accountId,
+    date: september.asOf,
+    balanceMinor,
+    currency: "EUR",
+    source: "derived",
+  });
+  const read = (feed: ScheduleRow[]) => recurringProjection(db, spaceId, september, feed);
+  const result = await read(schedules);
+  expect(result.committed).toEqual([{ currency: "EUR", amountMinor: committed }]);
+  expect(result.rows).toHaveLength(schedules.length);
+  expect(result.rows).toEqual((await read([])).rows);
+  for (const row of result.rows) expect(row.mayNotBeCovered).toBe(false);
+  expect(await read(schedules.reverse())).toEqual(result);
+}
+
+test.each([
+  { shift: true, reverse: false },
+  { shift: true, reverse: true },
+  { shift: false, reverse: false },
+  { shift: false, reverse: true },
+])(
+  "[control:B20-LOAN-ASSIGNMENT-DB] both loans count once with a date shift $shift and reversed IDs $reverse",
+  ({ shift, reverse }) =>
+    withProjection(async (db, spaceId) => {
+      const { series, schedule } = await monthlyLoans(db, spaceId);
+      const [low, high] = orderedIds(uuid(), uuid());
+      const first = reverse ? high : low;
+      const second = reverse ? low : high;
+      await series(first, "10");
+      await series(second, "10", undefined, shift ? 50_000 : 60_000);
+      if (shift) {
+        for (const id of [first, second]) {
+          await db
+            .update(recurringSeries)
+            .set({
+              matchRule: {
+                target_account_id: schedule.targetAccountId,
+                account_id: schedule.payingAccountId,
+                day_window: id === first ? 14 : 2,
+                amount_min_minor: 50_000,
+                amount_max_minor: 50_000,
+              },
+            })
+            .where(eq(recurringSeries.id, id));
+        }
+      }
+      const dueDate = "2026-09-10";
+      const schedules = shift
+        ? [
+            { ...schedule, dueDate },
+            { ...schedule, dueDate: "2026-09-22" },
+          ]
+        : [55_000n, 65_000n].map((amountMinor) => ({ ...schedule, dueDate, amountMinor }));
+      await checkLoanAssignment(
+        db,
+        spaceId,
+        schedules,
+        schedule.payingAccountId,
+        shift ? 100_000 : 120_000,
+        shift ? 100_000 : 110_000,
+      );
+    }),
+);
+
+test.each([
+  [50_000, 64_000, 80_000],
+  [50_000, 80_000, 64_000],
+  [64_000, 50_000, 80_000],
+  [64_000, 80_000, 50_000],
+  [80_000, 50_000, 64_000],
+  [80_000, 64_000, 50_000],
+] as const)(
+  "[control:B20-LOAN-CHAIN-DB] the last schedule moves two earlier matches for loans %i %i %i in ID order",
+  (first, second, third) =>
+    withProjection(async (db, spaceId) => {
+      const { series, schedule } = await monthlyLoans(db, spaceId);
+      const [low, middle, high] = [uuid(), uuid(), uuid()].sort();
+      if (!low || !middle || !high) throw new Error("Missing loan ID");
+      await series(low, "10", undefined, first);
+      await series(middle, "10", undefined, second);
+      await series(high, "10", undefined, third);
+      const schedules = [
+        { ...schedule, dueDate: "2026-09-10" },
+        { ...schedule, dueDate: "2026-09-11", amountMinor: 64_000n },
+        { ...schedule, dueDate: "2026-09-12", amountMinor: 40_000n },
+      ];
+      await checkLoanAssignment(db, spaceId, schedules, schedule.payingAccountId, 194_000, 194_000);
+    }),
+);
+
+test.each([50_000, 55_000])(
+  "[control:B20-LOAN-COST-DB] amount and distance select the extra debit beside %i",
+  (amountMinor) =>
+    withProjection(async (db, spaceId) => {
+      const { schedule, third } = await siblingPayers(db, spaceId, false, {
+        expectedMinor: 60_000,
+        amountAgnostic: false,
+        balance: 105_000,
+        thirdBalance: 0,
+      });
+      const schedules = [
+        { ...schedule, dueDate: "2026-09-10", amountMinor: BigInt(amountMinor) },
+        { ...schedule, dueDate: september.asOf },
+        { ...schedule, payingAccountId: third, dueDate: "2026-09-12", amountMinor: 60_000n },
+      ];
+      const read = () => recurringProjection(db, spaceId, september, schedules);
+      const result = await read();
+      expect(result.committed).toEqual([{ currency: "EUR", amountMinor: 110_000 + amountMinor }]);
+      expect(result.rows.find((row) => row.seriesId === null)).toMatchObject({
+        amountMinor,
+        payingAccountId: schedule.payingAccountId,
+        dueDate: amountMinor === 50_000 ? september.asOf : "2026-09-10",
+      });
+      schedules.reverse();
+      expect(await read()).toEqual(result);
+    }),
+);

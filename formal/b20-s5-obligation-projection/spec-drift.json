@@ -14,6 +14,12 @@
       "criterion": "B20-IDENTITY",
       "controls": [
         "B20-ONCE",
+        "B20-LOAN-ASSIGNMENT",
+        "B20-LOAN-ASSIGNMENT-DB",
+        "B20-LOAN-CHAIN",
+        "B20-LOAN-CHAIN-DB",
+        "B20-LOAN-COST",
+        "B20-LOAN-COST-DB",
         "B20-AVAILABLE-LOAN",
         "B20-AVAILABLE-LOAN-DB",
         "B20-SHARED-ONCE",

@@ -3612,3 +3612,117 @@ test.each(["same payer", "three payers", "new payer"])(
     expect(read(schedules)).toEqual(result);
   },
 );
+
+const lowLoanId = "00000000-0000-4000-8000-000000000001";
+const midLoanId = "00000000-0000-4000-8000-000000000002";
+const highLoanId = "00000000-0000-4000-8000-000000000003";
+
+test.each([
+  { shift: true, reverse: false },
+  { shift: true, reverse: true },
+  { shift: false, reverse: false },
+  { shift: false, reverse: true },
+])(
+  "[control:B20-LOAN-ASSIGNMENT] both loans count once with a date shift $shift and reversed IDs $reverse",
+  ({ shift, reverse }) => {
+    const first = {
+      ...largeLoan,
+      membershipTolerancePct: 25,
+      id: reverse ? highLoanId : lowLoanId,
+      dayWindow: shift ? 14 : 2,
+    };
+    const second = {
+      ...first,
+      id: reverse ? lowLoanId : highLoanId,
+      expectedMinor: shift ? 50_000n : 60_000n,
+      dayWindow: 2,
+    };
+    const series = [first, second];
+    const schedules = shift
+      ? [septemberSchedule, { ...septemberSchedule, dueDate: "2026-09-22" }]
+      : [55_000n, 65_000n].map((amountMinor) => ({ ...septemberSchedule, amountMinor }));
+    const accounts = [{ ...payer, balanceMinor: shift ? 100_000n : 120_000n }];
+    const read = (feed: ScheduleRow[]) =>
+      projectBills({ ...september, series, accounts, schedules: feed, occurrences: [] });
+    const result = read(schedules);
+    expect(result.committed).toEqual([
+      { currency: "EUR", amountMinor: shift ? 100_000n : 110_000n },
+    ]);
+    expect(result.rows).toHaveLength(2);
+    expect(result.rows).toEqual(read([]).rows);
+    for (const row of result.rows) expect(row.mayNotBeCovered).toBe(false);
+    series.reverse();
+    expect(read(schedules.reverse())).toEqual(result);
+  },
+);
+
+test.each([
+  [lowLoanId, midLoanId, highLoanId],
+  [lowLoanId, highLoanId, midLoanId],
+  [midLoanId, lowLoanId, highLoanId],
+  [midLoanId, highLoanId, lowLoanId],
+  [highLoanId, lowLoanId, midLoanId],
+  [highLoanId, midLoanId, lowLoanId],
+] as const)(
+  "[control:B20-LOAN-CHAIN] the last schedule moves two earlier matches for IDs %s %s %s",
+  (first, second, third) => {
+    const loan = { ...largeLoan, membershipTolerancePct: 25 };
+    const series = [
+      { ...loan, id: first },
+      { ...loan, id: second, expectedMinor: 64_000n },
+      { ...loan, id: third, expectedMinor: 80_000n },
+    ];
+    const schedules = [
+      septemberSchedule,
+      { ...septemberSchedule, dueDate: "2026-09-11", amountMinor: 64_000n },
+      { ...septemberSchedule, dueDate: "2026-09-12", amountMinor: 40_000n },
+    ];
+    const accounts = [{ ...payer, balanceMinor: 194_000n }];
+    const read = (feed: ScheduleRow[]) =>
+      projectBills({ ...september, series, accounts, schedules: feed, occurrences: [] });
+    const result = read(schedules);
+    expect(result.committed).toEqual([{ currency: "EUR", amountMinor: 194_000n }]);
+    expect(result.rows).toHaveLength(3);
+    expect(result.rows).toEqual(read([]).rows);
+    for (const row of result.rows) expect(row.mayNotBeCovered).toBe(false);
+    series.reverse();
+    expect(read(schedules.reverse())).toEqual(result);
+  },
+);
+
+test.each([50_000n, 55_000n])(
+  "[control:B20-LOAN-COST] amount and distance select the extra debit beside %s",
+  (amountMinor) => {
+    const first = { ...largeLoan, membershipTolerancePct: 25 };
+    const series = [
+      first,
+      { ...first, id: "second", primaryAccountId: "second", expectedMinor: 60_000n },
+    ];
+    const accounts = ["payer", "second", "third"].map((accountId) => ({
+      ...payer,
+      accountId,
+      balanceMinor: 105_000n,
+    }));
+    const schedules = [
+      { ...septemberSchedule, amountMinor },
+      { ...septemberSchedule, dueDate: september.asOf },
+      {
+        ...septemberSchedule,
+        payingAccountId: "third",
+        dueDate: "2026-09-12",
+        amountMinor: 60_000n,
+      },
+    ];
+    const read = () => projectBills({ ...september, series, accounts, schedules, occurrences: [] });
+    const result = read();
+    expect(result.committed).toEqual([{ currency: "EUR", amountMinor: 110_000n + amountMinor }]);
+    expect(result.rows.find((row) => row.seriesId === null)).toMatchObject({
+      amountMinor,
+      payingAccountId: payer.accountId,
+      dueDate: amountMinor === 50_000n ? september.asOf : septemberSchedule.dueDate,
+    });
+    series.reverse();
+    schedules.reverse();
+    expect(read()).toEqual(result);
+  },
+);
