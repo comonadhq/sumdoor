@@ -353,14 +353,16 @@ function scheduleCost(
   if (slot.kind !== "singleUse") {
     const { owner } = slot;
     if (distance > slot.margin || !matchingOwners.includes(owner)) return;
-    payerTier = owner.primaryAccountId === schedule.payingAccountId ? 0n : 2n;
+    payerTier = owner.primaryAccountId === schedule.payingAccountId ? 0n : 3n;
     amountRank = exactAmount(owner, schedule.amountMinor) ? 0n : owner.amountAgnostic ? 2n : 1n;
   } else {
     if (slot.exactDateOnly && distance !== 0) return;
     if (distance > margin || (slot.owners.length === 0) !== (matchingOwners.length === 0)) return;
     if (slot.owners.length && !slot.owners.some((owner) => matchingOwners.includes(owner))) return;
     const { storedMinor } = slot;
-    payerTier = 1n;
+    payerTier = slot.owners.some((owner) => owner.primaryAccountId === schedule.payingAccountId)
+      ? 1n
+      : 2n;
     amountRank =
       storedMinor === schedule.amountMinor
         ? 0n
@@ -385,7 +387,17 @@ function scheduleCost(
     }
   }
   const missingPayment = slot.kind === "historical" && minPaymentGap === undefined ? 1n : 0n;
-  return [payerTier, amountRank, missingPayment, BigInt(distance), BigInt(minPaymentGap ?? 0), 0n];
+  const expected = slot.kind === "singleUse" ? slot.storedMinor : slot.owner.expectedMinor;
+  const difference = expected === null ? 0n : expected - schedule.amountMinor;
+  const amountGap = difference < 0n ? -difference : difference;
+  return [
+    payerTier,
+    amountRank,
+    missingPayment,
+    BigInt(distance),
+    BigInt(minPaymentGap ?? 0),
+    amountGap,
+  ];
 }
 
 const blank = {
@@ -765,8 +777,10 @@ export function orderedBills(
         if (slot) historicalOwners.set(bill, slot.owner.id);
         else if (choices.length) {
           const rejected = new Set<string>();
-          for (const { slot } of choices)
+          for (const { slot } of choices) {
             if (slot.kind !== "singleUse") rejected.add(slot.owner.id);
+            else if (slot.date === dueDate) for (const owner of slot.owners) rejected.add(owner.id);
+          }
           if (rejected.size) rejectedOwners.set(bill, rejected);
         }
         const owner =

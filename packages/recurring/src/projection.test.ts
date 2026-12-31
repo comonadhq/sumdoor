@@ -4380,3 +4380,78 @@ test.each(["expected", "paid"] as const)(
     expect(result.committed).toEqual([]);
   },
 );
+
+test.each([
+  { own: true, reverse: false },
+  { own: true, reverse: true },
+  { own: false, reverse: false },
+  { own: false, reverse: true },
+])(
+  "[control:B20-SHARED-PAYER] the skip follows the payer first and amount second with own payer $own and reversed IDs $reverse",
+  ({ own, reverse }) => {
+    const smaller = reverse ? highLoanId : lowLoanId;
+    const larger = reverse ? lowLoanId : highLoanId;
+    const primaryAccountId = own ? smaller : midLoanId;
+    const loan = { ...largeLoan, dayWindow: 10, nextExpected: "2026-10-10", primaryAccountId };
+    const first = { ...loan, id: "first" };
+    const second = { ...loan, id: "second" };
+    const schedules = [
+      { ...septemberSchedule, payingAccountId: smaller, amountMinor: 45_000n },
+      { ...septemberSchedule, payingAccountId: larger, amountMinor: 52_000n },
+    ];
+    const read = () =>
+      projectBills({
+        ...september,
+        accounts: [lowLoanId, midLoanId, highLoanId].map((accountId) => ({ ...payer, accountId })),
+        series: [first, second],
+        occurrences: [{ ...targetBill, expectedMinor: 50_000n, status: "skipped" }],
+        memberPayments: [
+          loanMember(first, "2026-09-04", "early"),
+          loanMember(second, "2026-09-07", "later"),
+        ],
+        schedules,
+      });
+    const result = read();
+    const amountMinor = own ? 52_000n : 45_000n;
+    expect(result.rows).toHaveLength(2);
+    expect(result.rows.find((row) => row.occurrenceId === targetBill.id)).toMatchObject({
+      status: "skipped",
+      payingAccountId: own ? smaller : larger,
+      amountMinor: 50_000n,
+    });
+    expect(result.rows.find((row) => row.occurrenceId === null)).toMatchObject({
+      status: "overdue",
+      payingAccountId: own ? larger : smaller,
+      transactionId: null,
+      amountMinor,
+    });
+    expect(result.committed).toEqual([{ currency: "EUR", amountMinor }]);
+    schedules.reverse();
+    expect(read()).toEqual(result);
+  },
+);
+
+test("[control:B20-OWNED-GAP] a loan distinguishes amounts one minor unit apart above the safe integer range", () => {
+  const expectedMinor = 100_000_000_000_000_000n;
+  const gap = 10_000_000_000_000_000n;
+  const extra = expectedMinor - gap - 1n;
+  const schedules = [
+    { ...septemberSchedule, payingAccountId: "A", amountMinor: extra },
+    { ...septemberSchedule, payingAccountId: "B", amountMinor: expectedMinor + gap },
+  ];
+  const result = projectBills({
+    ...september,
+    series: [
+      { ...largeLoan, expectedMinor },
+      { ...largeLoan, id: "other", nextExpected: "2026-10-10" },
+    ],
+    accounts: [payer, { ...payer, accountId: "A" }, { ...payer, accountId: "B" }],
+    occurrences: [],
+    schedules,
+  });
+  expect(result.rows.find((row) => row.seriesId === null)).toMatchObject({
+    payingAccountId: "A",
+    amountMinor: extra,
+  });
+  expect(result.committed).toEqual([{ currency: "EUR", amountMinor: expectedMinor + extra }]);
+});

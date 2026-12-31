@@ -10727,3 +10727,65 @@ test.each([
     expect(result.committed).toEqual([]);
   }),
 );
+
+test.each([
+  { own: true, reverse: false },
+  { own: true, reverse: true },
+  { own: false, reverse: false },
+  { own: false, reverse: true },
+])(
+  "[control:B20-SHARED-PAYER-DB] the skip follows the payer first and amount second with own payer $own and reversed IDs $reverse",
+  ({ own, reverse }) =>
+    withProjection(async (db, spaceId) => {
+      const { first, second, schedule, bill, other, third } = await siblingPayers(
+        db,
+        spaceId,
+        false,
+      );
+      const [low, high] = orderedIds(schedule.payingAccountId, other);
+      const smaller = reverse ? high : low;
+      const larger = reverse ? low : high;
+      const primaryAccountId = own ? smaller : third;
+      await db
+        .update(recurringSeries)
+        .set({
+          primaryAccountId,
+          nextExpected: "2026-10-10",
+          matchRule: sql`jsonb_set(match_rule, '{day_window}', '10')`,
+        })
+        .where(eq(recurringSeries.spaceId, spaceId));
+      await loanMember(db, spaceId, first, primaryAccountId, "2026-09-04");
+      await loanMember(db, spaceId, second, primaryAccountId, "2026-09-07");
+      const id = uuid();
+      const dueDate = "2026-09-10";
+      await db.insert(billOccurrences).values({
+        ...bill,
+        id,
+        expectedDate: dueDate,
+        expectedMinor: 50_000,
+        status: "skipped",
+      });
+      const schedules = [
+        { ...schedule, payingAccountId: smaller, dueDate, amountMinor: 45_000n },
+        { ...schedule, payingAccountId: larger, dueDate, amountMinor: 52_000n },
+      ];
+      const read = () => recurringProjection(db, spaceId, september, schedules);
+      const result = await read();
+      const amountMinor = own ? 52_000 : 45_000;
+      expect(result.rows).toHaveLength(2);
+      expect(result.rows.find((row) => row.occurrenceId === id)).toMatchObject({
+        status: "skipped",
+        payingAccountId: own ? smaller : larger,
+        amountMinor: 50_000,
+      });
+      expect(result.rows.find((row) => row.occurrenceId === null)).toMatchObject({
+        status: "overdue",
+        payingAccountId: own ? larger : smaller,
+        transactionId: null,
+        amountMinor,
+      });
+      expect(result.committed).toEqual([{ currency: "EUR", amountMinor }]);
+      schedules.reverse();
+      expect(await read()).toEqual(result);
+    }),
+);
