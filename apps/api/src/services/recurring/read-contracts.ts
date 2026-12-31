@@ -195,19 +195,25 @@ async function targetGroups(db: Db, spaceId: string, active: CalendarSeries[], t
 export function matchesEligibleAmount(eligible: readonly CalendarSeries[], bill: TargetBill) {
   const amountMinor = targetBillAmount(bill);
   return (
-    amountMinor !== null &&
-    eligible.some(
-      (s) =>
-        !s.amountAgnostic &&
-        amountMatches(
-          {
-            expectedMinor: s.expectedMinor,
-            currency: s.currency,
-            tolerancePct: s.membershipTolerancePct ?? 0,
-          },
-          { amountMinor, currency: bill.currency },
-        ),
-    )
+    amountMinor !== null && matchesFixedAmount(eligible, { amountMinor, currency: bill.currency })
+  );
+}
+
+function matchesFixedAmount(
+  eligible: readonly CalendarSeries[],
+  amount: { amountMinor: bigint; currency: string | null },
+) {
+  return eligible.some(
+    (s) =>
+      !s.amountAgnostic &&
+      amountMatches(
+        {
+          expectedMinor: s.expectedMinor,
+          currency: s.currency,
+          tolerancePct: s.membershipTolerancePct ?? 0,
+        },
+        amount,
+      ),
   );
 }
 
@@ -613,7 +619,12 @@ function visibleTargetBills(
             order,
             dayWindow,
             distance,
-            amountRank: targetBillAmount(bill) === schedule.amountMinor ? 0 : 1,
+            amountRank:
+              targetBillAmount(bill) === schedule.amountMinor
+                ? 0
+                : matchesFixedAmount(shared, schedule)
+                  ? 1
+                  : 2,
             peerRank: ids.length === 1 && candidates.length === 1 ? 0 : 1,
           },
         ];
@@ -621,8 +632,8 @@ function visibleTargetBills(
     )
     .sort(
       (a, b) =>
-        a.distance - b.distance ||
         a.amountRank - b.amountRank ||
+        a.distance - b.distance ||
         a.peerRank - b.peerRank ||
         a.bill.expectedDate.localeCompare(b.bill.expectedDate) ||
         a.bill.id.localeCompare(b.bill.id) ||

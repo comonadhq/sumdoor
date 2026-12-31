@@ -8551,3 +8551,58 @@ test.each([
       );
     }),
 );
+
+test.each([
+  { solo: true, amountMinor: 15_000n },
+  { solo: false, amountMinor: 15_000n },
+  { solo: true, amountMinor: 15_100n },
+])(
+  "[control:B20-PEER-AMOUNT-DB] the shifted schedule for $amountMinor keeps the matching bill with one muted loan $solo",
+  ({ solo, amountMinor }) =>
+    withProjection(async (db, spaceId) => {
+      const { series, pay, bill, schedule } = await monthlyLoans(db, spaceId);
+      const peer = uuid();
+      await series(peer, "10", undefined, 15_000);
+      await db
+        .update(recurringSeries)
+        .set({ status: "muted", membershipTolerancePct: 2 })
+        .where(eq(recurringSeries.id, peer));
+      if (!solo) {
+        await series(uuid(), "10");
+        const variable = uuid();
+        await series(variable, "10", undefined, 25_000);
+        await db
+          .update(recurringSeries)
+          .set({ status: "muted", amountAgnostic: true })
+          .where(eq(recurringSeries.id, variable));
+      }
+      const expectedDate = "2026-09-10";
+      const id = uuid();
+      const stored = { ...bill, id, expectedDate, expectedMinor: 15_000 };
+      if (solo) {
+        await db.insert(billOccurrences).values({
+          ...stored,
+          ...seriesBillTarget(bill, true),
+          source: "series",
+          seriesId: peer,
+          status: "paid",
+          transactionId: await pay(expectedDate, undefined, 15_000),
+        });
+      } else {
+        await db.insert(billOccurrences).values({ ...stored, status: "skipped" });
+      }
+      const schedules = [
+        { ...schedule, dueDate: "2026-09-09", amountMinor },
+        { ...schedule, dueDate: expectedDate, amountMinor: 25_000n },
+      ];
+      const result = await recurringProjection(db, spaceId, september, schedules);
+      expect(result.committed).toEqual([{ currency: "EUR", amountMinor: solo ? 25_000 : 75_000 }]);
+      expect(result.rows.find((row) => row.occurrenceId === id)?.status).toBe(
+        solo ? "paid" : "skipped",
+      );
+      expect(result.rows.find((row) => row.amountMinor === 25_000)?.committedMinor).toBe(25_000);
+      expect(await recurringProjection(db, spaceId, september, schedules.reverse())).toEqual(
+        result,
+      );
+    }),
+);
