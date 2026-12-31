@@ -5603,7 +5603,7 @@ async function monthlyLoans(db: Db, spaceId: string) {
   }
 
   const bill = { spaceId, targetAccountId, cadence, currency, source };
-  return { series, bill, pay };
+  return { series, bill, pay, schedule };
 }
 
 test.each([
@@ -6092,5 +6092,53 @@ test.each([
         committedMinor: 50_000,
       });
       if (status === "overdue") expect(result.committed).toEqual(committedPayment);
+    }),
+);
+
+test.each([15_000, 50_000])(
+  "[control:B20-SCHEDULE-OWNER-DB] a schedule for %i leaves the first loan's late payment in place",
+  (amountMinor) =>
+    withProjection(async (db, spaceId) => {
+      const { series, bill, schedule } = await monthlyLoans(db, spaceId);
+      const first = uuid();
+      const transactionId = await series(first, "10", "12");
+      await series(uuid(), "12", undefined, amountMinor);
+      await db.insert(billOccurrences).values({
+        ...bill,
+        source: "series",
+        seriesId: first,
+        expectedDate: "2026-09-10",
+        expectedMinor: 50_000,
+        status: "overdue",
+      });
+      await db.insert(accountBalancesDaily).values({
+        spaceId,
+        accountId: schedule.payingAccountId,
+        date: midSeptember.asOf,
+        balanceMinor: 40_000,
+        currency: "EUR",
+        source: "derived",
+      });
+      const result = await recurringProjection(db, spaceId, midSeptember, [
+        { ...schedule, dueDate: "2026-09-12", amountMinor: BigInt(amountMinor) },
+      ]);
+      expect(result.rows).toMatchObject([
+        {
+          seriesId: first,
+          dueDate: "2026-09-10",
+          status: "late",
+          transactionId,
+          committedMinor: null,
+          mayNotBeCovered: false,
+          projectedBalanceMinor: 40_000,
+        },
+        {
+          dueDate: "2026-09-12",
+          committedMinor: amountMinor,
+          projectedBalanceMinor: amountMinor === 15_000 ? 25_000 : -10_000,
+          mayNotBeCovered: amountMinor === 50_000,
+        },
+      ]);
+      expect(result.committed).toEqual([{ currency: "EUR", amountMinor }]);
     }),
 );

@@ -353,7 +353,17 @@ export function orderedBills(
       previous && (previous.source === "series" || scheduleOrder(previous) <= scheduleOrder(bill))
         ? previous
         : bill;
-    if (series === null) addDate(sharedScheduleDates, target, dueDate);
+    if (series === null) {
+      const group = byTarget.get(target) ?? [];
+      const ownerId = targetBillOwner(group, {
+        transactionId: null,
+        amountMinor: schedule.amountMinor,
+        currency: schedule.currency,
+        dueDate: schedule.dueDate,
+      });
+      if (ownerId) addDate(sharedScheduleDates, ownerId, dueDate);
+      else for (const sibling of group) addDate(sharedScheduleDates, sibling.id, dueDate);
+    }
     if (dueDate <= to) {
       bills.set(id, selected);
       if (selected.source !== "series") reserved.delete(selected);
@@ -422,10 +432,7 @@ export function orderedBills(
       byDate.set(bill.dueDate, bill);
     }
     const dates = new Set(byDate.keys());
-    if (series.targetAccountId) {
-      const target = targetKey(series.targetAccountId, series.cadence, series.currency);
-      for (const date of sharedScheduleDates.get(target) ?? []) dates.add(date);
-    }
+    for (const date of sharedScheduleDates.get(seriesId) ?? []) dates.add(date);
     for (const { payment, dueDate } of matchDates(
       [...dates].sort(),
       payments.filter((p) => p.effectiveDate <= input.asOf && !linked.has(p.id)),

@@ -137,7 +137,8 @@
         "B20-MUTED-SLOT",
         "B20-MUTED-SLOT-DB",
         "B20-TARGET-TOTAL-DB",
-        "B20-SHARED-CUTOFF-DB"
+        "B20-SHARED-CUTOFF-DB",
+        "B20-SCHEDULE-OWNER-DB"
       ]
     },
     {
