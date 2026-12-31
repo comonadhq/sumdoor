@@ -777,9 +777,15 @@ export function orderedBills(
         if (slot) historicalOwners.set(bill, slot.owner.id);
         else if (choices.length) {
           const rejected = new Set<string>();
+          const day = calendarDay(dueDate);
           for (const { slot } of choices) {
             if (slot.kind !== "singleUse") rejected.add(slot.owner.id);
-            else if (slot.date === dueDate) for (const owner of slot.owners) rejected.add(owner.id);
+            else {
+              for (const owner of slot.owners) {
+                if (isSlotOccupied([slot.day], day, cadence, owner.dayWindow ?? 0))
+                  rejected.add(owner.id);
+              }
+            }
           }
           if (rejected.size) rejectedOwners.set(bill, rejected);
         }

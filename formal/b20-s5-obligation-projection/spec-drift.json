@@ -16,6 +16,8 @@
         "B20-ONCE",
         "B20-SHARED-SKIP",
         "B20-SHARED-SKIP-DB",
+        "B20-SHIFTED-SKIP",
+        "B20-SHIFTED-SKIP-DB",
         "B20-EXTRA-DATE",
         "B20-EXTRA-DATE-DB",
         "B20-SERIES-PRIORITY",

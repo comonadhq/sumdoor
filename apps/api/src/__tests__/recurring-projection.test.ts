@@ -10362,8 +10362,8 @@ async function loanMember(
   seriesId: string,
   accountId: string,
   bookedDate: string,
+  id: string = uuid(),
 ) {
-  const id = uuid();
   await db.insert(transactions).values({
     spaceId,
     id,
@@ -10787,5 +10787,50 @@ test.each([
       expect(result.committed).toEqual([{ currency: "EUR", amountMinor }]);
       schedules.reverse();
       expect(await read()).toEqual(result);
+    }),
+);
+
+test.each(
+  [false, true].flatMap((reverse) => [
+    { day: 10, skipped: "2026-09-09", reverse },
+    { day: 11, skipped: "2026-09-10", reverse },
+  ]),
+)(
+  "[control:B20-SHIFTED-SKIP-DB] a skip on $skipped reserves both payments with reversed IDs $reverse",
+  ({ day, skipped, reverse }) =>
+    withProjection(async (db, spaceId) => {
+      const { first, second, schedule, bill, other } = await siblingPayers(db, spaceId, false);
+      const { payingAccountId } = schedule;
+      await db
+        .update(recurringSeries)
+        .set({
+          dayRule: { day },
+          primaryAccountId: payingAccountId,
+          nextExpected: "2026-10-" + day,
+          matchRule: sql`jsonb_set(match_rule, '{day_window}', '10')`,
+        })
+        .where(eq(recurringSeries.spaceId, spaceId));
+      const [low, high] = orderedIds(uuid(), uuid());
+      await loanMember(db, spaceId, first, payingAccountId, "2026-09-04", reverse ? high : low);
+      await loanMember(db, spaceId, second, payingAccountId, "2026-09-07", reverse ? low : high);
+      await db
+        .insert(billOccurrences)
+        .values({ ...bill, expectedDate: skipped, expectedMinor: 50_000, status: "skipped" });
+      const dueDate = "2026-09-" + day;
+      const result = await recurringProjection(db, spaceId, midSeptember, [
+        { ...schedule, dueDate: "2026-09-10", amountMinor: 45_000n },
+        { ...schedule, dueDate, payingAccountId: other, amountMinor: 52_000n },
+      ]);
+      expect(result.rows).toMatchObject([
+        { dueDate: skipped, status: "skipped", payingAccountId },
+        {
+          dueDate,
+          status: "overdue",
+          transactionId: null,
+          payingAccountId: other,
+          amountMinor: 52_000,
+        },
+      ]);
+      expect(result.committed).toEqual([{ currency: "EUR", amountMinor: 52_000 }]);
     }),
 );

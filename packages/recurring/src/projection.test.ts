@@ -4455,3 +4455,45 @@ test("[control:B20-OWNED-GAP] a loan distinguishes amounts one minor unit apart 
   });
   expect(result.committed).toEqual([{ currency: "EUR", amountMinor: expectedMinor + extra }]);
 });
+
+test.each(
+  [false, true].flatMap((reverse) => [
+    { day: 10, skipped: "2026-09-09", reverse },
+    { day: 11, skipped: "2026-09-10", reverse },
+  ]),
+)(
+  "[control:B20-SHIFTED-SKIP] a skip on $skipped reserves both payments with reversed IDs $reverse",
+  ({ day, skipped, reverse }) => {
+    const loan = { ...largeLoan, day, dayWindow: 10, nextExpected: "2026-10-" + day };
+    const second = { ...loan, id: "second" };
+    const dueDate = "2026-09-" + day;
+    const result = projectBills({
+      ...september,
+      asOf: "2026-09-15",
+      accounts: [payer, { ...payer, accountId: "external" }],
+      series: [loan, second],
+      occurrences: [
+        { ...targetBill, expectedMinor: 50_000n, expectedDate: skipped, status: "skipped" },
+      ],
+      schedules: [
+        { ...septemberSchedule, amountMinor: 45_000n },
+        { ...septemberSchedule, dueDate, payingAccountId: "external", amountMinor: 52_000n },
+      ],
+      memberPayments: [
+        loanMember(loan, "2026-09-04", reverse ? highLoanId : lowLoanId),
+        loanMember(second, "2026-09-07", reverse ? lowLoanId : highLoanId),
+      ],
+    });
+    expect(result.rows).toMatchObject([
+      { dueDate: skipped, status: "skipped", payingAccountId: payer.accountId },
+      {
+        dueDate,
+        status: "overdue",
+        transactionId: null,
+        payingAccountId: "external",
+        amountMinor: 52_000n,
+      },
+    ]);
+    expect(result.committed).toEqual([{ currency: "EUR", amountMinor: 52_000n }]);
+  },
+);
