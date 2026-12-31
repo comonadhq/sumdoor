@@ -293,6 +293,112 @@ const nextPayment = {
   nextExpected: "2026-11-10",
 };
 
+const detachedBill = { ...septemberBill, targetAccountId: null, cadence: null };
+const targetBill: Occurrence = {
+  ...septemberBill,
+  id: "target",
+  source: "loan_payment",
+  seriesId: null,
+  expectedMinor: 15_000n,
+};
+const septemberLoan = { ...september, accounts: [payer], series: [nextPayment] };
+
+test.each([
+  ["skipped", 50_000n],
+  ["overdue", 65_000n],
+] as const)(
+  "[control:B20-DETACHED-DATE] both ID orders keep the %s target bill and the overdue series",
+  (status, amountMinor) => {
+    const low = "00000000-0000-4000-8000-000000000001";
+    const high = "00000000-0000-4000-8000-000000000002";
+    for (const [active, other] of [
+      [low, high],
+      [high, low],
+    ] as const) {
+      const result = projectBills({
+        ...septemberLoan,
+        occurrences: [
+          { ...detachedBill, id: active, status: "overdue" },
+          { ...targetBill, id: other, status },
+        ],
+      });
+      expect(result.committed).toEqual([{ currency: "EUR", amountMinor }]);
+      expect(result.rows).toHaveLength(2);
+      expect(result.rows).toMatchObject([
+        {
+          occurrenceId: active,
+          seriesId: nextPayment.id,
+          status: "overdue",
+          committedMinor: 50_000n,
+        },
+        { occurrenceId: other, seriesId: null, status, payingAccountId: null, importance: "other" },
+      ]);
+      expect(result.rows[1]?.name).toBeUndefined();
+    }
+  },
+);
+
+test("[control:B20-DETACHED-ONLY] the series and schedule count the stored bill once after the target bill leaves", () => {
+  const result = projectBills({
+    ...septemberLoan,
+    asOf: septemberBill.expectedDate,
+    series: [{ ...nextPayment, nextExpected: septemberBill.expectedDate }],
+    occurrences: [detachedBill],
+    schedules: [septemberSchedule],
+  });
+  expect(result.rows).toHaveLength(1);
+  expect(result.rows).toMatchObject([
+    { occurrenceId: detachedBill.id, seriesId: nextPayment.id, status: "expected" },
+  ]);
+  expect(result.committed).toEqual([{ currency: "EUR", amountMinor: 50_000n }]);
+});
+
+test("[control:B20-DETACHED-SCHEDULE] each schedule keeps its own bill and payer on a shared date", () => {
+  const other = {
+    ...septemberSchedule,
+    amountMinor: 15_000n,
+    payingAccountId: "other",
+    name: "Other loan",
+  };
+  const result = projectBills({
+    ...septemberLoan,
+    occurrences: [
+      { ...detachedBill, status: "overdue" },
+      { ...targetBill, status: "skipped" },
+    ],
+    schedules: [septemberSchedule, other],
+  });
+  expect(result.rows).toHaveLength(2);
+  expect(result.committed).toEqual([{ currency: "EUR", amountMinor: 50_000n }]);
+  expect(result.rows).toMatchObject([
+    {
+      occurrenceId: detachedBill.id,
+      seriesId: nextPayment.id,
+      status: "overdue",
+      payingAccountId: "payer",
+    },
+    {
+      occurrenceId: targetBill.id,
+      seriesId: null,
+      status: "skipped",
+      payingAccountId: "other",
+      name: other.name,
+    },
+  ]);
+});
+
+test("[control:B20-DETACHED-MEMBER] a member payment settles the series bill on the shared date", () => {
+  const result = projectBills({
+    ...backfilled("loan"),
+    occurrences: [detachedBill, targetBill],
+  });
+  expect(result.rows).toMatchObject([
+    { occurrenceId: detachedBill.id, status: "paid", transactionId: payment.id },
+    { occurrenceId: targetBill.id, seriesId: null, status: "overdue", transactionId: null },
+  ]);
+  expect(result.committed).toEqual([{ currency: "EUR", amountMinor: 15_000n }]);
+});
+
 test.each([
   { source: "loan_payment", importance: "essential" },
   { source: "card_due", importance: "essential" },

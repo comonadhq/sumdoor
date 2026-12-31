@@ -2,6 +2,7 @@ import type { SeriesSignal } from "@sumdoor/categories";
 import { calendarDay } from "@sumdoor/ledger/candidates";
 
 import {
+  amountMatches,
   isScheduledDate,
   isSlotOccupied,
   matchDates,
@@ -287,6 +288,23 @@ export function orderedBills(
     if (peerId) addDate(peerSlotsByPeer, peerId, row.expectedDate);
     return !isPeer(row.id);
   });
+  const targetOnlyDates = new Set<string>();
+  for (const row of eligibleOccurrences) {
+    if (row.seriesId !== null || !row.targetAccountId || !row.cadence || !row.currency) continue;
+    const target = targetKey(row.targetAccountId, row.cadence, row.currency);
+    targetOnlyDates.add(`${target}\0${row.expectedDate}`);
+  }
+  const seriesScopedDates = new Set<string>();
+  for (const row of eligibleOccurrences) {
+    const direct = directSeries(row);
+    if (!direct || direct.targetAccountId === null) continue;
+    const target = targetKey(direct.targetAccountId, direct.cadence, direct.currency);
+    if (row.targetAccountId === null || targetOnlyDates.has(`${target}\0${row.expectedDate}`))
+      seriesScopedDates.add(`${direct.id}\0${row.expectedDate}`);
+  }
+  function isSeriesScoped(seriesId: string, date: string) {
+    return seriesScopedDates.has(`${seriesId}\0${date}`);
+  }
   const stored = occurrencesBySeries(eligibleOccurrences);
   function storedAmount(row: Occurrence) {
     return { amountMinor: row.expectedMinor ?? row.overrideAmountMinor, currency: row.currency };
@@ -376,7 +394,10 @@ export function orderedBills(
         amountMinor: expectedMinor,
         dueDate,
       };
-      const idKey = group.length > 1 ? JSON.stringify([dueDate, "series", id]) : key(bill);
+      const idKey =
+        group.length > 1 || isSeriesScoped(id, dueDate)
+          ? JSON.stringify([dueDate, "series", id])
+          : key(bill);
       if (candidates.has(idKey)) continue;
       expectedByBill.set(bill, expectedMinor);
       candidates.set(idKey, bill);
@@ -494,6 +515,22 @@ export function orderedBills(
     const matched = singleUse && rawDates?.has(dueDate) && !claimedElsewhere;
     if (matched) consumedSingleUseSlots.set(slot, claim);
     let ownerId = uniqueOwner;
+    const scoped = series && isSeriesScoped(series.id, dueDate);
+    if (
+      scoped &&
+      !matched &&
+      !claimedElsewhere &&
+      (!targetOnlyDates.has(slot) ||
+        amountMatches(
+          {
+            expectedMinor: series.expectedMinor,
+            currency: series.currency,
+            tolerancePct: series.membershipTolerancePct ?? 0,
+          },
+          schedule,
+        ))
+    )
+      ownerId = series.id;
     if (series === null && owners.length > 1 && !matched) {
       const exact = (owner: CalendarSeries) =>
         !owner.amountAgnostic && owner.expectedMinor === schedule.amountMinor;
@@ -519,13 +556,14 @@ export function orderedBills(
       ...blank,
       ...schedule,
       dueDate,
-      ...(series && {
-        seriesId: series.id,
-        payingAccountId: series.primaryAccountId,
-        importance: series.importance,
-        direction: series.direction,
-        ...(series.name !== undefined && { name: series.name }),
-      }),
+      ...(series &&
+        (!scoped || ownerId === series.id) && {
+          seriesId: series.id,
+          payingAccountId: series.primaryAccountId,
+          importance: series.importance,
+          direction: series.direction,
+          ...(series.name !== undefined && { name: series.name }),
+        }),
     };
     if (peerId) peerBills.add(bill);
     expectedByBill.set(bill, schedule.amountMinor);
@@ -559,7 +597,8 @@ export function orderedBills(
         : undefined;
     const owners =
       !peer && group && group.length > 1 ? (direct ? [direct] : storedOwners(group, row)) : [];
-    const owner = owners.length === 1 ? owners[0] : undefined;
+    const scopedDirect = direct && isSeriesScoped(direct.id, row.expectedDate);
+    const owner = owners.length === 1 ? owners[0] : scopedDirect ? direct : undefined;
     const id = peerId
       ? JSON.stringify([row.expectedDate, "peer", peerId])
       : peer
@@ -575,10 +614,11 @@ export function orderedBills(
       (!previous || previous.source === "series" || (group && group.length > 0 && !peer))
     )
       continue;
-    const series =
-      !peer && !row.seriesId && !previous && row.targetAccountId && row.cadence && row.currency
-        ? singleSeries(targetKey(row.targetAccountId, row.cadence, row.currency))
-        : direct;
+    let series = direct;
+    if (!peer && !row.seriesId && !previous && row.targetAccountId && row.cadence && row.currency) {
+      const candidate = singleSeries(targetKey(row.targetAccountId, row.cadence, row.currency));
+      if (candidate && !isSeriesScoped(candidate.id, row.expectedDate)) series = candidate;
+    }
     const name = series?.name ?? previous?.name;
     const reopen = reopensAsOf(row, row.paymentDate, input.asOf);
     const bill: Bill = {
@@ -610,6 +650,7 @@ export function orderedBills(
     const byDate = new Map<string, Bill>();
     for (const bill of bySeries(series)) {
       if (peerBills.has(bill)) continue;
+      if (!bill.seriesId && isSeriesScoped(seriesId, bill.dueDate)) continue;
       if (!bill.seriesId && group.length > 1) {
         const owner = targetBillOwner(group, {
           transactionId: bill.transactionId,

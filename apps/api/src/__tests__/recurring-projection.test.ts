@@ -7558,6 +7558,7 @@ test.each([
   { occupant: "muted series", action: "pay October" },
   { occupant: "active loan", action: "remind" },
   { occupant: "active loan", action: "pay October" },
+  { occupant: "active loan", action: "pay October with the skip first" },
   { occupant: "USD loan", action: "remind" },
   { occupant: "USD loan", action: "pay September" },
 ])(
@@ -7581,8 +7582,11 @@ test.each([
           .set({ status: "muted" })
           .where(eq(recurringSeries.id, peer));
       const expectedDate = "2026-09-10";
+      const [first, second] = orderedIds(uuid(), uuid());
+      const skipFirst = action === "pay October with the skip first";
       await db.insert(billOccurrences).values({
         ...bill,
+        id: skipFirst ? first : second,
         ...(muted && { source: "series" as const, seriesId: peer }),
         currency: occupant === "USD loan" ? "USD" : "EUR",
         expectedDate,
@@ -7611,7 +7615,7 @@ test.each([
         expect(await stored()).toMatchObject([{ ...septemberRow, status: "expected" }]);
         return;
       }
-      const october = action === "pay October";
+      const october = action.startsWith("pay October");
       const transactionId = await pay(october ? octoberPayment : expectedDate);
       const events = await detectSeries(
         db,
@@ -7621,15 +7625,35 @@ test.each([
       );
       expect(events.filter((row) => row.event === "bill.paid")).toHaveLength(1);
       if (october) {
-        expect(await stored()).toMatchObject([
+        const rows = await stored();
+        expect(rows).toMatchObject([
           { ...septemberRow, status: "overdue", transactionId: null },
           { expectedDate: octoberPayment, status: "paid", transactionId },
         ]);
+        if (occupant === "active loan") {
+          const [overdue] = rows;
+          if (!overdue) throw new Error("Missing September bill");
+          await db
+            .update(billOccurrences)
+            .set({ id: skipFirst ? second : first })
+            .where(eq(billOccurrences.id, overdue.id));
+        }
         const result = await recurringProjection(db, spaceId, {
           ...september,
           asOf: afterOctober.asOf,
         });
         expect(result.committed).toEqual(committedPayment);
+        if (occupant === "active loan") {
+          expect(result.rows).toHaveLength(2);
+          expect(result.rows.find((row) => row.seriesId === active.id)).toMatchObject({
+            status: "overdue",
+            committedMinor: 50_000,
+          });
+          expect(result.rows.find((row) => row.seriesId === null)).toMatchObject({
+            status: "skipped",
+            amountMinor: 15_000,
+          });
+        }
       } else {
         expect(await stored()).toMatchObject([{ ...septemberRow, status: "paid", transactionId }]);
       }
