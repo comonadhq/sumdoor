@@ -6064,3 +6064,33 @@ test("[control:B20-EDIT-PAYMENT-DB] the first loan payment leaves the edited bil
       { id, seriesId: null, expectedDate: "2026-09-12", status: "expected", transactionId: null },
     ]);
   }));
+
+test.each([
+  { expectedDate: "2026-09-12", status: "overdue", nextExpected: "2026-10-12" },
+  { expectedDate: "2026-09-13", status: "expected", nextExpected: "2026-09-12" },
+] as const)(
+  "[control:B20-EQUAL-HISTORY-DB] the first loan payment leaves the equal bill on $expectedDate open",
+  ({ expectedDate, status, nextExpected }) =>
+    withProjection(async (db, spaceId) => {
+      const { series, bill } = await monthlyLoans(db, spaceId);
+      const second = uuid();
+      await series(uuid(), "10", "10");
+      await series(second, "12", undefined, 50_000);
+      await db.update(recurringSeries).set({ nextExpected }).where(eq(recurringSeries.id, second));
+      const occurrenceId = uuid();
+      await db.insert(billOccurrences).values({
+        ...bill,
+        id: occurrenceId,
+        expectedDate,
+        expectedMinor: 50_000,
+        status,
+      });
+      const result = await recurringProjection(db, spaceId, midSeptember);
+      expect(result.rows.find((row) => row.occurrenceId === occurrenceId)).toMatchObject({
+        status: "overdue",
+        transactionId: null,
+        committedMinor: 50_000,
+      });
+      if (status === "overdue") expect(result.committed).toEqual(committedPayment);
+    }),
+);

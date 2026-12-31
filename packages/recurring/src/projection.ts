@@ -2,6 +2,7 @@ import type { SeriesSignal } from "@sumdoor/categories";
 import { calendarDay } from "@sumdoor/ledger/candidates";
 
 import {
+  isScheduledDate,
   isSlotOccupied,
   matchDates,
   nearestSlot,
@@ -414,8 +415,9 @@ export function orderedBills(
           transactionId: bill.transactionId,
           amountMinor: expectedByBill.get(bill) ?? bill.amountMinor,
           currency: bill.currency,
+          dueDate: bill.dueDate,
         });
-        if (owner && owner !== seriesId) continue;
+        if (owner ? owner !== seriesId : !isScheduledDate(series, bill.dueDate)) continue;
       }
       byDate.set(bill.dueDate, bill);
     }

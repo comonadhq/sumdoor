@@ -152,16 +152,7 @@ export async function targetBillFilter(
   const groups = new Map<string, Parameters<typeof targetBillOwner>[0]>();
   if (targetIds.length) {
     const siblings = await db
-      .select({
-        id: series.id,
-        targetAccountId: series.targetAccountId,
-        cadence: series.cadence,
-        currency: series.currency,
-        expectedMinor: series.expectedMinor,
-        membershipTolerancePct: series.membershipTolerancePct,
-        amountAgnostic: series.amountAgnostic,
-        memberTransactionIds: series.memberTransactionIds,
-      })
+      .select()
       .from(series)
       .where(
         and(
@@ -174,7 +165,7 @@ export async function targetBillFilter(
       if (!row.targetAccountId) continue;
       const key = targetKey(row.targetAccountId, row.cadence, row.currency);
       const group = groups.get(key) ?? [];
-      groups.set(key, [...group, { ...row, expectedMinor: BigInt(row.expectedMinor) }]);
+      groups.set(key, [...group, calendarSeries(row)]);
     }
   }
   return (

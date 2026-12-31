@@ -236,7 +236,8 @@
         "B20-TARGET-REMINDER-DB",
         "B20-TARGET-LIVE-DB",
         "B20-TARGET-MEMBER-DB",
-        "B20-EDIT-PAYMENT-DB"
+        "B20-EDIT-PAYMENT-DB",
+        "B20-EQUAL-HISTORY-DB"
       ]
     },
     {

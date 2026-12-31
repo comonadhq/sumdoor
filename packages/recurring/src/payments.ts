@@ -68,14 +68,24 @@ export function stepSeriesDate(
     : next;
 }
 
-export function isScheduledDate(series: CalendarSeries, date: string) {
+function nearestScheduledGap(series: CalendarSeries, date: string): number | null {
+  if (series.nextExpected === null) return null;
+  const day = calendarDay(date);
   let due = series.nextExpected;
-  if (due && date < due) {
-    while (due && due > date) due = previousDueDate(series, due);
-  } else {
-    while (due && due < date) due = nextDueDate(series, due);
+  let best = Math.abs(calendarDay(due) - day);
+  const step = date < due ? previousDueDate : nextDueDate;
+  while (due !== date) {
+    const next = step(series, due);
+    if (!next) break;
+    best = Math.min(best, Math.abs(calendarDay(next) - day));
+    if (due < date ? next >= date : next <= date) break;
+    due = next;
   }
-  return due === date;
+  return best;
+}
+
+export function isScheduledDate(series: CalendarSeries, date: string) {
+  return nearestScheduledGap(series, date) === 0;
 }
 
 export function seriesSchedule(
@@ -168,30 +178,24 @@ export function paymentStatus(
 }
 
 export function targetBillOwner(
-  siblings: readonly Pick<
-    CalendarSeries,
-    | "id"
-    | "currency"
-    | "expectedMinor"
-    | "membershipTolerancePct"
-    | "amountAgnostic"
-    | "memberTransactionIds"
-  >[],
+  siblings: readonly CalendarSeries[],
   {
     transactionId,
     amountMinor,
     currency,
+    dueDate,
   }: {
     transactionId: string | null;
     amountMinor: bigint | null;
     currency: string | null;
+    dueDate?: string;
   },
 ) {
-  if (transactionId) {
+  if (transactionId !== null) {
     const member = siblings.find((s) => s.memberTransactionIds?.includes(transactionId));
     if (member) return member.id;
   }
-  const matches = siblings.filter(
+  const byAmount = siblings.filter(
     (s) =>
       s.amountAgnostic ||
       amountMinor === null ||
@@ -204,7 +208,18 @@ export function targetBillOwner(
         { amountMinor, currency },
       ),
   );
-  return matches.length === 1 ? matches[0]?.id : undefined;
+  if (byAmount.length === 1) return byAmount[0]?.id;
+  const pool = byAmount.length ? byAmount : siblings;
+  if (pool.length < 2 || dueDate === undefined) return undefined;
+  const covered = pool.flatMap((series) => {
+    const gap = nearestScheduledGap(series, dueDate);
+    return gap !== null && gap <= slotMargin(series.cadence, series.dayWindow ?? 0)
+      ? [{ series, gap }]
+      : [];
+  });
+  const minGap = Math.min(...covered.map(({ gap }) => gap));
+  const best = covered.filter(({ gap }) => gap === minGap);
+  return best.length === 1 ? best[0]?.series.id : undefined;
 }
 
 export function paymentDates(
