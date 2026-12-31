@@ -544,10 +544,10 @@ function currencyTotal({ currency, amountMinor }: Projection["income"][number]) 
   return { currency, amountMinor: minorUnitsFromDriver(amountMinor) };
 }
 
-async function visibleTargetBills(
-  db: Db,
-  spaceId: string,
-  active: CalendarSeries[],
+function visibleTargetBills(
+  groups: Awaited<ReturnType<typeof targetGroups>>,
+  peerById: ReadonlyMap<string, CalendarSeries>,
+  activeIds: ReadonlySet<string>,
   saved: (typeof bills.$inferSelect)[],
   schedules: readonly ScheduleRow[],
   asOf: string,
@@ -557,33 +557,35 @@ async function visibleTargetBills(
     const date = bill.transactionId ? payments.get(bill.transactionId)?.effectiveDate : null;
     return isOpenBill(bill) || reopensAsOf(bill, date ?? null, asOf);
   }
-  const targets = [
-    ...new Set(active.flatMap((s) => (s.targetAccountId ? [s.targetAccountId] : []))),
-  ];
-  const groups = await targetGroups(db, spaceId, active, targets);
   const peerSchedules = schedules.flatMap((schedule, index) => {
     const { targetAccountId, cadence, currency } = schedule;
     const key = targetKey(targetAccountId, cadence, currency);
     const group = groups.get(key);
-    if (!group?.eligible.length || !group.peers.length) return [];
-    const ids = ownedByIneligiblePeer(group.eligible, group.peers, {
-      source: schedule.source,
-      seriesId: null,
-      transactionId: null,
-      expectedDate: schedule.dueDate,
-      expectedMinor: minorUnitsFromDriver(schedule.amountMinor),
-      overrideAmountMinor: null,
-      currency,
-    });
-    return ids ? [{ index, schedule, key, ids, order: scheduleOrder(schedule) }] : [];
+    if (!group?.peers.length) return [];
+    const solo = group.eligible.length === 0;
+    const ids =
+      solo && group.peers.length === 1
+        ? peerIds(group.peers)
+        : ownedByIneligiblePeer(group.eligible, group.peers, {
+            source: schedule.source,
+            seriesId: null,
+            transactionId: null,
+            expectedDate: schedule.dueDate,
+            expectedMinor: minorUnitsFromDriver(schedule.amountMinor),
+            overrideAmountMinor: null,
+            currency,
+          });
+    return ids ? [{ index, schedule, key, ids, solo, order: scheduleOrder(schedule) }] : [];
   });
-  const activeIds = new Set(active.map((s) => s.id));
   const peerBills = saved.flatMap((bill) => {
-    if (!bill.targetAccountId || !bill.cadence || !bill.currency) return [];
-    const key = targetKey(bill.targetAccountId, bill.cadence, bill.currency);
-    const group = groups.get(key);
-    if (!group?.eligible.length) return [];
     if (bill.seriesId && activeIds.has(bill.seriesId)) return [];
+    const detached =
+      bill.seriesId && bill.targetAccountId === null ? peerById.get(bill.seriesId) : undefined;
+    const { targetAccountId, cadence, currency } = detached ?? bill;
+    if (!targetAccountId || !cadence || !currency) return [];
+    const key = targetKey(targetAccountId, cadence, currency);
+    const group = groups.get(key);
+    if (!group || (!group.eligible.length && !bill.seriesId)) return [];
     const ids = bill.seriesId
       ? [bill.seriesId]
       : ownedByIneligiblePeer(group.eligible, group.peers, bill);
@@ -640,8 +642,8 @@ async function visibleTargetBills(
     if (bill.seriesId || !isOpenAsOf(bill)) hidden.add(bill.id);
     else peerOwners.set(bill.id, "bill:" + bill.id);
   }
-  for (const { index, ids, order } of peerSchedules) {
-    if (!peerScheduleOwners.has(index))
+  for (const { index, ids, order, solo } of peerSchedules) {
+    if (!solo && !peerScheduleOwners.has(index))
       peerScheduleOwners.set(index, "peer:" + ids.join(",") + ":" + order);
   }
   const stored = saved.filter((bill) => !hidden.has(bill.id));
@@ -666,7 +668,6 @@ export async function recurringProjection(
         .orderBy(series.id)
     : [];
   const active = eligible.map(calendarSeries);
-  const seriesIds = active.map((s) => s.id);
   const earliest = [
     from,
     asOf,
@@ -686,6 +687,18 @@ export async function recurringProjection(
   const scheduleLookaheadTo = end.add({ days: scheduleLookahead }).toString();
   const slotLookaheadTo = end.add({ days: slotLookahead }).toString();
   const schedules = ownedSchedules.filter((s) => s.dueDate <= scheduleLookaheadTo);
+  const targetIds = [
+    ...new Set(
+      [...active, ...schedules].flatMap((s) => (s.targetAccountId ? [s.targetAccountId] : [])),
+    ),
+  ];
+  const groups = await targetGroups(db, spaceId, active, targetIds);
+  const peerById = new Map<string, CalendarSeries>();
+  for (const { peers } of groups.values()) {
+    for (const peer of peers) peerById.set(peer.id, peer);
+  }
+  const activeIds = new Set(active.map((s) => s.id));
+  const seriesIds = schedules.length ? [...activeIds, ...peerById.keys()] : [...activeIds];
   const saved = mode
     ? await db
         .select()
@@ -702,12 +715,7 @@ export async function recurringProjection(
             ),
             or(
               inArray(bills.seriesId, seriesIds),
-              inArray(
-                bills.targetAccountId,
-                [...active, ...schedules].flatMap((s) =>
-                  s.targetAccountId ? [s.targetAccountId] : [],
-                ),
-              ),
+              inArray(bills.targetAccountId, targetIds),
               and(
                 isNull(bills.seriesId),
                 or(
@@ -731,10 +739,10 @@ export async function recurringProjection(
     saved.flatMap((b) => (b.transactionId ? [b.transactionId] : [])),
   );
   const byId = new Map(linked.map((payment) => [payment.id, payment]));
-  const { stored, peerOwners, peerScheduleOwners, peerDayWindows } = await visibleTargetBills(
-    db,
-    spaceId,
-    active,
+  const { stored, peerOwners, peerScheduleOwners, peerDayWindows } = visibleTargetBills(
+    groups,
+    peerById,
+    activeIds,
     saved,
     schedules,
     asOf,

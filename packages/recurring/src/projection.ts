@@ -625,6 +625,8 @@ export function orderedBills(
     const reopen = reopensAsOf(row, row.paymentDate, input.asOf);
     const bill: Bill = {
       ...identity,
+      targetAccountId: targetAccountId ?? previous?.targetAccountId ?? null,
+      cadence: cadence ?? previous?.cadence ?? null,
       ...(name !== undefined && { name }),
       source: previous?.source ?? row.source,
       seriesId: previous ? previous.seriesId : row.seriesId,

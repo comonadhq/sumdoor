@@ -8183,3 +8183,70 @@ test.each([
       }
     }),
 );
+
+test("[control:B20-DETACHED-PEER-PAYMENT-DB] muting a loan keeps its paid reminder with its schedule", () =>
+  withProjection(async (db, spaceId) => {
+    const { series, pay, schedule } = await monthlyLoans(db, spaceId);
+    const [active, peer] = orderedIds(uuid(), uuid());
+    await series(active, "10", undefined, 15_000);
+    await series(peer, "10");
+    expect(await reminderEvents(db, spaceId, "2026-09-07")).toHaveLength(2);
+    const stored = () =>
+      db
+        .select()
+        .from(billOccurrences)
+        .where(eq(billOccurrences.spaceId, spaceId))
+        .orderBy(billOccurrences.seriesId);
+    expect(await stored()).toMatchObject([
+      { seriesId: active, targetAccountId: schedule.targetAccountId },
+      { seriesId: peer, targetAccountId: null, cadence: null },
+    ]);
+    const dueDate = "2026-09-10";
+    const transactionId = await pay(dueDate);
+    const range = { ...september, asOf: "2026-09-12" };
+    await detectSeries(db, spaceId, range.asOf, { transactionId });
+    expect(await stored()).toMatchObject([
+      { seriesId: active, transactionId: null },
+      { seriesId: peer, targetAccountId: null, transactionId, status: "paid" },
+    ]);
+    await db.update(recurringSeries).set({ status: "muted" }).where(eq(recurringSeries.id, peer));
+    const result = await recurringProjection(db, spaceId, range, [{ ...schedule, dueDate }]);
+    expect(result.committed).toEqual([{ currency: "EUR", amountMinor: 15_000 }]);
+    expect(result.rows).toHaveLength(2);
+    expect(result.rows.find((row) => row.transactionId === transactionId)).toMatchObject({
+      targetAccountId: schedule.targetAccountId,
+      cadence: "monthly",
+      status: "paid",
+    });
+  }));
+
+test.each(["paid", "skipped"] as const)(
+  "[control:B20-DETACHED-PEER-SOLO-DB] the only muted loan keeps its %s bill with the supplied schedule",
+  (status) =>
+    withProjection(async (db, spaceId) => {
+      const { series, bill, schedule, pay } = await monthlyLoans(db, spaceId);
+      const peer = uuid();
+      await series(peer, "10", undefined, 15_000);
+      await db.update(recurringSeries).set({ status: "muted" }).where(eq(recurringSeries.id, peer));
+      const expectedDate = "2026-09-10";
+      const id = uuid();
+      await db.insert(billOccurrences).values({
+        ...bill,
+        ...seriesBillTarget(bill, true),
+        id,
+        source: "series",
+        seriesId: peer,
+        expectedDate,
+        expectedMinor: 15_000,
+        transactionId: status === "paid" ? await pay(expectedDate, undefined, 15_000) : null,
+        status,
+      });
+      const supplied = { ...schedule, amountMinor: 15_000n, dueDate: expectedDate };
+      const result = await recurringProjection(db, spaceId, lateSeptember, [supplied]);
+      expect(result.committed).toEqual([]);
+      expect(result.rows).toMatchObject([
+        { occurrenceId: id, status, targetAccountId: bill.targetAccountId, cadence: bill.cadence },
+      ]);
+      expect((await recurringProjection(db, spaceId, lateSeptember)).rows).toEqual([]);
+    }),
+);
