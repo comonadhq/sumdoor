@@ -8759,3 +8759,57 @@ test.each([
       );
     }),
 );
+
+test.each([
+  { reverse: true, status: "skipped" },
+  { reverse: false, status: "skipped" },
+  { reverse: true, status: "expected" },
+  { reverse: false, status: "expected" },
+] as const)(
+  "[control:B20-RECHECK-AMOUNT-DB] a separate $status bill keeps its own decision with reversed IDs $reverse",
+  ({ reverse, status }) =>
+    withProjection(async (db, spaceId, userId) => {
+      const { series, bill } = await monthlyLoans(db, spaceId);
+      const [low, high] = orderedIds(uuid(), uuid());
+      const first = reverse ? high : low;
+      const transactionId = await series(first, "10", "10");
+      await series(reverse ? low : high, "15");
+      const id = uuid();
+      const expectedDate = "2026-09-10";
+      await db
+        .insert(billOccurrences)
+        .values({ ...bill, id, status, expectedDate, expectedMinor: 25_000 });
+      await withPinnedDay(lateSeptember.asOf, async () => {
+        if (status === "skipped") await unlinkPayment(db, spaceId, userId, transactionId);
+        await db
+          .update(transactions)
+          .set({ status: "excluded" })
+          .where(eq(transactions.id, transactionId));
+        await recheckHistory(db, spaceId);
+        if (status === "skipped") {
+          const [row] = await db
+            .select()
+            .from(recurringSeries)
+            .where(eq(recurringSeries.id, first));
+          const result = await recurringProjection(db, spaceId, september);
+          expect({ next: row?.nextExpected, committed: result.committed }).toEqual({
+            next: expectedDate,
+            committed: [{ currency: "EUR", amountMinor: 65_000 }],
+          });
+        } else {
+          await db
+            .update(transactions)
+            .set({ status: "posted" })
+            .where(eq(transactions.id, transactionId));
+          await recheckHistory(db, spaceId);
+          const [row] = await db
+            .select()
+            .from(recurringSeries)
+            .where(eq(recurringSeries.id, first));
+          expect(row?.memberTransactionIds).toContain(transactionId);
+        }
+        const [stored] = await db.select().from(billOccurrences).where(eq(billOccurrences.id, id));
+        expect(stored).toMatchObject({ status, transactionId: null, seriesId: null });
+      });
+    }),
+);

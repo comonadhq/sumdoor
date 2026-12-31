@@ -258,12 +258,15 @@ function ownedByIneligiblePeer(
     : peers;
   if (!competing.length) return;
   const competingIds = new Set(competing.map((s) => s.id));
-  const owners = targetBillOwners([...eligible, ...competing], {
+  const group = [...eligible, ...competing];
+  const identity = {
     transactionId,
     amountMinor: targetBillAmount(bill),
     currency,
     dueDate: expectedDate,
-  });
+  };
+  if (group.length >= 2 && !matchesGroup(group, identity)) return;
+  const owners = targetBillOwners(group, identity);
   if (owners.length && owners.every((s) => competingIds.has(s.id))) return peerIds(owners);
 }
 

@@ -468,18 +468,14 @@ export function orderedBills(
       const peerId = input.peerScheduleOwners?.get(index);
       const series = peerId ? undefined : singleSeries(target);
       const group = byTarget.get(target) ?? [];
-      const possible =
-        series === null
-          ? targetBillOwners(group, {
-              transactionId: null,
-              amountMinor: schedule.amountMinor,
-              currency: schedule.currency,
-              dueDate: schedule.dueDate,
-            })
-          : [];
-      const owners = possible.some((s) => s.amountAgnostic || matchesSeriesAmount(s, schedule))
-        ? possible
-        : [];
+      const identity = {
+        transactionId: null,
+        amountMinor: schedule.amountMinor,
+        currency: schedule.currency,
+        dueDate: schedule.dueDate,
+      };
+      const owners =
+        series === null && matchesGroup(group, identity) ? targetBillOwners(group, identity) : [];
       const ownerSeries = series ?? (owners.length === 1 ? owners[0] : undefined);
       const ownerId = series === null ? ownerSeries?.id : undefined;
       const dayWindow = (peerId ? input.peerDayWindows?.get(peerId) : ownerSeries?.dayWindow) ?? 0;

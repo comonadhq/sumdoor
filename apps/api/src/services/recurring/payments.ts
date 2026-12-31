@@ -11,6 +11,7 @@ import {
   isScheduledDate,
   isSlotOccupied,
   matchDates,
+  matchesGroup,
   nextAfterMembers,
   nextDueDate,
   paymentDates,
@@ -691,31 +692,26 @@ export async function reconcileSeriesPayments(
             (includeInactive && (eligibility.nonRejected.has(row.id) || changed(row)))
           );
         });
-    function ownerIdFor(group: typeof targets) {
-      if (owner || group.length < 2) return owner?.id;
-      return targetBillOwner(group.map(calendarSeries), {
+    function ownerIdsFor(group: typeof targets) {
+      if (owner) return group.filter((row) => row.id === owner.id).map((row) => row.id);
+      if (group.length < 2) return group.map((row) => row.id);
+      const siblings = group.map(calendarSeries);
+      const identity = {
         transactionId: candidate.transactionId,
         amountMinor: targetBillAmount(candidate),
         currency: candidate.currency,
         dueDate: candidate.expectedDate,
-      });
+      };
+      if (!matchesGroup(siblings, identity)) return [];
+      const id = targetBillOwner(siblings, identity);
+      return id ? [id] : group.map((row) => row.id);
     }
-    const decisionOwnerId = ownerIdFor(competingTargets);
-    const decisionIds = competingTargets
-      .filter((row) => !decisionOwnerId || row.id === decisionOwnerId)
-      .map((row) => row.id);
-    const relinkOwnerId = ownerIdFor(peerTargets);
-    const relinkSeriesIds = peerTargets
-      .filter((row) => !relinkOwnerId || row.id === relinkOwnerId)
-      .map((row) => row.id);
+    const decisionIds = ownerIdsFor(competingTargets);
+    const relinkSeriesIds = ownerIdsFor(peerTargets);
     const open = isOpenBill(candidate);
     const state = open && candidate.status !== "missed" ? "open" : "closed";
     const [decisionId] = decisionIds;
-    if (
-      decisionIds.length === 1 &&
-      decisionId &&
-      (!relinkOwnerId || relinkOwnerId === decisionId)
-    ) {
+    if (decisionIds.length === 1 && decisionId && relinkSeriesIds.includes(decisionId)) {
       decisions.get(decisionId)?.set(candidate.expectedDate, state);
     }
     const [relinkId] = relinkSeriesIds;

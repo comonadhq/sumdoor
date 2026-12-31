@@ -137,6 +137,7 @@
         "B20-TIED-SKIP-DB",
         "B20-TIED-SKIP",
         "B20-OTHER-AMOUNT-DB",
+        "B20-RECHECK-AMOUNT-DB",
         "B20-OTHER-AMOUNT",
         "B20-SEPARATE-DECISIONS",
         "B20-SINGLE-LOAN-SKIP",
