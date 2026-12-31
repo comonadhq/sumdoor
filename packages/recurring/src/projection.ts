@@ -256,24 +256,35 @@ function compareOwnedSlots(a: OwnedSlot, b: OwnedSlot) {
 type Cost = readonly [
   payerTier: bigint,
   amountRank: bigint,
-  missingPayment: bigint,
   distance: bigint,
+  slotKind: bigint,
+  missingPayment: bigint,
+  historyDistance: bigint,
   minPaymentGap: bigint,
   amountGap: bigint,
 ];
 
-const zeroCost: Cost = [0n, 0n, 0n, 0n, 0n, 0n];
+const zeroCost: Cost = [0n, 0n, 0n, 0n, 0n, 0n, 0n, 0n];
 
 function addCost(a: Cost, b: Cost): Cost {
-  return [a[0] + b[0], a[1] + b[1], a[2] + b[2], a[3] + b[3], a[4] + b[4], a[5] + b[5]];
+  return [
+    a[0] + b[0],
+    a[1] + b[1],
+    a[2] + b[2],
+    a[3] + b[3],
+    a[4] + b[4],
+    a[5] + b[5],
+    a[6] + b[6],
+    a[7] + b[7],
+  ];
 }
 
 function negateCost(cost: Cost): Cost {
-  return [-cost[0], -cost[1], -cost[2], -cost[3], -cost[4], -cost[5]];
+  return [-cost[0], -cost[1], -cost[2], -cost[3], -cost[4], -cost[5], -cost[6], -cost[7]];
 }
 
 function compareCost(a: Cost, b: Cost) {
-  for (const i of [0, 1, 2, 3, 4, 5] as const) {
+  for (const i of [0, 1, 2, 3, 4, 5, 6, 7] as const) {
     if (a[i] !== b[i]) return a[i] < b[i] ? -1 : 1;
   }
   return 0;
@@ -281,20 +292,23 @@ function compareCost(a: Cost, b: Cost) {
 
 type ScheduleEdge = { schedule: ScheduleRow; slot: ScheduleSlot; cost: Cost };
 
-function preferCloserHistory(
-  choices: ScheduleEdge[],
-  historicalContenders: ReadonlyMap<ScheduleSlot, number>,
-) {
-  const unshared = choices.filter(({ slot }) => historicalContenders.get(slot) === 1);
-  if (!unshared.length) return choices;
-  return choices.filter(
-    ({ slot, cost: [payer, amount, , distance] }) =>
-      slot.kind !== "series" ||
-      !unshared.some(
-        ({ cost: [otherPayer, otherAmount, , gap] }) =>
-          otherPayer === payer && otherAmount === amount && gap < distance,
-      ),
-  );
+function rankHistoricalSlots(choices: readonly ScheduleEdge[]) {
+  const nearestUnpaid = new Map<string, bigint>();
+  for (const { slot, cost } of choices) {
+    const [payer, amount, distance, , missing] = cost;
+    if (slot.kind !== "historical" || !missing) continue;
+    const key = `${payer}:${amount}`;
+    const best = nearestUnpaid.get(key);
+    if (best === undefined || distance < best) nearestUnpaid.set(key, distance);
+  }
+  for (const edge of choices) {
+    if (edge.slot.kind !== "historical") continue;
+    const [payer, amount, distance, kind, missing, , gap, amountGap] = edge.cost;
+    if (missing) continue;
+    const unpaid = nearestUnpaid.get(`${payer}:${amount}`);
+    if (unpaid !== undefined && unpaid < distance)
+      edge.cost = [payer, amount, unpaid, kind, missing, distance, gap, amountGap];
+  }
 }
 
 function minimumCostMatching(edges: ReadonlyMap<ScheduleRow, ScheduleEdge[]>) {
@@ -393,8 +407,10 @@ function scheduleCost(
   return [
     payerTier,
     amountRank,
-    missingPayment,
     BigInt(distance),
+    slot.kind === "series" ? 0n : slot.kind === "singleUse" ? 1n : 2n,
+    missingPayment,
+    slot.kind === "historical" ? BigInt(distance) : 0n,
     BigInt(minPaymentGap ?? 0),
     amountGap,
   ];
@@ -673,7 +689,6 @@ export function orderedBills(
       if (stored) available.push(stored);
     }
     const edges = new Map<ScheduleRow, ScheduleEdge[]>();
-    const historicalContenders = new Map<ScheduleSlot, number>();
     const entries: (FeedRow & { nearest: readonly CalendarSeries[] })[] = [];
     feed.sort(
       (a, b) =>
@@ -750,14 +765,11 @@ export function orderedBills(
         const cost = scheduleCost(schedule, day, matching, margin, slot);
         if (cost === undefined) continue;
         choices.push({ schedule, slot, cost });
-        if (slot.kind === "historical")
-          historicalContenders.set(slot, (historicalContenders.get(slot) ?? 0) + 1);
       }
+      rankHistoricalSlots(choices);
       edges.set(schedule, choices);
       entries.push({ schedule, order, nearest });
     }
-    for (const [schedule, choices] of edges)
-      edges.set(schedule, preferCloserHistory(choices, historicalContenders));
     const matches = minimumCostMatching(edges);
     for (const { schedule: row, order, nearest } of entries) {
       const { spaceId: _spaceId, ...schedule } = row;

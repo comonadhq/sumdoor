@@ -4497,3 +4497,59 @@ test.each(
     expect(result.committed).toEqual([{ currency: "EUR", amountMinor: 52_000n }]);
   },
 );
+
+test.each([
+  { loans: 2, extra: "2026-09-01", total: 100_000n },
+  { loans: 3, extra: "2026-09-15", total: 150_000n },
+])(
+  "[control:B20-CYCLE-DISTANCE] the schedule on $extra keeps the September 10 debit among $loans loans",
+  ({ loans, extra, total }) => {
+    const first = { ...largeLoan, day: 19, nextExpected: "2026-09-19" };
+    const history = { ...largeLoan, id: "past", nextExpected: "2026-10-10" };
+    const middle = { ...largeLoan, id: "middle", day: 15, nextExpected: "2026-09-15" };
+    const stored: Occurrence = {
+      ...septemberBill,
+      expectedDate: september.from,
+      status: "paid",
+      transactionId: "stored",
+      paymentDate: september.from,
+    };
+    for (const schedules of [
+      [septemberSchedule],
+      [septemberSchedule, { ...septemberSchedule, dueDate: extra }],
+    ]) {
+      const result = projectBills({
+        ...september,
+        asOf: "2026-09-20",
+        accounts: [payer],
+        schedules,
+        series: loans === 2 ? [first, history] : [middle, history, first],
+        occurrences: loans === 2 ? [stored] : [],
+      });
+      expect(
+        result.rows.filter((row) => row.status === "overdue").map((row) => row.dueDate),
+      ).toEqual(
+        loans === 2 ? ["2026-09-10", "2026-09-19"] : ["2026-09-10", "2026-09-15", "2026-09-19"],
+      );
+      expect(result.committed).toEqual([{ currency: "EUR", amountMinor: total }]);
+    }
+  },
+);
+
+test("[control:B20-OPEN-DATE] an exact open date comes before a payment on an earlier loan", () => {
+  const past = { ...largeLoan, nextExpected: "2026-10-10", dayWindow: 6 };
+  const current = { ...largeLoan, id: "current", day: 15, nextExpected: "2026-09-15" };
+  const result = projectBills({
+    ...september,
+    asOf: "2026-09-20",
+    accounts: [payer],
+    series: [past, current],
+    occurrences: [],
+    memberPayments: [loanMember(past, "2026-09-10")],
+    schedules: [{ ...septemberSchedule, dueDate: current.nextExpected }],
+  });
+  expect(result.rows).toMatchObject([
+    { seriesId: current.id, dueDate: current.nextExpected, status: "overdue", transactionId: null },
+  ]);
+  expect(result.committed).toEqual([{ currency: "EUR", amountMinor: 50_000n }]);
+});
