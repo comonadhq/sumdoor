@@ -439,7 +439,9 @@
         "B20-UNMERGE-LIVE-DB",
         "B20-SAME-DAY-LOAN-DB",
         "B20-MERGE-CYCLE-DB",
-        "B20-ACTIVE-SUGGESTION-DB"
+        "B20-ACTIVE-SUGGESTION-DB",
+        "B20-HELD-DATE",
+        "B20-HELD-DATE-DB"
       ]
     },
     {

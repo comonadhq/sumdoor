@@ -11473,3 +11473,64 @@ test.each([false, true])(
       expect(result.committed).toEqual(committedPayment);
     }),
 );
+
+test.each(["skipped", "paid", "reopened"] as const)(
+  "[control:B20-HELD-DATE-DB] the second payment keeps the %s date after the first loan takes the shared bill",
+  (state) =>
+    withProjection(async (db, spaceId) => {
+      const { first, second, schedule, other, id, dueDate } = await sharedSeptemberLoan(
+        db,
+        spaceId,
+        false,
+      );
+      const firstId = await loanMember(db, spaceId, first, schedule.payingAccountId, dueDate);
+      await loanMember(db, spaceId, second, other, dueDate);
+      const middle = "2026-09-12";
+      const transactionId =
+        state === "skipped"
+          ? null
+          : await loanMember(db, spaceId, second, other, state === "paid" ? middle : "2026-09-25");
+      const own = {
+        spaceId,
+        source: "series",
+        seriesId: second,
+        currency: "EUR",
+        expectedMinor: 50_000,
+      } as const;
+      await db.insert(billOccurrences).values([
+        {
+          ...own,
+          expectedDate: middle,
+          status: state === "skipped" ? "skipped" : "paid",
+          transactionId,
+        },
+        { ...own, expectedDate: "2026-09-15", status: "expected" },
+      ]);
+      const shared = { ...schedule, dueDate };
+      const held = { ...schedule, dueDate: middle, payingAccountId: other };
+      const read = (schedules: ScheduleRow[]) =>
+        recurringProjection(db, spaceId, { ...september, asOf: "2026-09-20" }, schedules);
+      const actual = [await read([shared]), await read([shared, held])];
+      await db
+        .update(billOccurrences)
+        .set({ status: "paid", transactionId: firstId })
+        .where(eq(billOccurrences.id, id));
+      for (const [index, schedules] of [[shared], [shared, held]].entries()) {
+        const expected = await read(schedules);
+        expect(expected.rows).toMatchObject([
+          { transactionId: firstId, status: "paid" },
+          {
+            transactionId: state === "paid" ? transactionId : null,
+            status: state === "reopened" ? "overdue" : state,
+          },
+          { transactionId: null, status: "overdue" },
+        ]);
+        expect(expected.committed).toEqual([
+          { currency: "EUR", amountMinor: state === "reopened" ? 100_000 : 50_000 },
+        ]);
+        expect(actual[index]?.rows.slice(1)).toEqual(expected.rows.slice(1));
+        expect(actual[index]?.committed).toEqual(expected.committed);
+        expect(actual[index]?.rows[0]?.transactionId).toBe(firstId);
+      }
+    }),
+);

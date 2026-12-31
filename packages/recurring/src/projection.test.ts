@@ -5074,3 +5074,73 @@ test.each([false, true])(
     expect(result.committed).toEqual([{ currency: "EUR", amountMinor: 50_000n }]);
   },
 );
+
+const otherEleventhLoan = { ...eleventhLoan, id: "other", primaryAccountId: "other" };
+const sharedDate = sharedSeptemberBill.expectedDate;
+const siblingAccounts = [payer, { ...payer, accountId: otherEleventhLoan.primaryAccountId }];
+
+test.each(["skipped", "paid", "reopened"] as const)(
+  "[control:B20-HELD-DATE] the second payment keeps the %s date after the first loan takes the shared bill",
+  (state) => {
+    const first = { ...eleventhLoan, memberTransactionIds: ["first"] };
+    const second = otherEleventhLoan;
+    const own = { ...detachedBill, seriesId: second.id, expectedDate: "2026-09-12" };
+    const held: Occurrence =
+      state === "skipped"
+        ? { ...own, status: "skipped" }
+        : {
+            ...own,
+            status: "paid",
+            transactionId: "held",
+            paymentDate: state === "paid" ? own.expectedDate : "2026-09-25",
+          };
+    const read = (linked: boolean, schedules: ScheduleRow[]) =>
+      projectBills({
+        ...september,
+        asOf: "2026-09-20",
+        accounts: siblingAccounts,
+        series: [first, second],
+        schedules,
+        occurrences: [
+          linked
+            ? {
+                ...sharedSeptemberBill,
+                status: "paid",
+                transactionId: "first",
+                paymentDate: sharedDate,
+              }
+            : sharedSeptemberBill,
+          held,
+          { ...own, id: "later", expectedDate: "2026-09-15" },
+        ],
+        memberPayments: [
+          loanMember(first, sharedDate, "first"),
+          loanMember(second, sharedDate, "second"),
+        ],
+      });
+    const shared = { ...septemberSchedule, dueDate: sharedDate };
+    const middle = {
+      ...septemberSchedule,
+      dueDate: own.expectedDate,
+      payingAccountId: second.primaryAccountId,
+    };
+    for (const schedules of [[shared], [shared, middle]]) {
+      const expected = read(true, schedules);
+      expect(expected.rows).toMatchObject([
+        { transactionId: "first", status: "paid" },
+        {
+          transactionId: state === "paid" ? "held" : null,
+          status: state === "reopened" ? "overdue" : state,
+        },
+        { transactionId: null, status: "overdue" },
+      ]);
+      expect(expected.committed).toEqual([
+        { currency: "EUR", amountMinor: state === "reopened" ? 100_000n : 50_000n },
+      ]);
+      const actual = read(false, schedules);
+      expect(actual.rows.slice(1)).toEqual(expected.rows.slice(1));
+      expect(actual.committed).toEqual(expected.committed);
+      expect(actual.rows[0]?.transactionId).toBe("first");
+    }
+  },
+);
