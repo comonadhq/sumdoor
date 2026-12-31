@@ -361,21 +361,19 @@ export async function recurringProjection(
     ...active.flatMap((s) => (s.nextExpected ? [s.nextExpected] : [])),
     ...inRangeSchedules.map((s) => s.dueDate),
   ].reduce((a, b) => (a < b ? a : b));
-  const lookahead = active.reduce(
-    (days, s) => Math.max(days, reserveMargin(s.cadence, s.dayWindow)),
-    ownedSchedules.reduce((days, s) => Math.max(days, reserveMargin(s.cadence, 0)), 0),
-  );
-  const lookaheadTo = Temporal.PlainDate.from(to).add({ days: lookahead }).toString();
-  const slotLookahead = active.reduce(
-    (days, s) =>
-      Math.max(days, reserveMargin(s.cadence, s.dayWindow) + slotMargin(s.cadence, s.dayWindow)),
-    ownedSchedules.reduce(
-      (days, s) => Math.max(days, reserveMargin(s.cadence, 0) + slotMargin(s.cadence, 0)),
-      0,
-    ),
-  );
-  const slotLookaheadTo = Temporal.PlainDate.from(to).add({ days: slotLookahead }).toString();
-  const schedules = ownedSchedules.filter((s) => s.dueDate <= lookaheadTo);
+  let scheduleLookahead = 0;
+  let slotLookahead = 0;
+  for (const row of [...active, ...ownedSchedules]) {
+    const dayWindow = "dayWindow" in row ? row.dayWindow : 0;
+    const slot = slotMargin(row.cadence, dayWindow);
+    const through = reserveMargin(row.cadence, dayWindow) + slot;
+    scheduleLookahead = Math.max(scheduleLookahead, through);
+    slotLookahead = Math.max(slotLookahead, through + slot);
+  }
+  const end = Temporal.PlainDate.from(to);
+  const scheduleLookaheadTo = end.add({ days: scheduleLookahead }).toString();
+  const slotLookaheadTo = end.add({ days: slotLookahead }).toString();
+  const schedules = ownedSchedules.filter((s) => s.dueDate <= scheduleLookaheadTo);
   const stored = mode
     ? await db
         .select()

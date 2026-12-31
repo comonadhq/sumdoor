@@ -5469,3 +5469,78 @@ test.each(["stored", "series", "September"] as const)(
       }
     }),
 );
+
+test.each(["backward", "forward"])(
+  "[control:B20-MUTED-SLOT-DB] the October schedule moves %s at both cutoffs",
+  (match) =>
+    withProjection(async (db, spaceId) => {
+      const { schedule, pay } = await loan(db, spaceId);
+      const { targetAccountId, cadence, currency } = schedule;
+      const asOf = "2026-10-03";
+      for (const month of ["06", "07", "08"]) {
+        await pay("2026-" + month + "-30");
+        await pay("2026-" + month + "-05", undefined, 15_000);
+      }
+      const transactionId = await pay(asOf);
+      const series = await loanSeriesWithBalance(
+        db,
+        spaceId,
+        schedule.payingAccountId,
+        asOf,
+        40_000,
+      );
+      expect(series).toHaveLength(2);
+      const active = series.find((row) => row.memberTransactionIds.includes(transactionId));
+      const muted = series.find((row) => row.id !== active?.id);
+      if (!active || !muted) throw new Error("Missing monthly loan");
+      expect(active.matchRule).toMatchObject({ day_window: 4 });
+      await db
+        .update(recurringSeries)
+        .set({ status: "muted" })
+        .where(eq(recurringSeries.id, muted.id));
+      const bill = { spaceId, targetAccountId, cadence, currency, source: "series" } as const;
+      await db.insert(billOccurrences).values({
+        ...bill,
+        seriesId: active.id,
+        expectedDate: september.to,
+        expectedMinor: 50_000,
+        status: "overdue",
+      });
+      const dates = match === "backward" ? ["2026-10-05"] : ["2026-10-05", "2026-10-18"];
+      await db.insert(billOccurrences).values(
+        dates.map((expectedDate) => ({
+          ...bill,
+          seriesId: muted.id,
+          expectedDate,
+          expectedMinor: 15_000,
+          status: "skipped" as const,
+        })),
+      );
+      for (const to of ["2026-10-31", september.to]) {
+        const result = await recurringProjection(db, spaceId, { ...september, asOf, to }, [
+          { ...schedule, dueDate: "2026-10-12" },
+        ]);
+        expect(result.rows[0], to).toMatchObject(
+          match === "backward"
+            ? {
+                dueDate: september.to,
+                status: "overdue",
+                transactionId: null,
+                committedMinor: 50_000,
+                projectedBalanceMinor: -10_000,
+                mayNotBeCovered: true,
+              }
+            : {
+                dueDate: september.to,
+                status: "late",
+                transactionId,
+                committedMinor: null,
+                projectedBalanceMinor: 40_000,
+                mayNotBeCovered: false,
+              },
+        );
+        if (to === september.to) expect(result.rows).toHaveLength(1);
+        else expect(result.rows[1]).toMatchObject({ dueDate: dates.at(-1), status: "skipped" });
+      }
+    }),
+);

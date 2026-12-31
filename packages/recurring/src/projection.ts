@@ -256,7 +256,7 @@ export function orderedBills(
         reserveDayWindowByTarget.get(targetKey(scheduleTarget, cadence, currency)) ?? dayWindow;
       through = Math.max(
         reserveThrough,
-        endDay + reserveMargin(cadence, targetWindow) + slotMargin(cadence, targetWindow),
+        endDay + reserveMargin(cadence, targetWindow) + 2 * slotMargin(cadence, targetWindow),
       );
     }
     for (
@@ -297,12 +297,14 @@ export function orderedBills(
     const series = byTarget.get(target);
     const dayWindow = series?.dayWindow ?? 0;
     const reserveWindow = reserveDayWindowByTarget.get(target) ?? 0;
-    if (calendarDay(schedule.dueDate) > endDay + reserveMargin(schedule.cadence, reserveWindow))
+    const reserve = reserveMargin(schedule.cadence, reserveWindow);
+    if (calendarDay(schedule.dueDate) > endDay + reserve + slotMargin(schedule.cadence, dayWindow))
       continue;
     const dates = slots.get(target);
     const dueDate = dates
       ? nearestSlot(dates, schedule.dueDate, schedule.cadence, dayWindow)
       : schedule.dueDate;
+    if (calendarDay(dueDate) > endDay + reserve) continue;
     const id = key({ ...schedule, dueDate, seriesId: null });
     const previous = bills.get(id) ?? candidates.get(id);
     const bill: Bill = {
@@ -340,7 +342,7 @@ export function orderedBills(
       cadence: row.cadence ?? direct?.cadence ?? null,
     };
     const id = key(identity);
-    const existing = direct ? undefined : bills.get(id);
+    const existing = direct ? undefined : (bills.get(id) ?? candidates.get(id));
     const previous = existing?.currency === row.currency ? existing : undefined;
     if (row.seriesId && !direct && !previous) continue;
     const series =

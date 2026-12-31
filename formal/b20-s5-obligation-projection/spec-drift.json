@@ -126,7 +126,9 @@
         "B20-RESOLVED-PAYER-CASH",
         "B20-NEAREST-LOOKAHEAD",
         "B20-NEAREST-LOOKAHEAD-WINDOW",
-        "B20-NEAREST-LOOKAHEAD-DB"
+        "B20-NEAREST-LOOKAHEAD-DB",
+        "B20-MUTED-SLOT",
+        "B20-MUTED-SLOT-DB"
       ]
     },
     {

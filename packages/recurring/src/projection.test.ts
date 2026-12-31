@@ -2046,3 +2046,70 @@ test("[control:B20-SIBLING-SCHEDULE] a schedule keeps the next weekly debit rese
     });
   }
 });
+
+test.each([
+  ["backward", "2026-10-12", "2026-10-30"],
+  ["stored", "2026-10-12", "2026-10-30"],
+  ["projected", "2026-10-14", "2026-10-22"],
+] as const)(
+  "[control:B20-MUTED-SLOT] the %s match reserves the same payment at both cutoffs",
+  (match, dueDate, nextExpected) => {
+    const asOf = "2026-10-03";
+    const loan = backfilled("loan", asOf);
+    const overdue = {
+      ...septemberBill,
+      expectedDate: september.to,
+      status: "overdue",
+    } satisfies Occurrence;
+    const muted = {
+      ...overdue,
+      id: "skip",
+      seriesId: "muted",
+      expectedDate: "2026-10-05",
+      status: "skipped",
+    } satisfies Occurrence;
+    const occurrences = [overdue, muted];
+    if (match === "stored") occurrences.push({ ...muted, id: "later", expectedDate: "2026-10-18" });
+    for (const to of [october.to, september.to]) {
+      const result = projectBills({
+        ...loan,
+        asOf,
+        to,
+        occurrences,
+        series: [
+          { ...nextPayment, nextExpected, dayWindow: 4, day: Number(nextExpected.slice(-2)) },
+        ],
+        schedules: [{ ...septemberSchedule, dueDate }],
+      });
+      expect(result.rows[0], to).toMatchObject(
+        match === "backward"
+          ? {
+              dueDate: september.to,
+              status: "overdue",
+              transactionId: null,
+              committedMinor: 50_000n,
+              projectedBalanceMinor: -10_000n,
+              mayNotBeCovered: true,
+            }
+          : {
+              dueDate: september.to,
+              status: "late",
+              transactionId: payment.id,
+              committedMinor: null,
+              projectedBalanceMinor: 40_000n,
+              mayNotBeCovered: false,
+            },
+      );
+      if (to === september.to) expect(result.rows).toHaveLength(1);
+      else
+        expect(result.rows[1]).toMatchObject(
+          match === "projected"
+            ? { dueDate: nextExpected, status: "expected" }
+            : {
+                dueDate: match === "stored" ? "2026-10-18" : muted.expectedDate,
+                status: "skipped",
+              },
+        );
+    }
+  },
+);
