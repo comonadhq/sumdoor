@@ -26,6 +26,7 @@ import {
 import { type Leg, transferRows } from "@sumdoor/db/queries/transfers";
 import {
   accounts,
+  attachments,
   duplicateCandidates,
   exports as exportJobs,
   importBatches,
@@ -966,8 +967,19 @@ export type InboxWriters = Pick<
   "linkInboxAttachment" | "unlinkInboxAttachment"
 >;
 
-const recurringMember = z.object({ original: z.guid(), id: z.guid(), effectiveDate: z.iso.date() });
-export type RecurringMember = Omit<z.output<typeof recurringMember>, "original">;
+const recurringMember = z.object({
+  original: z.guid(),
+  id: z.guid(),
+  effectiveDate: z.iso.date(),
+  amountMinor: z
+    .string()
+    .regex(/^-?\d+$/)
+    .transform(BigInt)
+    .nullable(),
+  currency: z.string(),
+});
+type CanonicalMember = Omit<z.output<typeof recurringMember>, "original">;
+export type RecurringMember = Pick<CanonicalMember, "id" | "effectiveDate">;
 
 export async function recurringEvidenceIds(db: Db, spaceId: string, transactionId: string) {
   const rows = await db.execute(sql`
@@ -984,19 +996,22 @@ export async function recurringEvidenceIds(db: Db, spaceId: string, transactionI
 }
 
 export async function canonicalRecurringMembers(db: Db, spaceId: string, ids: readonly string[]) {
-  const members = new Map<string, RecurringMember>();
+  const members = new Map<string, CanonicalMember>();
   if (!ids.length) return members;
   const result = await db.execute(sql`
-    with recursive history(original, id, successor, effective_date, eligible) as (
+    with recursive history(original, id, successor, effective_date, amount_minor, currency, eligible) as (
       select id, id, coalesce(merged_into_id,superseded_by_id), effective_date,
+             amount_minor, currency,
              removed_at is null and status='posted' and not synthetic
       from public.transactions where space_id=${spaceId} and id = any(${sql.param(ids)}::uuid[])
       union
       select h.original, t.id, coalesce(t.merged_into_id,t.superseded_by_id), t.effective_date,
+             t.amount_minor, t.currency,
              t.removed_at is null and t.status='posted' and not t.synthetic
       from history h join public.transactions t on t.space_id=${spaceId} and t.id=h.successor
     )
-    select original, id, effective_date::text as "effectiveDate" from history where successor is null and eligible
+    select original, id, effective_date::text as "effectiveDate", amount_minor::text as "amountMinor", currency
+    from history where successor is null and eligible
   `);
   for (const row of result) {
     const { original, ...member } = recurringMember.parse(row);
@@ -1065,4 +1080,116 @@ export async function recurringHistory(db: Db, spaceId: string, asOf: string, af
     const credit = byTransfer.get(row.transferId);
     return { ...row, destination: credit && credit.id !== row.id ? credit.accountId : null };
   });
+}
+
+export async function projectionAccounts(
+  db: Db,
+  spaceId: string,
+  asOf: string,
+  payers: ReadonlySet<string>,
+) {
+  const enabled = await db
+    .select({
+      accountId: accounts.id,
+      kind: accounts.kind,
+      currency: accounts.currency,
+      historyCompleteFrom: accounts.historyCompleteFrom,
+    })
+    .from(accounts)
+    .where(
+      and(
+        eq(accounts.spaceId, spaceId),
+        eq(accounts.enabled, true),
+        or(eq(accounts.kind, "checking"), inArray(accounts.id, [...payers])),
+      ),
+    )
+    .orderBy(accounts.id);
+  const balances = [];
+  for (const { kind, ...account } of enabled) {
+    if (kind !== "checking") {
+      balances.push({ ...account, cashCoverage: false, balanceMinor: null } as const);
+      continue;
+    }
+    const balance = payers.has(account.accountId)
+      ? await balanceOn(db, spaceId, account.accountId, asOf)
+      : null;
+    balances.push({
+      ...account,
+      cashCoverage: true as const,
+      balanceMinor: balance?.state === "ready" ? BigInt(balance.data.amount.amountMinor) : null,
+    });
+  }
+  return balances;
+}
+
+export async function projectionRates(
+  db: Db,
+  spaceId: string,
+  asOf: string,
+  currencies: ReadonlySet<string>,
+) {
+  const base = await activeCurrency(db, spaceId);
+  const rates = await ratesInto(db, base?.code ?? NO_CURRENCY, currencies, asOf);
+  return [...currencies].sort().map((currency) => ({
+    currency,
+    baseCurrency: base?.code ?? null,
+    rate: rates.get(currency) ?? null,
+  }));
+}
+
+export function attachedInboxIds(db: Db, spaceId: string, transactionIds: readonly string[]) {
+  return db
+    .select({ id: attachments.inboxItemId })
+    .from(attachments)
+    .where(
+      and(
+        eq(attachments.spaceId, spaceId),
+        sql`${attachments.transactionId} = any(${sql.param(transactionIds)}::uuid[])`,
+      ),
+    );
+}
+
+function postedPaymentWhere(spaceId: string) {
+  return and(
+    eq(transactions.spaceId, spaceId),
+    visibleTransactionsWhere(),
+    eq(transactions.status, "posted"),
+    eq(transactions.synthetic, false),
+  );
+}
+
+export function postedPaymentIdsThrough(db: Db, spaceId: string, asOf: string) {
+  return db
+    .select({ id: transactions.id })
+    .from(transactions)
+    .where(and(postedPaymentWhere(spaceId), sql`${transactions.effectiveDate} <= ${asOf}`));
+}
+
+export async function projectionPayments(db: Db, spaceId: string, ids: readonly string[]) {
+  if (!ids.length) return [];
+  return db
+    .select({
+      id: transactions.id,
+      accountId: transactions.accountId,
+      effectiveDate: transactions.effectiveDate,
+    })
+    .from(transactions)
+    .where(
+      and(postedPaymentWhere(spaceId), sql`${transactions.id} = any(${sql.param(ids)}::uuid[])`),
+    );
+}
+
+export async function postedPayment(db: Db, spaceId: string, transactionId: string) {
+  const [row] = await db
+    .select({
+      id: transactions.id,
+      amountMinor: transactions.amountMinor,
+      currency: transactions.currency,
+      effectiveDate: transactions.effectiveDate,
+    })
+    .from(transactions)
+    .where(and(postedPaymentWhere(spaceId), eq(transactions.id, transactionId)));
+  return row && row.amountMinor !== null && row.effectiveDate
+    ? { ...row, amountMinor: BigInt(row.amountMinor), effectiveDate: row.effectiveDate }
+    : null;
 }

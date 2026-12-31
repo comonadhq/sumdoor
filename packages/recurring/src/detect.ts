@@ -234,7 +234,7 @@ function lifecycle(
   expectedByLastPayment: DetectionInput["expectedByLastPayment"],
 ) {
   const { members } = cluster;
-  const { gaps, cadences, schedules } = inferCadence(members);
+  const { gaps, cadences, schedules, anchor, days } = inferCadence(cluster);
   const stored = expectedByLastPayment?.get(cluster.last.id);
   const last = schedules.at(-1);
   if (
@@ -308,6 +308,8 @@ function lifecycle(
   if (muted) status = "muted";
   return {
     gaps,
+    anchor,
+    days,
     cadence: cadences.at(-1) ?? "irregular",
     matchRule: matchRule(cluster, dayWindow),
     events,

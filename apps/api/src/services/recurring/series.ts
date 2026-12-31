@@ -6,14 +6,32 @@ import {
   recurringSeries as series,
 } from "@sumdoor/db/schema";
 import { minorUnitsFromDriver as minor } from "@sumdoor/db/types";
-import type { Series, SeriesEvent } from "@sumdoor/recurring";
-import { and, arrayOverlaps, eq, isNull, or, sql } from "drizzle-orm";
+import { calendarDay } from "@sumdoor/ledger/candidates";
+import {
+  type HistoryRow,
+  isSlotOccupied,
+  nextAfterMembers,
+  nextDueDate,
+  type Series,
+  type SeriesEvent,
+  stepSeriesDate,
+} from "@sumdoor/recurring";
+import { and, arrayOverlaps, eq, inArray, isNull, or, sql } from "drizzle-orm";
 
+import { today } from "../../api/today";
+import { recurringDetection, timeZone } from "../access/read-contracts";
 import {
   canonicalRecurringMembers,
   recurringEvidenceIds,
   type RecurringMember,
 } from "../ledger/read-contracts";
+import { followsDirection, reconcileSeriesPayments } from "./payments";
+import {
+  activeSeriesStatus,
+  calendarSeries,
+  eligibleSeries,
+  nonRejectedSeries,
+} from "./read-contracts";
 import { withRecurringWrite } from "./write";
 
 function evidence(spaceId: string, proposal: Series) {
@@ -37,23 +55,26 @@ function evidence(spaceId: string, proposal: Series) {
   };
 }
 
-export function members(ids: readonly string[], canonical: ReadonlyMap<string, RecurringMember>) {
-  const active = new Set<string>();
-  let lastSeen: string | null = null;
+export function members(
+  ids: readonly string[],
+  canonical: ReadonlyMap<string, RecurringMember & Pick<HistoryRow, "amountMinor">>,
+  direction: Series["direction"],
+) {
+  const active = new Map<string, string>();
   for (const id of ids) {
     const member = canonical.get(id);
-    if (!member) continue;
-    active.add(member.id);
-    if (lastSeen === null || member.effectiveDate > lastSeen) lastSeen = member.effectiveDate;
+    if (member && member.amountMinor !== null && followsDirection(direction, member.amountMinor))
+      active.set(member.id, member.effectiveDate);
   }
-  return { memberTransactionIds: [...active], lastSeen };
+  const dates = [...active.values()].sort();
+  return { memberTransactionIds: [...active.keys()], dates, lastSeen: dates.at(-1) ?? null };
 }
 
 export async function dismissSeries(db: Db, spaceId: string, proposal: Series) {
   const row = evidence(spaceId, proposal);
   await withRecurringWrite(db, spaceId, async (write) => {
     const current = await canonicalRecurringMembers(write, spaceId, row.evidenceIds);
-    const { memberTransactionIds } = members(row.evidenceIds, current);
+    const { memberTransactionIds } = members(row.evidenceIds, current, row.direction);
     await write
       .insert(refusals)
       .values({ ...row, memberTransactionIds })
@@ -146,7 +167,7 @@ export async function saveSeries(db: Db, spaceId: string, proposal: Series, hint
     for (const [original, member] of canonical) {
       if (member.id !== original) return null;
     }
-    const { memberTransactionIds, lastSeen } = members(row.evidenceIds, canonical);
+    const { memberTransactionIds, lastSeen } = members(row.evidenceIds, canonical, row.direction);
     const [first] = row.evidenceIds;
     if (!first || lastSeen === null || memberTransactionIds.length < 2) return null;
     const [previous] = await write
@@ -167,7 +188,11 @@ export async function saveSeries(db: Db, spaceId: string, proposal: Series, hint
     if (await isDismissed(write, row, memberTransactionIds, previous)) return null;
     if (canonical.size !== row.evidenceIds.length)
       return previous ? { id: previous.id, change: null } : null;
-    const dayRule = { day: Number(lastSeen.slice(-2)), ...(hint && { cadence_hint: hint }) };
+    const dayRule = {
+      day: proposal.anchor,
+      days: proposal.days,
+      ...(hint && { cadence_hint: hint }),
+    };
     const evidenceIds = previous
       ? [
           ...new Set([
@@ -212,7 +237,8 @@ export async function saveSeries(db: Db, spaceId: string, proposal: Series, hint
               end))`,
         set: {
           ...timeline,
-          dayRule: sql`(${series.dayRule} - 'cadence_hint') || excluded.day_rule`,
+          matchRule: sql`${series.matchRule} || (excluded.match_rule - 'name_key' - 'target_account_id')`,
+          dayRule: sql`(${series.dayRule} - 'cadence_hint' - 'days') || excluded.day_rule`,
           status: sql`case when ${series.status} = 'muted' then 'muted' else excluded.status end`,
         },
       })
@@ -252,46 +278,149 @@ export async function saveSeries(db: Db, spaceId: string, proposal: Series, hint
           .onConflictDoNothing()
           .returning({ kind: recurringEvents.kind, payload: recurringEvents.payload })
       : [];
-    return { id: saved.id, change: { created: !previous, saved, transitions } };
+    return { id: saved.id, change: { created: !previous, previous, saved, transitions } };
   });
 }
 
-export async function recheckHistory(db: Db, spaceId: string, transactionId?: string) {
+export async function recheckHistory(
+  db: Db,
+  spaceId: string,
+  transactionId?: string,
+  undo?: { loserId: string; canonicalId: string },
+  amountChanged = false,
+) {
   const affected = transactionId
     ? await recurringEvidenceIds(db, spaceId, transactionId)
     : undefined;
   if (affected?.length === 0) return;
-  for (const table of [series, refusals]) {
-    const rows = await db
-      .select({
-        id: table.id,
-        original: table.evidenceIds,
-        active: table.memberTransactionIds,
-        lastSeen: table === series ? series.lastSeen : sql<null>`null`,
-      })
-      .from(table)
-      .where(
-        and(eq(table.spaceId, spaceId), affected && arrayOverlaps(table.evidenceIds, affected)),
+  const rows = await db
+    .select()
+    .from(series)
+    .where(
+      and(eq(series.spaceId, spaceId), affected && arrayOverlaps(series.evidenceIds, affected)),
+    )
+    .orderBy(series.id)
+    .for("update");
+  const ids = rows.flatMap((row) => [...row.evidenceIds, ...row.memberTransactionIds]);
+  if (undo) ids.push(undo.loserId);
+  const canonical = await canonicalRecurringMembers(db, spaceId, ids);
+  const mode = rows.length ? await recurringDetection(db, spaceId) : null;
+  const eligible = new Set(
+    mode
+      ? (
+          await db
+            .select({ id: series.id })
+            .from(series)
+            .where(and(eligibleSeries(db, spaceId, mode), eq(series.direction, "outflow")))
+        ).map((row) => row.id)
+      : [],
+  );
+  const histories = rows.map((previous) => {
+    const current = members(previous.evidenceIds, canonical, previous.direction);
+    const changed =
+      current.lastSeen !== previous.lastSeen ||
+      !sameIds(previous.memberTransactionIds, current.memberTransactionIds);
+    return { previous, ...current, changed, eligible: eligible.has(previous.id) };
+  });
+  const asOf = today(await timeZone(db, spaceId));
+  const targets = rows.flatMap((row) => (row.targetAccountId ? [row.targetAccountId] : []));
+  const peers = targets.length
+    ? await db
+        .select({ id: series.id, active: activeSeriesStatus })
+        .from(series)
+        .where(
+          and(
+            nonRejectedSeries(db, spaceId),
+            eq(series.direction, "outflow"),
+            inArray(series.targetAccountId, targets),
+          ),
+        )
+    : [];
+  const nonRejected = new Set(peers.map((row) => row.id));
+  const active = new Set(peers.filter((row) => row.active === true).map((row) => row.id));
+  const targetSeries =
+    affected && targets.length
+      ? await db
+          .select()
+          .from(series)
+          .where(and(eq(series.spaceId, spaceId), inArray(series.targetAccountId, targets)))
+      : rows;
+  const { decisions, lastDue, lastDueChanged } = await reconcileSeriesPayments(
+    db,
+    spaceId,
+    asOf,
+    histories,
+    targetSeries,
+    { eligible, active, nonRejected },
+    canonical,
+    affected,
+    undo,
+    transactionId ? { transactionId, amountChanged } : undefined,
+  );
+  const memberDates = new Map(Array.from(canonical.values(), (row) => [row.id, row.effectiveDate]));
+  for (const { previous, memberTransactionIds, dates, lastSeen, changed } of histories) {
+    if (!changed) continue;
+    let nextExpected = previous.nextExpected;
+    const onLastDay = (ids: readonly string[]) =>
+      ids
+        .filter((id) => (canonical.get(id)?.effectiveDate ?? memberDates.get(id)) === lastSeen)
+        .sort();
+    if (
+      lastSeen &&
+      (lastSeen !== previous.lastSeen ||
+        lastDueChanged.has(previous.id) ||
+        !sameIds(onLastDay(previous.memberTransactionIds), onLastDay(memberTransactionIds)))
+    ) {
+      const due = lastDue.get(previous.id);
+      const rule = calendarSeries(previous);
+      nextExpected =
+        due === undefined && dates.length > 0
+          ? nextAfterMembers(rule, dates)
+          : nextDueDate(rule, due ?? lastSeen);
+      const stored = decisions.get(previous.id);
+      const closedDates = [...(stored ?? [])].flatMap(([date, state]) =>
+        state === "closed" ? [date] : [],
+      );
+      const closed = closedDates.map(calendarDay);
+      while (
+        nextExpected &&
+        stored?.get(nextExpected) !== "open" &&
+        isSlotOccupied(closed, calendarDay(nextExpected), rule.cadence, rule.dayWindow)
       )
-      .orderBy(table.id)
-      .for("update");
-    const canonical = await canonicalRecurringMembers(
-      db,
-      spaceId,
-      rows.flatMap((r) => r.original),
-    );
-    for (const row of rows) {
-      const { memberTransactionIds: ids, lastSeen } = members(row.original, canonical);
-      if (
-        (table !== series || row.lastSeen === lastSeen) &&
-        ids.length === row.active.length &&
-        ids.every((id, i) => id === row.active[i])
-      )
-        continue;
-      await db
-        .update(table)
-        .set({ memberTransactionIds: ids, ...(table === series ? { lastSeen } : {}) })
-        .where(and(eq(table.spaceId, spaceId), eq(table.id, row.id)));
+        nextExpected = stepSeriesDate(rule, nextExpected, closedDates);
+      for (const [date, state] of stored ?? []) {
+        if (date > lastSeen && state === "open" && (!nextExpected || date < nextExpected))
+          nextExpected = date;
+      }
     }
+    await db
+      .update(series)
+      .set({ memberTransactionIds, lastSeen, nextExpected })
+      .where(and(eq(series.spaceId, spaceId), eq(series.id, previous.id)));
   }
+  const rejected = await db
+    .select()
+    .from(refusals)
+    .where(
+      and(eq(refusals.spaceId, spaceId), affected && arrayOverlaps(refusals.evidenceIds, affected)),
+    )
+    .orderBy(refusals.id)
+    .for("update");
+  const survivors = await canonicalRecurringMembers(
+    db,
+    spaceId,
+    rejected.flatMap((row) => row.evidenceIds),
+  );
+  for (const row of rejected) {
+    const { memberTransactionIds } = members(row.evidenceIds, survivors, row.direction);
+    if (sameIds(row.memberTransactionIds, memberTransactionIds)) continue;
+    await db
+      .update(refusals)
+      .set({ memberTransactionIds })
+      .where(and(eq(refusals.spaceId, spaceId), eq(refusals.id, row.id)));
+  }
+}
+
+function sameIds(left: readonly string[], right: readonly string[]) {
+  return left.length === right.length && left.every((id, i) => right[i] === id);
 }

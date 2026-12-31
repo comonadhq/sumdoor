@@ -59,6 +59,8 @@ export interface Series {
   memberIds: string[];
   gaps: number[];
   cadence: Cadence;
+  anchor: number;
+  days?: readonly [number, number];
   status: SeriesStatus;
   corroborated: boolean;
 }

@@ -11,7 +11,8 @@ import { recurringDetection } from "../access/read-contracts";
 import type { DomainEvent } from "../emission";
 import { categoriesByIds } from "../enrichment/read-contracts";
 import { recurringHistory } from "../ledger/read-contracts";
-import { outstandingEssential } from "./read-contracts";
+import { initialSchedule, settleConfirmed, settleSeries } from "./payments";
+import { calendarSeries, eligibleSeries, outstandingEssential } from "./read-contracts";
 import { saveSeries } from "./series";
 import { withRecurringWrite } from "./write";
 
@@ -29,6 +30,7 @@ async function lockedSchedules(db: Db, spaceId: string) {
         expectedTolerancePct: recurringSeries.expectedTolerancePct,
         amountAgnostic: recurringSeries.amountAgnostic,
         day: sql<unknown>`${recurringSeries.dayRule}->'day'`,
+        days: sql<unknown>`${recurringSeries.dayRule}->'days'`,
         status: recurringSeries.status,
         currency: recurringSeries.currency,
         direction: recurringSeries.direction,
@@ -86,7 +88,8 @@ async function replayedSeries(
       stored.status === proposal.status &&
       stored.lastSeen === proposal.lastSeen &&
       stored.nextExpected === proposal.nextExpected &&
-      stored.day === Number(proposal.lastSeen.slice(-2)) &&
+      stored.day === proposal.anchor &&
+      isDeepStrictEqual(stored.days, proposal.days ?? null) &&
       isDeepStrictEqual(stored.hint, cadenceHints.get(last) ?? null) &&
       stored.primaryAccountId === proposal.primaryAccountId &&
       stored.cadence === proposal.cadence &&
@@ -131,10 +134,22 @@ export async function detectSeries(
   source: Source = "history",
 ): Promise<DomainEvent[]> {
   const mode = await recurringDetection(db, spaceId);
-  if (!mode || mode === "off") return [];
+  if (!mode || (mode === "off" && source === "history")) return [];
   await db.execute(
     sql`select pg_advisory_xact_lock(hashtextextended(${spaceId} || ':recurring',0))`,
   );
+  const confirmed =
+    mode === "off"
+      ? await withRecurringWrite(db, spaceId, (write) =>
+          write
+            .select()
+            .from(recurringSeries)
+            .where(eligibleSeries(write, spaceId, "off"))
+            .orderBy(recurringSeries.id)
+            .for("update"),
+        )
+      : undefined;
+  if (confirmed?.length === 0) return [];
   const history: (HistoryRow & { transferId: string | null; fromSource: boolean })[] = [];
   const sourceTransfers = new Set<string>();
   const cadenceHints = new Map<string, NonNullable<HistoryRow["cadenceHint"]>>();
@@ -145,7 +160,8 @@ export async function detectSeries(
     if (!last) break;
     after = last.id;
     const categoryIds = page.flatMap((row) => (row.categoryId ? [row.categoryId] : []));
-    const categories = categoryIds.length ? await categoriesByIds(db, spaceId, categoryIds) : [];
+    const categories =
+      mode !== "off" && categoryIds.length ? await categoriesByIds(db, spaceId, categoryIds) : [];
     const hints = new Map(categories.map((c) => [c.id, c]));
     for (const { destination, transferId, categoryId, amountMinor, ...row } of page) {
       if (amountMinor === null) continue;
@@ -173,14 +189,23 @@ export async function detectSeries(
       });
     }
   }
-  const trigger =
-    typeof source === "object"
-      ? history.find(
-          (row) => row.fromSource || (row.transferId && sourceTransfers.has(row.transferId)),
-        )
-      : undefined;
+  const triggered = history.filter(
+    (row) => row.fromSource || (row.transferId && sourceTransfers.has(row.transferId)),
+  );
+  const [trigger] = triggered;
   if (typeof source === "object" && !trigger) return [];
+  if (confirmed)
+    return settleConfirmed(db, spaceId, confirmed, source === "daily" ? history : triggered, asOf);
   const schedules = await lockedSchedules(db, spaceId);
+  const eligible = new Set(
+    (
+      await db
+        .select({ id: recurringSeries.id })
+        .from(recurringSeries)
+        .where(eligibleSeries(db, spaceId, mode))
+    ).map((row) => row.id),
+  );
+  const byId = new Map(history.map((row) => [row.id, row]));
   const expectedByLastPayment = new Map<
     string,
     Pick<Series, "spaceId" | "lastSeen" | "memberIds" | "nextExpected">
@@ -214,7 +239,37 @@ export async function detectSeries(
     const hint = last ? cadenceHints.get(last) : undefined;
     const result = await saveSeries(db, spaceId, proposal, hint);
     if (!result?.change) continue;
-    const { created, saved, transitions } = result.change;
+    const { created, previous, saved, transitions } = result.change;
+    if (
+      source !== "history" &&
+      proposal.direction === "outflow" &&
+      (previous?.nextExpected || created)
+    ) {
+      const wasEligible = previous && eligible.has(previous.id);
+      const [admitted] =
+        !wasEligible && saved.status === "mature" && (mode === "auto" || saved.userConfirmed)
+          ? await db
+              .select()
+              .from(recurringSeries)
+              .where(and(eq(recurringSeries.id, saved.id), eligibleSeries(db, spaceId, mode)))
+          : [];
+      const schedule =
+        previous && (wasEligible || admitted)
+          ? calendarSeries(previous)
+          : admitted && initialSchedule(admitted, byId);
+      if (schedule) {
+        const settled = await settleSeries(
+          db,
+          mode,
+          schedule,
+          proposal.memberIds,
+          byId,
+          proposal.matchRule.dayWindow,
+          wasEligible ? asOf : undefined,
+        );
+        events.push(...settled.events);
+      }
+    }
     const seriesId = result.id;
     const { importance, status, userConfirmed } = saved;
     if (created) {

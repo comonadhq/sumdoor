@@ -2,6 +2,7 @@ import { rekeyMerchant } from "@sumdoor/db/queries/recurring";
 import { LANE_A_ACTIVITY_TYPES } from "@sumdoor/db/vocabularies";
 import { z } from "zod";
 
+import { ActivityConsumerFailureError, dispatchConsumers } from "../emission";
 import {
   postedSource,
   registerActivityConsumer,
@@ -83,7 +84,11 @@ const change = z.discriminatedUnion("event", [
     payload: z.object({ loserId: guid, winnerId: guid }),
   }),
   z.object({ event: z.literal("duplicate.merged"), payload: pair }),
-  z.object({ event: z.literal("transaction.canonical_moved"), payload: pair }),
+  z.object({ event: z.literal("duplicate.unmerged"), payload: pair }),
+  z.object({
+    event: z.literal("transaction.canonical_moved"),
+    payload: pair.extend({ direction: z.enum(["forward", "undo"]).optional() }),
+  }),
   z.object({
     event: z.literal("transaction.updated"),
     payload: z.object({ transactionId: guid, diff: z.array(z.object({ field: z.string() })) }),
@@ -105,38 +110,58 @@ for (const schema of change.options) {
     event: schema.shape.event.value,
     async run({ envelope: { spaceId }, event }, runtime) {
       const input = change.parse(event);
+      const amountChanged =
+        input.event === "transaction.updated" &&
+        input.payload.diff.some(({ field }) => field === "amount_minor");
       if (
         input.event === "transaction.updated" &&
-        !input.payload.diff.some(({ field }) => field === "status" || field === "removed_at")
+        !amountChanged &&
+        !input.payload.diff.some(
+          ({ field }) =>
+            field === "status" ||
+            field === "removed_at" ||
+            field === "booked_date" ||
+            field === "authorized_date",
+        )
       )
         return;
-      await runtime.transact((db) =>
+      const payments = await runtime.transact((db) =>
         withRecurringWrite(db, spaceId, async (write) => {
+          async function recheck(ids: string[], transactionId?: string) {
+            const linked = await recheckInvoiceLinks(write, spaceId, ids);
+            const undo =
+              input.event === "transaction.canonical_moved" && input.payload.direction === "undo"
+                ? input.payload
+                : undefined;
+            await recheckHistory(write, spaceId, transactionId, undo, amountChanged);
+            return linked;
+          }
           switch (input.event) {
             case "receipt.extracted":
             case "receipt.match_confirmed":
               return syncInvoice(write, spaceId, input.payload.inboxItemId);
-            case "receipt.unmatched":
-              return syncInvoice(
+            case "receipt.unmatched": {
+              const linked = await syncInvoice(
                 write,
                 spaceId,
                 input.payload.inboxItemId,
                 input.payload.transactionId,
               );
+              await recheckHistory(write, spaceId, input.payload.transactionId);
+              return linked;
+            }
             case "merchant.merged":
               return rekeyMerchant(write, spaceId, input.payload.loserId, input.payload.winnerId);
             case "transaction.updated":
-              return recheckHistory(write, spaceId, input.payload.transactionId);
+              return recheck([input.payload.transactionId], input.payload.transactionId);
             case "duplicate.merged":
+            case "duplicate.unmerged":
             case "transaction.canonical_moved":
-              await recheckInvoiceLinks(write, spaceId, [
-                input.payload.loserId,
-                input.payload.canonicalId,
-              ]);
-              return recheckHistory(write, spaceId);
+              return recheck([input.payload.loserId, input.payload.canonicalId]);
             case "import.undone":
+              return recheck(input.payload.softDeletedIds);
             case "import.restored":
-              return recheckHistory(write, spaceId);
+              return recheck(input.payload.restoredIds);
             default: {
               const unknown: never = input;
               return unknown;
@@ -144,6 +169,10 @@ for (const schema of change.options) {
           }
         }),
       );
+      for (const { envelope, events } of payments ?? []) {
+        const failures = await dispatchConsumers(envelope, events, runtime);
+        if (failures.length) throw new ActivityConsumerFailureError(failures);
+      }
     },
   });
 }

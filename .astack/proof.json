@@ -1,163 +1,399 @@
 {
   "version": 1,
-  "change": "S0 deploy build: a pull request runs the production build of the api and Trigger deploys",
-  "base": "58ac07a2e49dfbdfec897314f727c2ce72bf8192",
+  "change": "B20/S5 The projection counts each monthly obligation once",
+  "base": "3c7b4c53f08da651c4add3cbd76c4a10e6722394",
   "scope": [
     {
       "path": ".astack/proof.json",
-      "obligation": "DEPLOY-BUILD-CHECK",
+      "obligation": "B20-IDENTITY",
       "modelRefs": [
-        "DefectStops",
-        "UnknownDiffBuildsAll",
-        "UnreadPathBuildsNothing",
-        "SkippedJobPasses",
-        "SkippedBuildStops",
-        "CancelledJobStops"
+        "TypeOK",
+        "Isolation",
+        "OneDebit",
+        "Remaining",
+        "OneEvent",
+        "KeepAnchors",
+        "PaidAtMaturity",
+        "CanonicalPayment",
+        "HistoryCoverage"
       ]
     },
     {
-      "path": ".github/workflows/check.yml",
-      "obligation": "DEPLOY-BUILD-CHECK",
-      "modelRefs": ["Judge", "SkippedJobPasses", "SkippedBuildStops", "CancelledJobStops"]
+      "path": "apps/api/src/__tests__/recurring-projection.test.ts",
+      "obligation": "B20-SPACE",
+      "modelRefs": [
+        "TypeOK",
+        "Isolation",
+        "OneDebit",
+        "Remaining",
+        "OneEvent",
+        "KeepAnchors",
+        "PaidAtMaturity",
+        "CanonicalPayment",
+        "HistoryCoverage"
+      ]
     },
     {
-      "path": ".github/workflows/production.yml",
-      "obligation": "DEPLOY-BUILD-INPUTS",
-      "modelRefs": ["Plan", "UnknownDiffBuildsAll", "UnreadPathBuildsNothing"]
+      "path": "apps/api/src/__tests__/recurring-reminders.test.ts",
+      "obligation": "B20-LINK",
+      "modelRefs": [
+        "TypeOK",
+        "Isolation",
+        "Remaining",
+        "OneEvent",
+        "PaidAtMaturity",
+        "CanonicalPayment"
+      ]
     },
     {
-      "path": "docs/DEPLOYMENT.md",
-      "obligation": "DEPLOY-BUILD-START",
-      "modelRefs": ["Build", "DefectStops"]
+      "path": "apps/api/src/__tests__/recurring-storage.test.ts",
+      "obligation": "B20-LINK",
+      "modelRefs": [
+        "TypeOK",
+        "Isolation",
+        "OneDebit",
+        "Remaining",
+        "OneEvent",
+        "KeepAnchors",
+        "PaidAtMaturity",
+        "CanonicalPayment"
+      ]
+    },
+    {
+      "path": "apps/api/src/services/ledger/read-contracts.ts",
+      "obligation": "B20-SPACE",
+      "modelRefs": ["TypeOK", "Isolation", "OneDebit", "Remaining", "OneEvent", "CanonicalPayment"]
+    },
+    {
+      "path": "apps/api/src/services/recurring/detection.ts",
+      "obligation": "B20-LINK",
+      "modelRefs": [
+        "TypeOK",
+        "Isolation",
+        "Remaining",
+        "OneEvent",
+        "KeepAnchors",
+        "PaidAtMaturity",
+        "CanonicalPayment"
+      ]
+    },
+    {
+      "path": "apps/api/src/services/recurring/events.ts",
+      "obligation": "B20-LINK",
+      "modelRefs": [
+        "TypeOK",
+        "Isolation",
+        "Remaining",
+        "OneEvent",
+        "PaidAtMaturity",
+        "CanonicalPayment"
+      ]
+    },
+    {
+      "path": "apps/api/src/services/recurring/invoices.ts",
+      "obligation": "B20-LINK",
+      "modelRefs": [
+        "TypeOK",
+        "Isolation",
+        "Remaining",
+        "OneEvent",
+        "PaidAtMaturity",
+        "CanonicalPayment"
+      ]
+    },
+    {
+      "path": "apps/api/src/services/recurring/payments.ts",
+      "obligation": "B20-LINK",
+      "modelRefs": [
+        "TypeOK",
+        "Isolation",
+        "Remaining",
+        "OneEvent",
+        "KeepAnchors",
+        "PaidAtMaturity",
+        "CanonicalPayment"
+      ]
+    },
+    {
+      "path": "apps/api/src/services/recurring/read-contracts.ts",
+      "obligation": "B20-SPACE",
+      "modelRefs": [
+        "TypeOK",
+        "Isolation",
+        "OneDebit",
+        "Remaining",
+        "OneEvent",
+        "KeepAnchors",
+        "PaidAtMaturity",
+        "CanonicalPayment"
+      ]
+    },
+    {
+      "path": "apps/api/src/services/recurring/reminders.ts",
+      "obligation": "B20-LINK",
+      "modelRefs": ["TypeOK", "Isolation", "OneDebit", "Remaining", "OneEvent"]
+    },
+    {
+      "path": "apps/api/src/services/recurring/series.ts",
+      "obligation": "B20-LINK",
+      "modelRefs": [
+        "TypeOK",
+        "Isolation",
+        "Remaining",
+        "OneEvent",
+        "KeepAnchors",
+        "PaidAtMaturity",
+        "CanonicalPayment"
+      ]
     },
     {
       "path": "docs/adr/0010-adr-process.md",
-      "obligation": "DEPLOY-BUILD-CHECK",
+      "obligation": "B20-IDENTITY",
+      "modelRefs": ["TypeOK", "Isolation", "OneDebit", "Remaining", "OneEvent"]
+    },
+    {
+      "path": "docs/product/blocks/B20.md",
+      "obligation": "B20-IDENTITY",
+      "modelRefs": ["TypeOK", "Isolation", "OneDebit", "Remaining", "OneEvent"]
+    },
+    {
+      "path": "docs/product/domain/events.md",
+      "obligation": "B20-LINK",
       "modelRefs": [
-        "DefectStops",
-        "UnknownDiffBuildsAll",
-        "UnreadPathBuildsNothing",
-        "SkippedJobPasses",
-        "SkippedBuildStops",
-        "CancelledJobStops"
+        "TypeOK",
+        "Isolation",
+        "Remaining",
+        "OneEvent",
+        "PaidAtMaturity",
+        "CanonicalPayment"
       ]
     },
     {
-      "path": "docs/product/pending/alex-s0-deploy-build-on-pr.md",
-      "obligation": "DEPLOY-BUILD-CHECK",
+      "path": "docs/product/pending/alex-b20-s5-obligation-projection.md",
+      "obligation": "B20-IDENTITY",
       "modelRefs": [
-        "DefectStops",
-        "UnknownDiffBuildsAll",
-        "UnreadPathBuildsNothing",
-        "SkippedJobPasses",
-        "SkippedBuildStops",
-        "CancelledJobStops"
+        "TypeOK",
+        "Isolation",
+        "OneDebit",
+        "Remaining",
+        "OneEvent",
+        "CanonicalPayment",
+        "HistoryCoverage"
       ]
     },
     {
-      "path": "formal/s0-deploy-build/*",
-      "obligation": "DEPLOY-BUILD-CHECK",
+      "path": "formal/b20-s5-obligation-projection/Obligations.cfg",
+      "obligation": "B20-IDENTITY",
       "modelRefs": [
-        "DefectStops",
-        "UnknownDiffBuildsAll",
-        "UnreadPathBuildsNothing",
-        "SkippedJobPasses",
-        "SkippedBuildStops",
-        "CancelledJobStops"
+        "TypeOK",
+        "Isolation",
+        "OneDebit",
+        "Remaining",
+        "OneEvent",
+        "KeepAnchors",
+        "PaidAtMaturity",
+        "CanonicalPayment",
+        "HistoryCoverage"
       ]
     },
     {
-      "path": "tooling/ci/budgets.json",
-      "obligation": "DEPLOY-BUILD-BUDGET",
-      "modelRefs": ["Build", "DefectStops"]
+      "path": "formal/b20-s5-obligation-projection/Obligations.tla",
+      "obligation": "B20-IDENTITY",
+      "modelRefs": [
+        "TypeOK",
+        "Isolation",
+        "OneDebit",
+        "Remaining",
+        "OneEvent",
+        "KeepAnchors",
+        "PaidAtMaturity",
+        "CanonicalPayment",
+        "HistoryCoverage"
+      ]
     },
     {
-      "path": "tooling/ci/check-budgets.test.ts",
-      "obligation": "DEPLOY-BUILD-BUDGET",
-      "modelRefs": ["Build", "DefectStops"]
+      "path": "formal/b20-s5-obligation-projection/contract.md",
+      "obligation": "B20-IDENTITY",
+      "modelRefs": [
+        "TypeOK",
+        "Isolation",
+        "OneDebit",
+        "Remaining",
+        "OneEvent",
+        "KeepAnchors",
+        "PaidAtMaturity",
+        "CanonicalPayment",
+        "HistoryCoverage"
+      ]
     },
     {
-      "path": "tooling/ci/check-workflow.test.ts",
-      "obligation": "DEPLOY-BUILD-CHECK",
-      "modelRefs": ["Judge", "SkippedJobPasses", "SkippedBuildStops", "CancelledJobStops"]
+      "path": "formal/b20-s5-obligation-projection/spec-drift.json",
+      "obligation": "B20-IDENTITY",
+      "modelRefs": [
+        "TypeOK",
+        "Isolation",
+        "OneDebit",
+        "Remaining",
+        "OneEvent",
+        "KeepAnchors",
+        "PaidAtMaturity",
+        "CanonicalPayment",
+        "HistoryCoverage"
+      ]
     },
     {
-      "path": "tooling/ci/check-workflow.ts",
-      "obligation": "DEPLOY-BUILD-CHECK",
-      "modelRefs": ["Judge", "SkippedJobPasses", "SkippedBuildStops", "CancelledJobStops"]
+      "path": "packages/recurring/src/cadence.ts",
+      "obligation": "B20-SPACE",
+      "modelRefs": [
+        "TypeOK",
+        "Isolation",
+        "OneDebit",
+        "Remaining",
+        "OneEvent",
+        "KeepAnchors",
+        "PaidAtMaturity",
+        "CanonicalPayment"
+      ]
     },
     {
-      "path": "tooling/ci/deploy-build.test.ts",
-      "obligation": "DEPLOY-BUILD-START",
-      "modelRefs": ["Build", "DefectStops"]
+      "path": "packages/recurring/src/detect.ts",
+      "obligation": "B20-IDENTITY",
+      "modelRefs": [
+        "TypeOK",
+        "Isolation",
+        "OneDebit",
+        "Remaining",
+        "OneEvent",
+        "KeepAnchors",
+        "PaidAtMaturity",
+        "CanonicalPayment"
+      ]
     },
     {
-      "path": "tooling/ci/deploy-build.ts",
-      "obligation": "DEPLOY-BUILD-START",
-      "modelRefs": ["Build", "DefectStops"]
+      "path": "packages/recurring/src/index.ts",
+      "obligation": "B20-IDENTITY",
+      "modelRefs": [
+        "TypeOK",
+        "Isolation",
+        "OneDebit",
+        "Remaining",
+        "OneEvent",
+        "KeepAnchors",
+        "PaidAtMaturity",
+        "CanonicalPayment"
+      ]
     },
     {
-      "path": "tooling/ci/deploy-filters.test.ts",
-      "obligation": "DEPLOY-BUILD-INPUTS",
-      "modelRefs": ["Plan", "UnknownDiffBuildsAll", "UnreadPathBuildsNothing"]
+      "path": "packages/recurring/src/payments.test.ts",
+      "obligation": "B20-LINK",
+      "modelRefs": [
+        "TypeOK",
+        "Isolation",
+        "Remaining",
+        "OneEvent",
+        "PaidAtMaturity",
+        "CanonicalPayment"
+      ]
     },
     {
-      "path": "tooling/ci/deploy-filters.ts",
-      "obligation": "DEPLOY-BUILD-SELECT",
-      "modelRefs": ["Plan", "UnknownDiffBuildsAll", "UnreadPathBuildsNothing"]
+      "path": "packages/recurring/src/payments.ts",
+      "obligation": "B20-LINK",
+      "modelRefs": [
+        "TypeOK",
+        "Isolation",
+        "Remaining",
+        "OneEvent",
+        "PaidAtMaturity",
+        "CanonicalPayment"
+      ]
     },
     {
-      "path": "tooling/ci/deploy-inputs.test.ts",
-      "obligation": "DEPLOY-BUILD-INPUTS",
-      "modelRefs": ["Plan", "UnknownDiffBuildsAll", "UnreadPathBuildsNothing"]
+      "path": "packages/recurring/src/projection.test.ts",
+      "obligation": "B20-BALANCE",
+      "modelRefs": [
+        "TypeOK",
+        "Isolation",
+        "OneDebit",
+        "Remaining",
+        "OneEvent",
+        "KeepAnchors",
+        "CanonicalPayment",
+        "HistoryCoverage"
+      ]
     },
     {
-      "path": "tooling/ci/select-affected.ts",
-      "obligation": "DEPLOY-BUILD-PLAN",
-      "modelRefs": ["Plan", "UnknownDiffBuildsAll", "UnreadPathBuildsNothing"]
+      "path": "packages/recurring/src/projection.ts",
+      "obligation": "B20-BALANCE",
+      "modelRefs": [
+        "TypeOK",
+        "Isolation",
+        "OneDebit",
+        "Remaining",
+        "OneEvent",
+        "KeepAnchors",
+        "CanonicalPayment",
+        "HistoryCoverage"
+      ]
     },
     {
-      "path": "tooling/ci/trigger-index.ts",
-      "obligation": "DEPLOY-BUILD-ZONE",
-      "modelRefs": ["Build", "DefectStops"]
+      "path": "packages/recurring/src/types.ts",
+      "obligation": "B20-IDENTITY",
+      "modelRefs": [
+        "TypeOK",
+        "Isolation",
+        "OneDebit",
+        "Remaining",
+        "OneEvent",
+        "KeepAnchors",
+        "PaidAtMaturity",
+        "CanonicalPayment"
+      ]
     }
   ],
   "domain": {
-    "context": "Programme gates",
+    "context": "Recurring and calendar",
     "glossary": "docs/product/glossary.md",
     "aggregate": {
-      "path": "tooling/ci/deploy-filters.ts",
-      "symbol": "selectDeployBuilds"
+      "path": "packages/recurring/src/projection.ts",
+      "symbol": "projectBills"
     },
-    "terms": ["Gate run"],
+    "terms": ["Space", "Account", "Transaction", "Recurring series", "Bill occurrence", "Transfer"],
     "invariants": [
       {
         "name": "TypeOK",
         "modelRef": "TypeOK"
       },
       {
-        "name": "DefectStops",
-        "modelRef": "DefectStops"
+        "name": "Isolation",
+        "modelRef": "Isolation"
       },
       {
-        "name": "UnknownDiffBuildsAll",
-        "modelRef": "UnknownDiffBuildsAll"
+        "name": "OneDebit",
+        "modelRef": "OneDebit"
       },
       {
-        "name": "UnreadPathBuildsNothing",
-        "modelRef": "UnreadPathBuildsNothing"
+        "name": "Remaining",
+        "modelRef": "Remaining"
       },
       {
-        "name": "SkippedJobPasses",
-        "modelRef": "SkippedJobPasses"
+        "name": "OneEvent",
+        "modelRef": "OneEvent"
       },
       {
-        "name": "SkippedBuildStops",
-        "modelRef": "SkippedBuildStops"
+        "name": "KeepAnchors",
+        "modelRef": "KeepAnchors"
       },
       {
-        "name": "CancelledJobStops",
-        "modelRef": "CancelledJobStops"
+        "name": "PaidAtMaturity",
+        "modelRef": "PaidAtMaturity"
+      },
+      {
+        "name": "CanonicalPayment",
+        "modelRef": "CanonicalPayment"
+      },
+      {
+        "name": "HistoryCoverage",
+        "modelRef": "HistoryCoverage"
       }
     ],
     "adrs": [
@@ -167,18 +403,8 @@
       }
     ],
     "controls": {
-      "matrix": "formal/s0-deploy-build/spec-drift.json",
-      "criteria": [
-        "DEPLOY-BUILD-SOURCE",
-        "DEPLOY-BUILD-START",
-        "DEPLOY-BUILD-ZONE",
-        "DEPLOY-BUILD-INPUTS",
-        "DEPLOY-BUILD-SELECT",
-        "DEPLOY-BUILD-PLAN",
-        "DEPLOY-BUILD-CHECK",
-        "DEPLOY-BUILD-COVER",
-        "DEPLOY-BUILD-BUDGET"
-      ]
+      "matrix": "formal/b20-s5-obligation-projection/spec-drift.json",
+      "criteria": ["B20-IDENTITY", "B20-BALANCE", "B20-LINK", "B20-SPACE"]
     }
   },
   "category": {
@@ -187,176 +413,317 @@
     },
     "objects": [
       {
-        "name": "DeployFilters",
+        "name": "ProjectionInput",
         "link": {
-          "path": "tooling/ci/deploy-filters.ts",
-          "symbol": "DeployFilters"
+          "path": "packages/recurring/src/projection.ts",
+          "symbol": "projectBills"
         }
       },
       {
-        "name": "DeployBuild",
+        "name": "Projection",
         "link": {
-          "path": "tooling/ci/deploy-filters.ts",
-          "symbol": "DeployBuild"
+          "path": "packages/recurring/src/projection.ts",
+          "symbol": "projectBills"
         }
       }
     ],
     "arrows": [
       {
-        "name": "selectDeployBuilds",
-        "from": "DeployFilters",
-        "to": "DeployBuild",
+        "name": "projectBills",
         "link": {
-          "path": "tooling/ci/deploy-filters.ts",
-          "symbol": "selectDeployBuilds"
+          "path": "packages/recurring/src/projection.ts",
+          "symbol": "projectBills"
         },
-        "effects": []
+        "effects": [],
+        "from": "ProjectionInput",
+        "to": "Projection"
       }
     ],
     "composites": [],
-    "equality": "Structural equality covers the ordered list of builds.",
+    "equality": "Permutations and repeated sources give the same dated rows, balances and currency totals.",
     "laws": [
       {
         "law": "id-left",
         "status": "not_applicable",
-        "reason": "The selection defines no custom composition, functor or monad."
+        "reason": "The projection is one pure function. It defines no custom composition, functor or monad."
       },
       {
         "law": "id-right",
         "status": "not_applicable",
-        "reason": "The selection defines no custom composition, functor or monad."
+        "reason": "The projection is one pure function. It defines no custom composition, functor or monad."
       },
       {
         "law": "assoc",
         "status": "not_applicable",
-        "reason": "The selection defines no custom composition, functor or monad."
+        "reason": "The projection is one pure function. It defines no custom composition, functor or monad."
       },
       {
         "law": "functor-id",
         "status": "not_applicable",
-        "reason": "The selection defines no custom composition, functor or monad."
+        "reason": "The projection is one pure function. It defines no custom composition, functor or monad."
       },
       {
         "law": "functor-comp",
         "status": "not_applicable",
-        "reason": "The selection defines no custom composition, functor or monad."
+        "reason": "The projection is one pure function. It defines no custom composition, functor or monad."
       },
       {
         "law": "monad-left",
         "status": "not_applicable",
-        "reason": "The selection defines no custom composition, functor or monad."
+        "reason": "The projection is one pure function. It defines no custom composition, functor or monad."
       },
       {
         "law": "monad-right",
         "status": "not_applicable",
-        "reason": "The selection defines no custom composition, functor or monad."
+        "reason": "The projection is one pure function. It defines no custom composition, functor or monad."
       },
       {
         "law": "monad-assoc",
         "status": "not_applicable",
-        "reason": "The selection defines no custom composition, functor or monad."
+        "reason": "The projection is one pure function. It defines no custom composition, functor or monad."
       }
     ],
-    "typedWitness": "tooling/ci/deploy-inputs.test.ts"
+    "typedWitness": "packages/recurring/src/projection.test.ts"
   },
   "abstraction": {
-    "hides": "The check reads the deploy commands, the start settings and the paths from the files that the deploy uses.",
+    "hides": "The calendar reads dated obligations without reconciling evidence or applying payment links itself.",
     "callersKnow": [
-      "A changed deploy input selects its build. An unknown diff selects both builds.",
-      "A skipped job passes only when the plan selected no build.",
-      "The start uses placeholders and no production secret."
+      "Supply the Space and date range. Pass schedule rows in the currency of the paying Account.",
+      "Only an outstanding bill reduces cash. Use the separate committed amount for spend."
     ],
-    "deletionTest": "Without the job, a package that the image does not install stops the deploy on main and no pull request.",
+    "deletionTest": "Separate totals for history and schedules would debit one target twice.",
     "alternatives": [
       {
-        "name": "Run flyctl or trigger deploy with a dry-run flag",
-        "rejectedBecause": "Both need a production credential in a job that runs the code of a pull request."
-      },
-      {
-        "name": "Copy the commands and paths into check.yml",
-        "rejectedBecause": "The two copies can drift apart."
-      },
-      {
-        "name": "Rely on the gates for runtime dependencies and timezones",
-        "rejectedBecause": "Each gate covers one known defect, and neither builds or starts the image."
-      },
-      {
-        "name": "Keep the image layers in the GitHub cache",
-        "rejectedBecause": "The start of another builder and the transfer of the layers take back most of the 20 seconds that a cached install saves."
+        "name": "Group by date alone",
+        "rejectedBecause": "Independent Merchant series and invoices can share the same date."
       }
     ],
     "relation": [
       {
         "concrete": {
-          "path": "tooling/ci/deploy-filters.ts",
-          "symbol": "selectDeployBuilds"
+          "path": "packages/recurring/src/projection.ts",
+          "symbol": "orderedBills"
         },
-        "modelAction": "Plan"
+        "modelAction": "Collect"
       },
       {
         "concrete": {
-          "path": "tooling/ci/deploy-build.ts",
-          "symbol": "checkApiImage"
+          "path": "packages/recurring/src/projection.ts",
+          "symbol": "projectBills"
         },
-        "modelAction": "Build"
+        "modelAction": "Project"
       },
       {
         "concrete": {
-          "path": "tooling/ci/deploy-build.ts",
-          "symbol": "judgeTriggerIndex"
+          "path": "apps/api/src/services/recurring/read-contracts.ts",
+          "symbol": "recurringProjection"
         },
-        "modelAction": "Build"
+        "modelAction": "Project"
       },
       {
         "concrete": {
-          "path": "tooling/ci/check-workflow.ts",
-          "symbol": "verifyCheckWorkflow"
+          "path": "apps/api/src/services/recurring/payments.ts",
+          "symbol": "settlePayment"
         },
-        "modelAction": "Judge"
+        "modelAction": "Link"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/recurring/invoices.ts",
+          "symbol": "syncInvoice"
+        },
+        "modelAction": "Unmatch"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/recurring/payments.ts",
+          "symbol": "reopenBill"
+        },
+        "modelAction": "Unmatch"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/recurring/invoices.ts",
+          "symbol": "recheckInvoiceLinks"
+        },
+        "modelAction": "Move"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/recurring/events.ts",
+          "symbol": "dispatchConsumers"
+        },
+        "modelAction": "Publish"
+      },
+      {
+        "concrete": {
+          "path": "packages/recurring/src/cadence.ts",
+          "symbol": "dueDates"
+        },
+        "modelAction": "Advance"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/recurring/detection.ts",
+          "symbol": "detectSeries"
+        },
+        "modelAction": "Mature"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/recurring/payments.ts",
+          "symbol": "settleSeries"
+        },
+        "modelAction": "Mature"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/recurring/payments.ts",
+          "symbol": "settleSeries"
+        },
+        "modelAction": "Advance"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/recurring/payments.ts",
+          "symbol": "settleConfirmed"
+        },
+        "modelAction": "Confirmed"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/recurring/payments.ts",
+          "symbol": "reconcileSeriesPayments"
+        },
+        "modelAction": "Move"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/recurring/series.ts",
+          "symbol": "recheckHistory"
+        },
+        "modelAction": "Unmatch"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/recurring/series.ts",
+          "symbol": "recheckHistory"
+        },
+        "modelAction": "Advance"
+      },
+      {
+        "concrete": {
+          "path": "packages/recurring/src/projection.ts",
+          "symbol": "orderedBills"
+        },
+        "modelAction": "Backfill"
+      },
+      {
+        "concrete": {
+          "path": "packages/recurring/src/projection.ts",
+          "symbol": "openOccurrences"
+        },
+        "modelAction": "Backfill"
+      },
+      {
+        "concrete": {
+          "path": "packages/recurring/src/payments.ts",
+          "symbol": "matchDates"
+        },
+        "modelAction": "Backfill"
+      },
+      {
+        "concrete": {
+          "path": "packages/recurring/src/cadence.ts",
+          "symbol": "nextAfterMembers"
+        },
+        "modelAction": "Advance"
+      },
+      {
+        "concrete": {
+          "path": "packages/recurring/src/cadence.ts",
+          "symbol": "nextDueDate"
+        },
+        "modelAction": "Advance"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/recurring/payments.ts",
+          "symbol": "initialSchedule"
+        },
+        "modelAction": "Mature"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/recurring/payments.ts",
+          "symbol": "matchesConfirmed"
+        },
+        "modelAction": "Confirmed"
+      },
+      {
+        "concrete": {
+          "path": "apps/api/src/services/recurring/payments.ts",
+          "symbol": "reconcileSeriesPayments"
+        },
+        "modelAction": "Unmatch"
       }
     ],
     "omitted": [
-      "The model takes a changed input of a build as one path. The path list has its own test.",
-      "Judge represents the bash step verify required jobs of check.yml. The DEPLOY-BUILD-CHECK test runs that step. verifyCheckWorkflow reads only the shape of the workflow, so its relation to Judge covers the wiring and not the verdict.",
-      "The model leaves out the other jobs of check and the duration budget. No model action holds the two budget rows of the scope. The DEPLOY-BUILD-BUDGET test holds them.",
-      "The model takes a build defect as a Boolean. The replay of the two commits gives the real defects."
+      "SQL handles concurrency and visibility. The model starts with the ownership decision and a single identified obligation.",
+      "Tests cover date shifts, cadence detection, admission, missing rates, exact amounts and the next income on each Account."
     ]
   },
   "model": {
-    "module": "formal/s0-deploy-build/DeployBuild.tla",
-    "config": "formal/s0-deploy-build/DeployBuild.cfg",
+    "module": "formal/b20-s5-obligation-projection/Obligations.tla",
+    "config": "formal/b20-s5-obligation-projection/Obligations.cfg",
     "dependencies": [],
     "bounds": [
-      "Two builds and one path that no build reads.",
-      "One run of the job, which can also be cancelled or skipped.",
-      "A known or an unknown diff."
+      "One target and one due date in the assigned or foreign Space. History, a hint and a schedule can repeat in any order.",
+      "One or two minor units of balance and obligation. A bill or Transfer takes one of seven states. An unmatch permits another link.",
+      "An advance carries an unpaid date forward once. It creates no payment or notice for that date.",
+      "One calendar rule for the first, the last or two days. February and March have 28 and 31 days here. The payer is a current Account or a card.",
+      "A linked payment can fall after the balance date. The projection must still debit the amount.",
+      "One eligible payment arrives on admission or confirmation. History can settle an open bill with or without a schedule. The match sends no notice. An available survivor replaces the evidence and can change the payment status. Removal or another invoice's claim reopens the date.",
+      "The current Account has complete history. The card has unknown history with or without a current Account in the Space."
     ],
     "fairness": [],
     "invariants": [
       "TypeOK",
-      "DefectStops",
-      "UnknownDiffBuildsAll",
-      "UnreadPathBuildsNothing",
-      "SkippedJobPasses",
-      "SkippedBuildStops",
-      "CancelledJobStops"
+      "Isolation",
+      "OneDebit",
+      "Remaining",
+      "OneEvent",
+      "KeepAnchors",
+      "PaidAtMaturity",
+      "CanonicalPayment",
+      "HistoryCoverage"
     ],
     "properties": []
   },
   "negative": {
-    "file": "formal/s0-deploy-build/DeployBuild.tla",
-    "action": "Plan",
-    "original": "IF diffKnown THEN changed \\cap Builds ELSE Builds",
-    "replacement": "IF diffKnown THEN changed \\cap Builds ELSE {}",
-    "defect": "A run with no known diff builds nothing and passes.",
+    "file": "formal/b20-s5-obligation-projection/Obligations.tla",
+    "action": "Collect",
+    "original": "       /\\ count' = IF owner /\\ source # \"hint\" THEN 1 ELSE count",
+    "replacement": "       /\\ count' = IF owner /\\ source # \"hint\" THEN count + 1 ELSE count",
+    "defect": "Counting each supporting source can debit a target twice.",
     "expect": {
       "kind": "invariant",
-      "name": "UnknownDiffBuildsAll"
+      "name": "OneDebit"
     }
   },
   "limits": [
-    "This machine ran no container. The replay ran the steps and the start command of the Dockerfile outside an image.",
-    "The Trigger.dev CLI modules behind trigger deploy are internal to the pinned version.",
-    "The work limit of deploy-build is an estimate until hosted runs give a sample. A job over it only warns. The start has 30 seconds, and timeout-minutes stops the whole job."
+    "A bounded safety check cannot establish eventual delivery or database availability.",
+    "The model checks one key at a time. Tests cover distinct targets, independent invoices and series, currency separation, detection settings and SQL roles.",
+    "Tests check the exact date window, Account changes, price variation and the effect of posted income on the next bill.",
+    "Tests check the dates of surviving Transactions after import restore and status changes when no Bill occurrence records the due date.",
+    "Database tests cover unpaid dates under all detection settings. They check later payment, removal, history, first detection and income.",
+    "Tests cover missed cycles, early and late payments across months, and progress through each cadence up to the last valid date.",
+    "Tests check that history leaves stored bills unchanged. The projection matches by series or by target Account, cadence and currency. It keeps the edited amount, a skip and an existing payment link.",
+    "The model follows one obligation. Database tests cover links outside the date range and links on muted series. Each Transaction can pay only one bill in a Space.",
+    "Database tests cover concurrent invoices, live detection, restored payments and merges. A confirmed invoice can reopen a bill that held its payment. A merge preserves the first invoice on the surviving Transaction. Undo restores both links.",
+    "Tests match older loan and card bills to a unique series by target Account, cadence and currency. They cover cash shortfalls and Transfers. A schedule can supply a date before the next series payment. Tests check stored decisions and ambiguous matches.",
+    "Tests compare coverage and cash across two display ranges that start from the same balance date.",
+    "Database tests cover reminders after a due date changes. They check an override, a skip and the next date after removal and restore.",
+    "Tests cover the effective date of each linked payment. They include earlier bills, hidden Transactions, edited amounts and invoices."
   ]
 }

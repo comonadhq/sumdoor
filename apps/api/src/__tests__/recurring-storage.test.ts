@@ -116,6 +116,7 @@ async function fixture(db: Db, fixtureSpaceId = spaceId) {
       amountAgnostic: false,
       memberIds: [first, next],
       gaps: [31],
+      anchor: 1,
       cadence: "monthly",
       status: "early_detection",
       corroborated: false,
@@ -301,8 +302,28 @@ test("[control:B20-HISTORY] supersession, merge, import removal, restore and Und
     const { candidate, target, first, next, survivor, replacement } = await fixture(db);
     const row = candidate(target);
     const id = await recordSeries(db, spaceId, row);
+    if (!id) throw new Error("Missing series");
+    await db.insert(billOccurrences).values({
+      spaceId,
+      seriesId: id,
+      source: "series",
+      expectedDate: "2026-01-01",
+      expectedMinor: 500,
+      currency: "EUR",
+      transactionId: first,
+      status: "paid",
+    });
     await dismissSeries(db, spaceId, row);
-    async function check(expected: string[]) {
+    const check = async (expected: string[]) => {
+      const [bill] = await db
+        .select()
+        .from(billOccurrences)
+        .where(eq(billOccurrences.seriesId, id));
+      expect(bill).toMatchObject(
+        expected[0] === next
+          ? { status: "overdue", transactionId: null }
+          : { status: "paid", transactionId: expected[0] },
+      );
       for (const table of [recurringSeries, recurringRejections]) {
         const rows = await db
           .select({ ids: table.memberTransactionIds })
@@ -310,10 +331,11 @@ test("[control:B20-HISTORY] supersession, merge, import removal, restore and Und
           .where(eq(table.targetAccountId, target));
         expect(rows).toEqual([{ ids: expected }]);
       }
-    }
+    };
     await db.update(transactions).set({ mergedIntoId: survivor }).where(eq(transactions.id, first));
     const move = { canonicalId: survivor, loserId: first };
     await deliver(db, "duplicate.merged", move);
+    await check([survivor, next]);
     await deliver(db, "transaction.canonical_moved", { ...move, direction: "forward" });
     await check([survivor, next]);
     await db
@@ -880,17 +902,32 @@ test("[control:B20-REGISTRY] the invoice payment and new series have audit regis
 
 test("[control:B20-MEMBERS] projection removes hidden and repeated IDs without changing history", () => {
   const original = ["old", "winner", "removed", "next", "old"];
-  const winner = { id: "winner", effectiveDate: "2026-02-01" };
+  const winner = { id: "winner", effectiveDate: "2026-02-01", amountMinor: -50_000n };
   const canonical = new Map([
     ["old", winner],
     ["winner", winner],
-    ["next", { id: "next", effectiveDate: "2026-01-01" }],
+    ["next", { id: "next", effectiveDate: "2026-01-01", amountMinor: -50_000n }],
+    ["zero", { id: "zero", effectiveDate: "2026-03-01", amountMinor: 0n }],
   ]);
-  const active = members(original, canonical);
-  expect(active).toEqual({ memberTransactionIds: ["winner", "next"], lastSeen: "2026-02-01" });
-  expect(members(active.memberTransactionIds, canonical)).toEqual(active);
+  const active = members(original, canonical, "outflow");
+  expect(active).toEqual({
+    memberTransactionIds: ["winner", "next"],
+    dates: ["2026-01-01", "2026-02-01"],
+    lastSeen: "2026-02-01",
+  });
+  expect(members(active.memberTransactionIds, canonical, "outflow")).toEqual(active);
+  expect(members([...original, "zero"], canonical, "outflow")).toEqual(active);
+  expect(members([...original, "zero"], canonical, "inflow")).toEqual({
+    memberTransactionIds: [],
+    dates: [],
+    lastSeen: null,
+  });
   expect(original).toEqual(["old", "winner", "removed", "next", "old"]);
-  expect(members(original, new Map())).toEqual({ memberTransactionIds: [], lastSeen: null });
+  expect(members(original, new Map(), "outflow")).toEqual({
+    memberTransactionIds: [],
+    dates: [],
+    lastSeen: null,
+  });
 });
 
 async function monthlyDetection(db: Db, survivorDate: string) {

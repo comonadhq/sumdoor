@@ -1,6 +1,6 @@
 import { calendarDay } from "@sumdoor/ledger/candidates";
 
-import type { Cadence, HistoryRow } from "./types";
+import type { Cadence, HistoryRow, Series } from "./types";
 
 interface Observation {
   date: string;
@@ -11,7 +11,9 @@ interface Observation {
 function yearMonth({ date }: Observation, offset: number) {
   const month = Number(date.slice(5, 7)) - 1 + offset;
   const year = Number(date.slice(0, 4)) + Math.floor(month / 12);
-  return String(year).padStart(4, "0") + "-" + String(((month + 12) % 12) + 1).padStart(2, "0");
+  return (
+    String(year).padStart(4, "0") + "-" + String((((month % 12) + 12) % 12) + 1).padStart(2, "0")
+  );
 }
 
 function monthStart(row: Observation, offset: number) {
@@ -20,24 +22,32 @@ function monthStart(row: Observation, offset: number) {
 
 export function dateAt(row: Observation, day: number) {
   let offset = 0;
+  while (monthStart(row, offset) > day) offset--;
   while (monthStart(row, offset + 1) <= day) offset++;
   return yearMonth(row, offset) + "-" + String(day - monthStart(row, offset) + 1).padStart(2, "0");
 }
 
-function nextMonth(row: Observation, start = 1) {
-  const hint = row.cadenceHint;
-  if (!hint) return start;
-  const current = Number(row.date.slice(5, 7));
+function inHint(hint: NonNullable<Observation["cadenceHint"]>, month: number) {
+  return "months" in hint
+    ? hint.months.some((value) => Number(value) === month)
+    : (month - Number(hint.starts) + 12) % 12 < hint.count;
+}
+
+function hintedMonth(row: Observation, start: number, direction: 1 | -1) {
+  if (!row.cadenceHint) return direction * start;
   for (let offset = start; offset < start + 12; offset++) {
-    const month = ((current + offset - 1) % 12) + 1;
-    if (
-      "months" in hint
-        ? hint.months.some((value) => Number(value) === month)
-        : (month - Number(hint.starts) + 12) % 12 < hint.count
-    )
-      return offset;
+    const month = Number(yearMonth(row, direction * offset).slice(5));
+    if (inHint(row.cadenceHint, month)) return direction * offset;
   }
-  return start;
+  return direction * start;
+}
+
+function nextMonth(row: Observation, start = 1) {
+  return hintedMonth(row, start, 1);
+}
+
+function previousMonth(row: Observation, start = 1) {
+  return hintedMonth(row, start, -1);
 }
 
 function dayOfMonth(row: Observation) {
@@ -79,6 +89,7 @@ const dayWindows = {
   annual: 14,
 } satisfies Record<Exclude<Cadence, "irregular">, number>;
 
+export const stepDays = { weekly: 7, biweekly: 14 };
 const stepMonths = { monthly: 1, quarterly: 3, annual: 12 };
 
 function shortestStep(hint: NonNullable<Observation["cadenceHint"]>) {
@@ -185,11 +196,18 @@ function votePairs(
   return best;
 }
 
-export function inferCadence(members: readonly Observation[]) {
+export function inferCadence({
+  first,
+  members,
+}: {
+  first: Observation;
+  members: readonly Observation[];
+}) {
   const gaps: number[] = [];
   const cadences: Cadence[] = ["irregular"];
   const schedules: (Schedule | undefined)[] = [undefined];
-  let slot: CalendarSlot | undefined;
+  let slot: CalendarSlot = { ...first, anchor: dayOfMonth(first) };
+  let rule: Pick<Series, "anchor" | "days"> = { anchor: slot.anchor };
   const histogram = new Map<GapCadence, number>();
   const grids = new Map<string, number>();
   const pairs = new Map<string, AnchorPair>();
@@ -197,10 +215,7 @@ export function inferCadence(members: readonly Observation[]) {
   let bestPair: AnchorPair | undefined;
   for (const [i, current] of members.entries()) {
     const previous = members[i - 1];
-    if (!previous || !slot) {
-      slot = { ...current, anchor: dayOfMonth(current) };
-      continue;
-    }
+    if (!previous) continue;
     const gap = current.day - previous.day;
     gaps.push(gap);
     const binName = bin(slot, current.day, gap, cadences[i - 1] ?? "irregular");
@@ -228,16 +243,19 @@ export function inferCadence(members: readonly Observation[]) {
       bestPair.gaps > bestGrid
     ) {
       cadences.push("semi_monthly");
-      schedules.push(semiMonthly(slot, bestPair));
+      const schedule = semiMonthly(slot, bestPair);
+      schedules.push(schedule);
+      rule = { anchor: schedule.previousAnchor, days: [bestPair.first, bestPair.second] };
     } else {
       cadences.push(cadence);
       schedules.push(forecast(cadence, slot));
+      rule = { anchor: slot.anchor };
     }
   }
-  return { gaps, cadences, schedules };
+  return { gaps, cadences, schedules, ...rule };
 }
 
-function semiMonthly(last: Observation, { first, second }: AnchorPair): Schedule {
+function semiMonthly(last: Observation, { first, second }: Pick<AnchorPair, "first" | "second">) {
   const dayWindow = dayWindows.semi_monthly;
   const through = last.day + dayWindow;
   const month = through < monthStart(last, 1) ? 0 : 1;
@@ -247,7 +265,10 @@ function semiMonthly(last: Observation, { first, second }: AnchorPair): Schedule
   const due = anniversary(last, dueMonth, anchor);
   const next =
     anchor === first ? anniversary(last, dueMonth, second) : anniversary(last, dueMonth + 1, first);
-  return scheduled(due, next - due, dayWindow);
+  return {
+    ...scheduled(due, next - due, dayWindow),
+    previousAnchor: anchor === first ? second : first,
+  };
 }
 
 function withinMonths(last: Observation, slot: number, step: number) {
@@ -257,6 +278,15 @@ function withinMonths(last: Observation, slot: number, step: number) {
   if (!offset) return slot;
   const delay = monthStart(candidate, offset) - slot;
   return slot + Math.ceil(delay / step) * step;
+}
+
+function withinMonthsBack(last: Observation, slot: number, step: number) {
+  if (!last.cadenceHint) return slot;
+  const candidate = { date: dateAt(last, slot), day: slot, cadenceHint: last.cadenceHint };
+  const offset = previousMonth(candidate, 0);
+  if (!offset) return slot;
+  const monthEnd = monthStart(candidate, offset + 1) - 1;
+  return slot - Math.ceil((slot - monthEnd) / step) * step;
 }
 
 function scheduled(due: number, period: number, dayWindow: number) {
@@ -273,7 +303,7 @@ function forecast(cadence: GapCadence, last: CalendarSlot): Schedule | undefined
   switch (cadence) {
     case "weekly":
     case "biweekly": {
-      const period = cadence === "weekly" ? 7 : 14;
+      const period = stepDays[cadence];
       const due = withinMonths(last, last.day + period, period);
       return scheduled(due, period, dayWindows[cadence]);
     }
@@ -299,5 +329,89 @@ function forecast(cadence: GapCadence, last: CalendarSlot): Schedule | undefined
       const unhandled: never = cadence;
       return unhandled;
     }
+  }
+}
+
+interface DateRule {
+  nextExpected: string | null;
+  cadence: Cadence;
+  day: number;
+  days?: Series["days"];
+  cadenceHint?: HistoryRow["cadenceHint"];
+}
+
+function semiMonthlyDays(rule: DateRule, date: string) {
+  const other = Number((rule.nextExpected ?? date).slice(-2));
+  const [first, second] = rule.days ?? [Math.min(rule.day, other), Math.max(rule.day, other)];
+  return { first, second };
+}
+
+export function previousDueDate(rule: DateRule, date: string): string | null {
+  const { cadence, day: anchor, cadenceHint } = rule;
+  const slot = { date, day: calendarDay(date), anchor, cadenceHint };
+  let due: number;
+  switch (cadence) {
+    case "weekly":
+    case "biweekly": {
+      const period = stepDays[cadence];
+      due = withinMonthsBack(slot, slot.day - period, period);
+      break;
+    }
+    case "monthly":
+    case "quarterly":
+    case "annual":
+      due = anniversary(slot, previousMonth(slot, stepMonths[cadence]), anchor);
+      break;
+    case "semi_monthly": {
+      const { first, second } = semiMonthlyDays(rule, date);
+      const current = !cadenceHint || inHint(cadenceHint, Number(date.slice(5, 7)));
+      const later = anniversary(slot, 0, second);
+      const earlier = anniversary(slot, 0, first);
+      if (current && later < slot.day) due = later;
+      else if (current && earlier < slot.day) due = earlier;
+      else due = anniversary(slot, previousMonth(slot), second);
+      break;
+    }
+    case "irregular":
+      if (!cadenceHint) return null;
+      due = anniversary(slot, previousMonth(slot), anchor);
+      break;
+    default: {
+      const unhandled: never = cadence;
+      return unhandled;
+    }
+  }
+  return due >= calendarDay("0001-01-01") && due < slot.day ? dateAt(slot, due) : null;
+}
+
+export function nextDueDate(rule: DateRule, date: string) {
+  const { cadence, day: anchor, cadenceHint } = rule;
+  const slot = { date, day: calendarDay(date), anchor, cadenceHint };
+  const next =
+    cadence === "semi_monthly"
+      ? semiMonthly(slot, semiMonthlyDays(rule, date))
+      : forecast(cadence, slot);
+  if (!next) return null;
+  const due = dateAt(slot, next.due);
+  return calendarDay(due) > slot.day ? due : null;
+}
+
+export function nextAfterMembers(rule: DateRule & { dayWindow: number }, dates: readonly string[]) {
+  let due: string | null = null;
+  for (const date of dates) {
+    const observed = calendarDay(date);
+    while (due && calendarDay(due) < observed - rule.dayWindow) due = nextDueDate(rule, due);
+    const slot: string =
+      due && Math.abs(observed - calendarDay(due)) <= rule.dayWindow ? due : date;
+    due = nextDueDate(rule, slot);
+  }
+  return due;
+}
+
+export function* dueDates(rule: DateRule, through: string) {
+  let date = rule.nextExpected;
+  while (date && date <= through) {
+    yield date;
+    date = nextDueDate(rule, date);
   }
 }
