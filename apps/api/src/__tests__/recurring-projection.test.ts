@@ -11096,3 +11096,115 @@ test.each(
       ]);
     }),
 );
+
+test("[control:B20-PAID-DATES-DB] an unpaid loan leaves both September payments on their dates", () =>
+  withProjection(async (db, spaceId) => {
+    const { series, schedule } = await monthlyLoans(db, spaceId);
+    const first = uuid();
+    const second = uuid();
+    const ninth = await series(first, "09", "09", 50_000);
+    const fourth = await series(second, "04", "04", 50_000);
+    for (const [id, window] of [
+      [first, 2],
+      [second, 6],
+    ] as const) {
+      await db
+        .update(recurringSeries)
+        .set({
+          matchRule: sql`jsonb_set(match_rule, '{day_window}', to_jsonb(${window}::int))`,
+        })
+        .where(eq(recurringSeries.id, id));
+    }
+    const read = () =>
+      recurringProjection(db, spaceId, september, [
+        { ...schedule, dueDate: "2026-09-10" },
+        { ...schedule, dueDate: "2026-09-07" },
+      ]);
+    const before = await read();
+    expect(before.rows).toMatchObject([
+      { dueDate: "2026-09-07", transactionId: fourth, status: "paid" },
+      { dueDate: "2026-09-10", transactionId: ninth, status: "paid" },
+    ]);
+    expect(before.committed).toEqual([]);
+    const extra = uuid();
+    await series(extra, "10");
+    await db
+      .update(recurringSeries)
+      .set({
+        nextExpected: "2026-10-10",
+        matchRule: sql`jsonb_set(match_rule, '{day_window}', '0')`,
+      })
+      .where(eq(recurringSeries.id, extra));
+    expect(await read()).toEqual(before);
+  }));
+
+test("[control:B20-PAID-DISTANCE-DB] an extra loan leaves the earlier schedule late and the later one overdue", () =>
+  withProjection(async (db, spaceId) => {
+    const { series, schedule } = await monthlyLoans(db, spaceId);
+    const other = await emptyPayer(db, spaceId);
+    const paid = uuid();
+    const smaller = uuid();
+    await series(paid, "10");
+    await series(smaller, "10", undefined, 45_000);
+    await db
+      .update(recurringSeries)
+      .set({
+        nextExpected: "2026-10-10",
+        matchRule: sql`jsonb_set(match_rule, '{day_window}', '6')`,
+      })
+      .where(eq(recurringSeries.id, smaller));
+    const history = {
+      primaryAccountId: other,
+      matchRule: sql`jsonb_set(match_rule, '{day_window}', '10')`,
+    };
+    await db
+      .update(recurringSeries)
+      .set({ ...history, nextExpected: "2026-10-10" })
+      .where(eq(recurringSeries.id, paid));
+    const transactionId = await loanMember(db, spaceId, paid, other, "2026-09-12");
+    const read = () =>
+      recurringProjection(
+        db,
+        spaceId,
+        { ...september, asOf: "2026-09-20" },
+        ["2026-09-09", "2026-09-19"].map((dueDate) => ({
+          ...schedule,
+          amountMinor: 45_000n,
+          dueDate,
+        })),
+      );
+    const before = await read();
+    expect(before.rows).toMatchObject([
+      { dueDate: "2026-09-09", transactionId, status: "late" },
+      { dueDate: "2026-09-19", transactionId: null, status: "overdue" },
+    ]);
+    expect(before.committed).toEqual([{ currency: "EUR", amountMinor: 45_000 }]);
+    const extra = uuid();
+    await series(extra, "12", undefined, 50_000);
+    await db
+      .update(recurringSeries)
+      .set({ ...history, nextExpected: "2026-10-12" })
+      .where(eq(recurringSeries.id, extra));
+    expect(await read()).toEqual(before);
+  }));
+
+test("[control:B20-OPEN-DISTANCE-DB] a nearby open loan keeps its schedule beside two older loans", () =>
+  withProjection(async (db, spaceId) => {
+    const { series, schedule, dueInOctober } = await monthlyLoans(db, spaceId);
+    const paid = uuid();
+    const current = uuid();
+    await series(paid, "01", "01", 50_000);
+    await db
+      .update(recurringSeries)
+      .set({ matchRule: sql`jsonb_set(match_rule, '{day_window}', '10')` })
+      .where(eq(recurringSeries.id, paid));
+    await series(current, "11", undefined, 50_000);
+    await dueInOctober("10");
+    const result = await recurringProjection(db, spaceId, { ...september, asOf: "2026-09-20" }, [
+      { ...schedule, dueDate: "2026-09-10" },
+    ]);
+    expect(result.rows).toMatchObject([
+      { dueDate: "2026-09-11", seriesId: current, transactionId: null, status: "overdue" },
+    ]);
+    expect(result.committed).toEqual([{ currency: "EUR", amountMinor: 50_000 }]);
+  }));

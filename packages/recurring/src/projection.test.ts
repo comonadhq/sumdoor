@@ -4748,3 +4748,90 @@ test.each(
     ]);
   },
 );
+
+test("[control:B20-PAID-DATES] an unpaid loan leaves both September payments on their dates", () => {
+  const first = { ...largeLoan, day: 9, dayWindow: 2, nextExpected: "2026-10-09" };
+  const second = { ...first, id: "second", day: 4, dayWindow: 6, nextExpected: "2026-10-04" };
+  const unpaid = { ...largeLoan, id: "third", dayWindow: 0, nextExpected: "2026-10-10" };
+  for (const series of [
+    [first, second],
+    [first, second, unpaid],
+  ]) {
+    const result = projectBills({
+      ...september,
+      series,
+      accounts: [payer],
+      occurrences: [],
+      schedules: [septemberSchedule, { ...septemberSchedule, dueDate: "2026-09-07" }],
+      memberPayments: [
+        loanMember(first, "2026-09-09", "ninth"),
+        loanMember(second, "2026-09-04", "fourth"),
+      ],
+    });
+    expect(result.rows).toMatchObject([
+      { dueDate: "2026-09-07", transactionId: "fourth", status: "paid" },
+      { dueDate: "2026-09-10", transactionId: "ninth", status: "paid" },
+    ]);
+    expect(result.committed).toEqual([]);
+  }
+});
+
+test("[control:B20-PAID-DISTANCE] an extra loan leaves the earlier schedule late and the later one overdue", () => {
+  const paid = {
+    ...largeLoan,
+    id: "paid",
+    primaryAccountId: "other",
+    nextExpected: "2026-10-10",
+    dayWindow: 10,
+    membershipTolerancePct: 25,
+  };
+  const smaller = {
+    ...largeLoan,
+    expectedMinor: 45_000n,
+    nextExpected: "2026-10-10",
+    dayWindow: 6,
+  };
+  const extra = { ...paid, id: "extra", day: 12, nextExpected: "2026-10-12" };
+  for (const series of [
+    [paid, smaller],
+    [extra, paid, smaller],
+  ]) {
+    const result = projectBills({
+      ...september,
+      asOf: "2026-09-20",
+      series,
+      accounts: [payer, { ...payer, accountId: "other" }],
+      occurrences: [],
+      schedules: ["2026-09-09", "2026-09-19"].map((dueDate) => ({
+        ...septemberSchedule,
+        amountMinor: 45_000n,
+        dueDate,
+      })),
+      memberPayments: [loanMember(paid, "2026-09-12")],
+    });
+    expect(result.rows).toMatchObject([
+      { dueDate: "2026-09-09", transactionId: payment.id, status: "late" },
+      { dueDate: "2026-09-19", transactionId: null, status: "overdue" },
+    ]);
+    expect(result.committed).toEqual([{ currency: "EUR", amountMinor: 45_000n }]);
+  }
+});
+
+test("[control:B20-OPEN-DISTANCE] a nearby open loan keeps its schedule beside two older loans", () => {
+  const paid = { ...largeLoan, day: 1, dayWindow: 10, nextExpected: "2026-10-01" };
+  const current = { ...largeLoan, id: "open", day: 11, nextExpected: "2026-09-11" };
+  const unpaid = { ...largeLoan, id: "extra", nextExpected: "2026-10-10" };
+  const result = projectBills({
+    ...september,
+    asOf: "2026-09-20",
+    accounts: [payer],
+    occurrences: [],
+    series: [paid, current, unpaid],
+    schedules: [septemberSchedule],
+    memberPayments: [loanMember(paid, "2026-09-01")],
+  });
+  expect(result.rows).toMatchObject([
+    { dueDate: "2026-09-11", seriesId: current.id, transactionId: null, status: "overdue" },
+  ]);
+  expect(result.committed).toEqual([{ currency: "EUR", amountMinor: 50_000n }]);
+});

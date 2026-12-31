@@ -308,21 +308,43 @@ function compareCost(a: Cost, b: Cost) {
 type ScheduleEdge = { schedule: ScheduleRow; slot: ScheduleSlot; cost: Cost };
 
 function rankHistoricalSlots(choices: readonly ScheduleEdge[]) {
-  const nearestUnpaid = new Map<string, bigint>();
+  const nearestPaid = new Map<string, bigint>();
   for (const { slot, cost } of choices) {
     const [payer, amount, distance, , , missing] = cost;
-    if (slot.kind !== "historical" || !missing) continue;
+    if (slot.kind !== "historical" || missing !== 0n) continue;
     const key = `${payer}:${amount}`;
-    const best = nearestUnpaid.get(key);
-    if (best === undefined || distance < best) nearestUnpaid.set(key, distance);
+    const best = nearestPaid.get(key);
+    if (best === undefined || distance < best) nearestPaid.set(key, distance);
   }
+  let raised = false;
   for (const edge of choices) {
     if (edge.slot.kind !== "historical") continue;
-    const [payer, amount, distance, kind, shared, missing, , gap, amountGap] = edge.cost;
-    if (missing) continue;
-    const unpaid = nearestUnpaid.get(`${payer}:${amount}`);
-    if (unpaid !== undefined && unpaid < distance)
-      edge.cost = [payer, amount, unpaid, kind, shared, missing, distance, gap, amountGap];
+    const [payer, amount, distance, kind, shared, missing, original, gap, amountGap] = edge.cost;
+    if (missing !== 1n) continue;
+    const paid = nearestPaid.get(`${payer}:${amount}`);
+    if (paid !== undefined && distance < paid) {
+      edge.cost = [payer, amount, paid, kind, shared, missing, original, gap, amountGap];
+      raised = true;
+    }
+  }
+  return raised;
+}
+
+function matchSchedules(edges: ReadonlyMap<ScheduleRow, ScheduleEdge[]>) {
+  for (const choices of edges.values()) rankHistoricalSlots(choices);
+  for (;;) {
+    const matches = minimumCostMatching(edges);
+    const occupied = new Set(matches.values());
+    let raised = false;
+    for (const [schedule, slot] of matches) {
+      if (slot.kind !== "historical") continue;
+      const choices = edges.get(schedule) ?? [];
+      const assigned = choices.find((edge) => edge.slot === slot);
+      if (assigned?.cost[5] !== 1n) continue;
+      const available = choices.filter((edge) => edge === assigned || !occupied.has(edge.slot));
+      if (rankHistoricalSlots(available)) raised = true;
+    }
+    if (!raised) return matches;
   }
 }
 
@@ -785,11 +807,10 @@ export function orderedBills(
         if (cost === undefined) continue;
         choices.push({ schedule, slot, cost });
       }
-      rankHistoricalSlots(choices);
       edges.set(schedule, choices);
       entries.push({ schedule, order, nearest });
     }
-    const matches = minimumCostMatching(edges);
+    const matches = matchSchedules(edges);
     for (const { schedule: row, order, nearest } of entries) {
       const { spaceId: _spaceId, ...schedule } = row;
       const slot = matches.get(row);
