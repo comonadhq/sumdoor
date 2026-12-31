@@ -109,6 +109,7 @@ export interface ProjectionInput {
   series: readonly CalendarSeries[];
   occurrences: readonly Occurrence[];
   peerOwners?: ReadonlyMap<string, string>;
+  peerDayWindows?: ReadonlyMap<string, number>;
   peerScheduleOwners?: ReadonlyMap<number, string>;
   peerOwnedOccurrenceIds?: ReadonlySet<string>;
   schedules?: readonly ScheduleRow[];
@@ -214,6 +215,7 @@ export function orderedBills(
     | "schedules"
     | "memberPayments"
     | "peerOwners"
+    | "peerDayWindows"
     | "peerScheduleOwners"
     | "peerOwnedOccurrenceIds"
   >,
@@ -433,7 +435,7 @@ export function orderedBills(
           : [];
       const ownerSeries = series ?? (owners.length === 1 ? owners[0] : undefined);
       const ownerId = series === null ? ownerSeries?.id : undefined;
-      const dayWindow = ownerSeries?.dayWindow ?? 0;
+      const dayWindow = (peerId ? input.peerDayWindows?.get(peerId) : ownerSeries?.dayWindow) ?? 0;
       const reserveWindow = ownerSeries ? dayWindow : (reserveDayWindowByTarget.get(target) ?? 0);
       const reserve = reserveMargin(schedule.cadence, reserveWindow);
       if (
@@ -691,7 +693,7 @@ export function orderedBills(
     .map(([, bill]) => bill);
 }
 
-function scheduleOrder(bill: Bill | Omit<ScheduleRow, "spaceId">) {
+export function scheduleOrder(bill: Bill | Omit<ScheduleRow, "spaceId">) {
   return JSON.stringify([
     bill.source,
     bill.payingAccountId,

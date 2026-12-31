@@ -8101,3 +8101,85 @@ test.each([
       ]);
     }),
 );
+
+test.each([
+  { owner: "midpoint", status: "skipped" },
+  { owner: "midpoint", status: "paid" },
+  { owner: "midpoint", status: "expected" },
+  { owner: "member", status: "late" },
+  { owner: "series", status: "skipped" },
+  { owner: "series", status: "paid" },
+  { owner: "two schedules", status: "skipped" },
+] as const)(
+  "[control:B20-PEER-PAIR-DB] the $status bill for $owner matches one schedule across tied loans",
+  ({ owner, status }) =>
+    withProjection(async (db, spaceId) => {
+      const { series, pay, bill, schedule } = await monthlyLoans(db, spaceId);
+      const sameDay = owner === "member" || owner === "series";
+      const first = uuid();
+      const second = uuid();
+      await series(uuid(), "10");
+      const member = await series(
+        first,
+        sameDay ? "10" : "08",
+        owner === "member" ? "12" : undefined,
+        15_000,
+      );
+      await series(second, sameDay ? "10" : "12", undefined, sameDay ? 25_000 : 15_000);
+      await db
+        .update(recurringSeries)
+        .set({ status: "muted" })
+        .where(eq(recurringSeries.id, first));
+      await db
+        .update(recurringSeries)
+        .set({ status: "muted", amountAgnostic: sameDay })
+        .where(eq(recurringSeries.id, second));
+      const expectedDate = "2026-09-10";
+      const id = uuid();
+      await db.insert(billOccurrences).values({
+        ...bill,
+        id,
+        ...(owner === "series" && { source: "series" as const, seriesId: first }),
+        expectedDate,
+        expectedMinor: 15_000,
+        status,
+        transactionId:
+          status === "late"
+            ? member
+            : status === "paid"
+              ? await pay(expectedDate, undefined, 15_000)
+              : null,
+      });
+      const supplied = {
+        ...schedule,
+        amountMinor: 15_000n,
+        dueDate: sameDay ? expectedDate : "2026-09-08",
+      };
+      const both = owner === "two schedules";
+      const schedules = both ? [supplied, { ...supplied, dueDate: "2026-09-12" }] : [supplied];
+      const read = (asOf: string) =>
+        recurringProjection(db, spaceId, { ...september, asOf }, schedules);
+      const result = await read("2026-09-12");
+      const withPeer = [{ currency: "EUR", amountMinor: 65_000 }];
+      expect(result.committed).toEqual(status === "expected" || both ? withPeer : committedPayment);
+      expect(result.rows).toHaveLength(both ? 3 : 2);
+      expect(result.rows.find((row) => row.occurrenceId === id)).toMatchObject({
+        dueDate: expectedDate,
+        status: status === "expected" ? "overdue" : status,
+      });
+      if (both) {
+        expect(result.rows.map((row) => row.dueDate)).toEqual([
+          expectedDate,
+          expectedDate,
+          "2026-09-12",
+        ]);
+        schedules.reverse();
+        expect(await read("2026-09-12")).toEqual(result);
+      }
+      if (status === "late") {
+        const earlier = await read("2026-09-01");
+        expect(earlier.committed).toEqual(withPeer);
+        expect(earlier.rows).toHaveLength(2);
+      }
+    }),
+);

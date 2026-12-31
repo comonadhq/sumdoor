@@ -17,6 +17,7 @@ export {
   reopensAsOf,
   openOccurrences,
   orderedBills,
+  scheduleOrder,
   projectBills,
   projectResolvedBills,
   targetKey,
