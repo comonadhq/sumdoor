@@ -6485,3 +6485,86 @@ test.each(["muted", "tombstoned", "suggest"] as const)(
         });
     }),
 );
+
+async function manualSeptember(db: Db, spaceId: string, kind: "rent" | "loan") {
+  const pay = kind === "loan" ? (await loan(db, spaceId)).pay : await rentPayment();
+  async function rentPayment() {
+    const post = await checking(db, spaceId);
+    return async (date: string) => (await post("Rent", date, -50_000)).transactionId;
+  }
+  const members = [];
+  for (const date of monthlyHistory) members.push(await pay(date));
+  await detectSeries(db, spaceId, rentDates.reminder);
+  expect(await reminderEvents(db, spaceId, rentDates.reminder)).toMatchObject([
+    { event: "bill.due_soon", payload: { dueDate: rentDates.posted } },
+  ]);
+  const october = await pay(octoberPayment);
+  await detectSeries(db, spaceId, afterOctober.asOf, "history");
+  const series = () =>
+    db.select().from(recurringSeries).where(eq(recurringSeries.spaceId, spaceId));
+  const [active] = await series();
+  if (!active) throw new Error("Missing monthly series");
+  expect(active.memberTransactionIds).toEqual([...members, october]);
+  const transactionId = await pay(rentDates.posted);
+  const [bill] = await db
+    .update(billOccurrences)
+    .set({ transactionId, status: "paid" })
+    .where(eq(billOccurrences.seriesId, active.id))
+    .returning();
+  if (!bill) throw new Error("Missing September reminder");
+  expect(bill).toMatchObject({
+    source: "series",
+    expectedDate: rentDates.posted,
+    seriesId: active.id,
+  });
+  const stored = () => db.select().from(billOccurrences).where(eq(billOccurrences.id, bill.id));
+  return { october, transactionId, stored, series };
+}
+
+test.each(["rent", "loan"] as const)(
+  "[control:B20-SERIES-MANUAL-DB] September stays paid after the October %s payment leaves the series",
+  (kind) =>
+    withProjection(async (db, spaceId, userId) => {
+      const { october, transactionId, stored, series } = await manualSeptember(db, spaceId, kind);
+      await withPinnedDay(afterOctober.asOf, async () => {
+        if (kind === "loan") {
+          await unlinkPayment(db, spaceId, userId, october);
+          await excludeLoan(db, spaceId, october);
+        } else {
+          await db
+            .update(transactions)
+            .set({ removedAt: afterOctober.asOf })
+            .where(eq(transactions.id, october));
+          await deliverHistory(db, spaceId, "import.undone", {
+            importBatchId: uuid(),
+            softDeletedIds: [october],
+          });
+        }
+      });
+      expect({ bills: await stored(), series: await series() }).toMatchObject({
+        bills: [{ status: "paid", transactionId }],
+        series: [{ lastSeen: "2026-08-10", nextExpected: octoberPayment }],
+      });
+    }),
+);
+
+test.each(["rent", "loan"] as const)(
+  "[control:B20-SERIES-MANUAL-CHANGE-DB] a late manual %s payment keeps its link until removal",
+  (kind) =>
+    withProjection(async (db, spaceId, userId) => {
+      const { transactionId, stored } = await manualSeptember(db, spaceId, kind);
+      await withPinnedDay(afterOctober.asOf, async () => {
+        await db
+          .update(transactions)
+          .set({ authorizedDate: midSeptember.asOf })
+          .where(eq(transactions.id, transactionId));
+        await recheckHistory(db, spaceId);
+        expect(await stored()).toMatchObject([{ status: "late", transactionId }]);
+        if (kind === "loan") {
+          await unlinkPayment(db, spaceId, userId, transactionId);
+          await excludeLoan(db, spaceId, transactionId);
+        } else await removeOctober(db, spaceId, transactionId);
+        expect(await stored()).toMatchObject([{ status: "overdue", transactionId: null }]);
+      });
+    }),
+);

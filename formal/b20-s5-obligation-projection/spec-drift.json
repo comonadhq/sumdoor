@@ -251,6 +251,8 @@
         "B20-EQUAL-HISTORY-DB",
         "B20-EQUAL-RESTORE-DB",
         "B20-MANUAL-LATE-DB",
+        "B20-SERIES-MANUAL-DB",
+        "B20-SERIES-MANUAL-CHANGE-DB",
         "B20-SUGGEST-OWNER-DB"
       ]
     },

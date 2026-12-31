@@ -503,11 +503,12 @@ export async function reconcileSeriesPayments(
     if (original && !bill.seriesId && !history && affected && !affected.includes(original)) {
       linked.add(original);
     } else if (original) {
+      const wasMember = Boolean(owner?.memberTransactionIds.includes(original));
       const current = canonical.get(original) ?? otherLinks.get(original);
       let payment =
         current &&
         current.amountMinor !== null &&
-        (!history?.changed || history.memberTransactionIds.includes(current.id))
+        (!history?.changed || !wasMember || history.memberTransactionIds.includes(current.id))
           ? { ...current, amountMinor: current.amountMinor }
           : null;
       if (
@@ -523,8 +524,7 @@ export async function reconcileSeriesPayments(
       }
       const transactionId = payment?.id ?? null;
       const keepManualStatus =
-        !bill.seriesId &&
-        !owner &&
+        !wasMember &&
         payment?.id === original &&
         payment.effectiveDate <= bill.expectedDate &&
         bill.status !== "late";
