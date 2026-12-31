@@ -232,15 +232,26 @@ type SingleUseSlot = {
   exactDateOnly: boolean;
 };
 
-type ScheduleSlot =
-  | SingleUseSlot
-  | {
-      kind: "series" | "historical";
-      date: string;
-      day: number;
-      owner: CalendarSeries;
-      margin: number;
-    };
+type OwnedSlot = {
+  date: string;
+  day: number;
+  owner: CalendarSeries;
+  margin: number;
+} & ({ kind: "series" } | { kind: "historical"; hasPayment: boolean });
+
+type ScheduleSlot = SingleUseSlot | OwnedSlot;
+
+function compareOwnedSlots(a: OwnedSlot, b: OwnedSlot) {
+  return (
+    a.day - b.day ||
+    a.margin - b.margin ||
+    String(a.owner.expectedMinor).localeCompare(String(b.owner.expectedMinor)) ||
+    Number(b.kind === "historical" && b.hasPayment) -
+      Number(a.kind === "historical" && a.hasPayment) ||
+    a.owner.primaryAccountId.localeCompare(b.owner.primaryAccountId) ||
+    a.owner.id.localeCompare(b.owner.id)
+  );
+}
 
 type ScheduleEdge = { schedule: ScheduleRow; slot: ScheduleSlot; cost: bigint };
 
@@ -564,6 +575,11 @@ export function orderedBills(
 
   const historicalOwners = new WeakMap<Bill, string>();
   const historicalOrder = new Map<string, string>();
+  const linked = new Set(occurrences.map((row) => row.transactionId));
+  const membersBySeries = new Map(memberPayments.map((member) => [member.seriesId, member]));
+  function availablePayment(payment: Payment) {
+    return payment.effectiveDate <= input.asOf && !linked.has(payment.id);
+  }
   type FeedRow = { schedule: ScheduleRow; order: string };
   const shared = new Map<string, FeedRow[]>();
   function assignShared(target: string, feed: FeedRow[]) {
@@ -584,14 +600,7 @@ export function orderedBills(
           day: calendarDay(date),
         })),
       )
-      .sort(
-        (a, b) =>
-          a.day - b.day ||
-          a.margin - b.margin ||
-          String(a.owner.expectedMinor).localeCompare(String(b.owner.expectedMinor)) ||
-          a.owner.primaryAccountId.localeCompare(b.owner.primaryAccountId) ||
-          a.owner.id.localeCompare(b.owner.id),
-      );
+      .sort(compareOwnedSlots);
     for (const date of [...(slots.get(target) ?? [])].sort()) {
       const stored = singleUseSlots.get(`${target}\0${date}`);
       if (stored) available.push(stored);
@@ -602,6 +611,7 @@ export function orderedBills(
       (a, b) =>
         a.schedule.dueDate.localeCompare(b.schedule.dueDate) || a.order.localeCompare(b.order),
     );
+    const historical: OwnedSlot[] = [];
     for (const owner of group) {
       const { nextExpected, dayWindow = 0 } = owner;
       if (!nextExpected) continue;
@@ -619,6 +629,7 @@ export function orderedBills(
           slot.kind === "singleUse" ? slot.owners.includes(owner) : slot.owner === owner,
         )
         .map((slot) => slot.day);
+      const dates: string[] = [];
       for (
         let date = previousDueDate(owner, nextExpected);
         date;
@@ -627,10 +638,30 @@ export function orderedBills(
         const day = calendarDay(date);
         if (day < earliest - margin) break;
         if (isSlotOccupied(occupied, day, cadence, dayWindow)) continue;
-        if (isSlotOccupied(days, day, cadence, dayWindow))
-          available.push({ kind: "historical", date, day, margin, owner });
+        if (isSlotOccupied(days, day, cadence, dayWindow)) dates.push(date);
+      }
+      if (!dates.length) continue;
+      dates.reverse();
+      const member = membersBySeries.get(owner.id);
+      const payments =
+        member?.payments.filter((p) => p.currency === owner.currency && availablePayment(p)) ?? [];
+      const paid = new Set(
+        matchDates(dates, payments, member?.dayWindow ?? dayWindow, "candidate").map(
+          (match) => match.dueDate,
+        ),
+      );
+      for (const date of dates) {
+        historical.push({
+          kind: "historical",
+          date,
+          day: calendarDay(date),
+          margin,
+          owner,
+          hasPayment: paid.has(date),
+        });
       }
     }
+    available.push(...historical.sort(compareOwnedSlots));
     for (const { schedule, order } of feed) {
       const day = calendarDay(schedule.dueDate);
       if (day > cutoff) continue;
@@ -914,7 +945,6 @@ export function orderedBills(
     if (row.expectedDate <= to) bills.set(id, bill);
     if (reopen || row.expectedDate > to) reserved.add(bill);
   }
-  const linked = new Set(occurrences.map((row) => row.transactionId));
   const bySeries = occurrencesBySeries([...candidates.values()]);
   for (const { seriesId, dayWindow, tolerancePct, payments } of memberPayments) {
     const series = byId.get(seriesId);
@@ -949,7 +979,7 @@ export function orderedBills(
     for (const date of sharedScheduleDates.get(seriesId) ?? []) dates.add(date);
     for (const { payment, dueDate } of matchDates(
       [...dates].sort(),
-      payments.filter((p) => p.effectiveDate <= input.asOf && !linked.has(p.id)),
+      payments.filter(availablePayment),
       dayWindow,
       "candidate",
     )) {

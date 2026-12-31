@@ -4216,3 +4216,60 @@ test.each([
     expect(read()).toEqual(result);
   },
 );
+
+test.each([
+  { payers: "AB", schedulePayer: "C", reverse: false },
+  { payers: "AB", schedulePayer: "C", reverse: true },
+  { payers: "BA", schedulePayer: "C", reverse: false },
+  { payers: "BA", schedulePayer: "C", reverse: true },
+  { payers: "AA", schedulePayer: "C", reverse: false },
+  { payers: "AA", schedulePayer: "C", reverse: true },
+  { payers: "AB", schedulePayer: "B", reverse: false },
+  { payers: "AB", schedulePayer: "B", reverse: true },
+])(
+  "[control:B20-HISTORY-EVIDENCE] $schedulePayer keeps the September result for $payers with reversed IDs $reverse",
+  ({ payers, schedulePayer, reverse }) => {
+    const first = {
+      ...largeLoan,
+      id: reverse ? highLoanId : lowLoanId,
+      primaryAccountId: payers === "BA" ? "B" : "A",
+      nextExpected: "2026-10-10",
+      memberTransactionIds: [payment.id],
+    };
+    const second = {
+      ...largeLoan,
+      id: reverse ? lowLoanId : highLoanId,
+      primaryAccountId: payers === "AB" ? "B" : "A",
+      nextExpected: first.nextExpected,
+    };
+    const series = [first, second];
+    const read = () =>
+      projectBills({
+        ...september,
+        asOf: "2026-09-15",
+        accounts: ["A", "B", "C"].map((accountId) => ({ ...payer, accountId, balanceMinor: 0n })),
+        series,
+        occurrences: [],
+        schedules: [{ ...septemberSchedule, payingAccountId: schedulePayer }],
+        memberPayments: [
+          loanMember(first, payment.effectiveDate),
+          loanMember(second, "2026-08-10", "august"),
+        ],
+      });
+    const result = read();
+    const paid = schedulePayer === "C";
+    expect(result.rows).toMatchObject([
+      {
+        dueDate: payment.effectiveDate,
+        payingAccountId: schedulePayer,
+        seriesId: paid ? first.id : null,
+        transactionId: paid ? payment.id : null,
+        status: paid ? "paid" : "overdue",
+        mayNotBeCovered: !paid,
+      },
+    ]);
+    expect(result.committed).toEqual(paid ? [] : [{ currency: "EUR", amountMinor: 50_000n }]);
+    series.reverse();
+    expect(read()).toEqual(result);
+  },
+);

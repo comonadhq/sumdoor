@@ -10593,3 +10593,53 @@ test.each([
       expect(await read()).toEqual(result);
     }),
 );
+
+test.each([
+  { payers: "AB", schedulePayer: "C", reverse: false },
+  { payers: "AB", schedulePayer: "C", reverse: true },
+  { payers: "BA", schedulePayer: "C", reverse: false },
+  { payers: "BA", schedulePayer: "C", reverse: true },
+  { payers: "AA", schedulePayer: "C", reverse: false },
+  { payers: "AA", schedulePayer: "C", reverse: true },
+  { payers: "AB", schedulePayer: "B", reverse: false },
+  { payers: "AB", schedulePayer: "B", reverse: true },
+])(
+  "[control:B20-HISTORY-EVIDENCE-DB] $schedulePayer keeps the September result for $payers with reversed IDs $reverse",
+  ({ payers, schedulePayer, reverse }) =>
+    withProjection(async (db, spaceId) => {
+      const { first, second, other, third, schedule } = await siblingPayers(db, spaceId, reverse);
+      const [a, b] = orderedIds(schedule.payingAccountId, other);
+      const paidFrom = payers === "BA" ? b : a;
+      const dueDate = "2026-09-10";
+      const transactionId = await loanMember(db, spaceId, first, paidFrom, dueDate);
+      for (const [id, primaryAccountId] of [
+        [first, paidFrom],
+        [second, payers === "AB" ? b : a],
+      ] as const) {
+        await db
+          .update(recurringSeries)
+          .set({ primaryAccountId, nextExpected: "2026-10-10" })
+          .where(eq(recurringSeries.id, id));
+      }
+      await db
+        .update(accountBalancesDaily)
+        .set({ date: midSeptember.asOf, balanceMinor: 0 })
+        .where(eq(accountBalancesDaily.spaceId, spaceId));
+      const paid = schedulePayer === "C";
+      const payingAccountId = paid ? third : b;
+      const result = await recurringProjection(db, spaceId, midSeptember, [
+        { ...schedule, payingAccountId, dueDate },
+      ]);
+      expect(result.rows).toMatchObject([
+        {
+          dueDate,
+          payingAccountId,
+          seriesId: paid ? first : null,
+          transactionId: paid ? transactionId : null,
+          status: paid ? "paid" : "overdue",
+          mayNotBeCovered: !paid,
+        },
+      ]);
+      expect(result.committed).toEqual(paid ? [] : committedPayment);
+    }),
+);
