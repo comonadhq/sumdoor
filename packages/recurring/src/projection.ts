@@ -375,12 +375,13 @@ function scheduleCost(
   slot: ScheduleSlot,
 ): Cost | undefined {
   const distance = Math.abs(slot.day - scheduledDay);
+  const unmatchedPayer = 2n;
   let payerTier: bigint;
   let amountRank: bigint;
   if (slot.kind !== "singleUse") {
     const { owner } = slot;
     if (distance > slot.margin || !matchingOwners.includes(owner)) return;
-    payerTier = owner.primaryAccountId === schedule.payingAccountId ? 0n : 3n;
+    payerTier = owner.primaryAccountId === schedule.payingAccountId ? 0n : unmatchedPayer;
     amountRank = exactAmount(owner, schedule.amountMinor) ? 0n : owner.amountAgnostic ? 2n : 1n;
   } else {
     if (slot.exactDateOnly && distance !== 0) return;
@@ -389,7 +390,7 @@ function scheduleCost(
     const { storedMinor } = slot;
     payerTier = slot.owners.some((owner) => owner.primaryAccountId === schedule.payingAccountId)
       ? 1n
-      : 2n;
+      : unmatchedPayer;
     amountRank =
       storedMinor === schedule.amountMinor
         ? 0n

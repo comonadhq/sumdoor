@@ -10945,3 +10945,45 @@ test.each(
       expect(result.committed).toEqual([{ currency: "EUR", amountMinor: open ? 105_000 : 55_000 }]);
     }),
 );
+
+test.each(["skipped", "expected"] as const)(
+  "[control:B20-EXTERNAL-PAYER-DB] an external schedule keeps September 10 when the bill on September 19 is %s",
+  (status) =>
+    withProjection(async (db, spaceId) => {
+      const { series, schedule, bill, dueInOctober } = await monthlyLoans(db, spaceId);
+      const past = uuid();
+      await series(past, "10");
+      await db
+        .update(recurringSeries)
+        .set({ nextExpected: "2026-10-10" })
+        .where(eq(recurringSeries.id, past));
+      await dueInOctober("19");
+      await dueInOctober("19");
+      const paid = status === "expected";
+      const transactionId = paid
+        ? await loanMember(db, spaceId, past, schedule.payingAccountId, "2026-09-10")
+        : null;
+      await db
+        .insert(billOccurrences)
+        .values({ ...bill, expectedDate: "2026-09-19", expectedMinor: 45_000, status });
+      const result = await recurringProjection(db, spaceId, { ...september, asOf: "2026-09-20" }, [
+        { ...schedule, payingAccountId: await emptyPayer(db, spaceId), dueDate: "2026-09-10" },
+      ]);
+      expect(result.rows).toMatchObject([
+        {
+          dueDate: "2026-09-10",
+          seriesId: paid ? past : null,
+          amountMinor: 50_000,
+          status: paid ? "paid" : "overdue",
+          transactionId,
+        },
+        {
+          dueDate: "2026-09-19",
+          status: paid ? "overdue" : "skipped",
+          amountMinor: 45_000,
+          transactionId: null,
+        },
+      ]);
+      expect(result.committed).toEqual([{ currency: "EUR", amountMinor: paid ? 45_000 : 50_000 }]);
+    }),
+);

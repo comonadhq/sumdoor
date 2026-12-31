@@ -4620,3 +4620,37 @@ test("[control:B20-AMOUNT-DIGITS] equal historical gaps use the lower loan amoun
     { seriesId: lower.id, transactionId: lower.id, amountMinor: 100_000n },
   ]);
 });
+
+test.each(["skipped", "expected"] as const)(
+  "[control:B20-EXTERNAL-PAYER] an external schedule keeps September 10 when the bill on September 19 is %s",
+  (status) => {
+    const past = { ...largeLoan, nextExpected: "2026-10-10" };
+    const later = { ...largeLoan, id: "later", day: 19, nextExpected: "2026-10-19" };
+    const paid = status === "expected";
+    const result = projectBills({
+      ...september,
+      asOf: "2026-09-20",
+      accounts: [payer, { ...payer, accountId: "external" }],
+      series: [past, later, { ...later, id: "third" }],
+      occurrences: [{ ...targetBill, expectedDate: "2026-09-19", expectedMinor: 45_000n, status }],
+      schedules: [{ ...septemberSchedule, payingAccountId: "external" }],
+      memberPayments: paid ? [loanMember(past, "2026-09-10")] : [],
+    });
+    expect(result.rows).toMatchObject([
+      {
+        dueDate: "2026-09-10",
+        seriesId: paid ? past.id : null,
+        amountMinor: 50_000n,
+        status: paid ? "paid" : "overdue",
+        transactionId: paid ? payment.id : null,
+      },
+      {
+        dueDate: "2026-09-19",
+        status: paid ? "overdue" : "skipped",
+        amountMinor: 45_000n,
+        transactionId: null,
+      },
+    ]);
+    expect(result.committed).toEqual([{ currency: "EUR", amountMinor: paid ? 45_000n : 50_000n }]);
+  },
+);
