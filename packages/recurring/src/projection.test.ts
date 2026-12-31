@@ -3726,3 +3726,60 @@ test.each([50_000n, 55_000n])(
     expect(read()).toEqual(result);
   },
 );
+
+test.each([
+  { status: "skipped", expectedMinor: 50_000n },
+  { status: "paid", expectedMinor: 50_000n },
+  { status: "expected", expectedMinor: 50_000n },
+  { status: "skipped", expectedMinor: 25_000n },
+] as const)(
+  "[control:B20-DISTANT-BILL] the $status bill for $expectedMinor keeps its own date outside both loan windows",
+  ({ status, expectedMinor }) => {
+    const dueDate = "2026-09-25";
+    const amountAgnostic = expectedMinor === 25_000n;
+    const first = { ...largeLoan, dayWindow: 2, amountAgnostic };
+    const second = {
+      ...first,
+      id: "second",
+      primaryAccountId: "B",
+      day: 12,
+      nextExpected: "2026-09-12",
+    };
+    const transactionId = status === "paid" ? "paid" : null;
+    const overrideAmountMinor = status === "expected" ? 40_000n : null;
+    const result = projectBills({
+      ...september,
+      asOf: dueDate,
+      accounts: [payer, { ...payer, accountId: "B" }, { ...payer, accountId: "C" }],
+      series: [first, second],
+      occurrences: [
+        {
+          ...targetBill,
+          expectedDate: dueDate,
+          expectedMinor,
+          overrideAmountMinor,
+          status,
+          transactionId,
+          paymentDate: transactionId ? dueDate : null,
+        },
+      ],
+      schedules: [
+        septemberSchedule,
+        { ...septemberSchedule, payingAccountId: "B", dueDate: second.nextExpected },
+        { ...septemberSchedule, payingAccountId: "C", dueDate, amountMinor: expectedMinor },
+      ],
+    });
+    expect(result.rows).toHaveLength(3);
+    expect(result.rows[2]).toMatchObject({
+      occurrenceId: targetBill.id,
+      dueDate,
+      status,
+      transactionId,
+      amountMinor: overrideAmountMinor ?? expectedMinor,
+    });
+    expect(result.committed).toEqual([
+      { currency: "EUR", amountMinor: status === "expected" ? 140_000n : 100_000n },
+    ]);
+    expect(result.coverage.state).toBe("ready");
+  },
+);

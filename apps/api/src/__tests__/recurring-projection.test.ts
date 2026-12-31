@@ -10088,3 +10088,63 @@ test.each([50_000, 55_000])(
       expect(await read()).toEqual(result);
     }),
 );
+
+test.each([
+  { status: "skipped", expectedMinor: 50_000 },
+  { status: "paid", expectedMinor: 50_000 },
+  { status: "expected", expectedMinor: 50_000 },
+  { status: "skipped", expectedMinor: 25_000 },
+] as const)(
+  "[control:B20-DISTANT-BILL-DB] the $status bill for $expectedMinor keeps its date outside both loan windows",
+  ({ status, expectedMinor }) =>
+    withProjection(async (db, spaceId) => {
+      const { schedule, other, third, bill, pay } = await siblingPayers(
+        db,
+        spaceId,
+        false,
+        undefined,
+        "12",
+      );
+      await db
+        .update(recurringSeries)
+        .set({
+          amountAgnostic: expectedMinor === 25_000,
+          matchRule: sql`jsonb_set(match_rule, '{day_window}', '2')`,
+        })
+        .where(eq(recurringSeries.spaceId, spaceId));
+      const dueDate = lateSeptember.asOf;
+      await db
+        .update(accountBalancesDaily)
+        .set({ date: dueDate })
+        .where(eq(accountBalancesDaily.spaceId, spaceId));
+      const transactionId = status === "paid" ? await pay(dueDate) : null;
+      const overrideAmountMinor = status === "expected" ? 40_000 : null;
+      const id = uuid();
+      await db.insert(billOccurrences).values({
+        ...bill,
+        id,
+        expectedDate: dueDate,
+        expectedMinor,
+        overrideAmountMinor,
+        status,
+        transactionId,
+      });
+      const result = await recurringProjection(db, spaceId, lateSeptember, [
+        { ...schedule, dueDate: "2026-09-10" },
+        { ...schedule, payingAccountId: other, dueDate: "2026-09-12" },
+        { ...schedule, payingAccountId: third, dueDate, amountMinor: BigInt(expectedMinor) },
+      ]);
+      expect(result.rows).toHaveLength(3);
+      expect(result.rows[2]).toMatchObject({
+        occurrenceId: id,
+        dueDate,
+        status,
+        transactionId,
+        amountMinor: overrideAmountMinor ?? expectedMinor,
+      });
+      expect(result.committed).toEqual([
+        { currency: "EUR", amountMinor: status === "expected" ? 140_000 : 100_000 },
+      ]);
+      expect(result.coverage).toEqual({ state: "ready", reasons: [] });
+    }),
+);

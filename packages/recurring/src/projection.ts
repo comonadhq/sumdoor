@@ -222,7 +222,11 @@ export function uniqueSchedules({
   return [...unique.values()];
 }
 
-type SharedBill = { storedMinor: bigint | null; owners: readonly CalendarSeries[] };
+type SharedBill = {
+  storedMinor: bigint | null;
+  owners: readonly CalendarSeries[];
+  exactDateOnly: boolean;
+};
 
 type ScheduleSlot = { date: string; day: number } & (
   { kind: "series"; owner: CalendarSeries; margin: number } | ({ kind: "singleUse" } & SharedBill)
@@ -285,6 +289,7 @@ function scheduleCost(
     payerTier = owner.primaryAccountId === schedule.payingAccountId ? 0n : 2n;
     amountRank = exactAmount(owner, schedule.amountMinor) ? 0n : owner.amountAgnostic ? 2n : 1n;
   } else {
+    if (slot.exactDateOnly && distance !== 0) return;
     if (distance > margin || (slot.owners.length === 0) !== (matchingOwners.length === 0)) return;
     if (slot.owners.length && !slot.owners.some((owner) => matchingOwners.includes(owner))) return;
     const { storedMinor } = slot;
@@ -447,9 +452,13 @@ export function orderedBills(
       if (owners.length === 1 && owners[0]) {
         addDate(ownSlotsBySeries, owners[0].id, row.expectedDate);
       } else {
+        const eligible = owners.length
+          ? owners
+          : group.filter((s) => matchesGroup([s], { ...amount, transactionId: row.transactionId }));
         singleUseSlots.set(`${key}\0${row.expectedDate}`, {
           storedMinor: amount.amountMinor,
-          owners,
+          owners: eligible,
+          exactDateOnly: owners.length === 0 && eligible.length > 0,
         });
       }
     }

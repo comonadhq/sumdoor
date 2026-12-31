@@ -14,6 +14,8 @@
       "criterion": "B20-IDENTITY",
       "controls": [
         "B20-ONCE",
+        "B20-DISTANT-BILL",
+        "B20-DISTANT-BILL-DB",
         "B20-LOAN-ASSIGNMENT",
         "B20-LOAN-ASSIGNMENT-DB",
         "B20-LOAN-CHAIN",
