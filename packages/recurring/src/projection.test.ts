@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 
+import { previousDueDate } from "./cadence";
 import {
   type CalendarSeries,
   detect,
@@ -1678,4 +1679,80 @@ test("[control:B20-SAME-DATE-CURRENCY-ID] a stored series ID cannot supply a pay
       transactionId: null,
     },
   ]);
+});
+
+test.each([
+  ["weekly", 2, "2026-09-26", "2026-10-01", "2026-10-08"],
+  ["biweekly", 3, "2026-09-22", "2026-10-01", "2026-10-15"],
+  ["quarterly", 7, "2026-04-02", "2026-06-28", "2026-09-28"],
+  ["annual", 14, "2024-10-02", "2025-09-28", "2026-09-28"],
+] as const)(
+  "[control:B20-RESTORE-CYCLE] a shifted %s bill keeps the original dates before the next bill",
+  (cadence, dayWindow, stored, due, nextExpected) => {
+    const series = { ...monthly(), cadence, day: 28, dayWindow, nextExpected };
+    expect(seriesSchedule(series, [stored], nextExpected)).toEqual([stored, due, nextExpected]);
+  },
+);
+
+test.each([
+  ["monthly", ["2026-04-30", "2026-03-31", "2026-02-28", "2026-01-31"]],
+  ["semi_monthly", ["2026-03-15", "2026-02-28", "2026-02-15", "2026-01-31"]],
+  ["semi_monthly", ["2024-03-15", "2024-02-29", "2024-02-15", "2024-01-31"]],
+  ["annual", ["2024-02-29", "2023-02-28", "2022-02-28", "2021-02-28", "2020-02-29"]],
+] as const)(
+  "[control:B20-RESTORE-CYCLE] %s keeps the anchor through short months",
+  (cadence, chain) => {
+    const rule = {
+      cadence,
+      day: cadence === "annual" ? 29 : 31,
+      days: [15, 31] as const,
+      nextExpected: chain[0],
+    };
+    let current: string = chain[0];
+    for (const date of chain.slice(1)) {
+      expect(previousDueDate(rule, current)).toBe(date);
+      current = date;
+    }
+  },
+);
+
+test.each([
+  ["monthly", "2026-01-01"],
+  ["irregular", "2026-01-01"],
+  ["weekly", "2026-01-28"],
+  ["biweekly", "2026-01-21"],
+  ["semi_monthly", "2026-01-31"],
+] as const)("[control:B20-RESTORE-CYCLE] %s skips February and March", (cadence, previous) => {
+  const rule = {
+    cadence,
+    day: 1,
+    nextExpected: "2026-04-01",
+    days: [1, 31] as const,
+    cadenceHint: { every: "month", count: 10, starts: "04" } as const,
+  };
+  expect(previousDueDate(rule, rule.nextExpected)).toBe(previous);
+});
+
+test("[control:B20-RESTORE-CYCLE] a reverse step needs an earlier calendar date", () => {
+  const rule = { day: 1, nextExpected: null };
+  expect(previousDueDate({ ...rule, cadence: "irregular" }, "2026-04-01")).toBeNull();
+  for (const cadence of [
+    "weekly",
+    "biweekly",
+    "monthly",
+    "semi_monthly",
+    "quarterly",
+    "annual",
+  ] as const)
+    expect(previousDueDate({ ...rule, cadence }, "0001-01-01")).toBeNull();
+  expect(
+    previousDueDate(
+      {
+        ...rule,
+        cadence: "annual",
+        cadenceHint: { months: ["01", "02"] },
+      },
+      "2026-03-01",
+    ),
+  ).toBe("2025-02-01");
 });

@@ -1,7 +1,7 @@
 import { calendarDay } from "@sumdoor/ledger/candidates";
 
 import { amountMargin } from "./amounts";
-import { dateAt, dueDates, nextDueDate } from "./cadence";
+import { dateAt, dueDates, nextDueDate, previousDueDate, stepDays } from "./cadence";
 import type { CalendarSeries } from "./projection";
 import type { Cadence } from "./types";
 
@@ -79,16 +79,39 @@ export function seriesSchedule(
   const day = calendarDay(last);
   const end = dateAt({ date: last, day, cadenceHint: null }, day + dayWindow);
   const preAnchors = [...schedule].filter((date) => !nextExpected || date < nextExpected).sort();
-  const occupiedBeforeNext = nextExpected ? [...storedDays, calendarDay(nextExpected)] : storedDays;
-  for (const [index, anchor] of preAnchors.entries()) {
-    const next = preAnchors[index + 1] ?? nextExpected;
+  const earliest = preAnchors[0];
+  if (nextExpected && earliest) {
+    const occupied = [...preAnchors.map(calendarDay), calendarDay(nextExpected)];
     for (
-      let date = nextDueDate(series, anchor);
-      date && (!next || date < next) && date <= end;
-      date = nextDueDate(series, date)
+      let date = previousDueDate(series, nextExpected);
+      date && date >= earliest;
+      date = previousDueDate(series, date)
     ) {
-      if (!isSlotOccupied(occupiedBeforeNext, calendarDay(date), cadence, dayWindow))
-        schedule.add(date);
+      const day = calendarDay(date);
+      if (isSlotOccupied(occupied, day, cadence, dayWindow)) continue;
+      if (cadence === "weekly" || cadence === "biweekly") {
+        const index = occupied.findIndex((d) => d > day);
+        const before = occupied[index - 1];
+        const after = occupied[index];
+        if (
+          before !== undefined &&
+          after !== undefined &&
+          after - before <= stepDays[cadence] + dayWindow
+        )
+          continue;
+      }
+      schedule.add(date);
+    }
+  } else if (nextExpected === null) {
+    for (const [index, anchor] of preAnchors.entries()) {
+      const next = preAnchors[index + 1];
+      for (
+        let date = nextDueDate(series, anchor);
+        date && (!next || date < next) && date <= end;
+        date = nextDueDate(series, date)
+      ) {
+        if (!isSlotOccupied(storedDays, calendarDay(date), cadence, dayWindow)) schedule.add(date);
+      }
     }
   }
   for (

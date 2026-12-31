@@ -5024,3 +5024,65 @@ for (const source of ["loan_payment", "card_due"] as const) {
       }),
   );
 }
+
+test.each([
+  {
+    cadence: "biweekly",
+    history: ["2026-08-06", "2026-08-20", "2026-09-03"],
+    nextExpected: "2026-09-17",
+    overdue: "2026-09-22",
+    payment: "2026-10-01",
+    later: "2026-10-15",
+  },
+  {
+    cadence: "weekly",
+    history: ["2026-09-03", "2026-09-10", "2026-09-17"],
+    nextExpected: "2026-09-24",
+    overdue: "2026-09-26",
+    payment: "2026-09-30",
+    later: "2026-10-08",
+  },
+  {
+    cadence: "quarterly",
+    history: ["2025-06-28", "2025-09-28", "2025-12-28"],
+    nextExpected: "2026-03-28",
+    overdue: "2026-04-02",
+    payment: "2026-06-28",
+    later: "2026-09-28",
+  },
+  {
+    cadence: "annual",
+    history: ["2022-09-28", "2023-09-28"],
+    nextExpected: "2024-09-28",
+    overdue: "2024-10-02",
+    payment: "2025-09-28",
+    later: "2026-09-28",
+  },
+])(
+  "[control:B20-RESTORE-CYCLE] restoring the $cadence payment leaves $overdue open",
+  ({ cadence, history, nextExpected, overdue, payment, later }) =>
+    withProjection(async (db, spaceId) => {
+      const rent = await unpaidRent(db, spaceId, "suggest", history, nextExpected);
+      expect(rent.series).toMatchObject({ cadence, nextExpected });
+      const id = await storeRent(db, rent, overdue, "overdue");
+      const { transactionId } = await rent.post("Rent", payment, -50_000);
+      await rent.post("Rent", later, -50_000);
+      await detectSeries(db, spaceId, later, "history");
+      await withPinnedDay(later, async () => {
+        for (const removedAt of [later, null]) {
+          await db
+            .update(transactions)
+            .set({ removedAt })
+            .where(eq(transactions.id, transactionId));
+          await deliverHistory(db, spaceId, "transaction.updated", {
+            transactionId,
+            diff: [{ field: "removed_at" }],
+          });
+        }
+      });
+      expect((await rent.stored()).find((row) => row.id === id)).toMatchObject({
+        status: "overdue",
+        transactionId: null,
+      });
+    }),
+);
