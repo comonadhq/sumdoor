@@ -10206,3 +10206,75 @@ test("[control:B20-SHIFTED-MEMBER-DB] the second loan keeps its early payment wh
     expect(result.committed).toEqual(committedPayment);
     expect(result).toEqual(await recurringProjection(db, spaceId, midSeptember, []));
   }));
+
+test.each([
+  { active: false, first: "paid", second: "paid" },
+  { active: false, first: "skipped", second: "skipped" },
+  { active: false, first: "paid", second: "skipped" },
+  { active: true, first: "paid", second: "paid" },
+  { active: true, first: "skipped", second: "skipped" },
+  { active: true, first: "paid", second: "skipped" },
+] as const)(
+  "[control:B20-TARGET-ASSIGNMENT-DB] the $first and $second bills cover both schedules with an October series $active",
+  ({ active, first, second }) =>
+    withProjection(async (db, spaceId) => {
+      const { schedule, bill, pay, dueInOctober } = await monthlyLoans(db, spaceId);
+      if (active) await dueInOctober("01");
+      const amountMinor = active ? 25_000 : 50_000;
+      const bills = [
+        { expectedDate: active ? "2026-09-15" : "2026-09-10", status: first },
+        { expectedDate: active ? "2026-09-20" : "2026-09-15", status: second },
+      ];
+      for (const { expectedDate, status } of bills) {
+        await db.insert(billOccurrences).values({
+          ...bill,
+          expectedDate,
+          expectedMinor: amountMinor,
+          status,
+          transactionId: status === "paid" ? await pay(expectedDate, undefined, amountMinor) : null,
+        });
+      }
+      const schedules = (active ? ["2026-09-15", "2026-09-06"] : ["2026-09-10", "2026-09-01"]).map(
+        (dueDate) => ({ ...schedule, dueDate, amountMinor: BigInt(amountMinor) }),
+      );
+      const read = () => recurringProjection(db, spaceId, lateSeptember, schedules);
+      const result = await read();
+      expect(result.rows).toHaveLength(2);
+      expect(result.rows).toMatchObject(
+        bills.map(({ expectedDate, status }) => ({
+          dueDate: expectedDate,
+          status,
+          cashMinor: null,
+        })),
+      );
+      expect(result.committed).toEqual([]);
+      schedules.reverse();
+      expect(await read()).toEqual(result);
+    }),
+);
+
+test.each([false, true])(
+  "[control:B20-TARGET-EXACT-DB] the exact amount takes the skip before a nearer date with an October series %s",
+  (active) =>
+    withProjection(async (db, spaceId) => {
+      const { schedule, bill, dueInOctober } = await monthlyLoans(db, spaceId);
+      if (active) await dueInOctober("01");
+      const dueDate = "2026-09-15";
+      await db.insert(billOccurrences).values({
+        ...bill,
+        expectedDate: dueDate,
+        expectedMinor: 25_000,
+        status: "skipped",
+      });
+      const result = await recurringProjection(db, spaceId, lateSeptember, [
+        { ...schedule, dueDate },
+        { ...schedule, dueDate: "2026-09-17", amountMinor: 25_000n },
+      ]);
+      expect(result.rows).toHaveLength(2);
+      expect(result.rows.find((row) => row.status === "overdue")).toMatchObject({
+        dueDate,
+        committedMinor: 50_000,
+      });
+      expect(result.committed).toEqual(committedPayment);
+    }),
+);

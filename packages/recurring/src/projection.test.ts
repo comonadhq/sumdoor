@@ -3830,3 +3830,75 @@ test("[control:B20-SHIFTED-MEMBER] the second loan keeps its early payment when 
   expect(result.committed).toEqual([{ currency: "EUR", amountMinor: 50_000n }]);
   expect(result).toEqual(read([]));
 });
+
+test.each([
+  { active: false, first: "paid", second: "paid" },
+  { active: false, first: "skipped", second: "skipped" },
+  { active: false, first: "paid", second: "skipped" },
+  { active: true, first: "paid", second: "paid" },
+  { active: true, first: "skipped", second: "skipped" },
+  { active: true, first: "paid", second: "skipped" },
+] as const)(
+  "[control:B20-TARGET-ASSIGNMENT] the $first and $second bills cover both schedules with an October series $active",
+  ({ active, first, second }) => {
+    const amountMinor = active ? 25_000n : 50_000n;
+    const bills = [
+      { expectedDate: active ? "2026-09-15" : "2026-09-10", status: first },
+      { expectedDate: active ? "2026-09-20" : "2026-09-15", status: second },
+    ];
+    const occurrences = bills.map(({ expectedDate, status }) => ({
+      ...targetBill,
+      id: expectedDate,
+      expectedDate,
+      expectedMinor: amountMinor,
+      status,
+      transactionId: status === "paid" ? expectedDate : null,
+      paymentDate: status === "paid" ? expectedDate : null,
+    }));
+    const schedules = (active ? ["2026-09-15", "2026-09-06"] : ["2026-09-10", "2026-09-01"]).map(
+      (dueDate) => ({ ...septemberSchedule, dueDate, amountMinor }),
+    );
+    const read = () =>
+      projectBills({
+        ...september,
+        asOf: september.to,
+        accounts: [payer],
+        series: active ? [{ ...largeLoan, day: 1, nextExpected: "2026-10-01" }] : [],
+        occurrences,
+        schedules,
+      });
+    const result = read();
+    expect(result.rows).toHaveLength(2);
+    expect(result.rows).toMatchObject(
+      bills.map(({ expectedDate, status }) => ({ dueDate: expectedDate, status, cashMinor: null })),
+    );
+    expect(result.committed).toEqual([]);
+    schedules.reverse();
+    expect(read()).toEqual(result);
+  },
+);
+
+test.each([false, true])(
+  "[control:B20-TARGET-EXACT] the exact amount takes the skip before a nearer date with an October series %s",
+  (active) => {
+    const result = projectBills({
+      ...september,
+      asOf: september.to,
+      accounts: [payer],
+      series: active ? [{ ...largeLoan, day: 1, nextExpected: "2026-10-01" }] : [],
+      occurrences: [
+        { ...targetBill, expectedDate: "2026-09-15", status: "skipped", expectedMinor: 25_000n },
+      ],
+      schedules: [
+        { ...septemberSchedule, dueDate: "2026-09-15" },
+        { ...septemberSchedule, dueDate: "2026-09-17", amountMinor: 25_000n },
+      ],
+    });
+    expect(result.rows).toHaveLength(2);
+    expect(result.rows.find((row) => row.status === "overdue")).toMatchObject({
+      dueDate: "2026-09-15",
+      committedMinor: 50_000n,
+    });
+    expect(result.committed).toEqual([{ currency: "EUR", amountMinor: 50_000n }]);
+  },
+);
