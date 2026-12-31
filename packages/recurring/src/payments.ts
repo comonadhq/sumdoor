@@ -162,6 +162,7 @@ export function amountMatches(
   { expectedMinor, currency, tolerancePct }: ExpectedAmount,
   { amountMinor, currency: paidIn }: { amountMinor: bigint; currency: string | null },
 ) {
+  if (currency !== null && currency !== paidIn) return false;
   if (expectedMinor === null) return true;
   if (currency !== paidIn) return false;
   const amount = amountMinor < 0n ? -amountMinor : amountMinor;

@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 
 import { previousDueDate } from "./cadence";
 import {
+  amountMatches,
   type CalendarSeries,
   detect,
   type HistoryRow,
@@ -688,6 +689,30 @@ test.each([
   ({ dates, effectiveDate, dueDate }) => {
     const payment = { id: "rent", effectiveDate, amountMinor: -50_000n, currency: "EUR" };
     expect(matchDates(dates, [payment], 4, "member")).toEqual([{ payment, dueDate }]);
+  },
+);
+
+test.each([
+  { expectedMinor: null, currency: "EUR", paidIn: "USD", matches: false, status: "paid_different" },
+  { expectedMinor: null, currency: "EUR", paidIn: "EUR", matches: true, status: "paid" },
+  { expectedMinor: null, currency: null, paidIn: "USD", matches: true, status: "paid" },
+  {
+    expectedMinor: 50_000n,
+    currency: null,
+    paidIn: "EUR",
+    matches: false,
+    status: "paid_different",
+  },
+])(
+  "[control:B20-PAYMENT-CURRENCY] an on-time $paidIn payment is $status",
+  ({ expectedMinor, currency, paidIn, matches, status }) => {
+    const due = { expectedMinor, currency, dueDate: "2026-09-10", tolerancePct: 0 };
+    const payment = { amountMinor: -50_000n, currency: paidIn, effectiveDate: due.dueDate };
+    expect({
+      matches: amountMatches(due, payment),
+      status: paymentStatus(due, payment),
+      afterDue: paymentStatus(due, { ...payment, effectiveDate: "2026-09-11" }),
+    }).toEqual({ matches, status, afterDue: "late" });
   },
 );
 
