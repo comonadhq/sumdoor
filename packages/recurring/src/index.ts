@@ -25,6 +25,8 @@ export {
   type ProjectionInput,
 } from "./projection";
 export {
+  amountMatches,
+  targetBillOwner,
   isSlotOccupied,
   reserveMargin,
   seriesSchedule,

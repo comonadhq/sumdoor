@@ -131,28 +131,68 @@ export interface Payment {
   effectiveDate: string;
 }
 
-export function paymentStatus(
-  {
-    expectedMinor,
-    dueDate,
-    currency,
-    tolerancePct,
-  }: {
-    expectedMinor: bigint | null;
-    currency: string | null;
-    dueDate: string;
-    tolerancePct: number;
-  },
-  { amountMinor, effectiveDate, currency: paidIn }: Omit<Payment, "id">,
+interface ExpectedAmount {
+  expectedMinor: bigint | null;
+  currency: string | null;
+  tolerancePct: number;
+}
+
+export function amountMatches(
+  { expectedMinor, currency, tolerancePct }: ExpectedAmount,
+  { amountMinor, currency: paidIn }: { amountMinor: bigint; currency: string | null },
 ) {
-  if (effectiveDate > dueDate) return "late";
-  if (expectedMinor === null) return "paid";
-  if (currency !== paidIn) return "paid_different";
+  if (expectedMinor === null) return true;
+  if (currency !== paidIn) return false;
   const amount = amountMinor < 0n ? -amountMinor : amountMinor;
   const margin = amountMargin(expectedMinor, tolerancePct);
-  return amount < expectedMinor - margin || amount > expectedMinor + margin
-    ? "paid_different"
-    : "paid";
+  return amount >= expectedMinor - margin && amount <= expectedMinor + margin;
+}
+
+export function paymentStatus(
+  bill: ExpectedAmount & { dueDate: string },
+  payment: Omit<Payment, "id">,
+) {
+  if (payment.effectiveDate > bill.dueDate) return "late";
+  return amountMatches(bill, payment) ? "paid" : "paid_different";
+}
+
+export function targetBillOwner(
+  siblings: readonly {
+    id: string;
+    currency: string;
+    expectedMinor: bigint;
+    membershipTolerancePct?: number;
+    amountAgnostic?: boolean;
+    memberTransactionIds?: readonly string[];
+  }[],
+  {
+    transactionId,
+    amountMinor,
+    currency,
+  }: {
+    transactionId: string | null;
+    amountMinor: bigint | null;
+    currency: string | null;
+  },
+) {
+  if (transactionId) {
+    const member = siblings.find((s) => s.memberTransactionIds?.includes(transactionId));
+    if (member) return member.id;
+  }
+  const matches = siblings.filter(
+    (s) =>
+      s.amountAgnostic ||
+      amountMinor === null ||
+      amountMatches(
+        {
+          expectedMinor: s.expectedMinor,
+          currency: s.currency,
+          tolerancePct: s.membershipTolerancePct ?? 0,
+        },
+        { amountMinor, currency },
+      ),
+  );
+  return matches.length === 1 ? matches[0]?.id : undefined;
 }
 
 export function paymentDates(

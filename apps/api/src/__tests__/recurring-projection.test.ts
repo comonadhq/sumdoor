@@ -5702,3 +5702,72 @@ test.each([
     expect(stored).toMatchObject([{ seriesId: null, transactionId, status: "paid" }]);
   }),
 );
+
+async function undoLoans(db: Db, spaceId: string, ids: string[]) {
+  const importBatchId = uuid();
+  const mark = async (removedAt: string | null) => {
+    for (const id of ids)
+      await db.update(transactions).set({ removedAt }).where(eq(transactions.id, id));
+  };
+  await mark(lateSeptember.asOf);
+  await deliverHistory(db, spaceId, "import.undone", { importBatchId, softDeletedIds: ids });
+  return async () => {
+    await mark(null);
+    await deliverHistory(db, spaceId, "import.restored", { importBatchId, restoredIds: ids });
+  };
+}
+
+test.each([
+  { scenario: "two late payments", secondDay: "14", firstBill: false, secondAmount: 15_000 },
+  { scenario: "equal distances", secondDay: "11", firstBill: false, secondAmount: 15_000 },
+  { scenario: "two open bills", secondDay: "12", firstBill: true, secondAmount: 15_000 },
+  { scenario: "a skipped bill", secondDay: null, firstBill: true, secondAmount: 15_000 },
+  { scenario: "equal amounts", secondDay: "12", firstBill: true, secondAmount: 50_000 },
+  { scenario: "overlapping tolerances", secondDay: "14", firstBill: false, secondAmount: 48_000 },
+])(
+  "[control:B20-TARGET-RESTORE-DB] restore matches shared loans with $scenario",
+  ({ secondDay, firstBill, secondAmount }) =>
+    withProjection(async (db, spaceId) => {
+      const { series, bill } = await monthlyLoans(db, spaceId);
+      const [low, high] = orderedIds(uuid(), uuid());
+      const first = await series(secondDay === "14" ? high : low, "10", "13");
+      const other = await series(
+        secondDay === "14" ? low : high,
+        "12",
+        secondDay ?? undefined,
+        secondAmount,
+      );
+      const second = secondDay ? other : null;
+      const firstDue = {
+        expectedDate: "2026-09-10",
+        transactionId: first,
+        status: "late",
+      } as const;
+      const secondDue = {
+        expectedDate: "2026-09-12",
+        transactionId: second,
+        status: secondDay === null ? "skipped" : secondDay > "12" ? "late" : "paid",
+      } as const;
+      if (firstBill)
+        await db.insert(billOccurrences).values({ ...bill, ...firstDue, expectedMinor: 50_000 });
+      await db
+        .insert(billOccurrences)
+        .values({ ...bill, ...secondDue, expectedMinor: secondAmount });
+      const stored = () =>
+        db
+          .select()
+          .from(billOccurrences)
+          .where(eq(billOccurrences.spaceId, spaceId))
+          .orderBy(billOccurrences.expectedDate);
+      await withPinnedDay(lateSeptember.asOf, async () => {
+        const restore = await undoLoans(db, spaceId, second ? [first, second] : [first]);
+        const open = { status: "overdue", transactionId: null };
+        expect(await stored()).toMatchObject([
+          ...(firstBill ? [open] : []),
+          second ? open : secondDue,
+        ]);
+        await restore();
+        expect(await stored()).toMatchObject([...(firstBill ? [firstDue] : []), secondDue]);
+      });
+    }),
+);
