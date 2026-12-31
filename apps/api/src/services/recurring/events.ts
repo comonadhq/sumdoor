@@ -85,7 +85,10 @@ const change = z.discriminatedUnion("event", [
   }),
   z.object({ event: z.literal("duplicate.merged"), payload: pair }),
   z.object({ event: z.literal("duplicate.unmerged"), payload: pair }),
-  z.object({ event: z.literal("transaction.canonical_moved"), payload: pair }),
+  z.object({
+    event: z.literal("transaction.canonical_moved"),
+    payload: pair.extend({ direction: z.enum(["forward", "undo"]).optional() }),
+  }),
   z.object({
     event: z.literal("transaction.updated"),
     payload: z.object({ transactionId: guid, diff: z.array(z.object({ field: z.string() })) }),
@@ -116,7 +119,11 @@ for (const schema of change.options) {
         withRecurringWrite(db, spaceId, async (write) => {
           async function recheck(ids: string[], transactionId?: string) {
             const linked = await recheckInvoiceLinks(write, spaceId, ids);
-            await recheckHistory(write, spaceId, transactionId);
+            const undo =
+              input.event === "transaction.canonical_moved" && input.payload.direction === "undo"
+                ? input.payload
+                : undefined;
+            await recheckHistory(write, spaceId, transactionId, undo);
             return linked;
           }
           switch (input.event) {

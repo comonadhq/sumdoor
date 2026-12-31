@@ -452,6 +452,7 @@ export async function reconcileSeriesPayments(
   },
   canonical: Awaited<ReturnType<typeof canonicalRecurringMembers>>,
   affected: string[] | undefined,
+  undo?: { loserId: string; canonicalId: string },
 ) {
   const changes = histories.filter(({ changed, eligible }) => changed || eligible);
   const bySeries = new Map(histories.map((history) => [history.previous.id, history]));
@@ -533,11 +534,12 @@ export async function reconcileSeriesPayments(
       linked.add(original);
     } else if (original) {
       const wasMember = Boolean(owner?.memberTransactionIds.includes(original));
+      const wasEvidence = Boolean(owner?.evidenceIds.includes(original));
       const current = canonical.get(original) ?? otherLinks.get(original);
       let payment =
         current &&
         current.amountMinor !== null &&
-        (!history?.changed || !wasMember || history.memberTransactionIds.includes(current.id))
+        (!history?.changed || !wasEvidence || history.memberTransactionIds.includes(current.id))
           ? { ...current, amountMinor: current.amountMinor }
           : null;
       if (
@@ -546,6 +548,33 @@ export async function reconcileSeriesPayments(
         (linked.has(payment.id) || (await lockOtherOwners(db, bill, payment.id)).length)
       )
         payment = null;
+      if (
+        undo &&
+        payment?.id === original &&
+        wasMember &&
+        !wasEvidence &&
+        history?.changed &&
+        canonical.get(undo.loserId)?.id === original &&
+        !history.memberTransactionIds.includes(original) &&
+        history.previous.evidenceIds.includes(undo.canonicalId) &&
+        history.memberTransactionIds.includes(undo.canonicalId)
+      ) {
+        const restored = canonical.get(undo.canonicalId);
+        const rule = calendarSeries(history.previous);
+        if (
+          restored &&
+          restored.amountMinor !== null &&
+          isSlotOccupied(
+            [calendarDay(restored.effectiveDate)],
+            calendarDay(bill.expectedDate),
+            rule.cadence,
+            rule.dayWindow,
+          ) &&
+          !linked.has(restored.id) &&
+          !(await lockOtherOwners(db, bill, restored.id)).length
+        )
+          payment = { ...restored, amountMinor: restored.amountMinor };
+      }
       if (payment) {
         linked.add(payment.id);
         if (
@@ -559,7 +588,7 @@ export async function reconcileSeriesPayments(
       }
       const transactionId = payment?.id ?? null;
       const keepManualStatus =
-        !wasMember &&
+        !wasEvidence &&
         payment?.id === original &&
         payment.effectiveDate <= bill.expectedDate &&
         bill.status !== "late";

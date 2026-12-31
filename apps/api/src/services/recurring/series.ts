@@ -276,7 +276,12 @@ export async function saveSeries(db: Db, spaceId: string, proposal: Series, hint
   });
 }
 
-export async function recheckHistory(db: Db, spaceId: string, transactionId?: string) {
+export async function recheckHistory(
+  db: Db,
+  spaceId: string,
+  transactionId?: string,
+  undo?: { loserId: string; canonicalId: string },
+) {
   const affected = transactionId
     ? await recurringEvidenceIds(db, spaceId, transactionId)
     : undefined;
@@ -289,11 +294,9 @@ export async function recheckHistory(db: Db, spaceId: string, transactionId?: st
     )
     .orderBy(series.id)
     .for("update");
-  const canonical = await canonicalRecurringMembers(
-    db,
-    spaceId,
-    rows.flatMap((row) => [...row.evidenceIds, ...row.memberTransactionIds]),
-  );
+  const ids = rows.flatMap((row) => [...row.evidenceIds, ...row.memberTransactionIds]);
+  if (undo) ids.push(undo.loserId);
+  const canonical = await canonicalRecurringMembers(db, spaceId, ids);
   const mode = rows.length ? await recurringDetection(db, spaceId) : null;
   const eligible = new Set(
     mode
@@ -344,11 +347,22 @@ export async function recheckHistory(db: Db, spaceId: string, transactionId?: st
     { eligible, active, nonRejected },
     canonical,
     affected,
+    undo,
   );
+  const memberDates = new Map(Array.from(canonical.values(), (row) => [row.id, row.effectiveDate]));
   for (const { previous, memberTransactionIds, dates, lastSeen, changed } of histories) {
     if (!changed) continue;
     let nextExpected = previous.nextExpected;
-    if (lastSeen && (lastSeen !== previous.lastSeen || lastDueChanged.has(previous.id))) {
+    const onLastDay = (ids: readonly string[]) =>
+      ids
+        .filter((id) => (canonical.get(id)?.effectiveDate ?? memberDates.get(id)) === lastSeen)
+        .sort();
+    if (
+      lastSeen &&
+      (lastSeen !== previous.lastSeen ||
+        lastDueChanged.has(previous.id) ||
+        !sameIds(onLastDay(previous.memberTransactionIds), onLastDay(memberTransactionIds)))
+    ) {
       const due = lastDue.get(previous.id);
       const rule = calendarSeries(previous);
       nextExpected =
