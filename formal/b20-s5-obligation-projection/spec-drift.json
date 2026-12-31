@@ -276,7 +276,9 @@
         "B20-TIE-PAYMENT",
         "B20-PEER-OPEN-DB",
         "B20-LOAN-MERGE-DUE-DB",
-        "B20-SUGGEST-OWNER-DB"
+        "B20-SUGGEST-OWNER-DB",
+        "B20-RELINK-SKIP-DB",
+        "B20-RELINK-RESTORE-DB"
       ]
     },
     {

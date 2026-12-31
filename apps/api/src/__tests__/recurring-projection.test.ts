@@ -7233,3 +7233,65 @@ test.each(["with", "without"])(
       ]);
     }),
 );
+
+test.each(["auto", "suggest"] as const)(
+  "[control:B20-RELINK-SKIP-DB] removing October in %s mode leaves the smaller muted loan its skip",
+  (mode) =>
+    withProjection(async (db, spaceId, userId) => {
+      const { active, series, bill, october } = await loanWithOctoberPayment(db, spaceId);
+      if (mode === "suggest") {
+        await setRecurringDetection(db, spaceId, mode);
+        const confirmed = uuid();
+        await series(confirmed, "25", undefined, 25_000);
+        await db
+          .update(recurringSeries)
+          .set({ userConfirmed: true })
+          .where(eq(recurringSeries.id, confirmed));
+      }
+      const peer = uuid();
+      const day = mode === "auto" ? "10" : "12";
+      await series(peer, day, undefined, 15_000);
+      await db.update(recurringSeries).set({ status: "muted" }).where(eq(recurringSeries.id, peer));
+      await db.insert(billOccurrences).values({
+        ...bill,
+        expectedDate: "2026-09-" + day,
+        expectedMinor: 15_000,
+        status: "skipped",
+      });
+      await rollBackOctober(db, spaceId, userId, "loan", october, afterOctober.asOf);
+      expect(
+        await db.select().from(recurringSeries).where(eq(recurringSeries.id, active.id)),
+      ).toMatchObject([{ lastSeen: "2026-08-10", nextExpected: "2026-09-10" }]);
+    }),
+);
+
+test("[control:B20-RELINK-RESTORE-DB] restoring a confirmed loan payment leaves the suggested loan overdue", () =>
+  withProjection(async (db, spaceId) => {
+    await setRecurringDetection(db, spaceId, "suggest");
+    const { series, bill } = await monthlyLoans(db, spaceId);
+    const confirmed = uuid();
+    const transactionId = await series(confirmed, "10", "10");
+    await db
+      .update(recurringSeries)
+      .set({ userConfirmed: true })
+      .where(eq(recurringSeries.id, confirmed));
+    await series(uuid(), "12", undefined, 15_000);
+    const id = uuid();
+    await db.insert(billOccurrences).values({
+      ...bill,
+      id,
+      expectedDate: "2026-09-12",
+      expectedMinor: 15_000,
+      status: "overdue",
+    });
+    await withPinnedDay(lateSeptember.asOf, async () => {
+      const restore = await undoLoans(db, spaceId, [transactionId]);
+      await restore();
+    });
+    expect(await db.select().from(billOccurrences).where(eq(billOccurrences.id, id))).toMatchObject(
+      [{ seriesId: null, status: "overdue", transactionId: null }],
+    );
+    expect(
+      await db.select().from(recurringSeries).where(eq(recurringSeries.id, confirmed)),
+    ).toMatchObject([{ lastSeen: "2026-09-10", nextExpected: octoberPayment }]);
+  }));

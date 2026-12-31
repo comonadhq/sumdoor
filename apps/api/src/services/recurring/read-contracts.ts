@@ -187,7 +187,7 @@ async function targetGroups(db: Db, spaceId: string, active: CalendarSeries[], t
   return groups;
 }
 
-function matchesEligibleAmount(eligible: readonly CalendarSeries[], bill: TargetBill) {
+export function matchesEligibleAmount(eligible: readonly CalendarSeries[], bill: TargetBill) {
   const amountMinor = targetBillAmount(bill);
   return (
     amountMinor !== null &&

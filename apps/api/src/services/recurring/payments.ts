@@ -26,6 +26,7 @@ import type { DomainEvent } from "../emission";
 import { canonicalRecurringMembers, type postedPayment } from "../ledger/read-contracts";
 import {
   calendarSeries,
+  matchesEligibleAmount,
   paymentIdentity,
   seriesBillTarget,
   targetBillAmount,
@@ -566,28 +567,22 @@ export async function reconcileSeriesPayments(
         ? eligibleTargets
         : targets.filter((row) => eligibility.active.has(row.id));
     const competingIds = new Set(competingTargets.map((row) => row.id));
-    const changedNonCompeting = bill.seriesId
-      ? []
-      : targets.filter((row) => !competingIds.has(row.id) && bySeries.get(row.id)?.changed);
-    const active = (row: typeof recurringSeries.$inferSelect) => eligibility.active.has(row.id);
+    const changed = (row: typeof recurringSeries.$inferSelect) => bySeries.get(row.id)?.changed;
     const activeOrMuted = (row: typeof recurringSeries.$inferSelect) =>
-      active(row) || (row.status === "muted" && eligibility.nonRejected.has(row.id));
-    let relinkTargets = competingTargets;
-    if (changedNonCompeting.length) {
-      if (changedNonCompeting.every(active)) {
-        relinkTargets = targets.filter((row) => competingIds.has(row.id) || active(row));
-      } else if (changedNonCompeting.every(activeOrMuted)) {
-        relinkTargets = targets.filter((row) => competingIds.has(row.id) || activeOrMuted(row));
-      } else {
-        relinkTargets = targets.filter(
-          (row) =>
-            competingIds.has(row.id) ||
-            active(row) ||
-            eligibility.nonRejected.has(row.id) ||
-            bySeries.get(row.id)?.changed,
-        );
-      }
-    }
+      eligibility.active.has(row.id) ||
+      (row.status === "muted" && eligibility.nonRejected.has(row.id));
+    const includeInactive = targets.some((row) => changed(row) && !activeOrMuted(row));
+    const specific = matchesEligibleAmount(eligibleTargets.map(calendarSeries), candidate);
+    const peerTargets = bill.seriesId
+      ? targets
+      : targets.filter((row) => {
+          if (competingIds.has(row.id)) return true;
+          if (specific && row.amountAgnostic && row.id !== owner?.id) return false;
+          return (
+            activeOrMuted(row) ||
+            (includeInactive && (eligibility.nonRejected.has(row.id) || changed(row)))
+          );
+        });
     function ownerIdFor(group: typeof targets) {
       if (owner || group.length < 2) return owner?.id;
       return targetBillOwner(group.map(calendarSeries), {
@@ -601,11 +596,8 @@ export async function reconcileSeriesPayments(
     const decisionIds = competingTargets
       .filter((row) => !decisionOwnerId || row.id === decisionOwnerId)
       .map((row) => row.id);
-    const relinkOwnerId =
-      relinkTargets.length === competingTargets.length
-        ? decisionOwnerId
-        : ownerIdFor(relinkTargets);
-    const relinkSeriesIds = relinkTargets
+    const relinkOwnerId = ownerIdFor(peerTargets);
+    const relinkSeriesIds = peerTargets
       .filter((row) => !relinkOwnerId || row.id === relinkOwnerId)
       .map((row) => row.id);
     const open = isOpenBill(candidate);
