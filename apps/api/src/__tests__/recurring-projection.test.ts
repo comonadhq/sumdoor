@@ -7884,7 +7884,14 @@ test.each(["paid", "paid_different", "late"] as const)(
         .where(eq(billOccurrences.id, id));
       const earlier = await recurringProjection(db, spaceId, range);
       expect(earlier.committed).toEqual(open.committed);
-      expect(earlier.rows).toEqual(open.rows);
+      expect(open.rows.find((row) => row.occurrenceId === id)?.payingAccountId).toBeNull();
+      expect(earlier.rows).toEqual(
+        open.rows.map((row) =>
+          row.occurrenceId === id
+            ? { ...row, payingAccountId: loans.schedule.payingAccountId }
+            : row,
+        ),
+      );
       const posted = await recurringProjection(db, spaceId, { ...range, asOf: "2026-09-12" });
       expect(posted.committed).toEqual(committedPayment);
       expect(posted.rows).toHaveLength(1);
@@ -8953,3 +8960,69 @@ test.each(["member", "skip", "manual"] as const)(
       }
     }),
 );
+
+test("[control:B20-HISTORICAL-PAYER-DB] reopened September rent uses its original Account and dated balance after a payer change", () =>
+  withProjection(async (db, spaceId) => {
+    const rent = await unpaidRent(db, spaceId, "auto");
+    const original = rent.series.primaryAccountId;
+    const paid = await liveRent(db, rent, rentDates.posted);
+    expect(paid.paid).toMatchObject([
+      { payload: { seriesId: rent.series.id, transactionId: paid.transactionId } },
+    ]);
+    const next = await checking(db, spaceId);
+    const { accountId, transactionId } = await next("Rent", octoberPayment, -50_000);
+    await detectSeries(db, spaceId, afterOctober.asOf, { transactionId });
+    expect(await rent.stored()).toMatchObject([
+      {
+        seriesId: rent.series.id,
+        expectedDate: rentDates.posted,
+        transactionId: paid.transactionId,
+        status: "paid",
+      },
+      { seriesId: rent.series.id, expectedDate: octoberPayment, transactionId, status: "paid" },
+    ]);
+    const [current] = await db
+      .select()
+      .from(recurringSeries)
+      .where(eq(recurringSeries.id, rent.series.id));
+    expect(current?.primaryAccountId).toBe(accountId);
+    const asOf = "2026-09-09";
+    await rentBalance(db, rent, asOf, 30_000);
+    await rentBalance(db, rent, rentDates.posted, -20_000);
+    await db.insert(accountBalancesDaily).values({
+      spaceId,
+      accountId,
+      date: asOf,
+      balanceMinor: 80_000,
+      currency: "EUR",
+      source: "derived",
+    });
+    const result = await recurringProjection(db, spaceId, { ...september, asOf });
+    expect({
+      original: result.accounts.find((row) => row.accountId === original)?.balanceMinor,
+      current: result.accounts.find((row) => row.accountId === accountId)?.balanceMinor,
+      rows: result.rows,
+    }).toMatchObject({
+      original: 30_000,
+      current: 80_000,
+      rows: [
+        {
+          payingAccountId: original,
+          dueDate: rentDates.posted,
+          status: "expected",
+          transactionId: null,
+          projectedBalanceMinor: -20_000,
+          mayNotBeCovered: true,
+          committedMinor: 50_000,
+        },
+      ],
+    });
+    expect((await recurringProjection(db, spaceId, september)).rows).toMatchObject([
+      {
+        payingAccountId: accountId,
+        transactionId: paid.transactionId,
+        status: "paid",
+        cashMinor: null,
+      },
+    ]);
+  }));

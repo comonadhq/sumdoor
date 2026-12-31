@@ -721,7 +721,11 @@ export function orderedBills(
       transactionId: reopen ? null : row.transactionId,
       status: reopen ? "expected" : row.status,
       payingAccountId:
-        series?.primaryAccountId ?? previous?.payingAccountId ?? row.paymentAccountId ?? null,
+        (reopen ? row.paymentAccountId : undefined) ??
+        series?.primaryAccountId ??
+        previous?.payingAccountId ??
+        row.paymentAccountId ??
+        null,
       importance: series?.importance ?? previous?.importance ?? "other",
       direction: series?.direction ?? previous?.direction ?? "outflow",
       amountMinor: row.overrideAmountMinor ?? row.expectedMinor,

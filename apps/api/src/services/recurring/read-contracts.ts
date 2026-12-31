@@ -790,8 +790,7 @@ export async function recurringProjection(
     return {
       ...b,
       paymentDate: payment?.effectiveDate ?? null,
-      ...(b.source === "invoice" &&
-        payment?.effectiveDate &&
+      ...(payment?.effectiveDate &&
         payment.effectiveDate > asOf && { paymentAccountId: payment.accountId }),
       expectedMinor: b.expectedMinor === null ? null : BigInt(b.expectedMinor),
       overrideAmountMinor: b.overrideAmountMinor === null ? null : BigInt(b.overrideAmountMinor),

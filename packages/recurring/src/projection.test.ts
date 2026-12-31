@@ -3079,3 +3079,44 @@ test("[control:B20-SHIFTED-TOLERANCE] a shared skip takes the exact amount befor
   });
   expect(result.committed).toEqual([{ currency: "EUR", amountMinor: 25_100n }]);
 });
+
+test.each([
+  { source: "series", reopened: true },
+  { source: "loan_payment", reopened: true },
+  { source: "series", reopened: false },
+  { source: "loan_payment", reopened: false },
+] as const)(
+  "[control:B20-HISTORICAL-PAYER] a $source bill uses the linked payer only when reopened $reopened",
+  ({ source, reopened }) => {
+    const rent = source === "series";
+    const stored = {
+      ...(rent ? detachedBill : targetBill),
+      source,
+      expectedMinor: 50_000n,
+      status: "paid" as const,
+      transactionId: payment.id,
+      paymentDate: payment.effectiveDate,
+      paymentAccountId: "original",
+    };
+    const result = projectBills({
+      ...september,
+      asOf: reopened ? "2026-09-09" : payment.effectiveDate,
+      series: rent ? [{ ...nextPayment, targetAccountId: null }] : [],
+      occurrences: [stored],
+      schedules: rent ? [] : [septemberSchedule],
+      accounts: [
+        { ...payer, accountId: "original", balanceMinor: 30_000n },
+        { ...payer, balanceMinor: 80_000n },
+      ],
+    });
+    expect(result.rows).toMatchObject([
+      {
+        payingAccountId: reopened ? "original" : payer.accountId,
+        transactionId: reopened ? null : payment.id,
+        cashMinor: reopened ? -50_000n : null,
+        projectedBalanceMinor: reopened ? -20_000n : 80_000n,
+        mayNotBeCovered: reopened,
+      },
+    ]);
+  },
+);
