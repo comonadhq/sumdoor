@@ -2356,3 +2356,30 @@ test("[control:B20-TIE-PAYMENT] a schedule between two loans leaves a third loan
     transactionId: payment.id,
   });
 });
+
+test.each([false, true])(
+  "[control:B20-TIE-ONE-PAYMENT] one payment covers one loan with schedules in reverse order %s",
+  (reverse) => {
+    const loans = tiedLoans("paid");
+    const schedules = ["2026-09-11", "2026-09-19"].map((dueDate) => ({
+      ...septemberSchedule,
+      dueDate,
+    }));
+    if (reverse) schedules.reverse();
+    const result = projectBills({
+      ...loans,
+      series: [
+        { ...largeLoan, day: 11, nextExpected: "2026-10-11" },
+        { ...largeLoan, id: "second", day: 19, nextExpected: "2026-10-19" },
+      ],
+      occurrences: loans.occurrences.slice(0, 1),
+      schedules,
+    });
+    expect(result.committed).toEqual([{ currency: "EUR", amountMinor: 50_000n }]);
+    expect(result.rows).toMatchObject([
+      { dueDate: "2026-09-15", status: "paid", transactionId: "manual" },
+      { dueDate: "2026-09-19", committedMinor: 50_000n },
+    ]);
+    expect(schedules[0]?.dueDate).toBe(reverse ? "2026-09-19" : "2026-09-11");
+  },
+);

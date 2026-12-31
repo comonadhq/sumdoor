@@ -5603,7 +5603,15 @@ async function monthlyLoans(db: Db, spaceId: string) {
   }
 
   const bill = { spaceId, targetAccountId, cadence, currency, source };
-  return { series, bill, pay, schedule };
+  async function dueInOctober(day: string) {
+    const id = uuid();
+    await series(id, day, undefined, 50_000);
+    await db
+      .update(recurringSeries)
+      .set({ nextExpected: "2026-10-" + day })
+      .where(eq(recurringSeries.id, id));
+  }
+  return { series, bill, pay, schedule, dueInOctober };
 }
 
 test.each([
@@ -6778,21 +6786,13 @@ test("[control:B20-MUTED-SKIP-DECISION-DB] unmuting the only loan restores its O
   skippedLoanRollback("muted"));
 
 async function skippedMidmonthLoan(db: Db, spaceId: string) {
-  const { series, bill, schedule } = await monthlyLoans(db, spaceId);
+  const { series, bill, schedule, dueInOctober } = await monthlyLoans(db, spaceId);
   await db.insert(billOccurrences).values({
     ...bill,
     expectedDate: midSeptember.asOf,
     expectedMinor: 50_000,
     status: "skipped",
   });
-  async function dueInOctober(day: string) {
-    const id = uuid();
-    await series(id, day, undefined, 50_000);
-    await db
-      .update(recurringSeries)
-      .set({ nextExpected: "2026-10-" + day })
-      .where(eq(recurringSeries.id, id));
-  }
   return { series, bill, schedule, dueInOctober };
 }
 
@@ -6992,3 +6992,81 @@ test("[control:B20-LOAN-MERGE-DUE-DB] a loan payment already linked to July keep
       [{ seriesId: null, status: "late", transactionId: canonicalId, expectedDate: "2026-07-10" }],
     );
   }));
+
+test("[control:B20-TIE-SMALLER-DB] a schedule between two loans leaves the smaller loan due the next day", () =>
+  withProjection(async (db, spaceId) => {
+    const { series, schedule, dueInOctober } = await monthlyLoans(db, spaceId);
+    await dueInOctober("11");
+    await dueInOctober("19");
+    await series(uuid(), "16", undefined, 15_000);
+    const asOf = "2026-09-10";
+    await db.insert(accountBalancesDaily).values({
+      spaceId,
+      accountId: schedule.payingAccountId,
+      date: asOf,
+      balanceMinor: 40_000,
+      currency: "EUR",
+      source: "derived",
+    });
+    const result = await recurringProjection(db, spaceId, { ...september, asOf }, [
+      { ...schedule, dueDate: "2026-09-15" },
+    ]);
+    expect(result.committed).toEqual([{ currency: "EUR", amountMinor: 65_000 }]);
+    expect(result.rows).toMatchObject([
+      { ...shortfall, dueDate: "2026-09-15", status: "expected" },
+      { dueDate: "2026-09-16", committedMinor: 15_000 },
+    ]);
+  }));
+
+test("[control:B20-OUTSIDE-PAID-DB] a smaller schedule outside both windows stays due beside a shifted payment", () =>
+  withProjection(async (db, spaceId) => {
+    const { series, bill, schedule, dueInOctober } = await monthlyLoans(db, spaceId);
+    await dueInOctober("26");
+    const seriesId = uuid();
+    const transactionId = await series(seriesId, "04", "14", 50_000);
+    await db.insert(billOccurrences).values({
+      ...bill,
+      source: "series",
+      seriesId,
+      expectedDate: "2026-09-14",
+      expectedMinor: 50_000,
+      status: "paid",
+      transactionId,
+    });
+    const result = await recurringProjection(db, spaceId, lateSeptember, [
+      { ...schedule, dueDate: "2026-09-15", amountMinor: 15_000n },
+    ]);
+    expect(result.committed).toEqual([{ currency: "EUR", amountMinor: 15_000 }]);
+    expect(result.rows).toMatchObject([
+      { dueDate: "2026-09-14", status: "paid", transactionId },
+      { dueDate: "2026-09-15", committedMinor: 15_000 },
+    ]);
+  }));
+
+test.each([false, true])(
+  "[control:B20-TIE-ONE-SKIP-DB] one skip covers one loan with schedules in reverse order %s",
+  (reverse) =>
+    withProjection(async (db, spaceId) => {
+      const { bill, schedule, dueInOctober } = await monthlyLoans(db, spaceId);
+      await dueInOctober("11");
+      await dueInOctober("19");
+      await db.insert(billOccurrences).values({
+        ...bill,
+        expectedDate: "2026-09-15",
+        expectedMinor: 50_000,
+        status: "skipped",
+      });
+      const schedules = ["2026-09-11", "2026-09-19"].map((dueDate) => ({ ...schedule, dueDate }));
+      const result = await recurringProjection(
+        db,
+        spaceId,
+        lateSeptember,
+        reverse ? schedules.reverse() : schedules,
+      );
+      expect(result.committed).toEqual(committedPayment);
+      expect(result.rows).toMatchObject([
+        { dueDate: "2026-09-15", status: "skipped" },
+        { dueDate: "2026-09-19", committedMinor: 50_000 },
+      ]);
+    }),
+);

@@ -98,7 +98,11 @@
         "B20-SUGGEST-SKIP-DECISION-DB",
         "B20-MUTED-SKIP-DECISION-DB",
         "B20-PEER-MUTED-DB",
-        "B20-PEER-SKIP-DB"
+        "B20-PEER-SKIP-DB",
+        "B20-TIE-SMALLER-DB",
+        "B20-OUTSIDE-PAID-DB",
+        "B20-TIE-ONE-SKIP-DB",
+        "B20-TIE-ONE-PAYMENT"
       ]
     },
     {
