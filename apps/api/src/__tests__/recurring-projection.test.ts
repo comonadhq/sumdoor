@@ -6251,3 +6251,32 @@ test("[control:B20-MANUAL-LATE-DB] a manual payment keeps its link when its date
       await db.select().from(billOccurrences).where(eq(billOccurrences.spaceId, spaceId)),
     ).toMatchObject([{ ...septemberBill, status: "late", transactionId }]);
   }));
+
+test.each(["tombstoned", "muted", "rejected"] as const)(
+  "[control:B20-INACTIVE-ROLLBACK-DB] a %s loan cannot reopen a skipped date on the active loan",
+  (status) =>
+    withProjection(async (db, spaceId, userId) => {
+      const { active, series, septemberBill, october } = await loanWithOctoberPayment(db, spaceId);
+      const oldId = uuid();
+      await series(oldId, "10");
+      if (status === "rejected") {
+        const [old] = await db.select().from(recurringSeries).where(eq(recurringSeries.id, oldId));
+        if (!old) throw new Error("Missing rejected loan");
+        const { direction, currency, matchRule, evidenceIds, memberTransactionIds } = old;
+        await db.insert(recurringRejections).values({
+          spaceId,
+          direction,
+          currency,
+          matchRule,
+          evidenceIds,
+          memberTransactionIds,
+        });
+      } else await db.update(recurringSeries).set({ status }).where(eq(recurringSeries.id, oldId));
+      await db.insert(billOccurrences).values({ ...septemberBill, status: "skipped" });
+      await unlinkPayment(db, spaceId, userId, october);
+      await withPinnedDay(afterOctober.asOf, () => excludeLoan(db, spaceId, october));
+      expect(
+        await db.select().from(recurringSeries).where(eq(recurringSeries.id, active.id)),
+      ).toMatchObject([{ lastSeen: "2026-08-10", nextExpected: octoberPayment }]);
+    }),
+);

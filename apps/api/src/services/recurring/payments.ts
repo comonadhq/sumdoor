@@ -418,6 +418,7 @@ export async function reconcileSeriesPayments(
     lastSeen: string | null;
   }[],
   targetSeries: readonly (typeof recurringSeries.$inferSelect)[],
+  eligibility: { eligible: ReadonlySet<string>; active: ReadonlySet<string> },
   canonical: Awaited<ReturnType<typeof canonicalRecurringMembers>>,
   affected: string[] | undefined,
 ) {
@@ -542,17 +543,25 @@ export async function reconcileSeriesPayments(
         candidate = { ...bill, transactionId, status };
       }
     }
+    const eligibleTargets = targets.filter((row) => eligibility.eligible.has(row.id));
+    const competingTargets = bill.seriesId
+      ? targets
+      : eligibleTargets.length
+        ? eligibleTargets
+        : targets.filter((row) => eligibility.active.has(row.id));
     const ownerId =
       owner?.id ??
-      (targets.length > 1
-        ? targetBillOwner(targets.map(calendarSeries), {
+      (competingTargets.length > 1
+        ? targetBillOwner(competingTargets.map(calendarSeries), {
             transactionId: candidate.transactionId,
             amountMinor: targetBillAmount(candidate),
             currency: candidate.currency,
             dueDate: candidate.expectedDate,
           })
         : undefined);
-    const seriesIds = ownerId ? [ownerId] : targets.map((row) => row.id);
+    const seriesIds = competingTargets
+      .filter((row) => !ownerId || row.id === ownerId)
+      .map((row) => row.id);
     const open = isOpenBill(candidate);
     const state = open && candidate.status !== "missed" ? "open" : "closed";
     for (const id of seriesIds) {

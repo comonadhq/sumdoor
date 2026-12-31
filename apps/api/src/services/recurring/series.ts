@@ -25,7 +25,7 @@ import {
   type RecurringMember,
 } from "../ledger/read-contracts";
 import { reconcileSeriesPayments } from "./payments";
-import { calendarSeries, eligibleSeries } from "./read-contracts";
+import { activeSeries, calendarSeries, eligibleSeries } from "./read-contracts";
 import { withRecurringWrite } from "./write";
 
 function evidence(spaceId: string, proposal: Series) {
@@ -309,6 +309,22 @@ export async function recheckHistory(db: Db, spaceId: string, transactionId?: st
   });
   const asOf = today(await timeZone(db, spaceId));
   const targets = rows.flatMap((row) => (row.targetAccountId ? [row.targetAccountId] : []));
+  const active = new Set(
+    targets.length
+      ? (
+          await db
+            .select({ id: series.id })
+            .from(series)
+            .where(
+              and(
+                activeSeries(db, spaceId),
+                eq(series.direction, "outflow"),
+                inArray(series.targetAccountId, targets),
+              ),
+            )
+        ).map((row) => row.id)
+      : [],
+  );
   const targetSeries =
     affected && targets.length
       ? await db
@@ -322,6 +338,7 @@ export async function recheckHistory(db: Db, spaceId: string, transactionId?: st
     asOf,
     histories,
     targetSeries,
+    { eligible, active },
     canonical,
     affected,
   );

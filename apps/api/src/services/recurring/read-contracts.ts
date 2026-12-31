@@ -97,7 +97,7 @@ export async function confirmedMembership(db: Db, spaceId: string, transactionId
   return (await confirmedMemberships(db, spaceId, [transactionId])).get(transactionId) ?? null;
 }
 
-function activeSeries(db: Db, spaceId: string) {
+export function activeSeries(db: Db, spaceId: string) {
   return and(
     eq(series.spaceId, spaceId),
     inArray(series.status, ["early_detection", "mature"]),
