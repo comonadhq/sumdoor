@@ -4553,3 +4553,70 @@ test("[control:B20-OPEN-DATE] an exact open date comes before a payment on an ea
   ]);
   expect(result.committed).toEqual([{ currency: "EUR", amountMinor: 50_000n }]);
 });
+
+test.each(
+  [false, true].flatMap((reverse) => [
+    { variant: "shared skip", reverse, expectedMinor: 50_000n, larger: 55_000n },
+    { variant: "skip without series", reverse, expectedMinor: 50_000n, larger: 55_000n },
+    { variant: "shared series", reverse, expectedMinor: 50_000n, larger: 55_000n },
+    { variant: "unknown amount", reverse, expectedMinor: null, larger: 52_000n },
+    { variant: "different digit counts", reverse, expectedMinor: 100_000n, larger: 105_000n },
+  ]),
+)(
+  "[control:B20-AMOUNT-ORDER] $variant keeps the same amounts with reversed payer IDs $reverse",
+  ({ variant, reverse, expectedMinor, larger }) => {
+    const smaller = reverse ? highLoanId : lowLoanId;
+    const other = reverse ? lowLoanId : highLoanId;
+    const open = variant === "shared series";
+    const past = { ...largeLoan, nextExpected: "2026-10-10" };
+    const series = open
+      ? [largeLoan, { ...smallLoan, nextExpected: "2026-10-12" }]
+      : variant === "skip without series" || variant === "different digit counts"
+        ? []
+        : [past, { ...past, id: "second" }];
+    const schedules = [
+      {
+        ...septemberSchedule,
+        payingAccountId: smaller,
+        amountMinor: (expectedMinor ?? 50_000n) - 5_000n,
+      },
+      { ...septemberSchedule, payingAccountId: other, amountMinor: larger },
+    ];
+    const result = projectBills({
+      ...september,
+      asOf: "2026-09-15",
+      accounts: [payer, { ...payer, accountId: smaller }, { ...payer, accountId: other }],
+      series,
+      occurrences: open ? [] : [{ ...targetBill, status: "skipped", expectedMinor }],
+      schedules,
+    });
+    expect(result.rows.find((row) => row.payingAccountId === other)).toMatchObject({
+      amountMinor: larger,
+      status: "overdue",
+    });
+    expect(
+      result.rows.find((row) => row.payingAccountId === (open ? payer.accountId : smaller)),
+    ).toMatchObject({ amountMinor: expectedMinor, status: open ? "overdue" : "skipped" });
+    expect(result.committed).toEqual([{ currency: "EUR", amountMinor: open ? 105_000n : larger }]);
+  },
+);
+
+test("[control:B20-AMOUNT-DIGITS] equal historical gaps use the lower loan amount", () => {
+  const past = { ...largeLoan, nextExpected: "2026-10-10" };
+  const higher = { ...past, id: lowLoanId, expectedMinor: 105_000n };
+  const lower = { ...past, id: highLoanId, expectedMinor: 95_000n };
+  const result = projectBills({
+    ...september,
+    accounts: [payer],
+    series: [higher, lower],
+    occurrences: [],
+    memberPayments: [higher, lower].map((loan) => ({
+      ...loanMember(loan, "2026-09-10"),
+      payments: [{ ...payment, id: loan.id, amountMinor: -loan.expectedMinor }],
+    })),
+    schedules: [{ ...septemberSchedule, amountMinor: 100_000n }],
+  });
+  expect(result.rows).toMatchObject([
+    { seriesId: lower.id, transactionId: lower.id, amountMinor: 100_000n },
+  ]);
+});

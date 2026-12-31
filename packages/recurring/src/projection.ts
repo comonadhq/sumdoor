@@ -243,11 +243,24 @@ type OwnedSlot = {
 
 type ScheduleSlot = SingleUseSlot | OwnedSlot;
 
+function compareMinor(a: bigint | null, b: bigint | null) {
+  if (a === b) return 0;
+  if (a === null) return 1;
+  if (b === null) return -1;
+  return a < b ? -1 : 1;
+}
+
+function compareSchedules(a: ScheduleRow | Bill, b: ScheduleRow | Bill) {
+  return (
+    compareMinor(a.amountMinor, b.amountMinor) || scheduleOrder(a).localeCompare(scheduleOrder(b))
+  );
+}
+
 function compareOwnedSlots(a: OwnedSlot, b: OwnedSlot) {
   return (
     a.day - b.day ||
     a.margin - b.margin ||
-    String(a.owner.expectedMinor).localeCompare(String(b.owner.expectedMinor)) ||
+    compareMinor(a.owner.expectedMinor, b.owner.expectedMinor) ||
     a.owner.primaryAccountId.localeCompare(b.owner.primaryAccountId) ||
     a.owner.id.localeCompare(b.owner.id)
   );
@@ -646,7 +659,7 @@ export function orderedBills(
     const previous = bills.get(id) ?? candidates.get(id);
     expectedByBill.set(bill, bill.amountMinor);
     const selected =
-      previous && (previous.source === "series" || scheduleOrder(previous) <= scheduleOrder(bill))
+      previous && (previous.source === "series" || compareSchedules(previous, bill) <= 0)
         ? previous
         : bill;
     if (bill.dueDate <= to) {
@@ -692,7 +705,8 @@ export function orderedBills(
     const entries: (FeedRow & { nearest: readonly CalendarSeries[] })[] = [];
     feed.sort(
       (a, b) =>
-        a.schedule.dueDate.localeCompare(b.schedule.dueDate) || a.order.localeCompare(b.order),
+        a.schedule.dueDate.localeCompare(b.schedule.dueDate) ||
+        compareSchedules(a.schedule, b.schedule),
     );
     const historical: OwnedSlot[] = [];
     for (const owner of group) {
@@ -887,7 +901,7 @@ export function orderedBills(
         a.bestDist - b.bestDist ||
         a.schedule.dueDate.localeCompare(b.schedule.dueDate) ||
         a.target.localeCompare(b.target) ||
-        a.order.localeCompare(b.order),
+        compareSchedules(a.schedule, b.schedule),
     );
   const targetEdges = new Map<string, Map<ScheduleRow, ScheduleEdge[]>>();
   for (const { schedule, target, peerId, series, dayWindow, rawDates, closest } of schedules) {
@@ -1103,14 +1117,16 @@ export function orderedBills(
     .map(([, bill]) => bill);
 }
 
+const postgresBigintDigits = 19;
+
 export function scheduleOrder(bill: Bill | Omit<ScheduleRow, "spaceId">) {
   return JSON.stringify([
+    bill.amountMinor?.toString().padStart(postgresBigintDigits, "0"),
     bill.source,
-    bill.payingAccountId,
     bill.currency,
-    String(bill.amountMinor),
     bill.importance,
     bill.name,
+    bill.payingAccountId,
   ]);
 }
 

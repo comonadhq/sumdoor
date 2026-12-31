@@ -10895,3 +10895,53 @@ test("[control:B20-OPEN-DATE-DB] an exact open date comes before a payment on an
     ]);
     expect(result.committed).toEqual([{ currency: "EUR", amountMinor: 50_000 }]);
   }));
+
+test.each(
+  [false, true].flatMap((reverse) => [
+    { variant: "shared skip", reverse },
+    { variant: "skip without series", reverse },
+    { variant: "shared series", reverse },
+  ]),
+)(
+  "[control:B20-AMOUNT-ORDER-DB] $variant keeps the same amounts with reversed payer IDs $reverse",
+  ({ variant, reverse }) =>
+    withProjection(async (db, spaceId) => {
+      const { schedule, bill, series, dueInOctober } = await monthlyLoans(db, spaceId);
+      const [low, high] = orderedIds(await emptyPayer(db, spaceId), await emptyPayer(db, spaceId));
+      const smaller = reverse ? high : low;
+      const other = reverse ? low : high;
+      const dueDate = "2026-09-10";
+      const open = variant === "shared series";
+      if (open) {
+        await series(uuid(), "10");
+        const second = uuid();
+        await series(second, "12", undefined, 15_000);
+        await db
+          .update(recurringSeries)
+          .set({ nextExpected: "2026-10-12" })
+          .where(eq(recurringSeries.id, second));
+      } else {
+        if (variant === "shared skip") {
+          await dueInOctober("10");
+          await dueInOctober("10");
+        }
+        await db
+          .insert(billOccurrences)
+          .values({ ...bill, expectedDate: dueDate, expectedMinor: 50_000, status: "skipped" });
+      }
+      const result = await recurringProjection(db, spaceId, midSeptember, [
+        { ...schedule, dueDate, payingAccountId: smaller, amountMinor: 45_000n },
+        { ...schedule, dueDate, payingAccountId: other, amountMinor: 55_000n },
+      ]);
+      expect(result.rows.find((row) => row.payingAccountId === other)).toMatchObject({
+        amountMinor: 55_000,
+        status: "overdue",
+      });
+      expect(
+        result.rows.find(
+          (row) => row.payingAccountId === (open ? schedule.payingAccountId : smaller),
+        ),
+      ).toMatchObject({ amountMinor: 50_000, status: open ? "overdue" : "skipped" });
+      expect(result.committed).toEqual([{ currency: "EUR", amountMinor: open ? 105_000 : 55_000 }]);
+    }),
+);
