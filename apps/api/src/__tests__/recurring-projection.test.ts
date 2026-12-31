@@ -6428,3 +6428,60 @@ test.each([
       expect(result.committed).toEqual([{ currency: "EUR", amountMinor: remaining }]);
     }),
 );
+
+test.each(["muted", "tombstoned", "suggest"] as const)(
+  "[control:B20-RESTORE-OWNER-DB] a loan outside the calendar (%s) reclaims its payment after import restore",
+  (mode) =>
+    withProjection(async (db, spaceId) => {
+      const { series, bill } = await monthlyLoans(db, spaceId);
+      const first = uuid();
+      const transactionId = await series(first, "10", "10");
+      const id = uuid();
+      await db.insert(billOccurrences).values({
+        ...bill,
+        id,
+        expectedDate: "2026-09-10",
+        expectedMinor: 50_000,
+        status: "paid",
+        transactionId,
+      });
+      const second = uuid();
+      if (mode === "suggest") {
+        await setRecurringDetection(db, spaceId, mode);
+        await series(second, "12");
+        await db
+          .update(recurringSeries)
+          .set({ userConfirmed: true })
+          .where(eq(recurringSeries.id, second));
+        await db.insert(billOccurrences).values({
+          ...bill,
+          seriesId: second,
+          source: "series",
+          expectedDate: "2026-09-12",
+          expectedMinor: 15_000,
+        });
+      } else
+        await db.update(recurringSeries).set({ status: mode }).where(eq(recurringSeries.id, first));
+      const stored = () => db.select().from(billOccurrences).where(eq(billOccurrences.id, id));
+      await withPinnedDay(lateSeptember.asOf, async () => {
+        const restore = await undoLoans(db, spaceId, [transactionId]);
+        expect(await stored()).toMatchObject([
+          { seriesId: null, status: "overdue", transactionId: null },
+        ]);
+        await restore();
+        expect(await stored()).toMatchObject([{ seriesId: null, status: "paid", transactionId }]);
+      });
+      const result = await recurringProjection(db, spaceId, lateSeptember);
+      expect(result.committed).toEqual(
+        mode === "suggest" ? [{ currency: "EUR", amountMinor: 15_000 }] : [],
+      );
+      if (mode === "suggest")
+        expect(
+          result.rows.find((row) => row.seriesId === second && row.dueDate === "2026-09-12"),
+        ).toMatchObject({
+          amountMinor: 15_000,
+          status: "overdue",
+          transactionId: null,
+        });
+    }),
+);

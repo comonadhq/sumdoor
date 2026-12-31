@@ -553,23 +553,41 @@ export async function reconcileSeriesPayments(
       : eligibleTargets.length
         ? eligibleTargets
         : targets.filter((row) => eligibility.active.has(row.id));
-    const ownerId =
-      owner?.id ??
-      (competingTargets.length > 1
-        ? targetBillOwner(competingTargets.map(calendarSeries), {
-            transactionId: candidate.transactionId,
-            amountMinor: targetBillAmount(candidate),
-            currency: candidate.currency,
-            dueDate: candidate.expectedDate,
-          })
-        : undefined);
-    const seriesIds = competingTargets
-      .filter((row) => !ownerId || row.id === ownerId)
+    const competingIds = new Set(competingTargets.map((row) => row.id));
+    const relinkTargets = bill.seriesId
+      ? targets
+      : targets.filter((row) => competingIds.has(row.id) || bySeries.get(row.id)?.changed);
+    function ownerIdFor(group: typeof targets) {
+      if (owner || group.length < 2) return owner?.id;
+      return targetBillOwner(group.map(calendarSeries), {
+        transactionId: candidate.transactionId,
+        amountMinor: targetBillAmount(candidate),
+        currency: candidate.currency,
+        dueDate: candidate.expectedDate,
+      });
+    }
+    const decisionOwnerId = ownerIdFor(competingTargets);
+    const decisionIds = competingTargets
+      .filter((row) => !decisionOwnerId || row.id === decisionOwnerId)
+      .map((row) => row.id);
+    const relinkOwnerId =
+      relinkTargets.length === competingTargets.length
+        ? decisionOwnerId
+        : ownerIdFor(relinkTargets);
+    const relinkSeriesIds = relinkTargets
+      .filter((row) => !relinkOwnerId || row.id === relinkOwnerId)
       .map((row) => row.id);
     const open = isOpenBill(candidate);
-    const state = open && candidate.status !== "missed" ? "open" : "closed";
-    for (const id of seriesIds) {
-      if (seriesIds.length === 1) decisions.get(id)?.set(candidate.expectedDate, state);
+    const [decisionId] = decisionIds;
+    if (
+      decisionIds.length === 1 &&
+      decisionId &&
+      (!relinkOwnerId || relinkOwnerId === decisionId)
+    ) {
+      const state = open && candidate.status !== "missed" ? "open" : "closed";
+      decisions.get(decisionId)?.set(candidate.expectedDate, state);
+    }
+    for (const id of relinkSeriesIds) {
       const stored = storedDates.get(id) ?? [];
       stored.push(candidate.expectedDate);
       storedDates.set(id, stored);
