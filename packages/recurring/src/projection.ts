@@ -503,7 +503,21 @@ export function orderedBills(
           ? Math.abs(calendarDay(closest) - calendarDay(schedule.dueDate))
           : Infinity;
       const slot = `${target}\0${closest}`;
-      const amountRank = !peerId && singleUseSlots.get(slot) === schedule.amountMinor ? 0 : 1;
+      const storedMinor = peerId ? undefined : singleUseSlots.get(slot);
+      const amountRank =
+        storedMinor === schedule.amountMinor
+          ? 0
+          : storedMinor != null &&
+              owners.some(
+                (owner) =>
+                  !owner.amountAgnostic &&
+                  matchesSeriesAmount(owner, {
+                    amountMinor: storedMinor,
+                    currency: schedule.currency,
+                  }),
+              )
+            ? 1
+            : 2;
       const payerRank =
         payerSlot ||
         (series &&
@@ -534,8 +548,8 @@ export function orderedBills(
     .sort(
       (a, b) =>
         a.payerRank - b.payerRank ||
-        a.bestDist - b.bestDist ||
         a.amountRank - b.amountRank ||
+        a.bestDist - b.bestDist ||
         a.schedule.dueDate.localeCompare(b.schedule.dueDate) ||
         a.target.localeCompare(b.target) ||
         a.order.localeCompare(b.order),

@@ -3012,3 +3012,70 @@ test.each([
     expect(read()).toEqual(result);
   },
 );
+
+test.each([
+  { status: "paid", siblings: false },
+  { status: "skipped", siblings: false },
+  { status: "skipped", siblings: true },
+] as const)(
+  "[control:B20-SHIFTED-AMOUNT] the $status amount takes its own schedule with siblings $siblings",
+  ({ status, siblings }) => {
+    const stored = {
+      ...targetBill,
+      expectedMinor: 25_000n,
+      status,
+      transactionId: status === "paid" ? payment.id : null,
+      paymentDate: status === "paid" ? payment.effectiveDate : null,
+    };
+    const amountMinor = siblings ? 30_000n : 50_000n;
+    const schedules = [
+      { ...septemberSchedule, dueDate: "2026-09-12", amountMinor: 25_000n },
+      { ...septemberSchedule, dueDate: "2026-09-11", amountMinor },
+    ];
+    const read = () =>
+      projectBills({
+        ...september,
+        asOf: "2026-09-13",
+        schedules,
+        occurrences: [stored],
+        series: siblings ? [largeLoan, midmonthLoan] : [],
+        accounts: [{ ...payer, balanceMinor: 40_000n }],
+      });
+    const result = read();
+    expect(result.committed).toEqual([
+      { currency: "EUR", amountMinor: siblings ? 95_000n : 50_000n },
+    ]);
+    expect(result.rows.find((row) => row.occurrenceId === stored.id)).toMatchObject({
+      status,
+      cashMinor: null,
+    });
+    expect(result.rows.find((row) => row.dueDate === "2026-09-11")).toMatchObject({
+      status: "overdue",
+      committedMinor: amountMinor,
+      projectedBalanceMinor: siblings ? -40_000n : -10_000n,
+      mayNotBeCovered: true,
+    });
+    schedules.reverse();
+    expect(read()).toEqual(result);
+  },
+);
+
+test("[control:B20-SHIFTED-TOLERANCE] a shared skip takes the exact amount before a nearer amount within tolerance", () => {
+  const loan = {
+    ...largeLoan,
+    nextExpected: "2026-10-10",
+    expectedMinor: 25_000n,
+    membershipTolerancePct: 2,
+  };
+  const result = projectBills({
+    ...september,
+    accounts: [payer],
+    series: [loan, { ...loan, id: "second" }],
+    occurrences: [{ ...targetBill, status: "skipped", expectedMinor: 25_000n }],
+    schedules: [
+      { ...septemberSchedule, dueDate: "2026-09-12", amountMinor: 25_000n },
+      { ...septemberSchedule, dueDate: "2026-09-11", amountMinor: 25_100n },
+    ],
+  });
+  expect(result.committed).toEqual([{ currency: "EUR", amountMinor: 25_100n }]);
+});

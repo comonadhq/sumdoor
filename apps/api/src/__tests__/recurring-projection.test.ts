@@ -8813,3 +8813,59 @@ test.each([
       });
     }),
 );
+
+test.each([
+  { status: "paid", siblings: false },
+  { status: "skipped", siblings: false },
+  { status: "skipped", siblings: true },
+] as const)(
+  "[control:B20-SHIFTED-AMOUNT-DB] the $status loan leaves the nearer schedule due with siblings $siblings",
+  ({ status, siblings }) =>
+    withProjection(async (db, spaceId) => {
+      const { series, pay, bill, schedule } = await monthlyLoans(db, spaceId);
+      if (siblings) {
+        await series(uuid(), "10");
+        await series(uuid(), "15");
+      }
+      const asOf = "2026-09-13";
+      await db.insert(accountBalancesDaily).values({
+        spaceId,
+        accountId: schedule.payingAccountId,
+        date: asOf,
+        balanceMinor: 40_000,
+        currency: "EUR",
+        source: "derived",
+      });
+      const expectedDate = "2026-09-10";
+      const id = uuid();
+      await db.insert(billOccurrences).values({
+        ...bill,
+        id,
+        status,
+        expectedDate,
+        expectedMinor: 25_000,
+        transactionId: status === "paid" ? await pay(expectedDate, undefined, 25_000) : null,
+      });
+      const schedules = [
+        { ...schedule, dueDate: "2026-09-12", amountMinor: 25_000n },
+        { ...schedule, dueDate: "2026-09-11", amountMinor: siblings ? 30_000n : 50_000n },
+      ];
+      const read = () => recurringProjection(db, spaceId, { ...september, asOf }, schedules);
+      const result = await read();
+      expect(result.committed).toEqual([
+        { currency: "EUR", amountMinor: siblings ? 95_000 : 50_000 },
+      ]);
+      expect(result.rows.find((row) => row.occurrenceId === id)).toMatchObject({
+        status,
+        cashMinor: null,
+      });
+      expect(result.rows.find((row) => row.dueDate === "2026-09-11")).toMatchObject({
+        status: "overdue",
+        committedMinor: siblings ? 30_000 : 50_000,
+        projectedBalanceMinor: siblings ? -40_000 : -10_000,
+        mayNotBeCovered: true,
+      });
+      schedules.reverse();
+      expect(await read()).toEqual(result);
+    }),
+);
