@@ -287,6 +287,7 @@
         "B20-SUGGEST-OWNER-DB",
         "B20-RELINK-SKIP-DB",
         "B20-RELINK-RESTORE-DB",
+        "B20-SPECIFIC-SKIP-DB",
         "B20-SAME-DAY-LOAN-DB"
       ]
     },

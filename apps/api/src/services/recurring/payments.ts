@@ -594,7 +594,12 @@ export async function reconcileSeriesPayments(
       eligibility.active.has(row.id) ||
       (row.status === "muted" && eligibility.nonRejected.has(row.id));
     const includeInactive = targets.some((row) => changed(row) && !activeOrMuted(row));
-    const specific = matchesEligibleAmount(eligibleTargets.map(calendarSeries), candidate);
+    const specific = matchesEligibleAmount(
+      targets
+        .filter((row) => competingIds.has(row.id) || eligibility.active.has(row.id))
+        .map(calendarSeries),
+      candidate,
+    );
     const peerTargets = bill.seriesId
       ? targets
       : targets.filter((row) => {

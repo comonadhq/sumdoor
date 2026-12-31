@@ -7616,3 +7616,43 @@ test.each([
       });
     }),
 );
+
+test.each(["with", "without"])(
+  "[control:B20-SPECIFIC-SKIP-DB] a suggested loan keeps its matching skip %s a confirmed loan",
+  (sibling) =>
+    withProjection(async (db, spaceId, userId) => {
+      const { active, series, bill, october } = await loanWithOctoberPayment(db, spaceId);
+      await setRecurringDetection(db, spaceId, "suggest");
+      if (sibling === "with") {
+        const confirmed = uuid();
+        await series(confirmed, "25", undefined, 25_000);
+        await db
+          .update(recurringSeries)
+          .set({ userConfirmed: true })
+          .where(eq(recurringSeries.id, confirmed));
+      }
+      const peer = uuid();
+      await series(peer, "12", undefined, 15_000);
+      await db
+        .update(recurringSeries)
+        .set({ status: "muted", amountAgnostic: true })
+        .where(eq(recurringSeries.id, peer));
+      await db.insert(billOccurrences).values({
+        ...bill,
+        expectedDate: "2026-09-12",
+        expectedMinor: 50_000,
+        status: "skipped",
+      });
+      await rollBackOctober(db, spaceId, userId, "loan", october, afterOctober.asOf);
+      expect(
+        await db.select().from(recurringSeries).where(eq(recurringSeries.id, active.id)),
+      ).toMatchObject([
+        {
+          lastSeen: "2026-08-10",
+          nextExpected: "2026-10-10",
+          userConfirmed: false,
+          amountAgnostic: false,
+        },
+      ]);
+    }),
+);
