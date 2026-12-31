@@ -177,6 +177,26 @@ export function paymentStatus(
   return amountMatches(bill, payment) ? "paid" : "paid_different";
 }
 
+export function targetBillCandidates(
+  siblings: readonly CalendarSeries[],
+  { amountMinor, currency }: { amountMinor: bigint | null; currency: string | null },
+) {
+  const byAmount = siblings.filter(
+    (s) =>
+      s.amountAgnostic ||
+      amountMinor === null ||
+      amountMatches(
+        {
+          expectedMinor: s.expectedMinor,
+          currency: s.currency,
+          tolerancePct: s.membershipTolerancePct ?? 0,
+        },
+        { amountMinor, currency },
+      ),
+  );
+  return byAmount.length > 0 ? byAmount : siblings;
+}
+
 export function targetBillOwner(
   siblings: readonly CalendarSeries[],
   {
@@ -195,21 +215,8 @@ export function targetBillOwner(
     const member = siblings.find((s) => s.memberTransactionIds?.includes(transactionId));
     if (member) return member.id;
   }
-  const byAmount = siblings.filter(
-    (s) =>
-      s.amountAgnostic ||
-      amountMinor === null ||
-      amountMatches(
-        {
-          expectedMinor: s.expectedMinor,
-          currency: s.currency,
-          tolerancePct: s.membershipTolerancePct ?? 0,
-        },
-        { amountMinor, currency },
-      ),
-  );
-  if (byAmount.length === 1) return byAmount[0]?.id;
-  const pool = byAmount.length ? byAmount : siblings;
+  const pool = targetBillCandidates(siblings, { amountMinor, currency });
+  if (pool.length === 1 && pool !== siblings) return pool[0]?.id;
   if (pool.length < 2 || dueDate === undefined) return undefined;
   const covered = pool.flatMap((series) => {
     const gap = nearestScheduledGap(series, dueDate);

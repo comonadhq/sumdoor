@@ -11,6 +11,7 @@ import {
   reserveMargin,
   slotMargin,
   stepSeriesDate,
+  targetBillCandidates,
   targetBillOwner,
 } from "./payments";
 import type { Cadence, HistoryRow, Series } from "./types";
@@ -243,12 +244,14 @@ export function orderedBills(
   }
   const occurrences = input.occurrences.filter((row) => row.spaceId === spaceId);
   const stored = occurrencesBySeries(occurrences);
+  function storedAmount(row: Occurrence) {
+    return { amountMinor: row.expectedMinor ?? row.overrideAmountMinor, currency: row.currency };
+  }
   function storedOwner(group: CalendarSeries[], row: Occurrence) {
     if (group.length < 2) return group[0]?.id;
     return targetBillOwner(group, {
       transactionId: row.seriesId === null ? row.transactionId : null,
-      amountMinor: row.expectedMinor ?? row.overrideAmountMinor,
-      currency: row.currency,
+      ...storedAmount(row),
       dueDate: row.expectedDate,
     });
   }
@@ -260,8 +263,13 @@ export function orderedBills(
       if (!target || !cadence || !row.currency) continue;
       const key = targetKey(target, cadence, row.currency);
       addDate(slots, key, row.expectedDate);
-      const ownerId = direct?.id ?? storedOwner(byTarget.get(key) ?? [], row);
+      const group = byTarget.get(key) ?? [];
+      const ownerId = direct?.id ?? storedOwner(group, row);
       if (ownerId) addDate(slotsBySeries, ownerId, row.expectedDate);
+      else if (group.length >= 2) {
+        for (const sibling of targetBillCandidates(group, storedAmount(row)))
+          addDate(slotsBySeries, sibling.id, row.expectedDate);
+      }
     }
   }
   for (const series of [...byId.values()].sort((a, b) => a.id.localeCompare(b.id))) {

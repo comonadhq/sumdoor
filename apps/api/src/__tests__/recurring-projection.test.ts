@@ -6675,3 +6675,52 @@ test.each(["rent", "loan"] as const)(
       });
     }),
 );
+
+test.each(["skipped", "paid", "smaller loan"] as const)(
+  "[control:B20-MULTI-TIE-STORED-DB] a shifted schedule meets a bill between two loan dates (%s)",
+  (scenario) =>
+    withProjection(async (db, spaceId) => {
+      const { series, bill, schedule, pay } = await monthlyLoans(db, spaceId);
+      const first = uuid();
+      await series(first, "10");
+      await db
+        .update(recurringSeries)
+        .set({ nextExpected: "2026-10-10" })
+        .where(eq(recurringSeries.id, first));
+      const secondPayment = await series(uuid(), "20", "20", 50_000);
+      const smaller = scenario === "smaller loan";
+      if (smaller) {
+        const third = uuid();
+        await series(third, "15", undefined, 15_000);
+        await db
+          .update(recurringSeries)
+          .set({ nextExpected: "2026-10-15" })
+          .where(eq(recurringSeries.id, third));
+      }
+      const expectedDate = "2026-09-15";
+      const status = scenario === "paid" ? "paid" : "skipped";
+      const transactionId = status === "paid" ? await pay(expectedDate) : null;
+      const occurrenceId = uuid();
+      await db.insert(billOccurrences).values([
+        { ...bill, id: occurrenceId, expectedDate, expectedMinor: 50_000, status, transactionId },
+        {
+          ...bill,
+          expectedDate: "2026-09-20",
+          expectedMinor: 50_000,
+          status: "paid",
+          transactionId: secondPayment,
+        },
+      ]);
+      const result = await recurringProjection(db, spaceId, lateSeptember, [
+        smaller
+          ? { ...schedule, dueDate: "2026-09-13", amountMinor: 15_000n }
+          : { ...schedule, dueDate: "2026-09-14" },
+      ]);
+      expect(result.committed).toEqual(smaller ? [{ currency: "EUR", amountMinor: 15_000 }] : []);
+      expect(result.rows).toMatchObject([
+        ...(smaller ? [{ dueDate: "2026-09-13", committedMinor: 15_000 }] : []),
+        { occurrenceId, dueDate: expectedDate, status, transactionId, cashMinor: null },
+        { dueDate: "2026-09-20", status: "paid", transactionId: secondPayment },
+      ]);
+    }),
+);

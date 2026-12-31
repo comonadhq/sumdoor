@@ -2240,3 +2240,75 @@ test.each([
     expect(result.committed).toEqual([{ currency: "EUR", amountMinor: other.expectedMinor }]);
   },
 );
+
+function tiedLoans(status: "skipped" | "paid") {
+  const stored = {
+    ...septemberBill,
+    source: "loan_payment",
+    seriesId: null,
+    expectedDate: "2026-09-15",
+    status,
+    transactionId: status === "paid" ? "manual" : null,
+    paymentDate: status === "paid" ? "2026-09-15" : null,
+  } satisfies Occurrence;
+  return {
+    ...september,
+    asOf: september.to,
+    accounts: [payer],
+    series: [
+      { ...largeLoan, nextExpected: "2026-10-10" },
+      {
+        ...largeLoan,
+        id: "second",
+        day: 20,
+        nextExpected: "2026-10-20",
+        memberTransactionIds: ["second-payment"],
+      },
+    ],
+    occurrences: [
+      stored,
+      {
+        ...stored,
+        id: "second-bill",
+        expectedDate: "2026-09-20",
+        status: "paid",
+        transactionId: "second-payment",
+        paymentDate: "2026-09-20",
+      },
+    ],
+    schedules: [{ ...septemberSchedule, dueDate: "2026-09-14" }],
+  } satisfies ProjectionInput;
+}
+
+test("[control:B20-MULTI-TIE-STORED] a shifted loan schedule keeps the skip between two due dates", () => {
+  const result = projectBills(tiedLoans("skipped"));
+  expect(result.committed).toEqual([]);
+  expect(result.rows).toMatchObject([
+    { dueDate: "2026-09-15", status: "skipped", cashMinor: null },
+    { dueDate: "2026-09-20", status: "paid", transactionId: "second-payment" },
+  ]);
+});
+
+test("[control:B20-MULTI-TIE-STORED-PAID] a manual payment between two loan dates covers the shifted schedule", () => {
+  const result = projectBills(tiedLoans("paid"));
+  expect(result.committed).toEqual([]);
+  expect(result.rows).toMatchObject([
+    { dueDate: "2026-09-15", status: "paid", transactionId: "manual", cashMinor: null },
+    { dueDate: "2026-09-20", status: "paid", transactionId: "second-payment" },
+  ]);
+});
+
+test("[control:B20-MULTI-TIE-AMOUNT] a skip between equal loans leaves a smaller loan due", () => {
+  const loans = tiedLoans("skipped");
+  const result = projectBills({
+    ...loans,
+    series: [...loans.series, { ...smallLoan, id: "third", day: 15, nextExpected: "2026-10-15" }],
+    schedules: [{ ...septemberSchedule, dueDate: "2026-09-13", amountMinor: 15_000n }],
+  });
+  expect(result.rows).toMatchObject([
+    { dueDate: "2026-09-13", committedMinor: 15_000n },
+    { dueDate: "2026-09-15", status: "skipped" },
+    { dueDate: "2026-09-20", status: "paid" },
+  ]);
+  expect(result.committed).toEqual([{ currency: "EUR", amountMinor: 15_000n }]);
+});
