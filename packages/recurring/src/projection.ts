@@ -690,7 +690,7 @@ export function orderedBills(
   }
 
   const historicalOwners = new WeakMap<Bill, string>();
-  const historicalOrder = new Map<string, string>();
+  const billOrder = new Map<string, string>();
   const linked = new Set(occurrences.map((row) => row.transactionId));
   const membersBySeries = new Map(memberPayments.map((member) => [member.seriesId, member]));
   function availablePayment(payment: Payment) {
@@ -837,7 +837,7 @@ export function orderedBills(
         const owner =
           slot?.owner ?? (nearest.length === 1 && !choices.length ? nearest[0] : undefined);
         if (owner) {
-          historicalOrder.set(id, JSON.stringify([dueDate, "series", owner.id]));
+          billOrder.set(id, JSON.stringify([dueDate, "series", owner.id]));
           addDate(sharedScheduleDates, owner.id, dueDate);
         }
       }
@@ -1044,8 +1044,14 @@ export function orderedBills(
     )
       continue;
     let series = direct;
-    if (!peer && !row.seriesId && !previous && row.targetAccountId && row.cadence && row.currency) {
-      const candidate = singleSeries(targetKey(row.targetAccountId, row.cadence, row.currency));
+    if (owner && !row.seriesId && group?.some((s) => isSeriesScoped(s.id, row.expectedDate))) {
+      series = owner;
+      billOrder.set(id, key(identity));
+    }
+    if (!peer && !row.seriesId && !previous && targetAccountId && cadence && currency) {
+      const earlierOwner =
+        row.expectedDate <= input.asOf && group?.every((s) => s.nextExpected) ? owner : undefined;
+      const candidate = singleSeries(targetKey(targetAccountId, cadence, currency)) ?? earlierOwner;
       if (candidate && !isSeriesScoped(candidate.id, row.expectedDate)) series = candidate;
     }
     const name = series?.name ?? previous?.name;
@@ -1205,7 +1211,7 @@ export function orderedBills(
       ([idA, a], [idB, b]) =>
         a.dueDate.localeCompare(b.dueDate) ||
         a.direction.localeCompare(b.direction) ||
-        (historicalOrder.get(idA) ?? idA).localeCompare(historicalOrder.get(idB) ?? idB) ||
+        (billOrder.get(idA) ?? idA).localeCompare(billOrder.get(idB) ?? idB) ||
         idA.localeCompare(idB),
     )
     .map(([, bill]) => bill);

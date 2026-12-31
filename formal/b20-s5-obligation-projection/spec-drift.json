@@ -307,7 +307,9 @@
         "B20-SCHEDULE-OWNER-DB",
         "B20-PEER-AS-OF-DB",
         "B20-LOAN-ORDER",
-        "B20-LOAN-ORDER-DB"
+        "B20-LOAN-ORDER-DB",
+        "B20-OWNER-PAYER",
+        "B20-OWNER-PAYER-DB"
       ]
     },
     {

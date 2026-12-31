@@ -5023,3 +5023,54 @@ test("[control:B20-PAID-CYCLE] a payment on its own date leaves three September 
     { dueDate: "2026-09-19", status: "overdue" },
   ]);
 });
+
+test.each([false, true])(
+  "[control:B20-OWNER-PAYER] a target bill keeps its loan details with reversed IDs %s",
+  (reverse) => {
+    const first = {
+      ...largeLoan,
+      id: reverse ? highLoanId : lowLoanId,
+      day: 5,
+      dayWindow: 6,
+      nextExpected: "2026-10-05",
+    };
+    const second = {
+      ...first,
+      id: reverse ? lowLoanId : highLoanId,
+      day: 16,
+      nextExpected: "2026-10-16",
+      name: "Second loan",
+    };
+    const expectedDate = "2026-09-13";
+    const target = { ...targetBill, expectedDate, expectedMinor: 50_000n };
+    const read = (occurrences: Occurrence[], schedules: ScheduleRow[]) =>
+      projectBills({
+        ...september,
+        asOf: "2026-09-20",
+        accounts: [payer],
+        series: [first, second],
+        occurrences,
+        schedules,
+      });
+    const result = read(
+      [{ ...detachedBill, seriesId: first.id, expectedDate, status: "skipped" }, target],
+      [{ ...septemberSchedule, dueDate: "2026-09-12" }],
+    );
+    expect(result.coverage).toEqual({ state: "ready", reasons: [] });
+    const expected = {
+      occurrenceId: target.id,
+      payingAccountId: payer.accountId,
+      importance: second.importance,
+      direction: second.direction,
+      name: second.name,
+      status: "overdue",
+      projectedBalanceMinor: -49_500n,
+    };
+    expect(result.rows).toMatchObject([
+      { status: "skipped", projectedBalanceMinor: 500n },
+      expected,
+    ]);
+    expect(read([target], []).rows).toMatchObject([expected]);
+    expect(result.committed).toEqual([{ currency: "EUR", amountMinor: 50_000n }]);
+  },
+);

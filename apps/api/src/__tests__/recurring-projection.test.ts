@@ -11426,3 +11426,50 @@ test("[control:B20-PAID-CYCLE-DB] a payment on its own date leaves three Septemb
       { dueDate: "2026-09-19", status: "overdue" },
     ]);
   }));
+
+test.each([false, true])(
+  "[control:B20-OWNER-PAYER-DB] a target bill keeps its loan details with reversed IDs %s",
+  (reverse) =>
+    withProjection(async (db, spaceId) => {
+      const { series, schedule, bill } = await monthlyLoans(db, spaceId);
+      const [low, high] = orderedIds(uuid(), uuid());
+      const first = reverse ? high : low;
+      const second = reverse ? low : high;
+      await series(first, "05", undefined, 50_000);
+      await series(second, "16", undefined, 50_000);
+      await octoberLoan(db, first, "05", 6);
+      await octoberLoan(db, second, "16", 6);
+      const asOf = "2026-09-20";
+      await db.insert(accountBalancesDaily).values({
+        spaceId,
+        accountId: schedule.payingAccountId,
+        date: asOf,
+        balanceMinor: 100_000,
+        currency: "EUR",
+        source: "derived",
+      });
+      const id = uuid();
+      const stored = {
+        spaceId,
+        currency: "EUR",
+        expectedDate: "2026-09-13",
+        expectedMinor: 50_000,
+      };
+      await db.insert(billOccurrences).values([
+        { ...stored, source: "series", seriesId: first, status: "skipped" },
+        { ...bill, ...stored, id, status: "expected" },
+      ]);
+      const result = await recurringProjection(db, spaceId, { ...september, asOf }, [
+        { ...schedule, dueDate: "2026-09-12" },
+      ]);
+      expect(result.coverage).toEqual({ state: "ready", reasons: [] });
+      expect(result.rows.find((row) => row.occurrenceId === id)).toMatchObject({
+        payingAccountId: schedule.payingAccountId,
+        importance: "essential",
+        direction: "outflow",
+        status: "overdue",
+        projectedBalanceMinor: 50_000,
+      });
+      expect(result.committed).toEqual(committedPayment);
+    }),
+);
