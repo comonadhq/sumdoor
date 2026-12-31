@@ -4936,3 +4936,39 @@ test("[control:B20-ONE-PAYMENT] two copies of a payment beside a skip leave the 
   expect(single.committed).toEqual([{ currency: "EUR", amountMinor: 50_000n }]);
   expect(read([payment, { ...payment }])).toEqual(single);
 });
+
+test("[control:B20-PAID-PAYER] both payments count when one schedule has a different payer", () => {
+  const first = { ...largeLoan, day: 14, dayWindow: 2, nextExpected: "2026-10-14" };
+  const second = { ...first, id: "second", day: 12, dayWindow: 0, nextExpected: "2026-10-12" };
+  const third = { ...second, id: "third" };
+  const paid = { ...targetBill, expectedMinor: 50_000n, status: "paid" } as const;
+  const result = projectBills({
+    ...september,
+    asOf: "2026-09-20",
+    accounts: [payer, { ...payer, accountId: "other" }],
+    series: [first, second, third],
+    occurrences: [
+      {
+        ...paid,
+        id: "own",
+        seriesId: second.id,
+        source: "series",
+        expectedDate: "2026-09-02",
+        transactionId: "early",
+        paymentDate: "2026-09-02",
+      },
+      { ...paid, expectedDate: "2026-09-12", transactionId: "shared", paymentDate: "2026-09-12" },
+    ],
+    memberPayments: [loanMember(first, "2026-09-13")],
+    schedules: [
+      septemberSchedule,
+      { ...septemberSchedule, dueDate: "2026-09-11", payingAccountId: "other" },
+    ],
+  });
+  expect(result.committed).toEqual([]);
+  expect(result.rows).toMatchObject([
+    { status: "paid", transactionId: "early" },
+    { dueDate: "2026-09-11", status: "late", transactionId: payment.id },
+    { status: "paid", transactionId: "shared" },
+  ]);
+});

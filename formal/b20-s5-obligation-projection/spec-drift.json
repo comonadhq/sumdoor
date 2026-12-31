@@ -226,7 +226,9 @@
         "B20-OTHER-AMOUNT",
         "B20-SEPARATE-DECISIONS",
         "B20-SINGLE-LOAN-SKIP",
-        "B20-SINGLE-LOAN-SKIP-DB"
+        "B20-SINGLE-LOAN-SKIP-DB",
+        "B20-PAID-PAYER",
+        "B20-PAID-PAYER-DB"
       ]
     },
     {

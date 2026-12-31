@@ -11332,3 +11332,49 @@ test("[control:B20-ONE-PAYMENT-DB] merged member IDs beside a skip leave the nex
       .where(eq(recurringSeries.id, seriesId));
     expect(await read()).toEqual(single);
   }));
+
+async function octoberLoan(db: Db, id: string, day: string, window: number) {
+  await db
+    .update(recurringSeries)
+    .set({
+      nextExpected: "2026-10-" + day,
+      matchRule: sql`jsonb_set(match_rule, '{day_window}', to_jsonb(${window}::int))`,
+    })
+    .where(eq(recurringSeries.id, id));
+}
+
+test("[control:B20-PAID-PAYER-DB] both payments count when one schedule has a different payer", () =>
+  withProjection(async (db, spaceId) => {
+    const { series, schedule, bill, pay } = await monthlyLoans(db, spaceId);
+    const first = uuid();
+    const second = uuid();
+    const payment = await series(first, "14", "13", 50_000);
+    await octoberLoan(db, first, "14", 2);
+    for (const id of [second, uuid()]) {
+      await series(id, "12", undefined, 50_000);
+      await octoberLoan(db, id, "12", 0);
+    }
+    const early = await pay("2026-09-02");
+    const shared = await pay("2026-09-12");
+    const paid = { ...bill, expectedMinor: 50_000, status: "paid" } as const;
+    await db.insert(billOccurrences).values([
+      {
+        ...paid,
+        source: "series",
+        seriesId: second,
+        expectedDate: "2026-09-02",
+        transactionId: early,
+      },
+      { ...paid, expectedDate: "2026-09-12", transactionId: shared },
+    ]);
+    const result = await recurringProjection(db, spaceId, { ...september, asOf: "2026-09-20" }, [
+      { ...schedule, dueDate: "2026-09-10" },
+      { ...schedule, dueDate: "2026-09-11", payingAccountId: await emptyPayer(db, spaceId) },
+    ]);
+    expect(result.committed).toEqual([]);
+    expect(result.rows).toMatchObject([
+      { status: "paid", transactionId: early },
+      { dueDate: "2026-09-11", status: "late", transactionId: payment },
+      { status: "paid", transactionId: shared },
+    ]);
+  }));

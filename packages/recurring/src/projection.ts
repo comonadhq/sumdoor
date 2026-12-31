@@ -272,10 +272,10 @@ type Cost = readonly [
   amountRank: bigint,
   distance: bigint,
   slotKind: bigint,
-  sharedPayer: bigint,
   missingPayment: bigint,
   historyDistance: bigint,
   minPaymentGap: bigint,
+  sharedPayer: bigint,
   amountGap: bigint,
 ];
 
@@ -311,7 +311,7 @@ type ScheduleEdge = { schedule: ScheduleRow; slot: ScheduleSlot; cost: Cost };
 function rankHistoricalSlots(choices: readonly ScheduleEdge[]) {
   const nearestPaid = new Map<string, bigint>();
   for (const { slot, cost } of choices) {
-    const [payer, amount, distance, , , missing] = cost;
+    const [payer, amount, distance, , missing] = cost;
     if (slot.kind !== "historical" || missing !== 0n) continue;
     const key = `${payer}:${amount}`;
     const best = nearestPaid.get(key);
@@ -320,11 +320,11 @@ function rankHistoricalSlots(choices: readonly ScheduleEdge[]) {
   let raised = false;
   for (const edge of choices) {
     if (edge.slot.kind !== "historical") continue;
-    const [payer, amount, distance, kind, shared, missing, original, gap, amountGap] = edge.cost;
+    const [payer, amount, distance, kind, missing, original, gap, shared, amountGap] = edge.cost;
     if (missing !== 1n) continue;
     const paid = nearestPaid.get(`${payer}:${amount}`);
     if (paid !== undefined && distance < paid) {
-      edge.cost = [payer, amount, paid, kind, shared, missing, original, gap, amountGap];
+      edge.cost = [payer, amount, paid, kind, missing, original, gap, shared, amountGap];
       raised = true;
     }
   }
@@ -341,7 +341,7 @@ function matchSchedules(edges: ReadonlyMap<ScheduleRow, ScheduleEdge[]>) {
       if (slot.kind !== "historical") continue;
       const choices = edges.get(schedule) ?? [];
       const assigned = choices.find((edge) => edge.slot === slot);
-      if (assigned?.cost[5] !== 1n) continue;
+      if (assigned?.cost[4] !== 1n) continue;
       const available = choices.filter((edge) => edge === assigned || !occupied.has(edge.slot));
       if (rankHistoricalSlots(available)) raised = true;
     }
@@ -449,10 +449,10 @@ function scheduleCost(
     amountRank,
     BigInt(distance),
     slot.kind === "series" ? 0n : slot.kind === "singleUse" ? 1n : 2n,
-    slot.kind === "singleUse" && payerMatched ? 1n : 0n,
     missingPayment,
     slot.kind === "historical" ? BigInt(distance) : 0n,
     BigInt(minPaymentGap ?? 0),
+    slot.kind === "singleUse" && payerMatched ? 1n : 0n,
     amountGap,
   ];
 }
