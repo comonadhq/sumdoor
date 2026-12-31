@@ -1914,3 +1914,135 @@ test.each([
     }
   },
 );
+
+test("[control:B20-SIBLING-OWNER] a September payment leaves the other monthly loan overdue", () => {
+  const first = backfilled("loan");
+  const second = {
+    ...nextPayment,
+    id: "second",
+    day: 12,
+    nextExpected: "2026-09-12",
+    expectedMinor: 15_000n,
+  };
+  const result = projectBills({
+    ...first,
+    asOf: "2026-09-13",
+    accounts: [{ ...payer, balanceMinor: 10_000n }],
+    series: [...first.series, second],
+    occurrences: [
+      {
+        ...septemberBill,
+        seriesId: second.id,
+        expectedDate: second.nextExpected,
+        expectedMinor: second.expectedMinor,
+      },
+    ],
+  });
+  expect(result.rows).toMatchObject([
+    {
+      dueDate: "2026-09-12",
+      seriesId: second.id,
+      status: "overdue",
+      transactionId: null,
+      committedMinor: 15_000n,
+      projectedBalanceMinor: -5_000n,
+      mayNotBeCovered: true,
+    },
+  ]);
+  expect(result.committed).toEqual([{ currency: "EUR", amountMinor: 15_000n }]);
+});
+
+function weeklyLoans(nextExpected: string) {
+  const cadence = "weekly";
+  const first = {
+    ...nextPayment,
+    cadence,
+    dayWindow: 2,
+    nextExpected: "2026-10-07",
+  } satisfies CalendarSeries;
+  const second = { ...first, id: "second", nextExpected, expectedMinor: 15_000n };
+  return {
+    ...september,
+    asOf: september.to,
+    series: [first, second],
+    memberPayments: [
+      {
+        seriesId: first.id,
+        targetAccountId: first.targetAccountId,
+        cadence,
+        dayWindow: 2,
+        tolerancePct: 2,
+        payments: [{ ...payment, effectiveDate: september.to }],
+      },
+    ],
+  } satisfies Partial<ProjectionInput>;
+}
+
+test("[control:B20-SIBLING-LATE] the later weekly loan leaves a late payment with its own series", () => {
+  const loans = {
+    ...weeklyLoans("2026-09-29"),
+    accounts: [{ ...payer, balanceMinor: 40_000n }],
+    occurrences: [
+      { ...septemberBill, cadence: "weekly", expectedDate: "2026-09-28", status: "overdue" },
+    ],
+  } satisfies ProjectionInput;
+  const result = projectBills(loans);
+  expect(result.rows).toMatchObject([
+    {
+      dueDate: "2026-09-28",
+      seriesId: "series",
+      status: "late",
+      transactionId: payment.id,
+      committedMinor: null,
+    },
+    {
+      dueDate: "2026-09-29",
+      seriesId: "second",
+      status: "overdue",
+      transactionId: null,
+      committedMinor: 15_000n,
+      projectedBalanceMinor: 25_000n,
+      mayNotBeCovered: false,
+    },
+  ]);
+  expect(result.committed).toEqual([{ currency: "EUR", amountMinor: 15_000n }]);
+  for (const to of [september.to, "2026-09-28"]) {
+    const scheduled = projectBills({
+      ...loans,
+      to,
+      schedules: [{ ...septemberSchedule, cadence: "weekly", dueDate: october.from }],
+    });
+    expect(scheduled.rows[0], to).toMatchObject({
+      dueDate: "2026-09-28",
+      seriesId: "series",
+      status: "overdue",
+      transactionId: null,
+      committedMinor: 50_000n,
+    });
+  }
+});
+
+test("[control:B20-SIBLING-SCHEDULE] a schedule keeps the next weekly debit reserved", () => {
+  const loans = weeklyLoans(october.from);
+  const [member] = loans.memberPayments;
+  if (!member) throw new Error("Missing weekly payment");
+  for (const seriesId of [member.seriesId, "second"]) {
+    const result = projectBills({
+      ...loans,
+      to: october.to,
+      accounts: [{ ...payer, balanceMinor: 10_000n }],
+      occurrences: [],
+      schedules: [{ ...septemberSchedule, cadence: "weekly", dueDate: october.from }],
+      memberPayments: [{ ...member, seriesId }],
+    });
+    expect(result.rows[0], seriesId).toMatchObject({
+      dueDate: october.from,
+      seriesId: "second",
+      status: "expected",
+      transactionId: null,
+      committedMinor: 15_000n,
+      projectedBalanceMinor: -5_000n,
+      mayNotBeCovered: true,
+    });
+  }
+});

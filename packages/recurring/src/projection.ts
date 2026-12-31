@@ -148,7 +148,7 @@ function occurrencesBySeries<T extends SeriesOccurrence>(rows: readonly T[]) {
     if (!series.targetAccountId) return own;
     const target =
       byTarget.get(targetKey(series.targetAccountId, series.cadence, series.currency)) ?? [];
-    return [...own, ...target.filter((row) => row.seriesId !== series.id)];
+    return [...own, ...target.filter((row) => row.seriesId === null)];
   };
 }
 
@@ -217,11 +217,11 @@ export function orderedBills(
   const candidates = new Map<string, Bill>();
   const reserved = new Set<Bill>();
   const slots = new Map<string, Set<string>>();
-  function addSlot(target: string, cadence: Cadence, currency: string, date: string) {
-    const id = targetKey(target, cadence, currency);
-    const dates = slots.get(id);
+  const sharedScheduleDates = new Map<string, Set<string>>();
+  function addDate(index: Map<string, Set<string>>, id: string, date: string) {
+    const dates = index.get(id);
     if (dates) dates.add(date);
-    else slots.set(id, new Set([date]));
+    else index.set(id, new Set([date]));
   }
   const occurrences = input.occurrences.filter((row) => row.spaceId === spaceId);
   const stored = occurrencesBySeries(occurrences);
@@ -231,7 +231,7 @@ export function orderedBills(
       const target = row.targetAccountId ?? direct?.targetAccountId;
       const cadence = row.cadence ?? direct?.cadence;
       if (target && cadence && row.currency)
-        addSlot(target, cadence, row.currency, row.expectedDate);
+        addDate(slots, targetKey(target, cadence, row.currency), row.expectedDate);
     }
   }
   for (const series of [...byId.values()].sort((a, b) => a.id.localeCompare(b.id))) {
@@ -245,11 +245,7 @@ export function orderedBills(
       currency,
       expectedMinor,
     } = series;
-    const storedDates = new Set(
-      stored(series)
-        .filter((row) => row.seriesId === id || !row.seriesId)
-        .map((row) => row.expectedDate),
-    );
+    const storedDates = new Set(stored(series).map((row) => row.expectedDate));
     const storedDays = [...storedDates].map(calendarDay);
     const { nextExpected, dayWindow = 0 } = series;
     const scheduleTarget = input.schedules?.length ? targetAccountId : null;
@@ -272,7 +268,7 @@ export function orderedBills(
       if (dueDay > through) break;
       if (!storedDates.has(dueDate) && isSlotOccupied(storedDays, dueDay, cadence, dayWindow))
         continue;
-      if (scheduleTarget) addSlot(scheduleTarget, cadence, currency, dueDate);
+      if (scheduleTarget) addDate(slots, targetKey(scheduleTarget, cadence, currency), dueDate);
       if (dueDay > reserveThrough) continue;
       const bill = {
         ...blank,
@@ -325,9 +321,11 @@ export function orderedBills(
       previous && (previous.source === "series" || scheduleOrder(previous) <= scheduleOrder(bill))
         ? previous
         : bill;
+    if (series === null && selected.source === "series")
+      addDate(sharedScheduleDates, target, dueDate);
     if (dueDate <= to) {
       bills.set(id, selected);
-      reserved.delete(selected);
+      if (selected.source !== "series") reserved.delete(selected);
     } else reserved.add(selected);
     candidates.set(id, selected);
   }
@@ -378,8 +376,13 @@ export function orderedBills(
     const series = byId.get(seriesId);
     if (!series || series.direction !== "outflow") continue;
     const byDate = new Map(bySeries(series).map((bill) => [bill.dueDate, bill]));
+    const dates = new Set(byDate.keys());
+    if (series.targetAccountId) {
+      const target = targetKey(series.targetAccountId, series.cadence, series.currency);
+      for (const date of sharedScheduleDates.get(target) ?? []) dates.add(date);
+    }
     for (const { payment, dueDate } of matchDates(
-      [...byDate.keys()].sort(),
+      [...dates].sort(),
       payments.filter((p) => p.effectiveDate <= input.asOf && !linked.has(p.id)),
       dayWindow,
       "candidate",

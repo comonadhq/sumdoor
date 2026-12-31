@@ -69,6 +69,11 @@
         "B20-RESTORE-CYCLE-ANCHOR",
         "B20-RESTORE-CYCLE-HINT",
         "B20-RESTORE-CYCLE-BOUND",
+        "B20-SIBLING-OWNER",
+        "B20-SIBLING-OWNER-DB",
+        "B20-SIBLING-LATE",
+        "B20-SIBLING-SCHEDULE",
+        "B20-SIBLING-SCHEDULE-DB",
         "B20-RESTORE-CYCLE-DB"
       ]
     },
