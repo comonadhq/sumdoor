@@ -4835,3 +4835,81 @@ test("[control:B20-OPEN-DISTANCE] a nearby open loan keeps its schedule beside t
   ]);
   expect(result.committed).toEqual([{ currency: "EUR", amountMinor: 50_000n }]);
 });
+
+const eleventhLoan = { ...largeLoan, day: 11, dayWindow: 5, nextExpected: "2026-10-11" };
+const sharedSeptemberBill = { ...targetBill, expectedDate: "2026-09-11", expectedMinor: 50_000n };
+
+test.each([false, true])(
+  "[control:B20-SHARED-RETRY] the second loan pays its own bill with a first payment %s",
+  (joint) => {
+    const first = eleventhLoan;
+    const second = { ...first, id: "other", primaryAccountId: "other" };
+    const result = projectBills({
+      ...september,
+      asOf: "2026-09-20",
+      series: [first, second],
+      accounts: [payer, { ...payer, accountId: "other" }],
+      occurrences: [
+        sharedSeptemberBill,
+        { ...detachedBill, seriesId: second.id, expectedDate: "2026-09-13" },
+      ],
+      memberPayments: [
+        ...(joint ? [loanMember(first, "2026-09-10", "first")] : []),
+        loanMember(second, "2026-09-12", "second"),
+      ],
+    });
+    expect(result.rows).toMatchObject([
+      {
+        occurrenceId: sharedSeptemberBill.id,
+        status: joint ? "paid" : "late",
+        transactionId: joint ? "first" : "second",
+      },
+      {
+        occurrenceId: detachedBill.id,
+        status: joint ? "paid" : "overdue",
+        transactionId: joint ? "second" : null,
+      },
+    ]);
+    expect(result.committed).toEqual(joint ? [] : [{ currency: "EUR", amountMinor: 50_000n }]);
+  },
+);
+
+test.each(
+  [false, true].flatMap((reverse) => ["payer", "amount", "both"].map((tie) => ({ reverse, tie }))),
+)(
+  "[control:B20-SHARED-CHOICE] a shared payment follows $tie with reversed loan IDs $reverse",
+  ({ reverse, tie }) => {
+    const first = { ...eleventhLoan, id: reverse ? highLoanId : lowLoanId };
+    const second = { ...first, id: reverse ? lowLoanId : highLoanId, primaryAccountId: "other" };
+    const dueDate = sharedSeptemberBill.expectedDate;
+    const paid = (loan: CalendarSeries, amountMinor: bigint) => ({
+      ...loanMember(loan, payment.effectiveDate),
+      tolerancePct: 10,
+      payments: [{ ...payment, id: loan.id, amountMinor }],
+    });
+    const result = projectBills({
+      ...september,
+      asOf: "2026-09-20",
+      accounts: [payer, { ...payer, accountId: "other" }],
+      series: [first, second],
+      occurrences: [sharedSeptemberBill],
+      schedules:
+        tie === "amount"
+          ? []
+          : [{ ...septemberSchedule, dueDate, payingAccountId: second.primaryAccountId }],
+      memberPayments: [
+        paid(first, tie === "payer" ? -50_000n : -46_000n),
+        paid(second, tie === "payer" ? -46_000n : -50_000n),
+      ],
+    });
+    expect(result.rows).toMatchObject([
+      {
+        occurrenceId: sharedSeptemberBill.id,
+        seriesId: second.id,
+        transactionId: second.id,
+        status: "paid",
+      },
+    ]);
+    expect(result.committed).toEqual([]);
+  },
+);

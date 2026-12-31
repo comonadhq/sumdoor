@@ -11208,3 +11208,85 @@ test("[control:B20-OPEN-DISTANCE-DB] a nearby open loan keeps its schedule besid
     ]);
     expect(result.committed).toEqual([{ currency: "EUR", amountMinor: 50_000 }]);
   }));
+
+async function sharedSeptemberLoan(db: Db, spaceId: string, reverse: boolean) {
+  const { first, second, schedule, bill, other } = await siblingPayers(db, spaceId, reverse);
+  await db
+    .update(recurringSeries)
+    .set({
+      dayRule: { day: 11 },
+      nextExpected: "2026-10-11",
+      expectedTolerancePct: 10,
+      matchRule: sql`jsonb_set(match_rule, '{day_window}', '5')`,
+    })
+    .where(eq(recurringSeries.spaceId, spaceId));
+  const dueDate = "2026-09-11";
+  const id = uuid();
+  await db
+    .insert(billOccurrences)
+    .values({ ...bill, id, expectedDate: dueDate, expectedMinor: 50_000, status: "expected" });
+  return { first, second, schedule, other, dueDate, id };
+}
+
+test.each([false, true])(
+  "[control:B20-SHARED-RETRY-DB] the second loan pays its own bill with a first payment %s",
+  (joint) =>
+    withProjection(async (db, spaceId) => {
+      const { first, second, schedule, other, id } = await sharedSeptemberLoan(db, spaceId, false);
+      const ownId = uuid();
+      await db.insert(billOccurrences).values({
+        spaceId,
+        id: ownId,
+        source: "series",
+        seriesId: second,
+        currency: "EUR",
+        expectedDate: "2026-09-13",
+        expectedMinor: 50_000,
+        status: "expected",
+      });
+      const firstId = joint
+        ? await loanMember(db, spaceId, first, schedule.payingAccountId, "2026-09-10")
+        : null;
+      const secondId = await loanMember(db, spaceId, second, other, "2026-09-12");
+      const result = await recurringProjection(db, spaceId, midSeptember);
+      expect(result.rows).toMatchObject([
+        { occurrenceId: id, status: joint ? "paid" : "late", transactionId: firstId ?? secondId },
+        {
+          occurrenceId: ownId,
+          status: joint ? "paid" : "overdue",
+          transactionId: joint ? secondId : null,
+        },
+      ]);
+      expect(result.committed).toEqual(joint ? [] : committedPayment);
+    }),
+);
+
+test.each(
+  [false, true].flatMap((reverse) => ["payer", "amount", "both"].map((tie) => ({ reverse, tie }))),
+)(
+  "[control:B20-SHARED-CHOICE-DB] a shared payment follows $tie with reversed loan IDs $reverse",
+  ({ reverse, tie }) =>
+    withProjection(async (db, spaceId) => {
+      const { first, second, schedule, other, id, dueDate } = await sharedSeptemberLoan(
+        db,
+        spaceId,
+        reverse,
+      );
+      const a = await loanMember(db, spaceId, first, schedule.payingAccountId, "2026-09-10");
+      const b = await loanMember(db, spaceId, second, other, "2026-09-10");
+      await db
+        .update(transactions)
+        .set({ amountMinor: -46_000 })
+        .where(eq(transactions.id, tie === "payer" ? b : a));
+      const result = await recurringProjection(
+        db,
+        spaceId,
+        midSeptember,
+        tie === "amount" ? [] : [{ ...schedule, dueDate, payingAccountId: other }],
+      );
+      expect(result.rows).toMatchObject([
+        { occurrenceId: id, seriesId: second, transactionId: b, status: "paid" },
+      ]);
+      expect(result.committed).toEqual([]);
+    }),
+);
