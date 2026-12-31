@@ -15,6 +15,7 @@ import {
   reserveMargin,
   resolveBills,
   type ScheduleRow,
+  slotMargin,
   targetKey,
 } from "@sumdoor/recurring";
 import {
@@ -365,6 +366,15 @@ export async function recurringProjection(
     ownedSchedules.reduce((days, s) => Math.max(days, reserveMargin(s.cadence, 0)), 0),
   );
   const lookaheadTo = Temporal.PlainDate.from(to).add({ days: lookahead }).toString();
+  const slotLookahead = active.reduce(
+    (days, s) =>
+      Math.max(days, reserveMargin(s.cadence, s.dayWindow) + slotMargin(s.cadence, s.dayWindow)),
+    ownedSchedules.reduce(
+      (days, s) => Math.max(days, reserveMargin(s.cadence, 0) + slotMargin(s.cadence, 0)),
+      0,
+    ),
+  );
+  const slotLookaheadTo = Temporal.PlainDate.from(to).add({ days: slotLookahead }).toString();
   const schedules = ownedSchedules.filter((s) => s.dueDate <= lookaheadTo);
   const stored = mode
     ? await db
@@ -376,7 +386,7 @@ export async function recurringProjection(
             or(
               lte(bills.expectedDate, to),
               and(
-                lte(bills.expectedDate, lookaheadTo),
+                lte(bills.expectedDate, slotLookaheadTo),
                 or(isNotNull(bills.seriesId), isNotNull(bills.targetAccountId)),
               ),
             ),

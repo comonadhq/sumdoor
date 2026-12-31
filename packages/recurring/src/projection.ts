@@ -8,6 +8,7 @@ import {
   type Payment,
   paymentStatus,
   reserveMargin,
+  slotMargin,
   stepSeriesDate,
 } from "./payments";
 import type { Cadence, HistoryRow, Series } from "./types";
@@ -253,16 +254,26 @@ export function resolveBills(
     const { nextExpected, dayWindow = 0 } = series;
     const scheduleTarget = input.schedules?.length ? targetAccountId : null;
     const reserveThrough = endDay + reserveMargin(cadence, dayWindow);
+    let through = reserveThrough;
+    if (scheduleTarget !== null) {
+      const targetWindow =
+        reserveDayWindowByTarget.get(targetKey(scheduleTarget, cadence, currency)) ?? dayWindow;
+      through = Math.max(
+        reserveThrough,
+        endDay + reserveMargin(cadence, targetWindow) + slotMargin(cadence, targetWindow),
+      );
+    }
     for (
       let dueDate = nextExpected;
       dueDate;
       dueDate = stepSeriesDate(series, dueDate, storedDates)
     ) {
       const dueDay = calendarDay(dueDate);
-      if (dueDay > reserveThrough) break;
+      if (dueDay > through) break;
       if (!storedDates.has(dueDate) && isSlotOccupied(storedDays, dueDay, cadence, dayWindow))
         continue;
       if (scheduleTarget) addSlot(scheduleTarget, cadence, currency, dueDate);
+      if (dueDay > reserveThrough) continue;
       const bill = {
         ...blank,
         ...(series.name !== undefined && { name: series.name }),

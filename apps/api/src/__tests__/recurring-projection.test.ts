@@ -5284,3 +5284,77 @@ test("[control:B20-SHARED-RESERVE] both weekly loan series keep September 28 ove
       });
     }
   }));
+
+test.each(["stored", "series", "September"] as const)(
+  "[control:B20-NEAREST-LOOKAHEAD] the October schedule uses the nearest %s date at either cutoff",
+  (nearest) =>
+    withProjection(async (db, spaceId) => {
+      const { schedule, pay } = await loan(db, spaceId);
+      const { source, targetAccountId, cadence, currency } = schedule;
+      let payingAccountId = schedule.payingAccountId;
+      if (nearest === "series") {
+        for (const month of ["07", "08", "09"]) {
+          await pay("2026-" + month + "-12");
+          await pay("2026-" + month + "-15", undefined, 15_000);
+        }
+        await detectSeries(db, spaceId, lateSeptember.asOf, "history");
+        const series = await db
+          .select()
+          .from(recurringSeries)
+          .where(eq(recurringSeries.spaceId, spaceId))
+          .orderBy(recurringSeries.nextExpected);
+        expect(series).toMatchObject([
+          { status: "mature", targetAccountId, nextExpected: "2026-10-12" },
+          { status: "mature", targetAccountId, nextExpected: "2026-10-15" },
+        ]);
+        payingAccountId = uuid();
+        await db.insert(accounts).values({
+          spaceId,
+          id: payingAccountId,
+          kind: "checking",
+          classification: "asset",
+          historyCompleteFrom: "2025-01-01",
+          name: "Checking B",
+          currency,
+        });
+      }
+      const row = { spaceId, source, targetAccountId, cadence, currency, expectedMinor: 50_000 };
+      const expectedDate = "2026-09-28";
+      await db.insert(billOccurrences).values({ ...row, expectedDate, status: "expected" });
+      if (nearest === "stored")
+        await db
+          .insert(billOccurrences)
+          .values({ ...row, expectedDate: "2026-10-12", status: "skipped" });
+      await db.insert(accountBalancesDaily).values({
+        spaceId,
+        accountId: payingAccountId,
+        date: lateSeptember.asOf,
+        balanceMinor: 40_000,
+        currency,
+        source: "derived",
+      });
+      for (const to of ["2026-10-31", september.to]) {
+        const result = await recurringProjection(db, spaceId, { ...lateSeptember, to }, [
+          { ...schedule, payingAccountId, dueDate: "2026-10-08" },
+        ]);
+        expect(
+          result.rows.find((bill) => bill.dueDate === expectedDate),
+          to,
+        ).toMatchObject(
+          nearest === "September"
+            ? {
+                payingAccountId,
+                importance: "essential",
+                projectedBalanceMinor: -10_000,
+                mayNotBeCovered: true,
+              }
+            : {
+                payingAccountId: null,
+                importance: "other",
+                projectedBalanceMinor: null,
+                mayNotBeCovered: null,
+              },
+        );
+      }
+    }),
+);

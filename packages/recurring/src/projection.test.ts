@@ -1844,3 +1844,73 @@ test("[control:B20-SHARED-RESERVE] the next weekly Merchant bill keeps a nearer 
     });
   }
 });
+
+test.each([
+  ["monthly", 4, "2026-09-28", "2026-10-08", "2026-10-12"],
+  ["biweekly", 3, "2026-09-30", "2026-10-04", "2026-10-07"],
+] as const)(
+  "[control:B20-NEAREST-LOOKAHEAD] a closer %s date beyond the payment window keeps the schedule",
+  (cadence, dayWindow, expectedDate, dueDate, nextExpected) => {
+    const series = { ...nextPayment, cadence, dayWindow, nextExpected, day: 12 };
+    const other = { ...series, id: "second", nextExpected: "2026-10-15", day: 15 };
+    for (const to of [october.to, september.to]) {
+      const result = projectBills({
+        ...september,
+        to,
+        asOf: "2026-09-25",
+        accounts: [payer],
+        series: [series, other],
+        occurrences: [
+          { ...septemberBill, source: "loan_payment", seriesId: null, cadence, expectedDate },
+        ],
+        schedules: [{ ...septemberSchedule, cadence, dueDate }],
+      });
+      expect(result.rows[0], to).toMatchObject({
+        dueDate: expectedDate,
+        payingAccountId: null,
+        importance: "other",
+        projectedBalanceMinor: null,
+        mayNotBeCovered: null,
+      });
+    }
+  },
+);
+
+test.each([
+  ["weekly", 2, "2026-10-03", "2026-10-05", "2026-10-02"],
+  ["weekly", 2, "2026-10-04", "2026-10-06", "2026-10-02"],
+  ["biweekly", 3, "2026-10-06", "2026-10-11", "2026-10-03"],
+] as const)(
+  "[control:B20-NEAREST-LOOKAHEAD] the %s schedule with a %i day window on %s leaves the September payment in place",
+  (cadence, dayWindow, dueDate, nextExpected, effectiveDate) => {
+    const series = { ...nextPayment, cadence, dayWindow, nextExpected };
+    for (const to of [october.to, september.to]) {
+      const result = projectBills({
+        ...september,
+        asOf: effectiveDate,
+        to,
+        series: [series],
+        accounts: [payer],
+        occurrences: [{ ...septemberBill, expectedDate: september.to, cadence, status: "overdue" }],
+        schedules: [{ ...septemberSchedule, cadence, dueDate }],
+        memberPayments: [
+          {
+            seriesId: series.id,
+            targetAccountId: series.targetAccountId,
+            cadence,
+            dayWindow,
+            tolerancePct: 2,
+            payments: [{ ...payment, effectiveDate }],
+          },
+        ],
+      });
+      expect(result.rows[0], to).toMatchObject({
+        dueDate: september.to,
+        status: "late",
+        transactionId: payment.id,
+      });
+      if (to === september.to) expect(result.rows).toHaveLength(1);
+      else expect(result.rows[1]?.dueDate).toBe(nextExpected);
+    }
+  },
+);
