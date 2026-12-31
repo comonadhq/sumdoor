@@ -582,14 +582,18 @@ export async function reconcileSeriesPayments(
       .filter((row) => !relinkOwnerId || row.id === relinkOwnerId)
       .map((row) => row.id);
     const open = isOpenBill(candidate);
+    const state = open && candidate.status !== "missed" ? "open" : "closed";
     const [decisionId] = decisionIds;
     if (
       decisionIds.length === 1 &&
       decisionId &&
       (!relinkOwnerId || relinkOwnerId === decisionId)
     ) {
-      const state = open && candidate.status !== "missed" ? "open" : "closed";
       decisions.get(decisionId)?.set(candidate.expectedDate, state);
+    }
+    const [relinkId] = relinkSeriesIds;
+    if (relinkSeriesIds.length === 1 && relinkId && !competingIds.has(relinkId)) {
+      decisions.get(relinkId)?.set(candidate.expectedDate, state);
     }
     for (const id of relinkSeriesIds) {
       const stored = storedDates.get(id) ?? [];

@@ -91,7 +91,9 @@
         "B20-EQUAL-SKIP-DB",
         "B20-MANUAL-ROLLBACK-DB",
         "B20-MANUAL-ANCHOR-DB",
-        "B20-INACTIVE-ROLLBACK-DB"
+        "B20-INACTIVE-ROLLBACK-DB",
+        "B20-SUGGEST-SKIP-DECISION-DB",
+        "B20-MUTED-SKIP-DECISION-DB"
       ]
     },
     {

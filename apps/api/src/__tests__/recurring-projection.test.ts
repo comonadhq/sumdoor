@@ -6724,3 +6724,55 @@ test.each(["skipped", "paid", "smaller loan"] as const)(
       ]);
     }),
 );
+
+function skippedLoanRollback(mode: "suggest" | "muted") {
+  return withProjection(async (db, spaceId, userId) => {
+    const { active, series, septemberBill, october } = await loanWithOctoberPayment(db, spaceId);
+    if (mode === "suggest") {
+      await setRecurringDetection(db, spaceId, mode);
+      const confirmed = uuid();
+      await series(confirmed, "12", undefined, 15_000);
+      await db
+        .update(recurringSeries)
+        .set({ userConfirmed: true })
+        .where(eq(recurringSeries.id, confirmed));
+      expect(active.userConfirmed).toBe(false);
+    } else {
+      await db
+        .update(recurringSeries)
+        .set({ status: "muted" })
+        .where(eq(recurringSeries.id, active.id));
+    }
+    await db.insert(billOccurrences).values({ ...septemberBill, status: "skipped" });
+    await unlinkPayment(db, spaceId, userId, october);
+    await withPinnedDay(afterOctober.asOf, () => excludeLoan(db, spaceId, october));
+    const [rolledBack] = await db
+      .select()
+      .from(recurringSeries)
+      .where(eq(recurringSeries.id, active.id));
+    await db
+      .update(recurringSeries)
+      .set(mode === "suggest" ? { userConfirmed: true } : { status: "mature" })
+      .where(eq(recurringSeries.id, active.id));
+    expect({
+      lastSeen: rolledBack?.lastSeen,
+      nextExpected: rolledBack?.nextExpected,
+      reminders: await reminderEvents(db, spaceId, "2026-10-07"),
+    }).toMatchObject({
+      lastSeen: "2026-08-10",
+      nextExpected: octoberPayment,
+      reminders: [
+        {
+          event: "bill.due_soon",
+          payload: { dueDate: octoberPayment, expected: { amountMinor: 50_000, currency: "EUR" } },
+        },
+      ],
+    });
+  });
+}
+
+test("[control:B20-SUGGEST-SKIP-DECISION-DB] confirming the second loan restores its October reminder after a September skip", () =>
+  skippedLoanRollback("suggest"));
+
+test("[control:B20-MUTED-SKIP-DECISION-DB] unmuting the only loan restores its October reminder after a September skip", () =>
+  skippedLoanRollback("muted"));
