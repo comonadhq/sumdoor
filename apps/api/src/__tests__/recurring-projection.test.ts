@@ -5480,7 +5480,7 @@ test.each(["stored", "series", "September"] as const)(
 );
 
 test.each(["backward", "forward"])(
-  "[control:B20-MUTED-SLOT-DB] the October schedule moves %s at both cutoffs",
+  "[control:B20-MUTED-SLOT-DB] only the matching October schedule moves %s at both cutoffs",
   (match) =>
     withProjection(async (db, spaceId) => {
       const { schedule, pay } = await loan(db, spaceId);
@@ -5526,30 +5526,41 @@ test.each(["backward", "forward"])(
         })),
       );
       for (const to of ["2026-10-31", september.to]) {
-        const result = await recurringProjection(db, spaceId, { ...september, asOf, to }, [
-          { ...schedule, dueDate: "2026-10-12" },
+        const range = { ...september, asOf, to };
+        const activeSchedule = { ...schedule, dueDate: "2026-10-12" };
+        const mutedSchedule = { ...activeSchedule, amountMinor: 15_000n };
+        const alone = await recurringProjection(db, spaceId, range, [activeSchedule]);
+        const result = await recurringProjection(db, spaceId, range, [
+          activeSchedule,
+          mutedSchedule,
         ]);
-        expect(result.rows[0], to).toMatchObject(
-          match === "backward"
-            ? {
-                dueDate: september.to,
-                status: "overdue",
-                transactionId: null,
-                committedMinor: 50_000,
-                projectedBalanceMinor: -10_000,
-                mayNotBeCovered: true,
-              }
-            : {
-                dueDate: september.to,
-                status: "late",
-                transactionId,
-                committedMinor: null,
-                projectedBalanceMinor: 40_000,
-                mayNotBeCovered: false,
-              },
-        );
+        const reversed = await recurringProjection(db, spaceId, range, [
+          mutedSchedule,
+          activeSchedule,
+        ]);
+        expect(reversed.rows).toEqual(result.rows);
+        expect(alone.rows[0], to).toMatchObject({
+          dueDate: september.to,
+          status: "late",
+          transactionId,
+          committedMinor: null,
+          projectedBalanceMinor: 40_000,
+          mayNotBeCovered: false,
+        });
+        expect(result.rows.filter((row) => row.status !== "skipped")).toEqual(alone.rows);
         if (to === september.to) expect(result.rows).toHaveLength(1);
-        else expect(result.rows[1]).toMatchObject({ dueDate: dates.at(-1), status: "skipped" });
+        else {
+          expect(alone.rows[1]).toMatchObject({
+            dueDate: activeSchedule.dueDate,
+            status: "expected",
+            committedMinor: 50_000,
+            projectedBalanceMinor: -10_000,
+            mayNotBeCovered: true,
+          });
+          expect(result.rows.filter((row) => row.status === "skipped")).toMatchObject([
+            { dueDate: dates.at(-1), amountMinor: 15_000 },
+          ]);
+        }
       }
     }),
 );
@@ -7847,3 +7858,47 @@ test.each(["paid", "paid_different", "late"] as const)(
       expect(posted.rows).toHaveLength(1);
     }),
 );
+
+test("[control:B20-LOAN-ORDER-DB] updating a same-day bill leaves balances and warnings in order", () =>
+  withProjection(async (db, spaceId) => {
+    const { series, bill, schedule } = await monthlyLoans(db, spaceId);
+    const [first, second] = orderedIds(uuid(), uuid());
+    const range = { ...september, asOf: "2026-09-01" };
+    await series(first, "10");
+    await series(second, "10", undefined, 15_000);
+    await db
+      .update(recurringSeries)
+      .set({ nextExpected: "2026-10-10" })
+      .where(eq(recurringSeries.spaceId, spaceId));
+    await db.insert(accountBalancesDaily).values({
+      spaceId,
+      accountId: schedule.payingAccountId,
+      date: range.asOf,
+      balanceMinor: 50_000,
+      currency: "EUR",
+      source: "derived",
+    });
+    const stored = {
+      ...bill,
+      source: "series",
+      expectedDate: "2026-09-10",
+      status: "expected",
+    } as const;
+    await db.insert(billOccurrences).values([
+      { ...stored, seriesId: first, expectedMinor: 50_000 },
+      { ...stored, ...seriesBillTarget(bill, true), seriesId: second, expectedMinor: 15_000 },
+    ]);
+    await db.execute(sql`set local enable_indexscan = off`);
+    await db.execute(sql`set local enable_bitmapscan = off`);
+    const before = await recurringProjection(db, spaceId, range);
+    await db
+      .update(billOccurrences)
+      .set({ status: "expected" })
+      .where(eq(billOccurrences.seriesId, first));
+    const after = await recurringProjection(db, spaceId, range);
+    expect(JSON.stringify(after.rows)).toBe(JSON.stringify(before.rows));
+    expect(after.rows).toMatchObject([
+      { seriesId: first, projectedBalanceMinor: 0, mayNotBeCovered: false },
+      { seriesId: second, projectedBalanceMinor: -15_000, mayNotBeCovered: true },
+    ]);
+  }));

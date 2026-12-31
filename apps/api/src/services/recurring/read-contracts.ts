@@ -614,6 +614,7 @@ export async function recurringProjection(
         .select()
         .from(series)
         .where(eligibleSeries(db, spaceId, mode))
+        .orderBy(series.id)
     : [];
   const active = eligible.map(calendarSeries);
   const seriesIds = active.map((s) => s.id);
@@ -673,6 +674,7 @@ export async function recurringProjection(
             ),
           ),
         )
+        .orderBy(bills.expectedDate, bills.id)
     : [];
   const linked = await projectionPayments(
     db,

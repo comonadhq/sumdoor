@@ -220,7 +220,13 @@ export function orderedBills(
   const { spaceId, to } = input;
   const endDay = calendarDay(to);
   const bills = new Map<string, Bill>();
-  const byId = new Map(input.series.filter((s) => s.spaceId === spaceId).map((s) => [s.id, s]));
+  const seriesInSpace = input.series
+    .filter((s) => s.spaceId === spaceId)
+    .sort((a, b) => a.id.localeCompare(b.id));
+  const byId = new Map(seriesInSpace.map((s) => [s.id, s]));
+  const memberPayments = [...(input.memberPayments ?? [])].sort((a, b) =>
+    a.seriesId.localeCompare(b.seriesId),
+  );
   function directSeries(row: Occurrence) {
     const series = row.seriesId ? byId.get(row.seriesId) : undefined;
     return series?.currency === row.currency ? series : undefined;
@@ -247,7 +253,7 @@ export function orderedBills(
     else byTarget.set(target, [series]);
     includeWindow(target, series.dayWindow ?? 0);
   }
-  for (const member of input.memberPayments ?? []) {
+  for (const member of memberPayments) {
     const series = byId.get(member.seriesId);
     if (!series || member.targetAccountId === null) continue;
     includeWindow(
@@ -268,7 +274,9 @@ export function orderedBills(
     if (dates) dates.add(date);
     else index.set(id, new Set([date]));
   }
-  const occurrences = input.occurrences.filter((row) => row.spaceId === spaceId);
+  const occurrences = input.occurrences
+    .filter((row) => row.spaceId === spaceId)
+    .sort((a, b) => a.expectedDate.localeCompare(b.expectedDate) || a.id.localeCompare(b.id));
   const peerSlotsByPeer = new Map<string, Set<string>>();
   const peerBills = new Set<Bill>();
   function isPeer(id: string) {
@@ -309,7 +317,7 @@ export function orderedBills(
       for (const owner of owners) addDate(slotsBySeries, owner.id, row.expectedDate);
     }
   }
-  for (const series of [...byId.values()].sort((a, b) => a.id.localeCompare(b.id))) {
+  for (const series of byId.values()) {
     const {
       id,
       primaryAccountId,
@@ -581,7 +589,7 @@ export function orderedBills(
   }
   const linked = new Set(occurrences.map((row) => row.transactionId));
   const bySeries = occurrencesBySeries([...candidates.values()]);
-  for (const { seriesId, dayWindow, tolerancePct, payments } of input.memberPayments ?? []) {
+  for (const { seriesId, dayWindow, tolerancePct, payments } of memberPayments) {
     const series = byId.get(seriesId);
     if (!series || series.direction !== "outflow") continue;
     const group = siblings(series);
@@ -618,12 +626,14 @@ export function orderedBills(
       linked.add(payment.id);
     }
   }
-  return [...bills.values()].sort(
-    (a, b) =>
-      a.dueDate.localeCompare(b.dueDate) ||
-      a.direction.localeCompare(b.direction) ||
-      key(a).localeCompare(key(b)),
-  );
+  return [...bills.entries()]
+    .sort(
+      ([idA, a], [idB, b]) =>
+        a.dueDate.localeCompare(b.dueDate) ||
+        a.direction.localeCompare(b.direction) ||
+        idA.localeCompare(idB),
+    )
+    .map(([, bill]) => bill);
 }
 
 function scheduleOrder(bill: Bill | Omit<ScheduleRow, "spaceId">) {

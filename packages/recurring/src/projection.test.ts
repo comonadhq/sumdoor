@@ -1802,13 +1802,18 @@ test.each([
         schedules: [{ ...septemberSchedule, cadence, dueDate }],
       }).rows.find((row) => row.dueDate === due);
     for (const to of [effectiveDate, due]) {
-      expect(read(to, dayWindow === 3 ? [overdue, muted] : [overdue])).toMatchObject({
+      const own = { ...muted, seriesId: series.id };
+      expect(read(to, dayWindow === 3 ? [overdue, own] : [overdue])).toMatchObject({
         status: "overdue",
         transactionId: null,
         committedMinor: 50_000n,
       });
-      if (dayWindow === 3)
-        expect(read(to, [overdue])).toMatchObject({ status: "late", transactionId: payment.id });
+      if (dayWindow === 3) {
+        const alone = read(to, [overdue]);
+        expect(alone).toMatchObject({ status: "late", transactionId: payment.id });
+        expect(read(to, [overdue, muted])).toEqual(alone);
+        expect(read(to, [muted, overdue])).toEqual(alone);
+      }
     }
   },
 );
@@ -2079,16 +2084,26 @@ test.each([
     const occurrences = [overdue, muted];
     if (match === "stored") occurrences.push({ ...muted, id: "later", expectedDate: "2026-10-18" });
     for (const to of [october.to, september.to]) {
-      const result = projectBills({
-        ...loan,
-        asOf,
-        to,
-        occurrences,
-        series: [
-          { ...nextPayment, nextExpected, dayWindow: 4, day: Number(nextExpected.slice(-2)) },
-        ],
-        schedules: [{ ...septemberSchedule, dueDate }],
-      });
+      const read = (occurrences: Occurrence[]) =>
+        projectBills({
+          ...loan,
+          asOf,
+          to,
+          occurrences,
+          series: [
+            { ...nextPayment, nextExpected, dayWindow: 4, day: Number(nextExpected.slice(-2)) },
+          ],
+          schedules: [{ ...septemberSchedule, dueDate }],
+        });
+      const alone = read([overdue]);
+      expect(alone.rows[0]).toMatchObject({ status: "late", transactionId: payment.id });
+      expect(read(occurrences)).toEqual(alone);
+      expect(read([...occurrences].reverse())).toEqual(alone);
+      const expectedDate = match === "stored" ? "2026-10-18" : muted.expectedDate;
+      const result =
+        match === "projected"
+          ? alone
+          : read([overdue, { ...muted, expectedDate, seriesId: overdue.seriesId }]);
       expect(result.rows[0], to).toMatchObject(
         match === "backward"
           ? {
@@ -2114,7 +2129,7 @@ test.each([
           match === "projected"
             ? { dueDate: nextExpected, status: "expected" }
             : {
-                dueDate: match === "stored" ? "2026-10-18" : muted.expectedDate,
+                dueDate: expectedDate,
                 status: "skipped",
               },
         );
@@ -2501,3 +2516,23 @@ test.each(["2026-09-10", "2026-09-12"])(
     ]);
   },
 );
+
+test("[control:B20-LOAN-ORDER] same-day balances and warnings are independent of input order", () => {
+  const first = { ...largeLoan, id: "a", nextExpected: "2026-10-10" };
+  const second = { ...first, id: "b", expectedMinor: 15_000n };
+  const a = { ...septemberBill, id: "z", seriesId: first.id };
+  const b = { ...septemberBill, id: "y", seriesId: second.id, expectedMinor: second.expectedMinor };
+  const read = (series: CalendarSeries[], occurrences: Occurrence[]) =>
+    projectBills({
+      ...september,
+      accounts: [{ ...payer, balanceMinor: 50_000n }],
+      series,
+      occurrences,
+    });
+  const result = read([first, second], [a, b]);
+  expect(result.rows).toMatchObject([
+    { seriesId: first.id, projectedBalanceMinor: 0n, mayNotBeCovered: false },
+    { seriesId: second.id, projectedBalanceMinor: -15_000n, mayNotBeCovered: true },
+  ]);
+  expect(read([second, first], [b, a])).toEqual(result);
+});
