@@ -10987,3 +10987,55 @@ test.each(["skipped", "expected"] as const)(
       expect(result.committed).toEqual([{ currency: "EUR", amountMinor: paid ? 45_000 : 50_000 }]);
     }),
 );
+
+test.each(
+  [false, true].flatMap((reverseSeries) =>
+    [false, true].flatMap((reversePayers) =>
+      ["2026-09-10", "2026-09-09"].map((early) => ({ reverseSeries, reversePayers, early })),
+    ),
+  ),
+)(
+  "[control:B20-PAYMENT-TIE-DB] payment on $early versus September 12 with reversed series $reverseSeries and payers $reversePayers",
+  ({ reverseSeries, reversePayers, early }) =>
+    withProjection(async (db, spaceId) => {
+      const { first, second, other, third, schedule, bill } = await siblingPayers(
+        db,
+        spaceId,
+        reverseSeries,
+      );
+      const [low, high] = orderedIds(schedule.payingAccountId, other);
+      const earlyPayer = reversePayers ? high : low;
+      const latePayer = reversePayers ? low : high;
+      for (const [id, primaryAccountId] of [
+        [first, earlyPayer],
+        [second, latePayer],
+      ] as const) {
+        await db
+          .update(recurringSeries)
+          .set({ primaryAccountId, dayRule: { day: 11 }, nextExpected: "2026-10-11" })
+          .where(eq(recurringSeries.id, id));
+      }
+      const onTime = await loanMember(db, spaceId, first, earlyPayer, early);
+      const late = await loanMember(db, spaceId, second, latePayer, "2026-09-12");
+      const dueDate = "2026-09-11";
+      const read = () =>
+        recurringProjection(db, spaceId, midSeptember, [
+          { ...schedule, payingAccountId: third, dueDate },
+        ]);
+      const tie = early === "2026-09-10";
+      const expected = {
+        dueDate,
+        seriesId: tie ? first : second,
+        status: tie ? "paid" : "late",
+        transactionId: tie ? onTime : late,
+      };
+      const scheduled = await read();
+      await db
+        .insert(billOccurrences)
+        .values({ ...bill, expectedMinor: 50_000, expectedDate: dueDate, status: "expected" });
+      const stored = await read();
+      expect(scheduled.rows).toMatchObject([expected]);
+      expect(stored.rows).toMatchObject([expected]);
+      expect([scheduled.committed, stored.committed]).toEqual([[], []]);
+    }),
+);

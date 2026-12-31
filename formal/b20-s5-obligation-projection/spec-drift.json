@@ -37,6 +37,8 @@
         "B20-AMOUNT-DIGITS",
         "B20-EXTERNAL-PAYER",
         "B20-EXTERNAL-PAYER-DB",
+        "B20-PAYMENT-TIE",
+        "B20-PAYMENT-TIE-DB",
         "B20-HISTORY-RESERVED",
         "B20-HISTORY-SLOT",
         "B20-HISTORY-SLOT-DB",

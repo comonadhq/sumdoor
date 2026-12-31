@@ -4654,3 +4654,52 @@ test.each(["skipped", "expected"] as const)(
     expect(result.committed).toEqual([{ currency: "EUR", amountMinor: paid ? 45_000n : 50_000n }]);
   },
 );
+
+test.each(
+  [false, true].flatMap((reverseSeries) =>
+    [false, true].flatMap((reversePayers) =>
+      ["2026-09-10", "2026-09-09"].map((early) => ({ reverseSeries, reversePayers, early })),
+    ),
+  ),
+)(
+  "[control:B20-PAYMENT-TIE] payment on $early versus September 12 with reversed series $reverseSeries and payers $reversePayers",
+  ({ reverseSeries, reversePayers, early }) => {
+    const past = { ...largeLoan, day: 11, nextExpected: "2026-10-11" };
+    const first = {
+      ...past,
+      id: reverseSeries ? highLoanId : lowLoanId,
+      primaryAccountId: reversePayers ? highLoanId : lowLoanId,
+    };
+    const second = {
+      ...past,
+      id: reverseSeries ? lowLoanId : highLoanId,
+      primaryAccountId: reversePayers ? lowLoanId : highLoanId,
+    };
+    const dueDate = "2026-09-11";
+    const read = (occurrences: Occurrence[]) =>
+      projectBills({
+        ...september,
+        asOf: "2026-09-15",
+        accounts: [lowLoanId, midLoanId, highLoanId].map((accountId) => ({ ...payer, accountId })),
+        series: [first, second],
+        occurrences,
+        schedules: [{ ...septemberSchedule, payingAccountId: midLoanId, dueDate }],
+        memberPayments: [
+          loanMember(first, early, "early"),
+          loanMember(second, "2026-09-12", "late"),
+        ],
+      });
+    const tie = early === "2026-09-10";
+    const expected = {
+      dueDate,
+      seriesId: tie ? first.id : second.id,
+      status: tie ? "paid" : "late",
+      transactionId: tie ? "early" : "late",
+    };
+    const scheduled = read([]);
+    const stored = read([{ ...targetBill, expectedMinor: 50_000n, expectedDate: dueDate }]);
+    expect(scheduled.rows).toMatchObject([expected]);
+    expect(stored.rows).toMatchObject([expected]);
+    expect([scheduled.committed, stored.committed]).toEqual([[], []]);
+  },
+);

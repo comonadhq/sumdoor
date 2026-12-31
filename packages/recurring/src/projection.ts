@@ -367,6 +367,10 @@ function exactAmount(owner: CalendarSeries, amount: bigint) {
   return !owner.amountAgnostic && owner.expectedMinor === amount;
 }
 
+function paymentGapScore(day: number, scheduledDay: number) {
+  return 2 * Math.abs(day - scheduledDay) + (day > scheduledDay ? 1 : 0);
+}
+
 function scheduleCost(
   schedule: ScheduleRow,
   scheduledDay: number,
@@ -409,9 +413,9 @@ function scheduleCost(
   let minPaymentGap: number | undefined;
   if (slot.kind === "historical") {
     for (const day of slot.paymentDays) {
-      const gap = Math.abs(day - scheduledDay);
-      if (gap <= slot.dayWindow && (minPaymentGap === undefined || gap < minPaymentGap))
-        minPaymentGap = gap;
+      if (Math.abs(day - scheduledDay) > slot.dayWindow) continue;
+      const score = paymentGapScore(day, scheduledDay);
+      if (minPaymentGap === undefined || score < minPaymentGap) minPaymentGap = score;
     }
   }
   const missingPayment = slot.kind === "historical" && minPaymentGap === undefined ? 1n : 0n;
@@ -1059,6 +1063,12 @@ export function orderedBills(
     if (reopen || row.expectedDate > to) reserved.add(bill);
   }
   const bySeries = occurrencesBySeries([...candidates.values()]);
+  type Settlement = {
+    seriesId: string;
+    transactionId: string;
+    status: ReturnType<typeof paymentStatus>;
+  };
+  const sharedPayments: { bill: Bill; score: number; match: Settlement }[] = [];
   for (const { seriesId, dayWindow, tolerancePct, payments } of memberPayments) {
     const series = byId.get(seriesId);
     if (!series || series.direction !== "outflow") continue;
@@ -1098,14 +1108,28 @@ export function orderedBills(
     )) {
       const bill = byDate.get(dueDate);
       if (!bill || !isOpenBill(bill) || reserved.has(bill) || linked.has(payment.id)) continue;
-      bill.seriesId = seriesId;
-      bill.transactionId = payment.id;
-      bill.status = paymentStatus(
+      const status = paymentStatus(
         { expectedMinor: bill.amountMinor, currency: bill.currency, dueDate, tolerancePct },
         payment,
       );
-      linked.add(payment.id);
+      const match: Settlement = { seriesId, transactionId: payment.id, status };
+      if (!bill.seriesId && group.length > 1 && !historicalOwners.has(bill)) {
+        const score = paymentGapScore(calendarDay(payment.effectiveDate), calendarDay(dueDate));
+        sharedPayments.push({ bill, score, match });
+      } else {
+        Object.assign(bill, match);
+        linked.add(payment.id);
+      }
     }
+  }
+  sharedPayments.sort(
+    (a, b) =>
+      a.score - b.score || Number(b.match.status === "paid") - Number(a.match.status === "paid"),
+  );
+  for (const { bill, match } of sharedPayments) {
+    if (!isOpenBill(bill) || linked.has(match.transactionId)) continue;
+    Object.assign(bill, match);
+    linked.add(match.transactionId);
   }
   return [...bills.entries()]
     .sort(
