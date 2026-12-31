@@ -460,7 +460,8 @@ export function orderedBills(
       const ownerSeries = series ?? (owners.length === 1 ? owners[0] : undefined);
       const ownerId = series === null ? ownerSeries?.id : undefined;
       const dayWindow = (peerId ? input.peerDayWindows?.get(peerId) : ownerSeries?.dayWindow) ?? 0;
-      const reserveWindow = ownerSeries ? dayWindow : (reserveDayWindowByTarget.get(target) ?? 0);
+      const reserveWindow =
+        peerId || ownerSeries ? dayWindow : (reserveDayWindowByTarget.get(target) ?? 0);
       const reserve = reserveMargin(schedule.cadence, reserveWindow);
       if (
         calendarDay(schedule.dueDate) >

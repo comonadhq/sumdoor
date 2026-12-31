@@ -127,6 +127,7 @@
         "B20-TIED-PEERS-DB",
         "B20-PEER-PAIR-DB",
         "B20-PEER-AMOUNT-DB",
+        "B20-PEER-CUTOFF-DB",
         "B20-DETACHED-PEER-PAYMENT-DB",
         "B20-DETACHED-PEER-SOLO-DB",
         "B20-TIED-SCHEDULE",

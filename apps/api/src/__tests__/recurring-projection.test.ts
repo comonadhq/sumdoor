@@ -8606,3 +8606,61 @@ test.each([
       );
     }),
 );
+
+test.each([
+  { dayWindow: 5, dueDate: "2026-10-05", expectedDate: "2026-09-30", detached: true },
+  { dayWindow: 7, dueDate: "2026-09-30", expectedDate: "2026-10-07", detached: false },
+])(
+  "[control:B20-PEER-CUTOFF-DB] a muted weekly loan keeps its $dayWindow day window across September",
+  ({ dayWindow, dueDate, expectedDate, detached }) =>
+    withProjection(async (db, spaceId) => {
+      const { schedule, pay } = await loan(db, spaceId);
+      for (const date of ["2026-09-09", "2026-09-16", "2026-09-23"]) await pay(date);
+      const [peer] = await loanSeriesWithBalance(
+        db,
+        spaceId,
+        schedule.payingAccountId,
+        september.to,
+        50_000,
+      );
+      if (!peer || peer.cadence !== "weekly") throw new Error("Missing weekly loan");
+      await db
+        .update(recurringSeries)
+        .set({
+          status: "muted",
+          matchRule: sql`jsonb_set(${recurringSeries.matchRule}, '{day_window}', to_jsonb(${dayWindow}::int))`,
+        })
+        .where(eq(recurringSeries.id, peer.id));
+      const id = uuid();
+      const target = { targetAccountId: schedule.targetAccountId, cadence: peer.cadence };
+      await db.insert(billOccurrences).values({
+        ...seriesBillTarget(target, detached),
+        spaceId,
+        id,
+        expectedDate,
+        expectedMinor: 50_000,
+        currency: "EUR",
+        source: detached ? "series" : "loan_payment",
+        seriesId: detached ? peer.id : null,
+        status: "paid",
+        transactionId: await pay(expectedDate),
+      });
+      const supplied: ScheduleRow[] = [{ ...schedule, cadence: peer.cadence, dueDate }];
+      const before = await recurringProjection(
+        db,
+        spaceId,
+        { ...september, asOf: september.to },
+        supplied,
+      );
+      const paid = { occurrenceId: id, dueDate: expectedDate, status: "paid" };
+      expect(before.committed).toEqual([]);
+      expect(before.rows).toMatchObject(detached ? [paid] : []);
+      if (!detached) {
+        const october = { from: "2026-10-01", to: "2026-10-31", asOf: expectedDate };
+        const after = await recurringProjection(db, spaceId, october, supplied);
+        expect(after.committed).toEqual([]);
+        expect(after.rows).toMatchObject([paid]);
+        expect((await recurringProjection(db, spaceId, october)).rows).toMatchObject([paid]);
+      }
+    }),
+);

@@ -594,11 +594,14 @@ function visibleTargetBills(
     if (!targetAccountId || !cadence || !currency) return [];
     const key = targetKey(targetAccountId, cadence, currency);
     const group = groups.get(key);
-    if (!group || (!group.eligible.length && !bill.seriesId)) return [];
+    if (!group) return [];
+    const hasEligible = group.eligible.length > 0;
     const ids = bill.seriesId
       ? [bill.seriesId]
-      : ownedByIneligiblePeer(group.eligible, group.peers, bill);
-    return ids ? [{ bill, key, ids, peers: group.peers }] : [];
+      : !hasEligible && group.peers.length === 1
+        ? peerIds(group.peers)
+        : ownedByIneligiblePeer(group.eligible, group.peers, bill);
+    return ids ? [{ bill, key, ids, peers: group.peers, hasEligible }] : [];
   });
   const pairs = peerBills
     .flatMap(({ bill, key, ids, peers }) =>
@@ -651,10 +654,10 @@ function visibleTargetBills(
     peerDayWindows.set(token, dayWindow);
   }
   const hidden = new Set<string>();
-  for (const { bill } of peerBills) {
+  for (const { bill, hasEligible } of peerBills) {
     if (peerOwners.has(bill.id)) continue;
-    if (bill.seriesId || !isOpenAsOf(bill)) hidden.add(bill.id);
-    else peerOwners.set(bill.id, "bill:" + bill.id);
+    if (bill.seriesId || (hasEligible && !isOpenAsOf(bill))) hidden.add(bill.id);
+    else if (hasEligible) peerOwners.set(bill.id, "bill:" + bill.id);
   }
   for (const { index, ids, order, solo } of peerSchedules) {
     if (!solo && !peerScheduleOwners.has(index))
@@ -688,10 +691,19 @@ export async function recurringProjection(
     ...active.flatMap((s) => (s.nextExpected ? [s.nextExpected] : [])),
     ...inRangeSchedules.map((s) => s.dueDate),
   ].reduce((a, b) => (a < b ? a : b));
+  const targetsFor = (rows: readonly ScheduleRow[]) => [
+    ...new Set([...active, ...rows].flatMap((s) => (s.targetAccountId ? [s.targetAccountId] : []))),
+  ];
+  const allTargetIds = targetsFor(ownedSchedules);
+  const groups = await targetGroups(db, spaceId, active, allTargetIds);
+  const peerById = new Map<string, CalendarSeries>();
+  for (const { peers } of groups.values()) {
+    for (const peer of peers) peerById.set(peer.id, peer);
+  }
   let scheduleLookahead = 0;
   let slotLookahead = 0;
-  for (const row of [...active, ...ownedSchedules]) {
-    const dayWindow = "dayWindow" in row ? row.dayWindow : 0;
+  for (const row of [...active, ...peerById.values(), ...ownedSchedules]) {
+    const dayWindow = "dayWindow" in row ? (row.dayWindow ?? 0) : 0;
     const slot = slotMargin(row.cadence, dayWindow);
     const through = reserveMargin(row.cadence, dayWindow) + slot;
     scheduleLookahead = Math.max(scheduleLookahead, through);
@@ -701,16 +713,7 @@ export async function recurringProjection(
   const scheduleLookaheadTo = end.add({ days: scheduleLookahead }).toString();
   const slotLookaheadTo = end.add({ days: slotLookahead }).toString();
   const schedules = ownedSchedules.filter((s) => s.dueDate <= scheduleLookaheadTo);
-  const targetIds = [
-    ...new Set(
-      [...active, ...schedules].flatMap((s) => (s.targetAccountId ? [s.targetAccountId] : [])),
-    ),
-  ];
-  const groups = await targetGroups(db, spaceId, active, targetIds);
-  const peerById = new Map<string, CalendarSeries>();
-  for (const { peers } of groups.values()) {
-    for (const peer of peers) peerById.set(peer.id, peer);
-  }
+  const targetIds = targetsFor(schedules);
   const activeIds = new Set(active.map((s) => s.id));
   const seriesIds = schedules.length ? [...activeIds, ...peerById.keys()] : [...activeIds];
   const saved = mode
