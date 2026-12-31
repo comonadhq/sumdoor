@@ -5880,6 +5880,8 @@ async function sharedLoanBill(db: Db, spaceId: string, status: "paid" | "expecte
   expect(series).toHaveLength(2);
   const first = series.find((s) => s.nextExpected === "2026-09-10");
   if (!first) throw new Error("Missing first loan");
+  const second = series.find((s) => s.id !== first.id);
+  if (!second) throw new Error("Missing second loan");
   const { targetAccountId, source, cadence, currency } = schedule;
   const id = uuid();
   await db.insert(billOccurrences).values({
@@ -5894,7 +5896,7 @@ async function sharedLoanBill(db: Db, spaceId: string, status: "paid" | "expecte
     expectedDate: "2026-09-12",
     expectedMinor: 15_000,
   });
-  return { id, first: first.id, pay, transactionId };
+  return { id, first: first.id, second: second.id, pay, transactionId };
 }
 
 test("[control:B20-TARGET-PROJECTION-DB] the first loan remains due when the second is paid", () =>
@@ -6280,3 +6282,36 @@ test.each(["tombstoned", "muted", "rejected"] as const)(
       ).toMatchObject([{ lastSeen: "2026-08-10", nextExpected: octoberPayment }]);
     }),
 );
+
+test("[control:B20-SUGGEST-OWNER-DB] only the confirmed loan can settle its shifted bill in suggest mode", () =>
+  withProjection(async (db, spaceId) => {
+    const { id, first, second, pay } = await sharedLoanBill(db, spaceId, "expected");
+    await setRecurringDetection(db, spaceId, "suggest");
+    await db
+      .update(recurringSeries)
+      .set({ userConfirmed: true })
+      .where(eq(recurringSeries.id, first));
+    await db
+      .update(recurringSeries)
+      .set({ status: "early_detection", userConfirmed: false, amountAgnostic: true })
+      .where(eq(recurringSeries.id, second));
+    await db
+      .update(billOccurrences)
+      .set({ expectedMinor: 50_000 })
+      .where(eq(billOccurrences.id, id));
+    const before = await recurringProjection(db, spaceId, midSeptember);
+    expect(before.committed).toEqual(committedPayment);
+    expect(before.rows).toMatchObject([
+      { occurrenceId: id, dueDate: "2026-09-12", transactionId: null },
+    ]);
+    const transactionId = await pay("2026-09-10");
+    await detectSeries(db, spaceId, midSeptember.asOf, { transactionId });
+    expect(
+      await db.select().from(billOccurrences).where(eq(billOccurrences.spaceId, spaceId)),
+    ).toMatchObject([
+      { id, seriesId: null, expectedDate: "2026-09-12", status: "paid", transactionId },
+    ]);
+    const after = await recurringProjection(db, spaceId, midSeptember);
+    expect(after.committed).toEqual([]);
+    expect(after.rows).toMatchObject([{ occurrenceId: id, status: "paid", transactionId }]);
+  }));

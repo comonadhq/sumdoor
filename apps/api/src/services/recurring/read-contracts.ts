@@ -147,7 +147,7 @@ export async function targetBillFilter(
   db: Db,
   spaceId: string,
   targetIds: string[],
-  mode?: DetectionMode,
+  mode: DetectionMode,
 ) {
   const groups = new Map<string, Parameters<typeof targetBillOwner>[0]>();
   if (targetIds.length) {
@@ -156,7 +156,7 @@ export async function targetBillFilter(
       .from(series)
       .where(
         and(
-          mode === undefined ? activeSeries(db, spaceId) : eligibleSeries(db, spaceId, mode),
+          eligibleSeries(db, spaceId, mode),
           eq(series.direction, "outflow"),
           inArray(series.targetAccountId, [...new Set(targetIds)]),
         ),

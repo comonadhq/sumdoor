@@ -21,6 +21,7 @@ import {
 } from "@sumdoor/recurring";
 import { and, eq, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 
+import type { DetectionMode } from "../access/read-contracts";
 import type { DomainEvent } from "../emission";
 import { canonicalRecurringMembers, type postedPayment } from "../ledger/read-contracts";
 import {
@@ -236,6 +237,7 @@ function materializeUnpaid(
 
 export async function settleSeries(
   db: Db,
+  mode: DetectionMode,
   previous: ReturnType<typeof calendarSeries>,
   memberIds: readonly string[],
   history: ReadonlyMap<string, HistoryRow>,
@@ -280,6 +282,7 @@ export async function settleSeries(
       write,
       spaceId,
       targetAccountId && rows.some((bill) => bill.seriesId === null) ? [targetAccountId] : [],
+      mode,
     );
     const stored = rows.filter((bill) =>
       accepts(previous, bill, () => isScheduledDate(previous, bill.expectedDate)),
@@ -374,6 +377,7 @@ export async function settleConfirmed(
       if (!candidates.length) continue;
       const settled = await settleSeries(
         write,
+        "off",
         schedule,
         candidates,
         available,

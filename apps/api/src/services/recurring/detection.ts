@@ -260,6 +260,7 @@ export async function detectSeries(
       if (schedule) {
         const settled = await settleSeries(
           db,
+          mode,
           schedule,
           proposal.memberIds,
           byId,
