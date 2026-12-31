@@ -11039,3 +11039,60 @@ test.each(
       expect([scheduled.committed, stored.committed]).toEqual([[], []]);
     }),
 );
+
+test.each(
+  (["expected", "skipped", "paid"] as const).flatMap((status) =>
+    [false, true].flatMap((open) => [false, true].map((mixed) => ({ status, open, mixed }))),
+  ),
+)(
+  "[control:B20-PAYER-DATE-DB] the $status bill keeps its payer with an open earlier loan $open and mixed payers $mixed",
+  ({ status, open, mixed }) =>
+    withProjection(async (db, spaceId) => {
+      const { series, schedule, bill, pay, dueInOctober } = await monthlyLoans(db, spaceId);
+      if (open) await series(uuid(), "10");
+      else await dueInOctober("10");
+      await dueInOctober("19");
+      const third = uuid();
+      await series(third, "19", undefined, 50_000);
+      await db
+        .update(recurringSeries)
+        .set({
+          nextExpected: "2026-10-19",
+          primaryAccountId: mixed ? await emptyPayer(db, spaceId) : schedule.payingAccountId,
+        })
+        .where(eq(recurringSeries.id, third));
+      const dueDate = "2026-09-19";
+      await db.insert(accountBalancesDaily).values({
+        spaceId,
+        accountId: schedule.payingAccountId,
+        date: "2026-09-20",
+        balanceMinor: 100_000,
+        currency: "EUR",
+        source: "derived",
+      });
+      const id = uuid();
+      await db.insert(billOccurrences).values({
+        ...bill,
+        id,
+        expectedDate: dueDate,
+        expectedMinor: 50_000,
+        status,
+        transactionId: status === "paid" ? await pay(dueDate) : null,
+      });
+      const result = await recurringProjection(db, spaceId, { ...september, asOf: "2026-09-20" }, [
+        { ...schedule, dueDate },
+      ]);
+      const total = (open ? 50_000 : 0) + (status === "expected" ? 50_000 : 0);
+      expect(result.committed).toEqual(total ? [{ currency: "EUR", amountMinor: total }] : []);
+      expect(result.coverage.state).toBe("ready");
+      expect(result.rows).toMatchObject([
+        ...(open ? [{ dueDate: "2026-09-10", status: "overdue" }] : []),
+        {
+          dueDate,
+          occurrenceId: id,
+          payingAccountId: schedule.payingAccountId,
+          status: status === "expected" ? "overdue" : status,
+        },
+      ]);
+    }),
+);

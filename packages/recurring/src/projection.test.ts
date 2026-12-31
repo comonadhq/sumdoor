@@ -4703,3 +4703,48 @@ test.each(
     expect([scheduled.committed, stored.committed]).toEqual([[], []]);
   },
 );
+
+test.each(
+  (["expected", "skipped", "paid"] as const).flatMap((status) =>
+    [false, true].flatMap((open) => [false, true].map((mixed) => ({ status, open, mixed }))),
+  ),
+)(
+  "[control:B20-PAYER-DATE] the $status bill keeps its payer with an open earlier loan $open and mixed payers $mixed",
+  ({ status, open, mixed }) => {
+    const dueDate = "2026-09-19";
+    const first = { ...largeLoan, nextExpected: open ? "2026-09-10" : "2026-10-10" };
+    const later = { ...largeLoan, id: "later", day: 19, nextExpected: "2026-10-19" };
+    const result = projectBills({
+      ...september,
+      asOf: "2026-09-20",
+      accounts: [payer, { ...payer, accountId: "other" }],
+      series: [
+        first,
+        later,
+        { ...later, id: "third", primaryAccountId: mixed ? "other" : payer.accountId },
+      ],
+      occurrences: [
+        {
+          ...targetBill,
+          expectedDate: dueDate,
+          expectedMinor: 50_000n,
+          status,
+          ...(status === "paid" && { transactionId: "paid", paymentDate: dueDate }),
+        },
+      ],
+      schedules: [{ ...septemberSchedule, dueDate }],
+    });
+    const total = (open ? 50_000n : 0n) + (status === "expected" ? 50_000n : 0n);
+    expect(result.committed).toEqual(total ? [{ currency: "EUR", amountMinor: total }] : []);
+    expect(result.coverage.state).toBe("ready");
+    expect(result.rows).toMatchObject([
+      ...(open ? [{ seriesId: first.id, dueDate: "2026-09-10", status: "overdue" }] : []),
+      {
+        dueDate,
+        occurrenceId: targetBill.id,
+        payingAccountId: payer.accountId,
+        status: status === "expected" ? "overdue" : status,
+      },
+    ]);
+  },
+);

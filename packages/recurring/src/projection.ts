@@ -271,13 +271,14 @@ type Cost = readonly [
   amountRank: bigint,
   distance: bigint,
   slotKind: bigint,
+  sharedPayer: bigint,
   missingPayment: bigint,
   historyDistance: bigint,
   minPaymentGap: bigint,
   amountGap: bigint,
 ];
 
-const zeroCost: Cost = [0n, 0n, 0n, 0n, 0n, 0n, 0n, 0n];
+const zeroCost: Cost = [0n, 0n, 0n, 0n, 0n, 0n, 0n, 0n, 0n];
 
 function addCost(a: Cost, b: Cost): Cost {
   return [
@@ -289,15 +290,16 @@ function addCost(a: Cost, b: Cost): Cost {
     a[5] + b[5],
     a[6] + b[6],
     a[7] + b[7],
+    a[8] + b[8],
   ];
 }
 
 function negateCost(cost: Cost): Cost {
-  return [-cost[0], -cost[1], -cost[2], -cost[3], -cost[4], -cost[5], -cost[6], -cost[7]];
+  return [-cost[0], -cost[1], -cost[2], -cost[3], -cost[4], -cost[5], -cost[6], -cost[7], -cost[8]];
 }
 
 function compareCost(a: Cost, b: Cost) {
-  for (const i of [0, 1, 2, 3, 4, 5, 6, 7] as const) {
+  for (const i of [0, 1, 2, 3, 4, 5, 6, 7, 8] as const) {
     if (a[i] !== b[i]) return a[i] < b[i] ? -1 : 1;
   }
   return 0;
@@ -308,7 +310,7 @@ type ScheduleEdge = { schedule: ScheduleRow; slot: ScheduleSlot; cost: Cost };
 function rankHistoricalSlots(choices: readonly ScheduleEdge[]) {
   const nearestUnpaid = new Map<string, bigint>();
   for (const { slot, cost } of choices) {
-    const [payer, amount, distance, , missing] = cost;
+    const [payer, amount, distance, , , missing] = cost;
     if (slot.kind !== "historical" || !missing) continue;
     const key = `${payer}:${amount}`;
     const best = nearestUnpaid.get(key);
@@ -316,11 +318,11 @@ function rankHistoricalSlots(choices: readonly ScheduleEdge[]) {
   }
   for (const edge of choices) {
     if (edge.slot.kind !== "historical") continue;
-    const [payer, amount, distance, kind, missing, , gap, amountGap] = edge.cost;
+    const [payer, amount, distance, kind, shared, missing, , gap, amountGap] = edge.cost;
     if (missing) continue;
     const unpaid = nearestUnpaid.get(`${payer}:${amount}`);
     if (unpaid !== undefined && unpaid < distance)
-      edge.cost = [payer, amount, unpaid, kind, missing, distance, gap, amountGap];
+      edge.cost = [payer, amount, unpaid, kind, shared, missing, distance, gap, amountGap];
   }
 }
 
@@ -379,22 +381,19 @@ function scheduleCost(
   slot: ScheduleSlot,
 ): Cost | undefined {
   const distance = Math.abs(slot.day - scheduledDay);
-  const unmatchedPayer = 2n;
-  let payerTier: bigint;
+  let payerMatched: boolean;
   let amountRank: bigint;
   if (slot.kind !== "singleUse") {
     const { owner } = slot;
     if (distance > slot.margin || !matchingOwners.includes(owner)) return;
-    payerTier = owner.primaryAccountId === schedule.payingAccountId ? 0n : unmatchedPayer;
+    payerMatched = owner.primaryAccountId === schedule.payingAccountId;
     amountRank = exactAmount(owner, schedule.amountMinor) ? 0n : owner.amountAgnostic ? 2n : 1n;
   } else {
     if (slot.exactDateOnly && distance !== 0) return;
     if (distance > margin || (slot.owners.length === 0) !== (matchingOwners.length === 0)) return;
     if (slot.owners.length && !slot.owners.some((owner) => matchingOwners.includes(owner))) return;
     const { storedMinor } = slot;
-    payerTier = slot.owners.some((owner) => owner.primaryAccountId === schedule.payingAccountId)
-      ? 1n
-      : unmatchedPayer;
+    payerMatched = slot.owners.some((owner) => owner.primaryAccountId === schedule.payingAccountId);
     amountRank =
       storedMinor === schedule.amountMinor
         ? 0n
@@ -423,10 +422,11 @@ function scheduleCost(
   const difference = expected === null ? 0n : expected - schedule.amountMinor;
   const amountGap = difference < 0n ? -difference : difference;
   return [
-    payerTier,
+    payerMatched ? 0n : 1n,
     amountRank,
     BigInt(distance),
     slot.kind === "series" ? 0n : slot.kind === "singleUse" ? 1n : 2n,
+    slot.kind === "singleUse" && payerMatched ? 1n : 0n,
     missingPayment,
     slot.kind === "historical" ? BigInt(distance) : 0n,
     BigInt(minPaymentGap ?? 0),
