@@ -7712,3 +7712,53 @@ test.each(["with", "without"])(
       ]);
     }),
 );
+
+test.each(["alone", "with its schedule", "after a reminder", "after the active date"])(
+  "[control:B20-MUTED-SERIES-DB] a muted series skip leaves the active loan due %s",
+  (scenario) =>
+    withProjection(async (db, spaceId) => {
+      const { series, bill, schedule } = await monthlyLoans(db, spaceId);
+      const active = uuid();
+      const peer = uuid();
+      const shifted = scenario === "after the active date";
+      const scheduled = scenario === "with its schedule";
+      await series(active, "10");
+      await series(peer, shifted ? "12" : "10", undefined, 15_000);
+      await db.update(recurringSeries).set({ status: "muted" }).where(eq(recurringSeries.id, peer));
+      await db.insert(billOccurrences).values({
+        ...bill,
+        source: "series",
+        seriesId: peer,
+        expectedDate: shifted ? "2026-09-12" : "2026-09-10",
+        expectedMinor: 15_000,
+        status: "skipped",
+      });
+      if (scenario === "after a reminder") {
+        expect(await reminderEvents(db, spaceId, "2026-09-07")).toHaveLength(1);
+        await db
+          .update(billOccurrences)
+          .set({ status: "skipped" })
+          .where(eq(billOccurrences.seriesId, peer));
+      }
+      const result = await recurringProjection(
+        db,
+        spaceId,
+        lateSeptember,
+        scheduled || shifted
+          ? [{ ...schedule, dueDate: "2026-09-10", amountMinor: scheduled ? 15_000n : 50_000n }]
+          : [],
+      );
+      expect(result.committed).toEqual(committedPayment);
+      expect(result.rows).toHaveLength(scheduled ? 2 : 1);
+      expect(result.rows.find((row) => row.seriesId === active)).toMatchObject({
+        dueDate: "2026-09-10",
+        committedMinor: 50_000,
+      });
+      if (scheduled)
+        expect(result.rows.find((row) => row.status === "skipped")).toMatchObject({
+          dueDate: "2026-09-10",
+          amountMinor: 15_000,
+          seriesId: null,
+        });
+    }),
+);

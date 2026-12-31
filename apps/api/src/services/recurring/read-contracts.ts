@@ -566,10 +566,17 @@ async function visibleTargetBills(
     if (peer) peerScheduleOwners.set(index, peer);
   }
   const scheduledPeers = new Set(peerScheduleOwners.values());
+  const activeIds = new Set(active.map((s) => s.id));
   const stored = saved.filter((bill) => {
-    if (bill.seriesId || !bill.targetAccountId || !bill.cadence || !bill.currency) return true;
+    if (!bill.targetAccountId || !bill.cadence || !bill.currency) return true;
     const group = groups.get(targetKey(bill.targetAccountId, bill.cadence, bill.currency));
     if (!group?.eligible.length) return true;
+    if (bill.seriesId !== null) {
+      if (activeIds.has(bill.seriesId)) return true;
+      if (!scheduledPeers.has(bill.seriesId)) return false;
+      peerOwners.set(bill.id, bill.seriesId);
+      return true;
+    }
     const peer = ownedByIneligiblePeer(group.eligible, group.peers, bill);
     if (!peer) return true;
     if (!isOpenBill(bill) && !scheduledPeers.has(peer)) return false;

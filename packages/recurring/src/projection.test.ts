@@ -2477,3 +2477,27 @@ test.each([false, true])(
     ]);
   },
 );
+
+test.each(["2026-09-10", "2026-09-12"])(
+  "[control:B20-MUTED-SERIES] an unrelated series skip on %s leaves the active loan and schedule together",
+  (expectedDate) => {
+    const result = projectBills({
+      ...september,
+      accounts: [payer],
+      series: [largeLoan],
+      occurrences: [
+        {
+          ...septemberBill,
+          seriesId: "muted",
+          expectedDate,
+          expectedMinor: 15_000n,
+          status: "skipped",
+        },
+      ],
+      schedules: [{ ...septemberSchedule, dueDate: expectedDate }],
+    });
+    expect(result.rows).toMatchObject([
+      { seriesId: largeLoan.id, dueDate: "2026-09-10", committedMinor: 50_000n },
+    ]);
+  },
+);

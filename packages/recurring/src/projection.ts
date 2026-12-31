@@ -286,8 +286,9 @@ export function orderedBills(
       const cadence = row.cadence ?? direct?.cadence;
       if (!target || !cadence || !row.currency) continue;
       const key = targetKey(target, cadence, row.currency);
-      addDate(slots, key, row.expectedDate);
       const group = byTarget.get(key) ?? [];
+      if (row.seriesId && !direct && group.length > 0) continue;
+      addDate(slots, key, row.expectedDate);
       const owners = direct ? [direct] : storedOwners(group, row);
       if (!direct && owners.length !== 1) {
         if (!owners.length) addDate(unownedTargetSlots, key, row.expectedDate);
@@ -534,7 +535,12 @@ export function orderedBills(
           : key(identity);
     const existing = direct ? undefined : (bills.get(id) ?? candidates.get(id));
     const previous = existing?.currency === row.currency ? existing : undefined;
-    if (row.seriesId && !direct && !previous) continue;
+    if (
+      row.seriesId &&
+      !direct &&
+      (!previous || previous.source === "series" || (group && group.length > 0 && !peer))
+    )
+      continue;
     const series =
       !peer && !row.seriesId && !previous && row.targetAccountId && row.cadence && row.currency
         ? singleSeries(targetKey(row.targetAccountId, row.cadence, row.currency))
